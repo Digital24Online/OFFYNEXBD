@@ -4081,45 +4081,49 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
     BuildContext context,
     EmbedContext embedContext,
   ) {
-    final imagePath =
-        embedContext.node.value.data as String;
+    final imagePath = embedContext.node.value.data as String;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: GestureDetector(
-        onTap: () {
-          showDialog(
-            context: context,
-            builder: (dialogContext) {
-              return Dialog(
-                child: InteractiveViewer(
-                  child: Image.file(
-                    File(imagePath),
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) {
-                      return const Padding(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Keep oversized source images within the document's content width
+        // without changing the stored image path or legacy Quill embed.
+        final maxWidth = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : double.infinity;
+
+        Widget image({required bool preview}) => Image.file(
+              File(imagePath),
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) {
+                return preview
+                    ? const Padding(
                         padding: EdgeInsets.all(24),
                         child: Text('ছবি পাওয়া যায়নি।'),
-                      );
-                    },
-                  ),
-                ),
-              );
-            },
-          );
-        },
-        child: Image.file(
-          File(imagePath),
-          fit: BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) {
-            return const Icon(
-              Icons.broken_image,
-              size: 60,
+                      )
+                    : const Icon(Icons.broken_image, size: 60);
+              },
             );
-          },
-        ),
-      ),
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth),
+            child: GestureDetector(
+              onTap: () {
+                showDialog(
+                  context: context,
+                  builder: (dialogContext) => Dialog(
+                    child: InteractiveViewer(
+                      child: image(preview: true),
+                    ),
+                  ),
+                );
+              },
+              child: image(preview: false),
+            ),
+          ),
+        );
+      },
     );
   }
 }
-
