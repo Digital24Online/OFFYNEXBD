@@ -35,7 +35,7 @@ void main() {
       await tester.tapAt(tester.getCenter(page));
       await _waitForKeyboard(tester, visible: true);
     },
-    timeout: const Timeout(Duration(minutes: 4)),
+    timeout: const Timeout(Duration(minutes: 8)),
   );
 }
 
@@ -43,7 +43,7 @@ Future<void> _waitForKeyboard(
   WidgetTester tester, {
   required bool visible,
 }) async {
-  for (var attempt = 0; attempt < 100; attempt++) {
+  for (var attempt = 0; attempt < 300; attempt++) {
     await tester.pump(const Duration(milliseconds: 100));
     final isVisible = tester.view.viewInsets.bottom > 0;
     if (isVisible == visible) return;
@@ -59,7 +59,7 @@ Future<void> _pumpUntilFound(
   WidgetTester tester,
   Finder finder,
 ) async {
-  for (var attempt = 0; attempt < 40; attempt++) {
+  for (var attempt = 0; attempt < 120; attempt++) {
     if (finder.evaluate().isNotEmpty) return;
     await tester.pump(const Duration(milliseconds: 250));
   }

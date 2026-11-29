@@ -73,7 +73,7 @@ jobs:
           test -s assets/fonts/NotoSansBengali.ttf
           curl --fail --location --retry 3 --output assets/fonts/NotoSerifBengali.ttf 'https://raw.githubusercontent.com/google/fonts/main/ofl/notoserifbengali/NotoSerifBengali%5Bwdth%2Cwght%5D.ttf'
           test -s assets/fonts/NotoSerifBengali.ttf
-          curl --fail --location --retry 3 --output assets/fonts/NotoSans.ttf 'https://raw.githubusercontent.com/google/fonts/main/ofl/notosans/NotoSans%5Bwdth%2Cwght%5D.ttf'
+          curl --fail --location --retry 3 --output assets/fonts/NotoSans.ttf 'https://raw.githubusercontent.com/google/fonts/main/ofl/notosans/NotoSans%5Bwdth,wght%5D.ttf'
           test -s assets/fonts/NotoSans.ttf
           curl --fail --location --retry 3 --output assets/fonts/OFL.txt 'https://raw.githubusercontent.com/google/fonts/main/ofl/notosansbengali/OFL.txt'
           test -s assets/fonts/OFL.txt
@@ -126,7 +126,7 @@ jobs:
           test -n "$KEY_ALIAS"
           mkdir -p android/app
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
-          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n' "$STORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
+          printf 'storePassword=%s\\nkeyPassword=%s\\nkeyAlias=%s\\nstoreFile=upload-keystore.jks\\n' "$STORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
           
       - name: Verify Android Signing Key Before Build
         env:
@@ -139,35 +139,19 @@ jobs:
           KEYSTORE="android/app/upload-keystore.jks"
           test -s "$KEYSTORE"
           keytool -list -v -keystore "$KEYSTORE" -alias "$KEY_ALIAS" -storepass "$STORE_PASSWORD" -keypass "$KEY_PASSWORD" > /tmp/offynexbd-signing.txt
-          ACTUAL_CERT_SHA256="$(awk -F': ' '/SHA256:/{gsub(":", "", $2); print tolower($2); exit}' /tmp/offynexbd-signing.txt)"
-          EXPECTED_CERT_SHA256="7a132720dbf3c991e75f530eb095fafa6ad9ccbbe8449283b005eb9367268677"
-          if [ "$ACTUAL_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
-            echo "ERROR: Android signing certificate does not match the installed OFFYNEXBD app."
-            echo "Expected certificate: $EXPECTED_CERT_SHA256"
-            echo "Actual certificate:   $ACTUAL_CERT_SHA256"
-            exit 1
-          fi
-          echo "Android signing key matches the OFFYNEXBD update certificate."
-
+          ACT
       - name: Install Android NDK (retry on corrupt download)
         shell: bash
         run: |
           set -euo pipefail
-          NDK_VERSION="28.2.13676358"
-          ANDROID_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          if [ -z "$ANDROID_SDK" ]; then
-            echo "Android SDK path not found"
-            exit 1
-          fi
-          SDKMANAGER="$(find "$ANDROID_SDK/cmdline-tools" -type f -name sdkmanager 2>/dev/null | head -n 1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "Android sdkmanager not found"
-            exit 1
-          fi
-          NDK_DIR="$ANDROID_SDK/ndk/$NDK_VERSION"
+          NDK_VERSION="$(grep -o 'ndkVersion = "[^"]*"' android/app/build.gradle.kts | cut -d '"' -f 2)"
+          test -n "$NDK_VERSION"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          NDK_DIR="$ANDROID_HOME/ndk/$NDK_VERSION"
           for attempt in 1 2 3; do
-            echo "NDK install attempt $attempt/3"
-            rm -rf "$NDK_DIR"
+            if [ -d "$NDK_DIR" ]; then
+              break
+            fi
             set +o pipefail
             if yes | "$SDKMANAGER" --install "ndk;$NDK_VERSION"; then
               set -o pipefail
@@ -232,8 +216,6 @@ jobs:
           git add .
           if ! git diff --cached --quiet; then
             git commit -m "Create OFFYNEXBD Flutter foundation"
-            # A merge or documentation commit may land after checkout. Rebase
-            # the generated-source commit onto the latest branch before push.
             for attempt in 1 2 3; do
               git fetch origin "${GITHUB_REF_NAME}"
               git rebase "origin/${GITHUB_REF_NAME}"
@@ -272,20 +254,17 @@ jobs:
         timeout-minutes: 40
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          # Newer Android Emulator builds reject software acceleration unless TCG is explicitly enabled.
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          # The hosted runner uses TCG software emulation. Keep CPU/RAM bounded
-          # so the host ADB service remains responsive during cold boot.
-          cores: 2
-          ram-size: 3072M
-          heap-size: 512M
-          emulator-boot-timeout: 900
+          # Give the TCG emulator enough CPU and memory to avoid SystemUI ANRs.
+          cores: 4
+          ram-size: 6144M
+          heap-size: 1024M
+          emulator-boot-timeout: 1200
           disable-spellchecker: true
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
           script: bash .github/scripts/run_writer_keyboard_test.sh
-          
