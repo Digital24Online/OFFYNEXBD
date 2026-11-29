@@ -955,6 +955,9 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
                             color: Color(backgroundColor),
                             padding: const EdgeInsets.all(5),
                             child: TextField(
+                              key: ValueKey('writer-table-cell-$rowIndex-$columnIndex'),
+                              keyboardType: TextInputType.multiline,
+                              textAlignVertical: TextAlignVertical.top,
                               onTap: () {
                                 setState(() {
                                   selectedRow = rowIndex;
@@ -970,7 +973,7 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
                                 });
                               },
                               controller: cells[rowIndex][columnIndex],
-                              maxLines: 3,
+                              maxLines: null,
                               minLines: 1,
                               decoration: InputDecoration(
                                 hintText: '${rowIndex + 1}.${columnIndex + 1}',

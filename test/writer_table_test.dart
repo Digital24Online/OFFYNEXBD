@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:offynexbd/lib/modules/writer/writer_table.dart';
 
 void main() {
@@ -245,4 +246,41 @@ void main() {
       expect(spans, hasLength(1));
     });
   });
+
+  testWidgets('Writer table cells grow to show wrapped multiline content', (tester) async {
+    await tester.view.setPhysicalSize(const Size(900, 1200));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () => showWriterTableEditor(context),
+              child: const Text('Open table'),
+            ),
+          ),
+        ),
+      ),
+    ));
+
+    await tester.tap(find.text('Open table'));
+    await tester.pumpAndSettle();
+
+    final cell = find.byKey(const ValueKey('writer-table-cell-0-0'));
+    expect(cell, findsOneWidget);
+    final field = tester.widget<TextField>(cell);
+    expect(field.maxLines, isNull);
+    expect(field.keyboardType, TextInputType.multiline);
+    expect(field.textAlignVertical, TextAlignVertical.top);
+
+    await tester.enterText(cell, 'A long table cell\nwith multiple lines\nand wrapped content.');
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(cell).controller!.text,
+        'A long table cell\nwith multiple lines\nand wrapped content.');
+    expect(tester.takeException(), isNull);
+  });
+
 }
