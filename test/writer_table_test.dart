@@ -250,7 +250,7 @@ void main() {
   test('table preview row height expands for wrapped cell content', () {
     final heights = measureWriterTableRowHeights(
       rows: <List<String>>[
-        <String>['A short heading'],
+        <String>[''],
         <String>['A long cell value that must wrap across several lines.'],
       ],
       columnWidths: <double>[72],
