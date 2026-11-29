@@ -21,12 +21,14 @@ List<double> measureWriterTableRowHeights({
     for (var columnIndex = 0;
         columnIndex < row.length && columnIndex < columnWidths.length;
         columnIndex++) {
-      final availableWidth = math.max(1.0, columnWidths[columnIndex] - 16.0);
+      final availableWidth =
+          math.max(1.0, columnWidths[columnIndex] - 16.0).toDouble();
       final painter = TextPainter(
         text: TextSpan(text: row[columnIndex], style: textStyle),
         textDirection: textDirection,
       )..layout(maxWidth: availableWidth);
-      requiredHeight = math.max(requiredHeight, painter.height + 16.0);
+      requiredHeight =
+          math.max(requiredHeight, painter.height + 16.0).toDouble();
       painter.dispose();
     }
     return requiredHeight;
