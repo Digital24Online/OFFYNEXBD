@@ -247,6 +247,22 @@ void main() {
     });
   });
 
+  test('table preview row height expands for wrapped cell content', () {
+    final heights = measureWriterTableRowHeights(
+      rows: <List<String>>[
+        <String>['A short heading'],
+        <String>['A long cell value that must wrap across several lines.'],
+      ],
+      columnWidths: <double>[72],
+      minimumHeights: <double>[56, 56],
+      textStyle: const TextStyle(fontSize: 14),
+      textDirection: TextDirection.ltr,
+    );
+
+    expect(heights[0], 56);
+    expect(heights[1], greaterThan(56));
+  });
+
   testWidgets('Writer table cells grow to show wrapped multiline content', (tester) async {
     tester.view.physicalSize = const Size(900, 1200);
     tester.view.devicePixelRatio = 1;

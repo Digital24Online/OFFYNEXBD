@@ -1,7 +1,37 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_quill/flutter_quill.dart';
+
+/// Measures wrapped cell text so preview rows expand instead of clipping it.
+/// The minimum row heights remain authoritative for manually enlarged rows.
+List<double> measureWriterTableRowHeights({
+  required List<List<String>> rows,
+  required List<double> columnWidths,
+  required List<double> minimumHeights,
+  required TextStyle textStyle,
+  required TextDirection textDirection,
+}) {
+  return List<double>.generate(rows.length, (rowIndex) {
+    var requiredHeight = rowIndex < minimumHeights.length
+        ? minimumHeights[rowIndex]
+        : 56.0;
+    final row = rows[rowIndex];
+    for (var columnIndex = 0;
+        columnIndex < row.length && columnIndex < columnWidths.length;
+        columnIndex++) {
+      final availableWidth = math.max(1.0, columnWidths[columnIndex] - 16.0);
+      final painter = TextPainter(
+        text: TextSpan(text: row[columnIndex], style: textStyle),
+        textDirection: textDirection,
+      )..layout(maxWidth: availableWidth);
+      requiredHeight = math.max(requiredHeight, painter.height + 16.0);
+      painter.dispose();
+    }
+    return requiredHeight;
+  });
+}
 
 /// A text move required before deleting the anchor row or column of a merge.
 class WriterTableCellTextTransfer {
@@ -1078,7 +1108,7 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
           : 150.0,
     );
     final rawHeights = data['rowHeights'];
-    final heights = List<double>.generate(
+    final minimumHeights = List<double>.generate(
       rows.length,
       (index) => rawHeights is List && index < rawHeights.length
           ? (rawHeights[index] as num?)?.toDouble().clamp(36.0, 240.0) ?? 56.0
@@ -1094,6 +1124,14 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
         }
       }
     }
+    final heights = measureWriterTableRowHeights(
+      rows: rows,
+      columnWidths: widths,
+      minimumHeights: minimumHeights,
+      textStyle: Theme.of(context).textTheme.bodyMedium ??
+          const TextStyle(fontSize: 14),
+      textDirection: Directionality.of(context),
+    );
 
     return Container(
       width: double.infinity,
