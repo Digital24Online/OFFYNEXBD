@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
-set -uo pipefail
+set -euo pipefail
 
 log_file="$(mktemp)"
 trap 'rm -f "$log_file"' EXIT
 
-# sys.boot_completed can become 1 before Android's PackageManager and
-# ActivityManager Binder services are actually registered. On slow TCG
-# hosted emulators, Flutter's first install can otherwise fail immediately
-# with "Can't find service: package" even though ADB reports the device online.
+# A hosted emulator can report boot completion before Android services are
+# ready. Bound every wait so a dead/offline emulator cannot consume the job's
+# entire 40-minute timeout.
 wait_for_android_services() {
   for attempt in $(seq 1 36); do
-    package_output="$(adb -s emulator-5554 shell cmd package list packages 2>&1 || true)"
-    activity_output="$(adb -s emulator-5554 shell dumpsys activity activities 2>&1 || true)"
+    if ! timeout --signal=TERM --kill-after=5s 10s adb -s emulator-5554 get-state >/dev/null 2>&1; then
+      echo "Android emulator is not online (attempt $attempt/36)."
+      sleep 5
+      continue
+    fi
+    package_output="$(timeout --signal=TERM --kill-after=5s 10s adb -s emulator-5554 shell cmd package list packages 2>&1 || true)"
+    activity_output="$(timeout --signal=TERM --kill-after=5s 10s adb -s emulator-5554 shell dumpsys activity activities 2>&1 || true)"
     if grep -q '^package:' <<<"$package_output" &&
        ! grep -q "Can't find service:" <<<"$activity_output"; then
       echo "Android PackageManager and ActivityManager are ready."
@@ -25,31 +29,33 @@ wait_for_android_services() {
     sleep 5
   done
 
-  echo "Android system services did not become ready; collecting diagnostics."
-  adb -s emulator-5554 shell getprop sys.boot_completed || true
-  adb -s emulator-5554 shell ps -A | grep -E 'system_server|systemui' || true
-  adb -s emulator-5554 logcat -d -t 500 2>&1 | tail -n 220 || true
+  echo "Android system services did not become ready; collecting bounded diagnostics."
+  timeout --signal=TERM --kill-after=5s 10s adb -s emulator-5554 shell getprop sys.boot_completed || true
+  timeout --signal=TERM --kill-after=5s 10s adb -s emulator-5554 shell ps -A 2>&1 | grep -E 'system_server|systemui' || true
+  timeout --signal=TERM --kill-after=5s 10s adb -s emulator-5554 logcat -d -t 300 2>&1 | tail -n 120 || true
   return 1
 }
 
-adb -s emulator-5554 wait-for-device
+timeout --signal=TERM --kill-after=10s 180s adb -s emulator-5554 wait-for-device
 wait_for_android_services
 
 for attempt in 1 2 3; do
   echo "Writer keyboard integration attempt $attempt/3"
-  # Run integration_test directly. flutter drive adds a second Flutter Driver
-  # service connection; on slow TCG emulators that service was disappearing
-  # and leaving ADB offline.
-  if timeout --signal=TERM --kill-after=30s 20m flutter test integration_test/writer_keyboard_test.dart -d emulator-5554 2>&1 | tee "$log_file"; then
+  # Cap the test itself. ADB can become offline after APK installation on
+  # heavily loaded hosted emulators; never let that stall the whole workflow.
+  if timeout --signal=TERM --kill-after=15s 8m flutter test integration_test/writer_keyboard_test.dart -d emulator-5554 2>&1 | tee "$log_file"; then
+    echo "Writer keyboard integration completed successfully."
     exit 0
+  else
+    test_status=$?
   fi
 
   if ! grep -Eqi 'HTTP 429|status code 429|Could not GET|Gradle threw an error while downloading artifacts|Could not resolve .* from .*' "$log_file"; then
-    echo "Writer keyboard integration failed; collecting emulator diagnostics."
-    adb devices -l || true
-    adb -s emulator-5554 shell dumpsys activity activities 2>&1 | tail -n 80 || true
-    adb -s emulator-5554 logcat -d -t 400 2>&1 | tail -n 180 || true
-    exit 1
+    echo "Writer keyboard integration failed (exit $test_status); collecting bounded emulator diagnostics."
+    timeout --signal=TERM --kill-after=5s 10s adb devices -l || true
+    timeout --signal=TERM --kill-after=5s 10s adb -s emulator-5554 shell dumpsys activity activities 2>&1 | tail -n 80 || true
+    timeout --signal=TERM --kill-after=5s 10s adb -s emulator-5554 logcat -d -t 300 2>&1 | tail -n 120 || true
+    exit "$test_status"
   fi
 
   if [ "$attempt" -lt 3 ]; then
