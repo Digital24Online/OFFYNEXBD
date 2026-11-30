@@ -275,7 +275,7 @@ jobs:
           # Newer Android Emulator builds reject software acceleration unless TCG is explicitly enabled.
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 35
+          api-level: 34
           arch: x86_64
           profile: pixel_2
           disable-animations: true
@@ -283,8 +283,8 @@ jobs:
           cores: 4
           ram-size: 6144M
           heap-size: 1024M
-          emulator-boot-timeout: 1200
+          emulator-boot-timeout: 1800
           disable-spellchecker: true
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save -gpu swiftshader_indirect
           script: bash .github/scripts/run_writer_keyboard_test.sh
           
