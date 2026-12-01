@@ -1312,8 +1312,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> findAndReplace() async {
-    final findController = TextEditingController();
-    final replaceController = TextEditingController();
+    var findValue = '';
+    var replacementValue = '';
 
     final action = await showDialog<String>(
       context: context,
@@ -1323,11 +1323,11 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
-              controller: findController,
+              onChanged: (value) => findValue = value,
               decoration: InputDecoration(labelText: _t('খুঁজুন', 'Find')),
             ),
             TextField(
-              controller: replaceController,
+              onChanged: (value) => replacementValue = value,
               decoration:
                   InputDecoration(labelText: _t('এর বদলে লিখুন', 'Replace with')),
             ),
@@ -1350,10 +1350,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       ),
     );
 
-    final find = findController.text;
-    final replacement = replaceController.text;
-    findController.dispose();
-    replaceController.dispose();
+    final find = findValue;
+    final replacement = replacementValue;
 
     if (action == null || find.isEmpty || !mounted) return;
 
@@ -2854,18 +2852,10 @@ Future<void> showCustomFontSizeDialog() async {
   }
 
   Future<void> _showCustomMarginsDialog() async {
-    final topController = TextEditingController(
-      text: marginTop.toStringAsFixed(2),
-    );
-    final bottomController = TextEditingController(
-      text: marginBottom.toStringAsFixed(2),
-    );
-    final leftController = TextEditingController(
-      text: marginLeft.toStringAsFixed(2),
-    );
-    final rightController = TextEditingController(
-      text: marginRight.toStringAsFixed(2),
-    );
+    var topValue = marginTop.toStringAsFixed(2);
+    var bottomValue = marginBottom.toStringAsFixed(2);
+    var leftValue = marginLeft.toStringAsFixed(2);
+    var rightValue = marginRight.toStringAsFixed(2);
 
     final values = await showDialog<List<double>>(
       context: context,
@@ -2876,22 +2866,22 @@ Future<void> showCustomFontSizeDialog() async {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
-                controller: topController,
+                onChanged: (value) => topValue = value,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: _ribbonLabel('Top')),
               ),
               TextField(
-                controller: bottomController,
+                onChanged: (value) => bottomValue = value,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: _ribbonLabel('Bottom')),
               ),
               TextField(
-                controller: leftController,
+                onChanged: (value) => leftValue = value,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: _ribbonLabel('Left')),
               ),
               TextField(
-                controller: rightController,
+                onChanged: (value) => rightValue = value,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: _ribbonLabel('Right')),
               ),
@@ -2910,10 +2900,10 @@ Future<void> showCustomFontSizeDialog() async {
           ElevatedButton(
             onPressed: () {
               final parsed = [
-                double.tryParse(topController.text.trim()),
-                double.tryParse(bottomController.text.trim()),
-                double.tryParse(leftController.text.trim()),
-                double.tryParse(rightController.text.trim()),
+                double.tryParse(topValue.trim()),
+                double.tryParse(bottomValue.trim()),
+                double.tryParse(leftValue.trim()),
+                double.tryParse(rightValue.trim()),
               ];
               final hasInvalidMargin = parsed.any((value) {
                 if (value == null) return true;
@@ -2932,11 +2922,6 @@ Future<void> showCustomFontSizeDialog() async {
         ],
       ),
     );
-
-    topController.dispose();
-    bottomController.dispose();
-    leftController.dispose();
-    rightController.dispose();
 
     if (values == null || !mounted) return;
 
