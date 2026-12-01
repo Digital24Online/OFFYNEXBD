@@ -159,11 +159,12 @@ void main() {
       marginBottom: 54,
       marginLeft: 54,
       marginRight: 54,
-      headerText: 'OFFYNEXBD Header',
+      headerText: 'OFFYNEXBD Header · Page {page} of {pages}',
       footerText: 'Page {page} of {pages}',
     );
     final extracted = BanglaPdfExtractor.extract(bytes).text;
     expect(extracted, contains('OFFYNEXBD Header'));
+    expect(extracted, contains('Page 1 of 1'));
     expect(extracted, contains('Page 1 of 1'));
   });
 
