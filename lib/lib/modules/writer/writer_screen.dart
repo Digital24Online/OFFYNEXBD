@@ -3662,7 +3662,10 @@ Future<void> insertWriterImage() async {
                         key: const ValueKey('writer-page-canvas'),
                         width: displayWidth,
                         height: documentCanvasHeight,
-                        margin: const EdgeInsets.symmetric(vertical: 12),
+                        // Keep the first document controls inside the
+                        // visible phone viewport; the page shadow remains
+                        // painted by the canvas painter.
+                        margin: EdgeInsets.zero,
                         child: Stack(
                           children: [
                               Positioned.fill(
