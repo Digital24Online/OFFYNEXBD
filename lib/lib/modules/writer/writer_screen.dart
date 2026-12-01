@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'writer_table.dart';
 import 'writer_image_edit_dialog.dart';
+import 'writer_shapes.dart';
 import 'writer_page_break.dart';
 import 'writer_pdf_export_service.dart';
 import 'writer_document_codec.dart';
@@ -3166,6 +3167,11 @@ Future<void> showCustomFontSizeDialog() async {
             label: Text(_t('ছবি', 'Image')),
           ),
           ElevatedButton.icon(
+            onPressed: insertWriterShape,
+            icon: const Icon(Icons.category),
+            label: Text(_t('Shape', 'Shape')),
+          ),
+          ElevatedButton.icon(
             onPressed: insertWriterPageBreak,
             icon: const Icon(Icons.insert_page_break),
             label: Text(_t('পৃষ্ঠা বিরতি', 'Page Break')),
@@ -3275,6 +3281,48 @@ Future<void> showCustomFontSizeDialog() async {
       'সব পাতার জন্য পৃষ্ঠা নম্বর যোগ হয়েছে।',
       'Page numbers were added to the document footer.',
     ));
+  }
+
+  Future<void> insertWriterShape() async {
+    final selection = quillController.selection;
+    final data = await showWriterShapeEditor(
+      context,
+      isBangla: widget.isBangla,
+    );
+    if (data == null || !mounted) return;
+    final start = selection.start;
+    quillController.replaceText(
+      start,
+      selection.end - selection.start,
+      BlockEmbed.custom(WriterShapeEmbed.fromData(data)),
+      TextSelection.collapsed(offset: start + 1),
+    );
+    scheduleSave();
+  }
+
+  Future<void> editWriterShape(String raw) async {
+    final existing = WriterShapeEmbed.decode(raw);
+    final data = await showWriterShapeEditor(
+      context,
+      isBangla: widget.isBangla,
+      initial: existing,
+    );
+    if (data == null || !mounted) return;
+    var offset = 0;
+    for (final operation in quillController.document.toDelta().toJson()) {
+      final insert = operation['insert'];
+      if (insert is Map && insert[WriterShapeEmbed.embedType] == raw) {
+        quillController.replaceText(
+          offset,
+          1,
+          BlockEmbed.custom(WriterShapeEmbed.fromData(data)),
+          TextSelection.collapsed(offset: offset + 1),
+        );
+        scheduleSave();
+        return;
+      }
+      offset += insert is String ? insert.length : 1;
+    }
   }
 
   Future<void> insertWriterTable() async {
@@ -3752,7 +3800,9 @@ Future<void> insertWriterImage() async {
                                           WriterImageEmbedBuilder(
                                             onEditImage: editWriterImage,
                                           ),
-                                          WriterPageBreakEmbedBuilder(),
+                                          WriterShapeEmbedBuilder(onEdit: editWriterShape),
+                                          WriterShapeEmbedBuilder(),
+                          WriterPageBreakEmbedBuilder(),
                                         ],
                                       ),
                                     ),

@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:docx_creator/docx_creator.dart';
 import 'writer_page_break.dart';
 import 'writer_table.dart';
+import 'writer_shapes.dart';
 
 /// Converts supported OFFYNEX Writer Quill content into a real DOCX file.
 /// Images are embedded as bytes; device-local file paths are never exported.
@@ -161,6 +162,10 @@ class WriterDocxExportService {
           html.write(line.toString());
           line.clear();
           html.write(_tableHtml(insert['offynexbd-writer-table']?.toString() ?? '{}'));
+        } else if (insert.containsKey(WriterShapeEmbed.embedType)) {
+          html.write(line.toString());
+          line.clear();
+          html.write(_shapeHtml(insert[WriterShapeEmbed.embedType]?.toString() ?? '{}'));
         }
       }
     }
@@ -478,6 +483,29 @@ class WriterDocxExportService {
     if (raw is! String) return null;
     final value = raw.trim();
     return RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(value) ? value : null;
+  }
+
+  static String _shapeHtml(String raw) {
+    final data = WriterShapeEmbed.decode(raw);
+    String hex(dynamic value) =>
+        (value is int ? value : 0xFF2457A6).toRadixString(16).padLeft(8, '0').substring(2);
+    final width = (data['width'] as num).toStringAsFixed(0);
+    final height = (data['height'] as num).toStringAsFixed(0);
+    final type = data['type'];
+    final fill = '#${hex(data['fillColor'])}';
+    final stroke = '#${hex(data['strokeColor'])}';
+    final strokeWidth = (data['strokeWidth'] as num).toStringAsFixed(1);
+    final radius = type == 'ellipse' ? '50%' : type == 'roundedRectangle' ? '16px' : '0';
+    final lineStyle = type == 'line' || type == 'arrow';
+    final style = lineStyle
+        ? 'width:${width}px;height:${height}px;border-top:${strokeWidth}px solid $stroke;'
+        : 'display:flex;align-items:center;justify-content:center;text-align:center;'
+          'box-sizing:border-box;width:${width}px;height:${height}px;'
+          'background-color:$fill;border:${strokeWidth}px solid $stroke;border-radius:$radius;'
+          'transform:rotate(${data['rotation']}deg);';
+    final label = _escape(data['text']?.toString() ?? '');
+    final arrow = type == 'arrow' ? ' ➜' : '';
+    return '<p><div style="$style">${lineStyle ? arrow : label}</div></p>';
   }
 
   static String _tableHtml(String raw) {

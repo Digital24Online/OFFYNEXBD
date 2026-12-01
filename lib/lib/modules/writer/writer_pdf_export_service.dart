@@ -6,6 +6,7 @@ import 'package:pdf/pdf.dart';
 import 'package:bangla_pdf/widgets.dart' as pw;
 import 'writer_page_break.dart';
 import 'writer_table.dart';
+import 'writer_shapes.dart';
 
 /// Builds Writer print/PDF output with HarfBuzz-compatible OpenType Bengali shaping.
 class WriterPdfExportService {
@@ -212,6 +213,53 @@ class WriterPdfExportService {
               pageFormat: pageFormat,
               marginLeft: marginLeft,
               marginRight: marginRight,
+            ),
+          ));
+        } else if (insert.containsKey(WriterShapeEmbed.embedType)) {
+          final shape = WriterShapeEmbed.decode(
+            insert[WriterShapeEmbed.embedType]?.toString() ?? '{}',
+          );
+          final type = shape['type'];
+          final width = (shape['width'] as num).toDouble() * 0.75;
+          final height = (shape['height'] as num).toDouble() * 0.75;
+          final fill = _parseIntColor(shape['fillColor']) ?? PdfColors.white;
+          final stroke = _parseIntColor(shape['strokeColor']) ?? PdfColors.blue;
+          final strokeWidth = (shape['strokeWidth'] as num).toDouble() * 0.75;
+          final line = type == 'line' || type == 'arrow';
+          final decoration = line
+              ? pw.BoxDecoration(border: pw.Border(top: pw.BorderSide(color: stroke, width: strokeWidth)))
+              : pw.BoxDecoration(
+                  color: fill,
+                  border: pw.Border.all(color: stroke, width: strokeWidth),
+                  borderRadius: type == 'roundedRectangle'
+                      ? pw.BorderRadius.circular(12)
+                      : null,
+                  shape: type == 'ellipse' ? pw.BoxShape.circle : pw.BoxShape.rectangle,
+                );
+          final shapeContent = pw.Container(
+            width: width,
+            height: height,
+            alignment: pw.Alignment.center,
+            decoration: decoration,
+            child: (shape['text'] as String).isEmpty
+                ? (type == 'arrow' ? pw.Text('→', style: pw.TextStyle(font: latinFont, color: stroke)) : null)
+                : pw.Padding(
+                    padding: const pw.EdgeInsets.all(6),
+                    child: pw.Text(
+                      shape['text'] as String,
+                      textAlign: pw.TextAlign.center,
+                      style: pw.TextStyle(
+                        font: _containsBangla(shape['text'] as String) ? sansFont : latinFont,
+                        fontFallback: _containsBangla(shape['text'] as String) ? [latinFont] : const [],
+                      ),
+                    ),
+                  ),
+          );
+          widgets.add(pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(vertical: 6),
+            child: pw.Transform.rotate(
+              angle: (shape['rotation'] as num).toDouble() * 3.141592653589793 / 180,
+              child: shapeContent,
             ),
           ));
         }
