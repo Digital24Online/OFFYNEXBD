@@ -397,9 +397,9 @@ class WriterDocxExportService {
           final spans = merge == null ? '' :
             ' rowspan="${merge['rowSpan']}" colspan="${merge['columnSpan']}"';
           final cellText = _escape(rows[rowIndex][columnIndex])
-              .replaceAll('\\r\\n', '\\n')
-              .replaceAll('\\r', '\\n')
-              .replaceAll('\\n', '<br/>');
+              .replaceAll('\r\n', '\n')
+              .replaceAll('\r', '\n')
+              .replaceAll('\n', '<br/>');
           final wrapStyle = wrapText ? ' style="white-space:normal"' : ' style="white-space:nowrap"';
           html.write('<$tag$spans$wrapStyle>$cellText</$tag>');
         }
