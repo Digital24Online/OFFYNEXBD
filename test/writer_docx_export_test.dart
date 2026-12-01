@@ -251,7 +251,7 @@ void main() {
     for (final input in [paired, selfClosing, missing]) {
       final updated = WriterDocxExportService.ensureFieldUpdatesEnabled(input);
       expect(updated, contains('<w:updateFields w:val="true"/>'));
-      expect(RegExp(r'<w:updateFields\\b').allMatches(updated).length, 1);
+      expect(RegExp(r'<w:updateFields\b').allMatches(updated).length, 1);
       expect(updated, isNot(contains('</w:updateFields>')));
     }
 
