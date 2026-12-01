@@ -158,10 +158,12 @@ void main() {
 
     final editTableButton = find.byKey(const ValueKey('writer-table-edit-button'));
     expect(editTableButton, findsOneWidget);
-    // The document canvas is an InteractiveViewer, not a Scrollable. Pan the
-    // page canvas to bring the table action into the compact viewport.
-    await tester.drag(find.byType(InteractiveViewer), const Offset(0, -300));
+    // QuillEditor owns the document's internal scrollable. Drag the editor
+    // viewport (rather than the outer InteractiveViewer) to bring the embed's
+    // action button into the compact phone viewport.
+    await tester.drag(find.byType(QuillEditor), const Offset(0, -300));
     await tester.pumpAndSettle();
+    expect(tester.getCenter(editTableButton).dy, lessThan(640));
     await tester.tap(editTableButton);
     await tester.pumpAndSettle();
 
