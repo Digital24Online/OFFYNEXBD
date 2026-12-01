@@ -505,7 +505,7 @@ void main() {
     await tester.tap(find.text('Footnote'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'A verified note');
-    await tester.tap(find.text('Insert'));
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Insert'));
     await tester.pumpAndSettle();
 
     final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
@@ -519,7 +519,7 @@ void main() {
     await tester.tap(find.text('Endnote'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'A separate endnote');
-    await tester.tap(find.text('Insert'));
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Insert'));
     await tester.pumpAndSettle();
 
     final updatedEditor = tester.widget<QuillEditor>(find.byType(QuillEditor));
