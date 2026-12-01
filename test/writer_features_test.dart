@@ -460,4 +460,34 @@ void main() {
       reason: 'Tapping the Writer document body must focus the Quill editor so Android can show the soft keyboard.',
     );
   });
+
+  testWidgets('Writer table supports persisted cell text wrapping control', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Document'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Insert'));
+    await tester.tap(find.text('Insert'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Table'));
+    await tester.pumpAndSettle();
+
+    final wrapToggle = find.byKey(const ValueKey('writer-table-wrap-text-toggle'));
+    expect(wrapToggle, findsOneWidget);
+    expect(tester.widget<SwitchListTile>(wrapToggle).value, isTrue);
+    await tester.ensureVisible(wrapToggle);
+    await tester.tap(wrapToggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(wrapToggle).value, isFalse);
+
+    await tester.ensureVisible(find.text('Apply Table'));
+    await tester.tap(find.text('Apply Table'));
+    await tester.pumpAndSettle();
+    final tableEditor = find.byKey(const ValueKey('writer-table-edit-button'));
+    expect(tableEditor, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+
 }
