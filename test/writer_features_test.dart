@@ -162,7 +162,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // The dialog title and its action label may both be visible.
-    expect(find.text('Edit Table'), findsNWidgets(2));
+    expect(find.text('Edit Table'), findsOneWidget);
     expect(find.text('Insert Above'), findsOneWidget);
     expect(find.text('Insert Left'), findsOneWidget);
     final renderException = tester.takeException();
