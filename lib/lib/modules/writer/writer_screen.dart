@@ -2868,25 +2868,25 @@ Future<void> showCustomFontSizeDialog() async {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(
+              TextFormField(
                 initialValue: topValue,
                 onChanged: (value) => topValue = value,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: _ribbonLabel('Top')),
               ),
-              TextField(
+              TextFormField(
                 initialValue: bottomValue,
                 onChanged: (value) => bottomValue = value,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: _ribbonLabel('Bottom')),
               ),
-              TextField(
+              TextFormField(
                 initialValue: leftValue,
                 onChanged: (value) => leftValue = value,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: _ribbonLabel('Left')),
               ),
-              TextField(
+              TextFormField(
                 initialValue: rightValue,
                 onChanged: (value) => rightValue = value,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
