@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'writer_table.dart';
+import 'writer_image_edit_dialog.dart';
 import 'writer_page_break.dart';
 import 'writer_pdf_export_service.dart';
 import 'writer_document_codec.dart';
@@ -3216,6 +3217,39 @@ Future<void> showCustomFontSizeDialog() async {
     scheduleSave();
   }
 
+  Future<void> editWriterImage(String imagePath) async {
+    final replacementPath = await WriterImageEditDialog.show(
+      context,
+      imagePath: imagePath,
+      isBangla: widget.isBangla,
+    );
+    if (replacementPath == null || !mounted) return;
+
+    var documentOffset = 0;
+    for (final operation in quillController.document.toDelta().toJson()) {
+      final insert = operation['insert'];
+      if (insert is Map && insert['image'] == imagePath) {
+        quillController.replaceText(
+          documentOffset,
+          1,
+          BlockEmbed.image(replacementPath),
+          TextSelection.collapsed(offset: documentOffset + 1),
+        );
+        scheduleSave();
+        _showMessage(_t(
+          'ছবির Crop ও Resize প্রয়োগ হয়েছে।',
+          'Image crop and resize applied.',
+        ));
+        return;
+      }
+      documentOffset += insert is String ? insert.length : 1;
+    }
+
+    try {
+      await File(replacementPath).delete();
+    } catch (_) {}
+  }
+
   Future<void> insertWriterPageNumber() async {
     if (footerText.contains('{page}')) {
       _showMessage(_t(
@@ -3715,7 +3749,9 @@ Future<void> insertWriterImage() async {
                                             onEdit: editWriterTable,
                                             isBangla: widget.isBangla,
                                           ),
-                                          WriterImageEmbedBuilder(),
+                                          WriterImageEmbedBuilder(
+                                            onEditImage: editWriterImage,
+                                          ),
                                           WriterPageBreakEmbedBuilder(),
                                         ],
                                       ),
@@ -4093,6 +4129,10 @@ class _WriterPrintPreviewScreenState
 }
 
 class WriterImageEmbedBuilder extends EmbedBuilder {
+  WriterImageEmbedBuilder({this.onEditImage});
+
+  final Future<void> Function(String imagePath)? onEditImage;
+
   @override
   String get key => BlockEmbed.imageType;
 
@@ -4128,18 +4168,39 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: maxWidth),
-            child: GestureDetector(
-              onTap: () {
-                showDialog(
-                  context: context,
-                  builder: (dialogContext) => Dialog(
-                    child: InteractiveViewer(
-                      child: image(preview: true),
+            child: Stack(
+              alignment: Alignment.topRight,
+              children: [
+                GestureDetector(
+                  onTap: () {
+                    showDialog(
+                      context: context,
+                      builder: (dialogContext) => Dialog(
+                        child: InteractiveViewer(
+                          child: image(preview: true),
+                        ),
+                      ),
+                    );
+                  },
+                  child: image(preview: false),
+                ),
+                if (onEditImage != null)
+                  Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Material(
+                      color: Colors.black54,
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                        key: const ValueKey('writer-image-edit-button'),
+                        tooltip: 'Edit image',
+                        visualDensity: VisualDensity.compact,
+                        color: Colors.white,
+                        icon: const Icon(Icons.tune),
+                        onPressed: () => onEditImage!(imagePath),
+                      ),
                     ),
                   ),
-                );
-              },
-              child: image(preview: false),
+              ],
             ),
           ),
         );

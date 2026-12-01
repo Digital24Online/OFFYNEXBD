@@ -1,0 +1,69 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:offynexbd/lib/modules/writer/writer_image_edit_dialog.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('Writer image crop and resize creates a new correctly sized PNG', () async {
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    canvas.drawRect(
+      const ui.Rect.fromLTWH(0, 0, 40, 20),
+      ui.Paint()..color = const Color(0xFF336699),
+    );
+    final sourceImage = await recorder.endRecording().toImage(40, 20);
+    final sourceData = await sourceImage.toByteData(
+      format: ui.ImageByteFormat.png,
+    );
+    expect(sourceData, isNotNull);
+
+    final directory = await Directory.systemTemp.createTemp(
+      'offynexbd_writer_image_test_',
+    );
+    final source = File('${directory.path}/source.png');
+    await source.writeAsBytes(sourceData!.buffer.asUint8List(), flush: true);
+
+    final outputPath = await WriterImageEditDialog.processImage(
+      imagePath: source.path,
+      cropFraction: 0.1,
+      scale: 0.5,
+    );
+
+    final output = File(outputPath);
+    expect(output.existsSync(), isTrue);
+    expect(output.path, isNot(source.path));
+    final codec = await ui.instantiateImageCodec(await output.readAsBytes());
+    final frame = await codec.getNextFrame();
+    expect(frame.image.width, 16);
+    expect(frame.image.height, 8);
+    expect(source.existsSync(), isTrue);
+
+    frame.image.dispose();
+    codec.dispose();
+    sourceImage.dispose();
+    await directory.delete(recursive: true);
+  });
+
+  test('Writer image editor rejects unsafe crop and resize values', () async {
+    expect(
+      () => WriterImageEditDialog.processImage(
+        imagePath: 'missing.png',
+        cropFraction: 0.4,
+        scale: 1,
+      ),
+      throwsArgumentError,
+    );
+    expect(
+      () => WriterImageEditDialog.processImage(
+        imagePath: 'missing.png',
+        cropFraction: 0,
+        scale: 0.1,
+      ),
+      throwsArgumentError,
+    );
+  });
+}

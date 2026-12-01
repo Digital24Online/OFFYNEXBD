@@ -1,0 +1,226 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:material_ui/material_ui.dart';
+
+/// A non-destructive image editor for Writer embeds.
+///
+/// The source image is never overwritten. Edited images are saved as new PNG
+/// files and the Quill image embed is replaced only after the edit succeeds.
+class WriterImageEditDialog extends StatefulWidget {
+  const WriterImageEditDialog({
+    super.key,
+    required this.imagePath,
+    required this.isBangla,
+  });
+
+  final String imagePath;
+  final bool isBangla;
+
+  static Future<String?> show(
+    BuildContext context, {
+    required String imagePath,
+    required bool isBangla,
+  }) {
+    return showDialog<String>(
+      context: context,
+      builder: (_) => WriterImageEditDialog(
+        imagePath: imagePath,
+        isBangla: isBangla,
+      ),
+    );
+  }
+
+  /// Crops equally from all four sides, then resizes while preserving the
+  /// resulting aspect ratio. The output is a new PNG beside the source file.
+  static Future<String> processImage({
+    required String imagePath,
+    required double cropFraction,
+    required double scale,
+  }) async {
+    if (!cropFraction.isFinite || cropFraction < 0 || cropFraction > 0.3) {
+      throw ArgumentError.value(cropFraction, 'cropFraction');
+    }
+    if (!scale.isFinite || scale < 0.25 || scale > 1) {
+      throw ArgumentError.value(scale, 'scale');
+    }
+
+    final sourceBytes = await File(imagePath).readAsBytes();
+    final codec = await ui.instantiateImageCodec(sourceBytes);
+    final frame = await codec.getNextFrame();
+    final source = frame.image;
+    try {
+      final insetX = source.width * cropFraction;
+      final insetY = source.height * cropFraction;
+      final sourceRect = ui.Rect.fromLTRB(
+        insetX,
+        insetY,
+        source.width - insetX,
+        source.height - insetY,
+      );
+      final targetWidth =
+          (sourceRect.width * scale).round().clamp(1, 4096).toInt();
+      final targetHeight =
+          (sourceRect.height * scale).round().clamp(1, 8192).toInt();
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder);
+      canvas.drawImageRect(
+        source,
+        sourceRect,
+        ui.Rect.fromLTWH(0, 0, targetWidth.toDouble(), targetHeight.toDouble()),
+        ui.Paint()..filterQuality = ui.FilterQuality.high,
+      );
+      final outputImage = await recorder
+          .endRecording()
+          .toImage(targetWidth, targetHeight);
+      try {
+        final png = await outputImage.toByteData(
+          format: ui.ImageByteFormat.png,
+        );
+        if (png == null || png.lengthInBytes == 0) {
+          throw StateError('Could not encode the edited Writer image.');
+        }
+        final sourceFile = File(imagePath);
+        final sourceName = sourceFile.uri.pathSegments.isEmpty
+            ? 'writer_image'
+            : sourceFile.uri.pathSegments.last;
+        final extensionIndex = sourceName.lastIndexOf('.');
+        final stem = extensionIndex > 0
+            ? sourceName.substring(0, extensionIndex)
+            : sourceName;
+        final outputFile = File(
+          '${sourceFile.parent.path}${Platform.pathSeparator}'
+          '${stem}_edited_${DateTime.now().microsecondsSinceEpoch}.png',
+        );
+        await outputFile.writeAsBytes(
+          png.buffer.asUint8List(),
+          flush: true,
+        );
+        return outputFile.path;
+      } finally {
+        outputImage.dispose();
+      }
+    } finally {
+      source.dispose();
+      codec.dispose();
+    }
+  }
+
+  @override
+  State<WriterImageEditDialog> createState() => _WriterImageEditDialogState();
+}
+
+class _WriterImageEditDialogState extends State<WriterImageEditDialog> {
+  double _cropFraction = 0;
+  double _scale = 1;
+  bool _working = false;
+  String? _error;
+
+  String _t(String bn, String en) => widget.isBangla ? bn : en;
+
+  Future<void> _apply() async {
+    if (_working) return;
+    setState(() {
+      _working = true;
+      _error = null;
+    });
+    try {
+      final path = await WriterImageEditDialog.processImage(
+        imagePath: widget.imagePath,
+        cropFraction: _cropFraction,
+        scale: _scale,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(path);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _working = false;
+        _error = error.toString();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(_t('ছবি সম্পাদনা', 'Edit Image')),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 220),
+                child: Image.file(
+                  File(widget.imagePath),
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(
+                    Icons.broken_image,
+                    size: 64,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(_t(
+                'Crop — চারপাশ থেকে কাটুন: ${(_cropFraction * 100).round()}%',
+                'Crop — trim each edge: ${(_cropFraction * 100).round()}%',
+              )),
+              Slider(
+                key: const ValueKey('writer-image-crop-slider'),
+                value: _cropFraction,
+                min: 0,
+                max: 0.3,
+                divisions: 6,
+                onChanged: _working
+                    ? null
+                    : (value) => setState(() => _cropFraction = value),
+              ),
+              Text(_t(
+                'Resize — মূল আকারের ${(_scale * 100).round()}%',
+                'Resize — ${(_scale * 100).round()}% of original',
+              )),
+              Slider(
+                key: const ValueKey('writer-image-resize-slider'),
+                value: _scale,
+                min: 0.25,
+                max: 1,
+                divisions: 15,
+                onChanged: _working
+                    ? null
+                    : (value) => setState(() => _scale = value),
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _working ? null : () => Navigator.of(context).pop(),
+          child: Text(_t('বাতিল', 'Cancel')),
+        ),
+        FilledButton.icon(
+          onPressed: _working ? null : _apply,
+          icon: _working
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.check),
+          label: Text(_t('প্রয়োগ করুন', 'Apply')),
+        ),
+      ],
+    );
+  }
+}
