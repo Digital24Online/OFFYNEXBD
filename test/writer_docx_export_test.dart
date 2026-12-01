@@ -222,7 +222,7 @@ void main() {
       title: 'Page field refresh',
       headerText: 'Header {page} of {pages}',
       footerText: 'Footer {page} of {pages}',
-      delta: [{'insert': 'Body text\\n'}],
+      delta: [{'insert': 'Body text\n'}],
     );
     final archive = ZipDecoder().decodeBytes(bytes);
     final header = utf8.decode(archive.findFile('word/header1.xml')!.readBytes()!);
@@ -242,5 +242,4 @@ void main() {
       contains('/officeDocument/2006/relationships/settings'),
     );
   });
-
 }
