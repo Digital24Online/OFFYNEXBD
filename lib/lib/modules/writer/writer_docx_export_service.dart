@@ -292,6 +292,41 @@ class WriterDocxExportService {
     if (!documentXml.contains('<w:sectPr>')) {
       throw StateError('DOCX page settings could not be written.');
     }
+    // Ask Word-compatible editors to refresh PAGE and NUMPAGES fields when
+    // the document opens. Without this setting, the cached field result can
+    // remain "1" even when the exported document spans multiple pages.
+    var settingsXml = files.containsKey('word/settings.xml')
+        ? utf8.decode(files['word/settings.xml']!)
+        : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"></w:settings>';
+    if (RegExp(r'<w:updateFields\\b').hasMatch(settingsXml)) {
+      settingsXml = settingsXml.replaceFirst(
+        RegExp(r'<w:updateFields\\b[^>]*/?>'),
+        '<w:updateFields w:val="true"/>',
+      );
+    } else {
+      settingsXml = settingsXml.replaceFirst(
+        '</w:settings>',
+        '<w:updateFields w:val="true"/></w:settings>',
+      );
+    }
+    files['word/settings.xml'] = utf8.encode(settingsXml);
+
+    const settingsRelationshipType =
+        'http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings';
+    if (!relationships.contains(settingsRelationshipType)) {
+      relationships = relationships.replaceFirst(
+        '</Relationships>',
+        '<Relationship Id="rId${nextId++}" Type="$settingsRelationshipType" Target="settings.xml"/></Relationships>',
+      );
+    }
+    if (!contentTypes.contains('PartName="/word/settings.xml"')) {
+      contentTypes = contentTypes.replaceFirst(
+        '</Types>',
+        '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/></Types>',
+      );
+    }
+
     files['word/document.xml'] = utf8.encode(documentXml);
     files[relationshipsPath] = utf8.encode(relationships);
     if (contentTypes.isNotEmpty) files[contentTypesPath] = utf8.encode(contentTypes);
