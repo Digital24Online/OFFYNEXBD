@@ -233,7 +233,7 @@ class _WriterShapeEditorDialogState extends State<_WriterShapeEditorDialog> {
                 min: -180, max: 180, divisions: 72,
                 onChanged: (v) => setState(() => data['rotation'] = v),
               ),
-              Text(t('ঘূর্ণন', 'Rotation') + ': ${(data['rotation'] as num).round()}°'),
+              Text('${t('ঘূর্ণন', 'Rotation')}: ${(data['rotation'] as num).round()}°'),
               TextField(
                 controller: textController,
                 maxLength: 500,

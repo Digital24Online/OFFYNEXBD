@@ -431,7 +431,9 @@ class WriterAutomaticPageLayout {
               ? 'image'
               : insert.containsKey('offynexbd-writer-table')
                   ? 'table'
-                  : 'embed',
+                  : insert.containsKey('offynexbd-writer-shape')
+                      ? 'shape'
+                      : 'embed',
         );
         pageTop += embedHeight;
         documentOffset++;

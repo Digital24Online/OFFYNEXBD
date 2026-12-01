@@ -117,6 +117,19 @@ class WriterContentMetrics {
             textDirection,
             defaultFontSize,
           );
+        } else if (insert.containsKey('offynexbd-writer-shape')) {
+          flushParagraph();
+          try {
+            final rawShape = insert['offynexbd-writer-shape'];
+            final shape = rawShape is String ? jsonDecode(rawShape) : rawShape;
+            final rawHeight = shape is Map ? shape['height'] : null;
+            final shapeHeight = rawHeight is num && rawHeight.isFinite
+                ? rawHeight.toDouble().clamp(24.0, 600.0)
+                : 120.0;
+            totalHeight += shapeHeight + 16;
+          } catch (_) {
+            totalHeight += 136;
+          }
         } else if (insert.containsKey('offynexbd-writer-page-break')) {
           flushParagraph();
           final remainder = totalHeight % pageContentHeight;
