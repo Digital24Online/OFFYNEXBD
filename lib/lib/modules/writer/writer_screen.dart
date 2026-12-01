@@ -281,8 +281,9 @@ class _WriterScreenState extends State<WriterScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_t('ডকুমেন্টের নাম পরিবর্তন', 'Rename document')),
-        content: TextField(
+        content: TextFormField(
           autofocus: true,
+          initialValue: titleValue,
           onChanged: (value) => titleValue = value,
           decoration: InputDecoration(
             hintText: _t('ডকুমেন্টের নাম', 'Document name'),
@@ -871,8 +872,9 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_ribbonLabel('Rename Document')),
-        content: TextField(
+        content: TextFormField(
           autofocus: true,
+          initialValue: titleValue,
           onChanged: (value) => titleValue = value,
           decoration: InputDecoration(labelText: _t('ডকুমেন্টের নাম', 'Document name')),
         ),
@@ -903,7 +905,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(onChanged: (value) => authorValue = value, decoration: const InputDecoration(labelText: 'Author / লেখক')),
             TextField(onChanged: (value) => titleValue = value, decoration: const InputDecoration(labelText: 'Title / শিরোনাম')),
-            TextField(onChanged: (value) => yearValue = value, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Year / সাল')),
+            TextFormField(initialValue: yearValue, onChanged: (value) => yearValue = value, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Year / সাল')),
           ]),
         ),
         actions: [
@@ -1980,8 +1982,9 @@ Future<void> showCustomFontSizeDialog() async {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_ribbonLabel('Custom Font Size')),
-        content: TextField(
+        content: TextFormField(
           autofocus: true,
+          initialValue: fontSizeValue,
           onChanged: (value) => fontSizeValue = value,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: const InputDecoration(labelText: 'Size in points (8–72)'),
@@ -2866,21 +2869,25 @@ Future<void> showCustomFontSizeDialog() async {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
+                initialValue: topValue,
                 onChanged: (value) => topValue = value,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: _ribbonLabel('Top')),
               ),
               TextField(
+                initialValue: bottomValue,
                 onChanged: (value) => bottomValue = value,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: _ribbonLabel('Bottom')),
               ),
               TextField(
+                initialValue: leftValue,
                 onChanged: (value) => leftValue = value,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: _ribbonLabel('Left')),
               ),
               TextField(
+                initialValue: rightValue,
                 onChanged: (value) => rightValue = value,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: _ribbonLabel('Right')),
