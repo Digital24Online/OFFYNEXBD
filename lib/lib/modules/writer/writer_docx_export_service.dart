@@ -165,6 +165,18 @@ class WriterDocxExportService {
         fontSegments.add(_WriterFontSegment(part, font));
       }
     }
+    final noWrapTableIndexes = <int>[];
+    var exportedTableIndex = 0;
+    for (final operation in delta) {
+      final insert = operation['insert'];
+      if (insert is! Map || !insert.containsKey('offynexbd-writer-table')) continue;
+      final rawTable = insert['offynexbd-writer-table']?.toString() ?? '{}';
+      if (!_isValidWriterTable(rawTable)) continue;
+      if (_tableWrappingDisabled(rawTable)) {
+        noWrapTableIndexes.add(exportedTableIndex);
+      }
+      exportedTableIndex++;
+    }
     final bytes = _applyPageAndHeaderFooter(
       originalBytes,
       pageLayout: pageLayout ?? const {},
@@ -172,6 +184,7 @@ class WriterDocxExportService {
       footerText: footerText,
       pageBreakCount: pageBreakCount,
       fontSegments: fontSegments,
+      noWrapTableIndexes: noWrapTableIndexes,
     );
     if (bytes.isEmpty || bytes.length < 4 || bytes[0] != 0x50 || bytes[1] != 0x4B) {
       throw StateError('DOCX export did not produce a valid ZIP-based document.');
@@ -187,6 +200,7 @@ class WriterDocxExportService {
     required String footerText,
     int pageBreakCount = 0,
     List<_WriterFontSegment> fontSegments = const [],
+    List<int> noWrapTableIndexes = const [],
   }) {
     final input = ZipDecoder().decodeBytes(source);
     final files = <String, List<int>>{};
@@ -260,6 +274,7 @@ class WriterDocxExportService {
         '</w:sectPr>';
     var documentXml = utf8.decode(files['word/document.xml'] ?? <int>[]);
     documentXml = _applyCustomRunFonts(documentXml, fontSegments);
+    documentXml = _applyNoWrapTableCells(documentXml, noWrapTableIndexes);
     for (var index = 0; index < pageBreakCount; index++) {
       final marker = 'OFFYNEXBD_WRITER_PAGE_BREAK_$index';
       final markerPattern = RegExp('<w:t(?: [^>]*)?>${RegExp.escape(marker)}</w:t>');
@@ -291,6 +306,69 @@ class WriterDocxExportService {
 
   /// Converts Writer's {page}/{pages} placeholders into live Word fields.
   /// Ordinary text remains XML-escaped and editable in the header/footer.
+  static bool _isValidWriterTable(String raw) {
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map && decoded['rows'] is List &&
+          (decoded['rows'] as List).isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static bool _tableWrappingDisabled(String raw) {
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map && decoded['wrapText'] == false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Writes Word's native noWrap cell property after HTML conversion.
+  /// HTML white-space styles are not consistently retained by DOCX parsers.
+  static String _applyNoWrapTableCells(String documentXml, List<int> indexes) {
+    if (indexes.isEmpty) return documentXml;
+    var tableIndex = 0;
+    return documentXml.replaceAllMapped(
+      RegExp(r'<w:tbl\\b[\\s\\S]*?</w:tbl>'),
+      (tableMatch) {
+        final currentIndex = tableIndex++;
+        if (!indexes.contains(currentIndex)) return tableMatch.group(0)!;
+        final table = tableMatch.group(0)!;
+        return table.replaceAllMapped(
+          RegExp(r'<w:tc>([\\s\\S]*?)</w:tc>'),
+          (cellMatch) {
+            var cell = cellMatch.group(0)!;
+            final properties = RegExp(r'<w:tcPr\\b[^>]*>[\\s\\S]*?</w:tcPr>');
+            if (properties.hasMatch(cell)) {
+              cell = cell.replaceFirstMapped(properties, (match) {
+                final value = match.group(0)!;
+                return value.contains('<w:noWrap')
+                    ? value
+                    : value.replaceFirst('</w:tcPr>', '<w:noWrap/></w:tcPr>');
+              });
+            } else {
+              final emptyProperties = RegExp(r'<w:tcPr\\s*/>');
+              if (emptyProperties.hasMatch(cell)) {
+                cell = cell.replaceFirst(
+                  emptyProperties,
+                  '<w:tcPr><w:noWrap/></w:tcPr>',
+                );
+              } else {
+                cell = cell.replaceFirst(
+                  '<w:tc>',
+                  '<w:tc><w:tcPr><w:noWrap/></w:tcPr>',
+                );
+              }
+            }
+            return cell;
+          },
+        );
+      },
+    );
+  }
+
   static String _headerFooterRuns(String value) {
     final output = StringBuffer();
     final fields = RegExp(r'\{(page|pages)\}');
