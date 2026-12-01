@@ -156,12 +156,13 @@ void main() {
     await tester.tap(find.text('Apply Table'));
     await tester.pumpAndSettle();
 
-    final editTable = find.text('Edit Table').first;
-    await tester.ensureVisible(editTable);
-    await tester.tap(editTable);
+    final editTableButton = find.byKey(const ValueKey('writer-table-edit-button'));
+    expect(editTableButton, findsOneWidget);
+    await tester.ensureVisible(editTableButton);
+    await tester.tap(editTableButton);
     await tester.pumpAndSettle();
 
-    // The dialog title and its action label may both be visible.
+    // The edit action must open the editor with its row/column controls.
     expect(find.text('Edit Table'), findsOneWidget);
     expect(find.text('Insert Above'), findsOneWidget);
     expect(find.text('Insert Left'), findsOneWidget);
