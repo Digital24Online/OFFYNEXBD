@@ -30,5 +30,17 @@ void main() {
     expect(wrapped.single['height'], greaterThan(unwrapped.single['height']!));
     expect(legacyDefault.single['height'], wrapped.single['height']);
     expect(unwrapped.single['height'], 24);
+
+    final explicitLineBreaks = WriterPdfExportService.tableCellRectangles(
+      data: <String, dynamic>{
+        ...base,
+        'rows': <List<String>>[
+          <String>['First line\\nSecond line'],
+        ],
+        'wrapText': false,
+      },
+      availableWidth: 60,
+    );
+    expect(explicitLineBreaks.single['height'], greaterThan(24));
   });
 }
