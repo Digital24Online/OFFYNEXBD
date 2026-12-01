@@ -338,7 +338,7 @@ class WriterPdfExportService {
         final lines = wrapText
             ? rows[row][column].split('\n').fold<int>(0, (sum, line) =>
                 sum + (line.isEmpty ? 1 : (line.length / charsPerLine).ceil()))
-            : 1;
+            : rows[row][column].split('\n').length;
         final requiredHeight = lines * 11.0 + 10.0;
         final currentHeight = heights.skip(row).take(rowSpan)
             .fold<double>(0, (sum, value) => sum + value);
