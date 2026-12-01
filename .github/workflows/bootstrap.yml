@@ -20,6 +20,8 @@ on:
       - '.github/workflows/bootstrap.yml'
       - '.github/scripts/**'
       - 'integration_test/**'
+      - '.github/scripts/**'
+      - 'integration_test/**'
   pull_request:
     branches:
       - main
