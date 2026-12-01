@@ -1020,13 +1020,13 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> insertNote({required bool endnote}) async {
-    final controller = TextEditingController();
+    var noteValue = '';
     final note = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(endnote ? _ribbonLabel('Insert Endnote') : _ribbonLabel('Insert Footnote')),
         content: TextField(
-          controller: controller,
+          onChanged: (value) => noteValue = value,
           minLines: 2,
           maxLines: 5,
           decoration: InputDecoration(
@@ -1041,14 +1041,12 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           ),
           ElevatedButton(
             onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
+                Navigator.pop(dialogContext, noteValue.trim()),
             child: Text(_ribbonLabel('Insert')),
           ),
         ],
       ),
     );
-    controller.dispose();
-
     if (note == null || note.isEmpty || !mounted) return;
 
     final plainText = quillController.document.toPlainText();
