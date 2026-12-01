@@ -362,4 +362,40 @@ void main() {
     expect(extracted, contains('Second page content'));
   });
 
+  test('Writer PDF table preserves explicit line breaks when wrapping is disabled', () async {
+    final sans = await rootBundle.load('assets/fonts/NotoSansBengali.ttf');
+    final serif = await rootBundle.load('assets/fonts/NotoSerifBengali.ttf');
+    final latin = await rootBundle.load('assets/fonts/NotoSans.ttf');
+    final bytes = await WriterPdfExportService.build(
+      title: 'No-wrap explicit line break',
+      delta: [
+        {
+          'insert': {
+            'offynexbd-writer-table': jsonEncode({
+              'rows': [
+                ['First line\\nSecond line'],
+              ],
+              'columnWidths': [120],
+              'rowHeights': [24],
+              'wrapText': false,
+            }),
+          },
+        },
+        {'insert': '\\n'},
+      ],
+      sansFontData: sans,
+      serifFontData: serif,
+      latinFontData: latin,
+      pageFormat: PdfPageFormat.a4,
+      marginTop: 54,
+      marginBottom: 54,
+      marginLeft: 54,
+      marginRight: 54,
+    );
+
+    final extracted = BanglaPdfExtractor.extract(bytes).text;
+    expect(extracted, contains('First line'));
+    expect(extracted, contains('Second line'));
+  });
+
 }
