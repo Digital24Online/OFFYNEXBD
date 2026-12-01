@@ -275,17 +275,15 @@ class _WriterScreenState extends State<WriterScreen> {
     Map<String, dynamic> document,
   ) async {
     if (isDataBlocked) return;
-    final controller = TextEditingController(
-      text: document['title']?.toString() ?? '',
-    );
+    var titleValue = document['title']?.toString() ?? '';
 
     final newTitle = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_t('ডকুমেন্টের নাম পরিবর্তন', 'Rename document')),
         content: TextField(
-          controller: controller,
           autofocus: true,
+          onChanged: (value) => titleValue = value,
           decoration: InputDecoration(
             hintText: _t('ডকুমেন্টের নাম', 'Document name'),
           ),
@@ -298,15 +296,13 @@ class _WriterScreenState extends State<WriterScreen> {
           TextButton(
             onPressed: () => Navigator.pop(
               dialogContext,
-              controller.text.trim(),
+              titleValue.trim(),
             ),
             child: Text(_t('সংরক্ষণ', 'Save')),
           ),
         ],
       ),
     );
-
-    controller.dispose();
 
     if (newTitle == null || newTitle.isEmpty) return;
 
@@ -870,26 +866,25 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> renameCurrentDocument() async {
-    final controller = TextEditingController(text: titleController.text);
+    var titleValue = titleController.text;
     final value = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_ribbonLabel('Rename Document')),
         content: TextField(
-          controller: controller,
           autofocus: true,
+          onChanged: (value) => titleValue = value,
           decoration: InputDecoration(labelText: _t('ডকুমেন্টের নাম', 'Document name')),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(_ribbonLabel('Cancel'))),
           ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            onPressed: () => Navigator.pop(dialogContext, titleValue.trim()),
             child: Text(_ribbonLabel('Save')),
           ),
         ],
       ),
     );
-    controller.dispose();
     if (value == null || value.isEmpty || !mounted) return;
     titleController.text = value;
     scheduleSave();
@@ -897,30 +892,29 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> insertCitation() async {
-    final author = TextEditingController();
-    final title = TextEditingController();
-    final year = TextEditingController(text: DateTime.now().year.toString());
+    var authorValue = '';
+    var titleValue = '';
+    var yearValue = DateTime.now().year.toString();
     final result = await showDialog<List<String>>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_ribbonLabel('Insert Citation')),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: author, decoration: const InputDecoration(labelText: 'Author / লেখক')),
-            TextField(controller: title, decoration: const InputDecoration(labelText: 'Title / শিরোনাম')),
-            TextField(controller: year, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Year / সাল')),
+            TextField(onChanged: (value) => authorValue = value, decoration: const InputDecoration(labelText: 'Author / লেখক')),
+            TextField(onChanged: (value) => titleValue = value, decoration: const InputDecoration(labelText: 'Title / শিরোনাম')),
+            TextField(onChanged: (value) => yearValue = value, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Year / সাল')),
           ]),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(_ribbonLabel('Cancel'))),
-          ElevatedButton(onPressed: () => Navigator.pop(dialogContext, [author.text.trim(), title.text.trim(), year.text.trim()]), child: Text(_ribbonLabel('Insert'))),
+          ElevatedButton(onPressed: () => Navigator.pop(dialogContext, [authorValue.trim(), titleValue.trim(), yearValue.trim()]), child: Text(_ribbonLabel('Insert'))),
         ],
       ),
     );
-    final a = author.text.trim();
-    final t = title.text.trim();
-    final y = year.text.trim();
-    author.dispose(); title.dispose(); year.dispose();
+    final a = result == null ? '' : result[0];
+    final t = result == null ? '' : result[1];
+    final y = result == null ? '' : result[2];
     if (result == null || a.isEmpty || t.isEmpty || y.isEmpty || !mounted) return;
     writerCitations.add({'author': a, 'title': t, 'year': y});
     insertTextAtSelection('($a, $y)');
@@ -1133,14 +1127,14 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> insertCaption() async {
-    final controller = TextEditingController();
+    var captionValue = '';
     final caption = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_ribbonLabel('Insert Caption')),
         content: TextField(
-          controller: controller,
           autofocus: true,
+          onChanged: (value) => captionValue = value,
           decoration: InputDecoration(labelText: _t('ক্যাপশন', 'Caption')),
         ),
         actions: [
@@ -1150,14 +1144,12 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           ),
           ElevatedButton(
             onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
+                Navigator.pop(dialogContext, captionValue.trim()),
             child: Text(_ribbonLabel('Insert')),
           ),
         ],
       ),
     );
-    controller.dispose();
-
     if (caption == null || caption.isEmpty || !mounted) return;
 
     final plainText = quillController.document.toPlainText();
@@ -1175,7 +1167,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     final selectedText =
         selection.isCollapsed ? '' : plainText.substring(start, end);
 
-    final controller = TextEditingController();
+    var commentValue = '';
     final comment = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -1190,7 +1182,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
             TextField(
-              controller: controller,
+              onChanged: (value) => commentValue = value,
               minLines: 2,
               maxLines: 5,
               decoration: InputDecoration(labelText: _t('মন্তব্য', 'Comment')),
@@ -1204,14 +1196,12 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           ),
           ElevatedButton(
             onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
+                Navigator.pop(dialogContext, commentValue.trim()),
             child: Text(_ribbonLabel('Add')),
           ),
         ],
       ),
     );
-    controller.dispose();
-
     if (comment == null || comment.isEmpty || !mounted) return;
 
     writerComments.add({
@@ -1987,14 +1977,14 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   
   
 Future<void> showCustomFontSizeDialog() async {
-    final controller = TextEditingController(text: selectedFontSize);
+    var fontSizeValue = selectedFontSize;
     final value = await showDialog<double>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_ribbonLabel('Custom Font Size')),
         content: TextField(
-          controller: controller,
           autofocus: true,
+          onChanged: (value) => fontSizeValue = value,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: const InputDecoration(labelText: 'Size in points (8–72)'),
         ),
@@ -2002,7 +1992,7 @@ Future<void> showCustomFontSizeDialog() async {
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(_ribbonLabel('Cancel'))),
           ElevatedButton(
             onPressed: () {
-              final parsed = double.tryParse(controller.text.trim());
+              final parsed = double.tryParse(fontSizeValue.trim());
               if (parsed == null || !parsed.isFinite || parsed < 8 || parsed > 72) {
                 ScaffoldMessenger.of(dialogContext).showSnackBar(
                   SnackBar(content: Text(_t('৮ থেকে ৭২ পয়েন্টের মধ্যে সাইজ দিন।', 'Enter a font size between 8 and 72 points.'))),
@@ -2016,7 +2006,6 @@ Future<void> showCustomFontSizeDialog() async {
         ],
       ),
     );
-    controller.dispose();
     if (value == null || !mounted) return;
     setState(() => selectedFontSize = value.toStringAsFixed(value == value.roundToDouble() ? 0 : 1));
     final pixelValue = value * (4 / 3);
@@ -3097,15 +3086,15 @@ Future<void> showCustomFontSizeDialog() async {
       return;
     }
 
-    final controller = TextEditingController();
+    var urlValue = '';
 
     final url = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_ribbonLabel('Insert Hyperlink')),
         content: TextField(
-          controller: controller,
           autofocus: true,
+          onChanged: (value) => urlValue = value,
           keyboardType: TextInputType.url,
           decoration: InputDecoration(
             hintText: 'https://example.com',
@@ -3120,15 +3109,13 @@ Future<void> showCustomFontSizeDialog() async {
           TextButton(
             onPressed: () => Navigator.pop(
               dialogContext,
-              controller.text.trim(),
+              urlValue.trim(),
             ),
             child: Text(_ribbonLabel('Insert')),
           ),
         ],
       ),
     );
-
-    controller.dispose();
 
     if (url == null || url.isEmpty) return;
 
