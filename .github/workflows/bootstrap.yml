@@ -18,6 +18,8 @@ on:
       - 'windows/**'
       - 'macos/**'
       - '.github/workflows/bootstrap.yml'
+      - '.github/scripts/**'
+      - 'integration_test/**'
   pull_request:
     branches:
       - main
