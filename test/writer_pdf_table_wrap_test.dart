@@ -35,7 +35,7 @@ void main() {
       data: <String, dynamic>{
         ...base,
         'rows': <List<String>>[
-          <String>['First line\\nSecond line'],
+          <String>['First line\nSecond line'],
         ],
         'wrapText': false,
       },
