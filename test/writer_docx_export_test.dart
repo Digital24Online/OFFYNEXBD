@@ -197,7 +197,7 @@ void main() {
       delta: [
         {'insert': {
           'offynexbd-writer-table': jsonEncode({
-            'rows': [['First line\\nSecond line']],
+            'rows': [['First line\nSecond line']],
             'wrapText': false,
           }),
         }},
