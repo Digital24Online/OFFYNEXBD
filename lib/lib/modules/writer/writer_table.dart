@@ -439,6 +439,7 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   int selectedRow = 0;
   int selectedColumn = 0;
   bool headerRow = true;
+  bool wrapText = true;
   List<Map<String, int>> merges = <Map<String, int>>[];
   bool _captureMergeStart = true;
   int? _mergeStartRow;
@@ -457,6 +458,8 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
     backgroundColor = data?['backgroundColor'] is int
         ? data!['backgroundColor'] as int
         : 0xFFFFFFFF;
+
+    wrapText = data?['wrapText'] is bool ? data!['wrapText'] as bool : true;
 
     final rawRows = data?['rows'];
     if (rawRows is List && rawRows.isNotEmpty) {
@@ -767,6 +770,7 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
     Navigator.of(context).pop(<String, dynamic>{
       'rows': rows,
       'headerRow': headerRow,
+      'wrapText': wrapText,
       'version': 1,
       'borderColor': borderColor,
       'backgroundColor': backgroundColor,
@@ -962,6 +966,14 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
             const SizedBox(height: 8),
             Text(_t('নির্বাচিত ঘর: ${selectedRow + 1}, ${selectedColumn + 1}', 'Selected cell: ${selectedRow + 1}, ${selectedColumn + 1}')),
             Text(_t('মার্জ নির্বাচন: শুরু ${_mergeStartRow == null ? '-' : '${_mergeStartRow! + 1},${_mergeStartColumn! + 1}'} → ${_mergeEndRow == null ? '-' : '${_mergeEndRow! + 1},${_mergeEndColumn! + 1}'}', 'Merge selection: ${_mergeStartRow == null ? '-' : '${_mergeStartRow! + 1},${_mergeStartColumn! + 1}'} → ${_mergeEndRow == null ? '-' : '${_mergeEndRow! + 1},${_mergeEndColumn! + 1}'}')),
+            SwitchListTile(
+              key: const ValueKey('writer-table-wrap-text-toggle'),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              value: wrapText,
+              title: Text(_t('ঘরের লেখার Wrap', 'Wrap text in cells')),
+              onChanged: (value) => setState(() => wrapText = value),
+            ),
             CheckboxListTile(
               key: const ValueKey('writer-table-header-row-toggle'),
               dense: true,
@@ -977,7 +989,10 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Table(
-                    defaultColumnWidth: const FixedColumnWidth(150),
+                    columnWidths: <int, TableColumnWidth>{
+                      for (var column = 0; column < columnCount; column++)
+                        column: FixedColumnWidth(columnWidths[column]),
+                    },
                     border: TableBorder.all(color: Color(borderColor)),
                     children: List.generate(cells.length, (rowIndex) {
                       return TableRow(
@@ -1005,7 +1020,7 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
                                 });
                               },
                               controller: cells[rowIndex][columnIndex],
-                              maxLines: null,
+                              maxLines: wrapText ? null : 1,
                               minLines: 1,
                               decoration: InputDecoration(
                                 hintText: '${rowIndex + 1}.${columnIndex + 1}',
@@ -1191,6 +1206,9 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
                           alignment: Alignment.centerLeft,
                           child: Text(
                             value,
+                            maxLines: data['wrapText'] == false ? 1 : null,
+                            overflow: data['wrapText'] == false ? TextOverflow.clip : TextOverflow.visible,
+                            softWrap: data['wrapText'] != false,
                             style: TextStyle(
                               fontWeight: styleRow == 0 && hasHeaderRow
                                   ? FontWeight.w600
