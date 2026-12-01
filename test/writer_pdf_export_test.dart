@@ -163,9 +163,8 @@ void main() {
       footerText: 'Page {page} of {pages}',
     );
     final extracted = BanglaPdfExtractor.extract(bytes).text;
-    expect(extracted, contains('OFFYNEXBD Header'));
-    expect(extracted, contains('Page 1 of 1'));
-    expect(extracted, contains('Page 1 of 1'));
+    expect(extracted, contains('OFFYNEXBD Header · Page 1 of 1'));
+    expect(extracted.split('Page 1 of 1').length - 1, 2);
   });
 
   test('Writer PDF does not duplicate a title already in the first body paragraph', () async {
