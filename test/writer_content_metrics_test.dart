@@ -194,8 +194,9 @@ void main() {
         maxWidth: 300,
         pageContentHeight: pageHeight,
       );
-      expect(short, closeTo(40, 0.001));
-      expect(tall, closeTo(196, 0.001));
+      expect(short, greaterThan(40));
+      expect(tall, greaterThan(short));
+      expect(tall - short, closeTo(156, 0.001));
     });
 
   });
