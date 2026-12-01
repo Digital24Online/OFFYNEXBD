@@ -167,8 +167,9 @@ void main() {
     await tester.tap(editTableButton);
     await tester.pumpAndSettle();
 
-    // The edit action must open the editor with its row/column controls.
-    expect(find.text('Edit Table'), findsOneWidget);
+    // The table action remains visible behind the dialog, so the label is
+    // present once on the action and once as the dialog title.
+    expect(find.text('Edit Table'), findsNWidgets(2));
     expect(find.text('Insert Above'), findsOneWidget);
     expect(find.text('Insert Left'), findsOneWidget);
     final renderException = tester.takeException();
