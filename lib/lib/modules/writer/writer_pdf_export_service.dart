@@ -333,9 +333,12 @@ class WriterPdfExportService {
         final cellWidth = widths.skip(column).take(columnSpan)
             .fold<double>(0, (sum, value) => sum + value);
         final usableWidth = (cellWidth - 10).clamp(8.0, availableWidth);
+        final wrapText = data['wrapText'] != false;
         final charsPerLine = (usableWidth / 5.2).floor().clamp(1, 10000);
-        final lines = rows[row][column].split('\n').fold<int>(0, (sum, line) =>
-          sum + (line.isEmpty ? 1 : (line.length / charsPerLine).ceil()));
+        final lines = wrapText
+            ? rows[row][column].split('\n').fold<int>(0, (sum, line) =>
+                sum + (line.isEmpty ? 1 : (line.length / charsPerLine).ceil()))
+            : 1;
         final requiredHeight = lines * 11.0 + 10.0;
         final currentHeight = heights.skip(row).take(rowSpan)
             .fold<double>(0, (sum, value) => sum + value);
@@ -415,6 +418,7 @@ class WriterPdfExportService {
     final borderColor = _parseIntColor(data['borderColor']) ?? PdfColors.grey;
     final backgroundColor =
         _parseIntColor(data['backgroundColor']) ?? PdfColors.white;
+    final wrapText = data['wrapText'] != false;
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(vertical: 8),
       child: pw.Container(
@@ -446,6 +450,9 @@ class WriterPdfExportService {
                         ? pw.FontWeight.bold
                         : pw.FontWeight.normal,
                   ),
+                  softWrap: wrapText,
+                  maxLines: wrapText ? null : 1,
+                  overflow: wrapText ? pw.TextOverflow.visible : pw.TextOverflow.clip,
                 ),
               ),
             );
