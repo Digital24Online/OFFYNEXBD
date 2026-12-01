@@ -1052,11 +1052,12 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     if (note == null || note.isEmpty || !mounted) return;
 
     final plainText = quillController.document.toPlainText();
-    final notePattern =
-        RegExp(r'(?:Footnote|Endnote)\s+(\d+):');
+    final kind = endnote ? 'Endnote' : 'Footnote';
+    final notePattern = RegExp(r'(Footnote|Endnote)\s+(\d+):');
     var number = 1;
     for (final match in notePattern.allMatches(plainText)) {
-      final existing = int.tryParse(match.group(1) ?? '');
+      if (match.group(1) != kind) continue;
+      final existing = int.tryParse(match.group(2) ?? '');
       if (existing != null && existing >= number) {
         number = existing + 1;
       }
@@ -1071,7 +1072,6 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       marker.length,
       Attribute.fromKeyValue('script', 'super'),
     );
-    final kind = endnote ? 'Endnote' : 'Footnote';
     final noteText = '\n\n$kind $number: $note';
     final end = quillController.document.length - 1;
     quillController.replaceText(
