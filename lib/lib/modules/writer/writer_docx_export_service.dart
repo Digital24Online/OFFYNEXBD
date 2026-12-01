@@ -9,6 +9,28 @@ import 'writer_table.dart';
 /// Converts supported OFFYNEX Writer Quill content into a real DOCX file.
 /// Images are embedded as bytes; device-local file paths are never exported.
 class WriterDocxExportService {
+  /// Makes Word-compatible editors refresh live PAGE/NUMPAGES fields.
+  /// Handles both self-closing and paired XML elements without leaving an
+  /// orphan closing tag when an existing setting uses the paired form.
+  static String ensureFieldUpdatesEnabled(String settingsXml) {
+    final updateFieldsElement = RegExp(
+      r'<w:updateFields\b(?:[^>]*/>|[^>]*>[\s\S]*?</w:updateFields>)',
+    );
+    if (updateFieldsElement.hasMatch(settingsXml)) {
+      return settingsXml.replaceFirst(
+        updateFieldsElement,
+        '<w:updateFields w:val="true"/>',
+      );
+    }
+    if (!settingsXml.contains('</w:settings>')) {
+      throw const FormatException('DOCX settings XML has no closing w:settings element.');
+    }
+    return settingsXml.replaceFirst(
+      '</w:settings>',
+      '<w:updateFields w:val="true"/></w:settings>',
+    );
+  }
+
   static Future<List<int>> build({
     required String title,
     required List<Map<String, dynamic>> delta,
@@ -299,17 +321,7 @@ class WriterDocxExportService {
         ? utf8.decode(files['word/settings.xml']!)
         : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"></w:settings>';
-    if (RegExp(r'<w:updateFields\b').hasMatch(settingsXml)) {
-      settingsXml = settingsXml.replaceFirst(
-        RegExp(r'<w:updateFields\b[^>]*/?>'),
-        '<w:updateFields w:val="true"/>',
-      );
-    } else {
-      settingsXml = settingsXml.replaceFirst(
-        '</w:settings>',
-        '<w:updateFields w:val="true"/></w:settings>',
-      );
-    }
+    settingsXml = ensureFieldUpdatesEnabled(settingsXml);
     files['word/settings.xml'] = utf8.encode(settingsXml);
 
     const settingsRelationshipType =
