@@ -1150,6 +1150,12 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
             alignment: Alignment.centerRight,
             child: TextButton.icon(
               key: const ValueKey('writer-table-edit-button'),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+              ),
               onPressed: embedContext.readOnly
                   ? null
                   : () => onEdit(
