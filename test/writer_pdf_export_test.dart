@@ -398,4 +398,37 @@ void main() {
     expect(extracted, contains('Second line'));
   });
 
+
+  test('Writer PDF updates header and footer page fields across multiple pages', () async {
+    final sans = await rootBundle.load('assets/fonts/NotoSansBengali.ttf');
+    final serif = await rootBundle.load('assets/fonts/NotoSerifBengali.ttf');
+    final latin = await rootBundle.load('assets/fonts/NotoSans.ttf');
+    final bytes = await WriterPdfExportService.build(
+      title: 'Multi-page page fields',
+      delta: [
+        {'insert': 'First page body\\n'},
+        {'insert': {'offynexbd-writer-page-break': 'page'}},
+        {'insert': 'Second page body\\n'},
+      ],
+      sansFontData: sans,
+      serifFontData: serif,
+      latinFontData: latin,
+      pageFormat: PdfPageFormat.a4,
+      marginTop: 54,
+      marginBottom: 54,
+      marginLeft: 54,
+      marginRight: 54,
+      headerText: 'Header Page {page} of {pages}',
+      footerText: 'Footer Page {page} of {pages}',
+    );
+
+    final extracted = BanglaPdfExtractor.extract(bytes).text;
+    expect(extracted, contains('First page body'));
+    expect(extracted, contains('Second page body'));
+    expect(extracted, contains('Header Page 1 of 2'));
+    expect(extracted, contains('Header Page 2 of 2'));
+    expect(extracted, contains('Footer Page 1 of 2'));
+    expect(extracted, contains('Footer Page 2 of 2'));
+  });
+
 }
