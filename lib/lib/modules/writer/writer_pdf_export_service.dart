@@ -451,7 +451,7 @@ class WriterPdfExportService {
                         : pw.FontWeight.normal,
                   ),
                   softWrap: wrapText,
-                  maxLines: wrapText ? null : 1,
+                  maxLines: null,
                   overflow: wrapText ? pw.TextOverflow.visible : pw.TextOverflow.clip,
                 ),
               ),
