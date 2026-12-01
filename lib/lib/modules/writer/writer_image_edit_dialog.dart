@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -37,6 +38,7 @@ class WriterImageEditDialog extends StatefulWidget {
     required String imagePath,
     required double cropFraction,
     required double scale,
+    int rotationQuarterTurns = 0,
   }) async {
     if (!cropFraction.isFinite || cropFraction < 0 || cropFraction > 0.3) {
       throw ArgumentError.value(cropFraction, 'cropFraction');
@@ -44,12 +46,43 @@ class WriterImageEditDialog extends StatefulWidget {
     if (!scale.isFinite || scale < 0.25 || scale > 1) {
       throw ArgumentError.value(scale, 'scale');
     }
+    if (rotationQuarterTurns < 0 || rotationQuarterTurns > 3) {
+      throw ArgumentError.value(rotationQuarterTurns, 'rotationQuarterTurns');
+    }
 
     final sourceBytes = await File(imagePath).readAsBytes();
     final codec = await ui.instantiateImageCodec(sourceBytes);
     final frame = await codec.getNextFrame();
-    final source = frame.image;
+    final decodedSource = frame.image;
+    ui.Image? rotatedSource;
     try {
+      var source = decodedSource;
+      if (rotationQuarterTurns != 0) {
+        final swapsDimensions = rotationQuarterTurns.isOdd;
+        final rotatedWidth = swapsDimensions ? source.height : source.width;
+        final rotatedHeight = swapsDimensions ? source.width : source.height;
+        final rotationRecorder = ui.PictureRecorder();
+        final rotationCanvas = ui.Canvas(rotationRecorder);
+        switch (rotationQuarterTurns) {
+          case 1:
+            rotationCanvas
+              ..translate(source.height.toDouble(), 0)
+              ..rotate(math.pi / 2);
+          case 2:
+            rotationCanvas
+              ..translate(source.width.toDouble(), source.height.toDouble())
+              ..rotate(math.pi);
+          case 3:
+            rotationCanvas
+              ..translate(0, source.width.toDouble())
+              ..rotate(3 * math.pi / 2);
+        }
+        rotationCanvas.drawImage(source, ui.Offset.zero, ui.Paint());
+        rotatedSource = await rotationRecorder
+            .endRecording()
+            .toImage(rotatedWidth, rotatedHeight);
+        source = rotatedSource!;
+      }
       final insetX = source.width * cropFraction;
       final insetY = source.height * cropFraction;
       final sourceRect = ui.Rect.fromLTRB(
@@ -101,7 +134,8 @@ class WriterImageEditDialog extends StatefulWidget {
         outputImage.dispose();
       }
     } finally {
-      source.dispose();
+      rotatedSource?.dispose();
+      decodedSource.dispose();
       codec.dispose();
     }
   }
@@ -113,6 +147,7 @@ class WriterImageEditDialog extends StatefulWidget {
 class _WriterImageEditDialogState extends State<WriterImageEditDialog> {
   double _cropFraction = 0;
   double _scale = 1;
+  int _rotationQuarterTurns = 0;
   bool _working = false;
   String? _error;
 
@@ -129,6 +164,7 @@ class _WriterImageEditDialogState extends State<WriterImageEditDialog> {
         imagePath: widget.imagePath,
         cropFraction: _cropFraction,
         scale: _scale,
+        rotationQuarterTurns: _rotationQuarterTurns,
       );
       if (!mounted) return;
       Navigator.of(context).pop(path);
@@ -177,6 +213,21 @@ class _WriterImageEditDialogState extends State<WriterImageEditDialog> {
                 onChanged: _working
                     ? null
                     : (value) => setState(() => _cropFraction = value),
+              ),
+              Text(_t('ঘোরান', 'Rotate')),
+              Wrap(
+                spacing: 8,
+                children: List.generate(4, (turns) {
+                  final degrees = turns * 90;
+                  return ChoiceChip(
+                    key: ValueKey('writer-image-rotate-$degrees'),
+                    label: Text('$degrees°'),
+                    selected: _rotationQuarterTurns == turns,
+                    onSelected: _working
+                        ? null
+                        : (_) => setState(() => _rotationQuarterTurns = turns),
+                  );
+                }),
               ),
               Text(_t(
                 'Resize — মূল আকারের ${(_scale * 100).round()}%',
