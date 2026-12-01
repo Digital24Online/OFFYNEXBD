@@ -229,21 +229,30 @@ class WriterPdfExportService {
         maxPages: 1000,
         header: headerText.trim().isEmpty
             ? null
-            : (context) => pw.Align(
-                alignment: pw.Alignment.centerLeft,
-                child: pw.Text(
+            : (context) {
+                final rendered = _renderPageFields(
                   headerText,
+                  pageNumber: context.pageNumber,
+                  pagesCount: context.pagesCount,
+                );
+                return pw.Align(
+                  alignment: pw.Alignment.centerLeft,
+                  child: pw.Text(
+                  rendered,
                   style: pw.TextStyle(font: _containsBangla(headerText) ? sansFont : latinFont,
                     fontFallback: _containsBangla(headerText) ? [latinFont] : const [],
                     fontSize: 9, color: PdfColors.grey700),
-                ),
-              ),
+                  ),
+                );
+              },
         footer: footerText.trim().isEmpty
             ? null
             : (context) {
-                final rendered = footerText
-                    .replaceAll('{page}', context.pageNumber.toString())
-                    .replaceAll('{pages}', context.pagesCount.toString());
+                final rendered = _renderPageFields(
+                  footerText,
+                  pageNumber: context.pageNumber,
+                  pagesCount: context.pagesCount,
+                );
                 return pw.Align(
                   alignment: pw.Alignment.center,
                   child: pw.Text(
@@ -259,6 +268,15 @@ class WriterPdfExportService {
     );
     return Uint8List.fromList(await document.save());
   }
+
+  static String _renderPageFields(
+    String value, {
+    required int pageNumber,
+    required int pagesCount,
+  }) =>
+      value
+          .replaceAll('{page}', pageNumber.toString())
+          .replaceAll('{pages}', pagesCount.toString());
 
   /// Computes physical PDF cell rectangles from the persisted table grid.
   /// Saved editor widths/heights are scaled to the printable page width; merged
