@@ -2357,3 +2357,9 @@ Not yet complete or verified:
 - Inspected PR run `46699986472` test logs. Flutter Analyze passed; merged-table structural-action UI/model tests and both PDF/DOCX shape export tests passed. The suite reported 373 passed / 1 failed.
 - The only failure was the new shape-height metric test expecting the raw shape height plus padding, while the estimator also includes its documented empty-paragraph baseline. Production metrics were correct; corrected the regression to compare the 156 px height delta between 24 px and 180 px shapes and assert both estimates are positive/increasing.
 - The exact-head test suite must be rerun before accepting the correction. No release APK or keyboard integration success is claimed for commit `2aa7e3c`.
+
+## 2026-12-01 — Android keyboard CI recovery
+- Latest PR run completed Flutter Analyze, all 374 Flutter tests, signed Android APK build, release certificate/install metadata verification and artifact upload successfully.
+- Android keyboard integration failed with exit 124 after the emulator's SystemUI reported an ANR during/after debug APK installation. The emulator remained connected, but Android system services became unresponsive; this is an emulator resource/stability failure, not a reported Flutter assertion failure.
+- Increased hosted Android emulator allocation from 2 CPU cores / 3072 MB RAM / 512 MB heap to 4 cores / 4096 MB RAM / 1024 MB heap to reduce software-emulation pressure. Integration remains a required gate and must pass before acceptance.
+- Writer remains incomplete; APK build success alone is not Writer completion.
