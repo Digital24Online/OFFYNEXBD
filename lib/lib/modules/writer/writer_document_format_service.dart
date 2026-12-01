@@ -8,13 +8,14 @@ import 'writer_page_break.dart';
 import 'writer_table.dart';
 
 class WriterImportedDocument {
-  const WriterImportedDocument({required this.delta, required this.title, required this.format, this.pageLayout, this.headerText = '', this.footerText = ''});
+  const WriterImportedDocument({required this.delta, required this.title, required this.format, this.pageLayout, this.headerText = '', this.footerText = '', this.imageAltTexts = const <String, String>{}});
   final List<Map<String, dynamic>> delta;
   final String title;
   final String format;
   final Map<String, dynamic>? pageLayout;
   final String headerText;
   final String footerText;
+  final Map<String, String> imageAltTexts;
 }
 
 /// Safe, bounded DOCX/ODT interchange for editable paragraphs, common
@@ -75,6 +76,7 @@ class WriterDocumentFormatService {
 
     await imageDirectory.create(recursive: true);
     final savedImages = <String, String>{};
+    final imageAltTexts = <String, String>{};
     Future<String?> saveImage(String id) async {
       if (savedImages.containsKey(id)) return savedImages[id];
       final target = relationships[id];
@@ -94,7 +96,7 @@ class WriterDocumentFormatService {
     final delta = <Map<String, dynamic>>[];
     for (final child in _elementChildren(body)) {
       if (child.name.local == 'p') {
-        await _appendDocxParagraph(child, _docxParagraphAttributes(child, numberingFormats), delta, saveImage, relationships);
+        await _appendDocxParagraph(child, _docxParagraphAttributes(child, numberingFormats), delta, saveImage, relationships, imageAltTexts);
       } else if (child.name.local == 'tbl') {
         final tableData = _docxTable(child);
         final rows = tableData['rows'] as List<List<String>>;
@@ -113,6 +115,7 @@ class WriterDocumentFormatService {
     return WriterImportedDocument(
       delta: delta, title: _safeTitle(title), format: 'DOCX',
       pageLayout: pageLayout, headerText: headerFooter.$1, footerText: headerFooter.$2,
+      imageAltTexts: imageAltTexts,
     );
   }
 
@@ -122,11 +125,19 @@ class WriterDocumentFormatService {
     List<Map<String, dynamic>> delta,
     Future<String?> Function(String) saveImage,
     Map<String, String> relationships,
+    Map<String, String> imageAltTexts,
   ) async {
     Future<void> walk(XmlNode node, Map<String, dynamic> attrs) async {
       if (node is! XmlElement) return;
       final name = node.name.local;
       if (name == 'rPr' || name == 'pPr') return;
+      if (name == 'drawing') {
+        final docProperties = _firstDescendant(node, 'docPr');
+        final description = docProperties == null ? null : _attribute(docProperties, 'descr');
+        final imageAttrs = <String, dynamic>{...attrs, if (description != null && description.trim().isNotEmpty) '_writerImageAltText': description};
+        for (final child in node.children) { await walk(child, imageAttrs); }
+        return;
+      }
       if (name == 'hyperlink') {
         final id = _attribute(node, 'id');
         final target = id == null ? null : _safeLink(relationships[id]);
@@ -150,7 +161,11 @@ class WriterDocumentFormatService {
         final id = _attribute(node, 'embed');
         if (id != null) {
           final path = await saveImage(id);
-          if (path != null) delta.add({'insert': {'image': path}});
+          if (path != null) {
+            delta.add({'insert': {'image': path}});
+            final description = attrs['_writerImageAltText']?.toString().trim();
+            if (description != null && description.isNotEmpty) imageAltTexts[path] = description;
+          }
         }
         return;
       }
@@ -505,6 +520,7 @@ class WriterDocumentFormatService {
 
     await imageDirectory.create(recursive: true);
     final delta = <Map<String, dynamic>>[];
+    final imageAltTexts = <String, String>{};
     var imageIndex = 0;
     for (final child in _elementChildren(body)) {
       if (child.name.local == 'p' || child.name.local == 'h') {
@@ -546,6 +562,7 @@ class WriterDocumentFormatService {
     return WriterImportedDocument(
       delta: delta, title: _safeTitle(title), format: 'ODT',
       pageLayout: pageLayout, headerText: headerFooter.$1, footerText: headerFooter.$2,
+      imageAltTexts: imageAltTexts,
     );
   }
 
@@ -561,6 +578,12 @@ class WriterDocumentFormatService {
       if (node is XmlText) { _addText(delta, node.value, attrs); return; }
       if (node is! XmlElement) return;
       final name = node.name.local;
+      if (name == 'frame') {
+        final description = _attribute(node, 'desc');
+        final imageAttrs = <String, dynamic>{...attrs, if (description != null && description.trim().isNotEmpty) '_writerImageAltText': description};
+        for (final child in node.children) { await walk(child, imageAttrs); }
+        return;
+      }
       if (name == 'a') {
         final target = _safeLink(_attribute(node, 'href'));
         final linked = <String, dynamic>{...attrs, 'link': ?target};
@@ -591,6 +614,8 @@ class WriterDocumentFormatService {
               final path = '${imageDirectory.path}/odt_${DateTime.now().microsecondsSinceEpoch}_${nextImage()}.$ext';
               await File(path).writeAsBytes(data, flush: true);
               delta.add({'insert': {'image': path}});
+              final description = attrs['_writerImageAltText']?.toString().trim();
+              if (description != null && description.isNotEmpty) imageAltTexts[path] = description;
             }
           }
         }
@@ -719,6 +744,7 @@ class WriterDocumentFormatService {
     required Map<String, dynamic> pageLayout,
     String headerText = '',
     String footerText = '',
+    Map<String, String> imageAltTexts = const <String, String>{},
   }) async {
     final archive = Archive();
     final imageFiles = <ArchiveFile>[];
@@ -814,7 +840,8 @@ class WriterDocumentFormatService {
         final name = 'Pictures/image_${imageIndex++}.$ext';
         imageFiles.add(ArchiveFile(name, data.length, data));
         manifestImages.add('<manifest:file-entry manifest:full-path="$name" manifest:media-type="${_imageMime(ext)}"/>');
-        content.write('<text:p><draw:frame draw:name="Image$imageIndex" text:anchor-type="as-char"><draw:image xlink:href="$name" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame></text:p>');
+        final altText = imageAltTexts[source.path]?.trim() ?? '';
+        content.write('<text:p><draw:frame draw:name="Image$imageIndex" text:anchor-type="as-char"${altText.isEmpty ? '' : ' draw:desc="${_xmlEscape(altText)}"'}><draw:image xlink:href="$name" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame></text:p>');
       } else if (insert is Map && insert.containsKey(WriterPageBreakEmbed.embedType)) {
         flushParagraph();
         closeList();

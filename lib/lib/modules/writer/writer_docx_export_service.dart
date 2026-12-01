@@ -38,6 +38,7 @@ class WriterDocxExportService {
     Map<String, dynamic>? pageLayout,
     String headerText = '',
     String footerText = '',
+    Map<String, String> imageAltTexts = const <String, String>{},
   }) async {
     // The document title is separate metadata in Writer. Avoid adding it as a
     // second visible heading when the user's first body paragraph already is
@@ -152,7 +153,8 @@ class WriterDocxExportService {
             'bmp' => 'image/bmp',
             _ => 'image/png',
           };
-          html.write('<p>${line.toString()}<img src="data:$mime;base64:${base64Encode(bytes)}" /></p>');
+          final altText = _escape(imageAltTexts[path]?.trim() ?? '');
+          html.write('<p>${line.toString()}<img alt="$altText" src="data:$mime;base64:${base64Encode(bytes)}" /></p>');
           line.clear();
         } else if (insert.containsKey(WriterPageBreakEmbed.embedType)) {
           closeAllLists();

@@ -2363,3 +2363,10 @@ Not yet complete or verified:
 - Android keyboard integration failed with exit 124 after the emulator's SystemUI reported an ANR during/after debug APK installation. The emulator remained connected, but Android system services became unresponsive; this is an emulator resource/stability failure, not a reported Flutter assertion failure.
 - Increased hosted Android emulator allocation from 2 CPU cores / 3072 MB RAM / 512 MB heap to 4 cores / 4096 MB RAM / 1024 MB heap to reduce software-emulation pressure. Integration remains a required gate and must pass before acceptance.
 - Writer remains incomplete; APK build success alone is not Writer completion.
+
+## 2026-12-01 — Writer image accessibility (prepared; verification pending)
+- Prepared per-image alternative text editing with a 250-character limit, persistent metadata in Writer document metadata, and screen-reader semantics on the editable image surface and print preview.
+- Prepared preservation of image descriptions when crop/resize creates a replacement image.
+- Prepared DOCX image description export/import using Word drawing metadata and ODT export/import using the ODF frame description attribute; XML/HTML attribute escaping is covered by regression tests.
+- Prepared DOCX/ODT import/export round-trip tests for Bangla image descriptions. These changes are not yet committed or test-verified; do not mark complete until Analyze, all Flutter tests, signed APK verification and Android keyboard integration pass on the exact commit.
+- Tagged PDF/ PDF-UA image accessibility is not included in this change and remains separate.

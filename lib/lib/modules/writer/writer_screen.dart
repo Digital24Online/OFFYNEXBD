@@ -540,6 +540,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   List<Map<String, dynamic>> writerComments = [];
   List<Map<String, dynamic>> writerCitations = [];
   List<Map<String, dynamic>> writerRevisions = [];
+  final Map<String, String> writerImageAltTexts = <String, String>{};
   String headerText = '';
   String footerText = '';
 
@@ -627,6 +628,16 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
             .whereType<Map>()
             .map((item) => Map<String, dynamic>.from(item))
             .toList();
+      }
+      final savedImageAltTexts = savedMeta['imageAltTexts'];
+      if (savedImageAltTexts is Map) {
+        for (final entry in savedImageAltTexts.entries) {
+          final path = entry.key?.toString();
+          final altText = entry.value?.toString().trim();
+          if (path != null && path.isNotEmpty && altText != null && altText.isNotEmpty) {
+            writerImageAltTexts[path] = altText;
+          }
+        }
       }
       final savedRevisions = savedMeta['revisions'];
       if (savedRevisions is List) {
@@ -797,6 +808,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         'comments': writerComments,
         'citations': writerCitations,
         'revisions': writerRevisions,
+        'imageAltTexts': writerImageAltTexts,
         'headerText': headerText,
         'footerText': footerText,
       };
@@ -2530,6 +2542,7 @@ Future<void> showCustomFontSizeDialog() async {
           'comments': <Map<String, dynamic>>[],
           'citations': <Map<String, dynamic>>[],
           'revisions': <Map<String, dynamic>>[],
+          'imageAltTexts': imported.imageAltTexts,
           'headerText': imported.headerText,
           'footerText': imported.footerText,
         },
@@ -2564,6 +2577,7 @@ Future<void> showCustomFontSizeDialog() async {
         delta: delta,
         imageDirectory: Directory('${appDirectory.path}/offynexbd_images'),
         pageLayout: _pageLayoutToJson(),
+        imageAltTexts: writerImageAltTexts,
         headerText: headerText,
         footerText: footerText,
       );
@@ -2597,6 +2611,7 @@ Future<void> showCustomFontSizeDialog() async {
             : titleController.text.trim(),
         delta: delta,
         pageLayout: _pageLayoutToJson(),
+        imageAltTexts: writerImageAltTexts,
         headerText: headerText,
         footerText: footerText,
       );
@@ -2655,6 +2670,7 @@ Future<void> showCustomFontSizeDialog() async {
             isBangla: widget.isBangla,
             onSave: () => saveDocument(rethrowOnError: true),
             onEditTable: editWriterTable,
+            imageAltTexts: Map<String, String>.from(writerImageAltTexts),
           ),
         ),
       );
@@ -3210,6 +3226,48 @@ Future<void> showCustomFontSizeDialog() async {
     );
   }
 
+  Future<void> editWriterImageAltText(String imagePath) async {
+    final controller = TextEditingController(
+      text: writerImageAltTexts[imagePath] ?? '',
+    );
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_t('ছবির বিকল্প বর্ণনা', 'Image alt text')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLines: 3,
+          maxLength: 250,
+          decoration: InputDecoration(
+            hintText: _t('ছবিটি কী দেখায় সংক্ষেপে লিখুন', 'Describe what the image communicates'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(_t('বাতিল', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: Text(_t('সংরক্ষণ', 'Save')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (result == null || !mounted) return;
+    setState(() {
+      if (result.isEmpty) {
+        writerImageAltTexts.remove(imagePath);
+      } else {
+        writerImageAltTexts[imagePath] = result;
+      }
+    });
+    await saveDocument();
+    _showMessage(_t('ছবির বিকল্প বর্ণনা সংরক্ষিত হয়েছে।', 'Image alt text saved.'));
+  }
+
   void insertWriterPageBreak() {
     final selection = quillController.selection;
     final start = selection.start;
@@ -3230,6 +3288,10 @@ Future<void> showCustomFontSizeDialog() async {
       isBangla: widget.isBangla,
     );
     if (replacementPath == null || !mounted) return;
+    final existingAltText = writerImageAltTexts[imagePath];
+    if (existingAltText != null && existingAltText.isNotEmpty) {
+      writerImageAltTexts[replacementPath] = existingAltText;
+    }
 
     var documentOffset = 0;
     for (final operation in quillController.document.toDelta().toJson()) {
@@ -3799,6 +3861,8 @@ Future<void> insertWriterImage() async {
                                           ),
                                           WriterImageEmbedBuilder(
                                             onEditImage: editWriterImage,
+                                            onEditAltText: editWriterImageAltText,
+                                            altTextForImage: (path) => writerImageAltTexts[path],
                                           ),
                                           WriterShapeEmbedBuilder(onEdit: editWriterShape),
                                           WriterPageBreakEmbedBuilder(),
@@ -4009,6 +4073,7 @@ class _WriterPrintPreviewScreen extends StatefulWidget {
     Map<String, dynamic>,
     int,
   ) onEditTable;
+  final Map<String, String> imageAltTexts;
 
   const _WriterPrintPreviewScreen({
     required this.fileName,
@@ -4019,6 +4084,7 @@ class _WriterPrintPreviewScreen extends StatefulWidget {
     required this.isBangla,
     required this.onSave,
     required this.onEditTable,
+    required this.imageAltTexts,
   });
 
   @override
@@ -4153,7 +4219,9 @@ class _WriterPrintPreviewScreenState
                             onEdit: widget.onEditTable,
                             isBangla: widget.isBangla,
                           ),
-                          WriterImageEmbedBuilder(),
+                          WriterImageEmbedBuilder(
+                            altTextForImage: (path) => widget.imageAltTexts[path],
+                          ),
                           WriterShapeEmbedBuilder(),
                           WriterPageBreakEmbedBuilder(),
                         ],
@@ -4179,9 +4247,15 @@ class _WriterPrintPreviewScreenState
 }
 
 class WriterImageEmbedBuilder extends EmbedBuilder {
-  WriterImageEmbedBuilder({this.onEditImage});
+  WriterImageEmbedBuilder({
+    this.onEditImage,
+    this.onEditAltText,
+    this.altTextForImage,
+  });
 
   final Future<void> Function(String imagePath)? onEditImage;
+  final Future<void> Function(String imagePath)? onEditAltText;
+  final String? Function(String imagePath)? altTextForImage;
 
   @override
   String get key => BlockEmbed.imageType;
@@ -4192,11 +4266,10 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
     EmbedContext embedContext,
   ) {
     final imagePath = embedContext.node.value.data as String;
+    final altText = altTextForImage?.call(imagePath)?.trim() ?? '';
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Keep oversized source images within the document's content width
-        // without changing the stored image path or legacy Quill embed.
         final maxWidth = constraints.hasBoundedWidth
             ? constraints.maxWidth
             : double.infinity;
@@ -4221,32 +4294,51 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
             child: Stack(
               alignment: Alignment.topRight,
               children: [
-                GestureDetector(
-                  onTap: () {
-                    showDialog(
-                      context: context,
-                      builder: (dialogContext) => Dialog(
-                        child: InteractiveViewer(
-                          child: image(preview: true),
+                Semantics(
+                  image: true,
+                  label: altText,
+                  child: GestureDetector(
+                    onTap: () {
+                      showDialog(
+                        context: context,
+                        builder: (dialogContext) => Dialog(
+                          child: InteractiveViewer(
+                            child: image(preview: true),
+                          ),
                         ),
-                      ),
-                    );
-                  },
-                  child: image(preview: false),
+                      );
+                    },
+                    child: image(preview: false),
+                  ),
                 ),
-                if (onEditImage != null)
+                if (onEditImage != null || onEditAltText != null)
                   Padding(
                     padding: const EdgeInsets.all(6),
                     child: Material(
                       color: Colors.black54,
-                      shape: const CircleBorder(),
-                      child: IconButton(
-                        key: const ValueKey('writer-image-edit-button'),
-                        tooltip: 'Edit image',
-                        visualDensity: VisualDensity.compact,
-                        color: Colors.white,
-                        icon: const Icon(Icons.tune),
-                        onPressed: () => onEditImage!(imagePath),
+                      borderRadius: BorderRadius.circular(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (onEditImage != null)
+                            IconButton(
+                              key: const ValueKey('writer-image-edit-button'),
+                              tooltip: 'Edit image',
+                              visualDensity: VisualDensity.compact,
+                              color: Colors.white,
+                              icon: const Icon(Icons.tune),
+                              onPressed: () => onEditImage!(imagePath),
+                            ),
+                          if (onEditAltText != null)
+                            IconButton(
+                              key: const ValueKey('writer-image-alt-text-button'),
+                              tooltip: 'Edit image alt text',
+                              visualDensity: VisualDensity.compact,
+                              color: Colors.white,
+                              icon: const Icon(Icons.closed_caption_outlined),
+                              onPressed: () => onEditAltText!(imagePath),
+                            ),
+                        ],
                       ),
                     ),
                   ),

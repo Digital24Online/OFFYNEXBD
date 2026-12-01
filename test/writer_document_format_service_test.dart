@@ -164,4 +164,77 @@ void main() {
       ['A', 'A', ''], ['A', 'A', ''],
     ]);
   });
+  test('DOCX import restores image alternative text from drawing metadata', () async {
+    final bytes = makeZip({
+      'word/document.xml': '''
+        <w:document xmlns:w="urn:schemas-microsoft-com:office:word"
+          xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+          xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+          xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+          <w:body><w:p><w:r><w:drawing><wp:inline>
+            <wp:docPr id="1" name="Picture 1" descr="বাংলা ছবি &amp; বর্ণনা"/>
+            <a:graphic><a:graphicData><a:blip r:embed="rId1"/></a:graphicData></a:graphic>
+          </wp:inline></w:drawing></w:r></w:p></w:body>
+        </w:document>
+      ''',
+      'word/_rels/document.xml.rels': '''
+        <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+          <Relationship Id="rId1" Type="image" Target="media/image1.png"/>
+        </Relationships>
+      ''',
+      'word/media/image1.png': 'fake-image-bytes',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-alt-import-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes, extension: 'docx', imageDirectory: directory, title: 'Alt.docx',
+    );
+    final imagePath = (imported.delta.firstWhere((op) =>
+      op['insert'] is Map && (op['insert'] as Map).containsKey('image'))['insert'] as Map)['image'] as String;
+    expect(imported.imageAltTexts[imagePath], 'বাংলা ছবি & বর্ণনা');
+  });
+
+  test('ODT export preserves image alternative text and escapes XML', () async {
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-alt-export-');
+    addTearDown(() => directory.delete(recursive: true));
+    final image = File('${directory.path}/pixel.png');
+    await image.writeAsBytes([1, 2, 3]);
+    final bytes = await WriterDocumentFormatService.exportOdt(
+      title: 'Alt text',
+      delta: [{'insert': {'image': image.path}}, {'insert': '\\n'}],
+      imageDirectory: directory,
+      pageLayout: {'pageSize': 'A4', 'orientation': 'Portrait'},
+      imageAltTexts: {image.path: 'বাংলা "ছবি" & বর্ণনা'},
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final xml = utf8.decode(archive.findFile('content.xml')!.readBytes()!);
+    expect(xml, contains('draw:desc="বাংলা &quot;ছবি&quot; &amp; বর্ণনা"'));
+  });
+
+  test('ODT import restores image alternative text from draw:desc', () async {
+    final bytes = makeZip({
+      'content.xml': '''
+        <office:document-content
+          xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+          xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+          xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+          xmlns:xlink="http://www.w3.org/1999/xlink">
+          <office:body><office:text><text:p>
+            <draw:frame draw:desc="বাংলা ছবি &amp; বর্ণনা">
+              <draw:image xlink:href="Pictures/image1.png"/>
+            </draw:frame>
+          </text:p></office:text></office:body>
+        </office:document-content>
+      ''',
+      'Pictures/image1.png': 'fake-image-bytes',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-alt-import-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes, extension: 'odt', imageDirectory: directory, title: 'Alt.odt',
+    );
+    final imagePath = (imported.delta.firstWhere((op) =>
+      op['insert'] is Map && (op['insert'] as Map).containsKey('image'))['insert'] as Map)['image'] as String;
+    expect(imported.imageAltTexts[imagePath], 'বাংলা ছবি & বর্ণনা');
+  });
 }
