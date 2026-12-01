@@ -331,16 +331,16 @@ class WriterDocxExportService {
     if (indexes.isEmpty) return documentXml;
     var tableIndex = 0;
     return documentXml.replaceAllMapped(
-      RegExp(r'<w:tbl\\b[\\s\\S]*?</w:tbl>'),
+      RegExp(r'<w:tbl\b[\s\S]*?</w:tbl>'),
       (tableMatch) {
         final currentIndex = tableIndex++;
         if (!indexes.contains(currentIndex)) return tableMatch.group(0)!;
         final table = tableMatch.group(0)!;
         return table.replaceAllMapped(
-          RegExp(r'<w:tc>([\\s\\S]*?)</w:tc>'),
+          RegExp(r'<w:tc>([\s\S]*?)</w:tc>'),
           (cellMatch) {
             var cell = cellMatch.group(0)!;
-            final properties = RegExp(r'<w:tcPr\\b[^>]*>[\\s\\S]*?</w:tcPr>');
+            final properties = RegExp(r'<w:tcPr\b[^>]*>[\s\S]*?</w:tcPr>');
             if (properties.hasMatch(cell)) {
               cell = cell.replaceFirstMapped(properties, (match) {
                 final value = match.group(0)!;
@@ -349,7 +349,7 @@ class WriterDocxExportService {
                     : value.replaceFirst('</w:tcPr>', '<w:noWrap/></w:tcPr>');
               });
             } else {
-              final emptyProperties = RegExp(r'<w:tcPr\\s*/>');
+              final emptyProperties = RegExp(r'<w:tcPr\s*/>');
               if (emptyProperties.hasMatch(cell)) {
                 cell = cell.replaceFirst(
                   emptyProperties,
