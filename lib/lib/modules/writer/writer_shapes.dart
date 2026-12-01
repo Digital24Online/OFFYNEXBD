@@ -153,7 +153,7 @@ class _WriterShapeEditorDialogState extends State<_WriterShapeEditorDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               DropdownButtonFormField<String>(
-                value: data['type'] as String,
+                initialValue: data['type'] as String,
                 decoration: InputDecoration(labelText: t('আকৃতি', 'Shape')),
                 items: [
                   DropdownMenuItem(value: 'rectangle', child: Text(t('আয়তক্ষেত্র', 'Rectangle'))),
@@ -187,24 +187,53 @@ class _WriterShapeEditorDialogState extends State<_WriterShapeEditorDialog> {
                     ),
                 ],
               ),
+              const SizedBox(height: 10),
+              Text(t('সীমানার রং', 'Outline color')),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final color in colors)
+                    GestureDetector(
+                      onTap: () => setState(() => data['strokeColor'] = color),
+                      child: Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: Color(color),
+                          border: Border.all(
+                            color: data['strokeColor'] == color ? Colors.blue : Colors.grey,
+                            width: data['strokeColor'] == color ? 3 : 1,
+                          ),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
               Slider(
                 value: (data['width'] as num).toDouble(),
                 min: 40, max: 900, divisions: 86,
                 onChanged: (v) => setState(() => data['width'] = v),
               ),
-              Text(t('প্রস্থ', 'Width') + ': ${(data['width'] as num).round()} px'),
+              Text('${t('প্রস্থ', 'Width')}: ${(data['width'] as num).round()} px'),
               Slider(
                 value: (data['height'] as num).toDouble(),
                 min: 24, max: 600, divisions: 48,
                 onChanged: (v) => setState(() => data['height'] = v),
               ),
-              Text(t('উচ্চতা', 'Height') + ': ${(data['height'] as num).round()} px'),
+              Text('${t('উচ্চতা', 'Height')}: ${(data['height'] as num).round()} px'),
               Slider(
                 value: (data['strokeWidth'] as num).toDouble(),
                 min: 0, max: 20, divisions: 20,
                 onChanged: (v) => setState(() => data['strokeWidth'] = v),
               ),
-              Text(t('সীমানার পুরুত্ব', 'Outline width') + ': ${data['strokeWidth']} px'),
+              Text('${t('সীমানার পুরুত্ব', 'Outline width')}: ${data['strokeWidth']} px'),
+              Slider(
+                value: (data['rotation'] as num).toDouble(),
+                min: -180, max: 180, divisions: 72,
+                onChanged: (v) => setState(() => data['rotation'] = v),
+              ),
+              Text(t('ঘূর্ণন', 'Rotation') + ': ${(data['rotation'] as num).round()}°'),
               TextField(
                 controller: textController,
                 maxLength: 500,
