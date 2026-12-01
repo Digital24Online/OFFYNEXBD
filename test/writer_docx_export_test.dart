@@ -191,10 +191,16 @@ void main() {
     expect(document, contains('<w:br w:type="page"/>'));
     expect(document, isNot(contains('OFFYNEXBD_WRITER_PAGE_BREAK')));
   });
-  test('DOCX table export preserves explicit line breaks with cell wrapping disabled', () async {
+  test('DOCX table export applies no-wrap only to selected tables and keeps explicit line breaks', () async {
     final bytes = await WriterDocxExportService.build(
       title: 'No-wrap table',
       delta: [
+        {'insert': {
+          'offynexbd-writer-table': jsonEncode({
+            'rows': [['Wrapping stays enabled']],
+            'wrapText': true,
+          }),
+        }},
         {'insert': {
           'offynexbd-writer-table': jsonEncode({
             'rows': [['First line\nSecond line']],
@@ -205,10 +211,10 @@ void main() {
     );
     final archive = ZipDecoder().decodeBytes(bytes);
     final document = utf8.decode(archive.findFile('word/document.xml')!.readBytes()!);
+    expect(document, contains('Wrapping stays enabled'));
     expect(document, contains('First line'));
     expect(document, contains('Second line'));
     expect(document, contains('<w:br/>'));
-    expect(document, contains('<w:noWrap/>'));
+    expect(RegExp(r'<w:noWrap/>').allMatches(document).length, 1);
   });
-
 }
