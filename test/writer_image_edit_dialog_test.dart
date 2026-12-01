@@ -66,4 +66,54 @@ void main() {
       throwsArgumentError,
     );
   });
+
+  test('Writer image rotation swaps output dimensions without modifying source', () async {
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    canvas.drawRect(
+      const ui.Rect.fromLTWH(0, 0, 40, 20),
+      ui.Paint()..color = const Color(0xFF336699),
+    );
+    final sourceImage = await recorder.endRecording().toImage(40, 20);
+    final sourceData = await sourceImage.toByteData(
+      format: ui.ImageByteFormat.png,
+    );
+    final directory = await Directory.systemTemp.createTemp(
+      'offynexbd_writer_rotation_test_',
+    );
+    final source = File('${directory.path}/source.png');
+    await source.writeAsBytes(sourceData!.buffer.asUint8List(), flush: true);
+
+    final outputPath = await WriterImageEditDialog.processImage(
+      imagePath: source.path,
+      cropFraction: 0,
+      scale: 1,
+      rotationQuarterTurns: 1,
+    );
+
+    final outputBytes = await File(outputPath).readAsBytes();
+    final codec = await ui.instantiateImageCodec(outputBytes);
+    final frame = await codec.getNextFrame();
+    expect(frame.image.width, 20);
+    expect(frame.image.height, 40);
+    expect(source.existsSync(), isTrue);
+
+    frame.image.dispose();
+    codec.dispose();
+    sourceImage.dispose();
+    await directory.delete(recursive: true);
+  });
+
+  test('Writer image editor rejects invalid rotation values', () {
+    expect(
+      () => WriterImageEditDialog.processImage(
+        imagePath: 'missing.png',
+        cropFraction: 0,
+        scale: 1,
+        rotationQuarterTurns: 4,
+      ),
+      throwsArgumentError,
+    );
+  });
+
 }
