@@ -299,9 +299,9 @@ class WriterDocxExportService {
         ? utf8.decode(files['word/settings.xml']!)
         : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"></w:settings>';
-    if (RegExp(r'<w:updateFields\\b').hasMatch(settingsXml)) {
+    if (RegExp(r'<w:updateFields\b').hasMatch(settingsXml)) {
       settingsXml = settingsXml.replaceFirst(
-        RegExp(r'<w:updateFields\\b[^>]*/?>'),
+        RegExp(r'<w:updateFields\b[^>]*/?>'),
         '<w:updateFields w:val="true"/>',
       );
     } else {
