@@ -373,7 +373,7 @@ void main() {
           'insert': {
             'offynexbd-writer-table': jsonEncode({
               'rows': [
-                ['First line\\nSecond line'],
+                ['First line\nSecond line'],
               ],
               'columnWidths': [120],
               'rowHeights': [24],
@@ -381,7 +381,7 @@ void main() {
             }),
           },
         },
-        {'insert': '\\n'},
+        {'insert': '\n'},
       ],
       sansFontData: sans,
       serifFontData: serif,
