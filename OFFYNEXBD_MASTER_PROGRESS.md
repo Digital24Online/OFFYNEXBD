@@ -2310,3 +2310,13 @@ Not yet complete or verified:
 - Exact-head CI and physical Android editing/selection checks remain required.
 
 - Follow-up source review: corrected the new `locationForOffset` regression fixture to use a real Dart newline escape, ensuring its paragraph/page-boundary assertion exercises the intended two-paragraph document.
+
+
+## Compact Writer table editor test — 2026-12-01
+
+- Inspected Build #1252 (run `46610517764`) and its exact Flutter test log. Analyze passed; 354 tests passed and one compact-phone Writer table test failed.
+- The failed hit test showed the table Edit button at a widget-tree position but outside the active Quill hit-test viewport. The previous test incorrectly dragged the outer `InteractiveViewer`; the actual document content is hosted by QuillEditor, which owns the internal scrollable.
+- Updated the compact viewport regression to drag `QuillEditor` upward, then assert the Edit button is within the 640 px viewport before tapping it. This keeps the test exercising a real user gesture and does not silence hit-test warnings.
+- Fix commit: `836cd1e407c20a8208ddc91f593a1fc6aa0fda2b`.
+- Build #1254 / run `46611450448` is in progress on this exact head. Analyze, full tests, Android APK signing/build and artifact upload are not yet verified.
+- This is a test-interaction correction only. The major Writer gates remain open: physical page-by-page editing, actual content flow across pages, image wrap/shape controls, full table feature parity, end-to-end ribbon commands, Bengali output fidelity and Android device acceptance.
