@@ -3185,6 +3185,11 @@ Future<void> showCustomFontSizeDialog() async {
             label: Text(_t('পৃষ্ঠা বিরতি', 'Page Break')),
           ),
           ElevatedButton.icon(
+            onPressed: insertWriterPageNumber,
+            icon: const Icon(Icons.format_list_numbered),
+            label: Text(_t('পৃষ্ঠা নম্বর', 'Page Number')),
+          ),
+          ElevatedButton.icon(
             onPressed: insertHyperlink,
             icon: const Icon(Icons.link),
             label: Text(_t('হাইপারলিংক', 'Hyperlink')),
@@ -3224,6 +3229,33 @@ Future<void> showCustomFontSizeDialog() async {
       TextSelection.collapsed(offset: start + 1),
     );
     scheduleSave();
+  }
+
+  Future<void> insertWriterPageNumber() async {
+    if (footerText.contains('{page}')) {
+      _showMessage(_t(
+        'ফুটারে পৃষ্ঠা নম্বর আগে থেকেই আছে।',
+        'Page numbering is already enabled in the footer.',
+      ));
+      return;
+    }
+
+    final pageNumber = widget.isBangla
+        ? 'পৃষ্ঠা {page} / {pages}'
+        : 'Page {page} of {pages}';
+    final existingFooter = footerText.trim();
+    setState(() {
+      footerText = existingFooter.isEmpty
+          ? pageNumber
+          : '$existingFooter  •  $pageNumber';
+    });
+
+    await saveDocument(rethrowOnError: true);
+    if (!mounted) return;
+    _showMessage(_t(
+      'সব পাতার জন্য পৃষ্ঠা নম্বর যোগ হয়েছে।',
+      'Page numbers were added to the document footer.',
+    ));
   }
 
   Future<void> insertWriterTable() async {
