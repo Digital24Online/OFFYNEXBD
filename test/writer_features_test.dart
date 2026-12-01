@@ -158,12 +158,12 @@ void main() {
 
     final editTableButton = find.byKey(const ValueKey('writer-table-edit-button'));
     expect(editTableButton, findsOneWidget);
-    // QuillEditor owns the document's internal scrollable. Drag the editor
-    // viewport (rather than the outer InteractiveViewer) to bring the embed's
-    // action button into the compact phone viewport.
-    await tester.drag(find.byType(QuillEditor), const Offset(0, -300));
+    // Scroll the actual embed action into the unobstructed viewport. A drag
+    // centered on QuillEditor can land on a nested table cell instead of its
+    // vertical scrollable, leaving the action underneath the compact viewport.
+    await tester.ensureVisible(editTableButton);
     await tester.pumpAndSettle();
-    expect(tester.getCenter(editTableButton).dy, lessThan(640));
+    expect(tester.getCenter(editTableButton).dy, lessThan(580));
     await tester.tap(editTableButton);
     await tester.pumpAndSettle();
 
