@@ -1062,7 +1062,15 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       }
     }
 
-    insertTextAtSelection('[$number]');
+    final marker = '[$number]';
+    final markerOffset = quillController.selection.start;
+    insertTextAtSelection(marker);
+    // Word-style note references are superscripted in the body text.
+    quillController.formatText(
+      markerOffset,
+      marker.length,
+      Attribute.fromKeyValue('script', 'super'),
+    );
     final kind = endnote ? 'Endnote' : 'Footnote';
     final noteText = '\n\n$kind $number: $note';
     final end = quillController.document.length - 1;
