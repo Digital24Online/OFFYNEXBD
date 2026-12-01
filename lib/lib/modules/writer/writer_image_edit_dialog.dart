@@ -157,7 +157,7 @@ class _WriterImageEditDialogState extends State<WriterImageEditDialog> {
                 child: Image.file(
                   File(widget.imagePath),
                   fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(
+                  errorBuilder: (_, _, _) => const Icon(
                     Icons.broken_image,
                     size: 64,
                   ),
