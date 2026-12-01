@@ -81,7 +81,7 @@ class WriterImageEditDialog extends StatefulWidget {
         rotatedSource = await rotationRecorder
             .endRecording()
             .toImage(rotatedWidth, rotatedHeight);
-        source = rotatedSource!;
+        source = rotatedSource;
       }
       final insetX = source.width * cropFraction;
       final insetY = source.height * cropFraction;
