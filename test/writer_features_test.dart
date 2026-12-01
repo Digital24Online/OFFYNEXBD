@@ -490,4 +490,32 @@ void main() {
   });
 
 
+
+  testWidgets('Writer footnote inserts a superscript body reference and note text', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Document'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('References'));
+    await tester.tap(find.text('References'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Footnote'));
+    await tester.tap(find.text('Footnote'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'A verified note');
+    await tester.tap(find.text('Insert'));
+    await tester.pumpAndSettle();
+
+    final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    final delta = editor.controller.document.toDelta().toJson();
+    final serialized = delta.toString();
+    expect(serialized, contains('[1]'));
+    expect(serialized, contains('Footnote 1: A verified note'));
+    expect(serialized, contains('super'));
+    expect(tester.takeException(), isNull);
+  });
+
+
 }
