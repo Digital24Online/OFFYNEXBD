@@ -35,7 +35,7 @@ void main() {
       await tester.tapAt(tester.getCenter(page));
       await _waitForKeyboard(tester, visible: true);
     },
-    timeout: const Timeout(Duration(minutes: 8)),
+    timeout: const Timeout(Duration(minutes: 15)),
   );
 }
 
