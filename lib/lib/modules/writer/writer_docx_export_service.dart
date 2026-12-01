@@ -385,6 +385,7 @@ class WriterDocxExportService {
           }
         }
       }
+      final wrapText = decoded['wrapText'] != false;
       final html = StringBuffer('<table border="1">');
       for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
         html.write('<tr>');
@@ -395,7 +396,12 @@ class WriterDocxExportService {
           final tag = rowIndex == 0 && decoded['headerRow'] == true ? 'th' : 'td';
           final spans = merge == null ? '' :
             ' rowspan="${merge['rowSpan']}" colspan="${merge['columnSpan']}"';
-          html.write('<$tag$spans>${_escape(rows[rowIndex][columnIndex])}</$tag>');
+          final cellText = _escape(rows[rowIndex][columnIndex])
+              .replaceAll('\\r\\n', '\\n')
+              .replaceAll('\\r', '\\n')
+              .replaceAll('\\n', '<br/>');
+          final wrapStyle = wrapText ? ' style="white-space:normal"' : ' style="white-space:nowrap"';
+          html.write('<$tag$spans$wrapStyle>$cellText</$tag>');
         }
         html.write('</tr>');
       }
