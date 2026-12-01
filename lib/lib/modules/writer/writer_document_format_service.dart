@@ -534,13 +534,13 @@ class WriterDocumentFormatService {
           final level = int.tryParse(_attribute(child, 'outline-level') ?? '1') ?? 1;
           block['header'] = level.clamp(1, 6).toInt();
         }
-        await _appendOdtParagraph(child, styles, delta, archive, imageDirectory, () => imageIndex++);
+        await _appendOdtParagraph(child, styles, delta, archive, imageDirectory, () => imageIndex++, imageAltTexts);
         delta.add({'insert': '\n', if (block.isNotEmpty) 'attributes': block});
       } else if (child.name.local == 'list') {
         final listKind = _odtListKind(stylesFile, _attribute(child, 'style-name'));
         for (final item in _elementChildren(child).where((e) => e.name.local == 'list-item')) {
           for (final p in _elementChildren(item).where((e) => e.name.local == 'p' || e.name.local == 'h')) {
-            await _appendOdtParagraph(p, styles, delta, archive, imageDirectory, () => imageIndex++);
+            await _appendOdtParagraph(p, styles, delta, archive, imageDirectory, () => imageIndex++, imageAltTexts);
             delta.add({'insert': '\n', 'attributes': {'list': listKind}});
           }
         }
@@ -573,6 +573,7 @@ class WriterDocumentFormatService {
     Archive archive,
     Directory imageDirectory,
     int Function() nextImage,
+    Map<String, String> imageAltTexts,
   ) async {
     Future<void> walk(XmlNode node, Map<String, dynamic> attrs) async {
       if (node is XmlText) { _addText(delta, node.value, attrs); return; }
