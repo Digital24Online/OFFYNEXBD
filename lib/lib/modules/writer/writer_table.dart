@@ -1149,6 +1149,7 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
           Align(
             alignment: Alignment.centerRight,
             child: TextButton.icon(
+              key: const ValueKey('writer-table-edit-button'),
               onPressed: embedContext.readOnly
                   ? null
                   : () => onEdit(
