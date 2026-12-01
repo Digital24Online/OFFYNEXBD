@@ -158,7 +158,10 @@ void main() {
 
     final editTableButton = find.byKey(const ValueKey('writer-table-edit-button'));
     expect(editTableButton, findsOneWidget);
-    await tester.ensureVisible(editTableButton);
+    // The document canvas is an InteractiveViewer, not a Scrollable. Pan the
+    // page canvas to bring the table action into the compact viewport.
+    await tester.drag(find.byType(InteractiveViewer), const Offset(0, -300));
+    await tester.pumpAndSettle();
     await tester.tap(editTableButton);
     await tester.pumpAndSettle();
 
