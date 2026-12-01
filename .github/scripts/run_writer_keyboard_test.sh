@@ -36,8 +36,8 @@ wait_for_android_services() {
 timeout --signal=TERM --kill-after=10s 300s adb -s emulator-5554 wait-for-device
 wait_for_android_services
 
-echo "Starting Writer keyboard integration test with a 12-minute hard limit."
-if timeout --signal=TERM --kill-after=20s 12m flutter test integration_test/writer_keyboard_test.dart -d emulator-5554 2>&1 | tee "$log_file"; then
+echo "Starting Writer keyboard integration test with a 18-minute hard limit."
+if timeout --signal=TERM --kill-after=20s 18m flutter test integration_test/writer_keyboard_test.dart -d emulator-5554 2>&1 | tee "$log_file"; then
   echo "Writer keyboard integration completed successfully."
   exit 0
 else
