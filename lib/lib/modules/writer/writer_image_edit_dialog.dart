@@ -190,12 +190,16 @@ class _WriterImageEditDialogState extends State<WriterImageEditDialog> {
             children: [
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 220),
-                child: Image.file(
-                  File(widget.imagePath),
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => const Icon(
-                    Icons.broken_image,
-                    size: 64,
+                child: RotatedBox(
+                  key: const ValueKey('writer-image-rotation-preview'),
+                  quarterTurns: _rotationQuarterTurns,
+                  child: Image.file(
+                    File(widget.imagePath),
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const Icon(
+                      Icons.broken_image,
+                      size: 64,
+                    ),
                   ),
                 ),
               ),
