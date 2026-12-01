@@ -514,6 +514,19 @@ void main() {
     expect(serialized, contains('[1]'));
     expect(serialized, contains('Footnote 1: A verified note'));
     expect(serialized, contains('super'));
+
+    await tester.ensureVisible(find.text('Endnote'));
+    await tester.tap(find.text('Endnote'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'A separate endnote');
+    await tester.tap(find.text('Insert'));
+    await tester.pumpAndSettle();
+
+    final updatedEditor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    final updatedDelta = updatedEditor.controller.document.toDelta().toJson();
+    final updatedSerialized = updatedDelta.toString();
+    expect(updatedSerialized, contains('Footnote 1: A verified note'));
+    expect(updatedSerialized, contains('Endnote 1: A separate endnote'));
     expect(tester.takeException(), isNull);
   });
 
