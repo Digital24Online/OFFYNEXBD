@@ -203,7 +203,7 @@ void main() {
         }},
         {'insert': {
           'offynexbd-writer-table': jsonEncode({
-            'rows': [['First line\nSecond line']],
+            'rows': [['First line\nSecond line', 'Second cell']],
             'wrapText': false,
           }),
         }},
@@ -215,6 +215,6 @@ void main() {
     expect(document, contains('First line'));
     expect(document, contains('Second line'));
     expect(document, contains('<w:br/>'));
-    expect(RegExp(r'<w:noWrap/>').allMatches(document).length, 1);
+    expect(RegExp(r'<w:noWrap/>').allMatches(document).length, 2);
   });
 }
