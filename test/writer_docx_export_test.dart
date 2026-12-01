@@ -217,4 +217,30 @@ void main() {
     expect(document, contains('<w:br/>'));
     expect(RegExp(r'<w:noWrap/>').allMatches(document).length, 2);
   });
+  test('DOCX refreshes live page fields when opened in Word-compatible editors', () async {
+    final bytes = await WriterDocxExportService.build(
+      title: 'Page field refresh',
+      headerText: 'Header {page} of {pages}',
+      footerText: 'Footer {page} of {pages}',
+      delta: [{'insert': 'Body text\\n'}],
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final header = utf8.decode(archive.findFile('word/header1.xml')!.readBytes()!);
+    final footer = utf8.decode(archive.findFile('word/footer1.xml')!.readBytes()!);
+    final settings = utf8.decode(archive.findFile('word/settings.xml')!.readBytes()!);
+    final relationships = utf8.decode(
+      archive.findFile('word/_rels/document.xml.rels')!.readBytes()!,
+    );
+
+    expect(header, contains('<w:fldSimple w:instr=" PAGE "'));
+    expect(header, contains('<w:fldSimple w:instr=" NUMPAGES "'));
+    expect(footer, contains('<w:fldSimple w:instr=" PAGE "'));
+    expect(footer, contains('<w:fldSimple w:instr=" NUMPAGES "'));
+    expect(settings, contains('<w:updateFields w:val="true"/>'));
+    expect(
+      relationships,
+      contains('/officeDocument/2006/relationships/settings'),
+    );
+  });
+
 }
