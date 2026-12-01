@@ -2320,3 +2320,14 @@ Not yet complete or verified:
 - Fix commit: `836cd1e407c20a8208ddc91f593a1fc6aa0fda2b`.
 - Build #1254 / run `46611450448` is in progress on this exact head. Analyze, full tests, Android APK signing/build and artifact upload are not yet verified.
 - This is a test-interaction correction only. The major Writer gates remain open: physical page-by-page editing, actual content flow across pages, image wrap/shape controls, full table feature parity, end-to-end ribbon commands, Bengali output fidelity and Android device acceptance.
+
+
+## Writer execution checkpoint — 2026-12-01 (latest verified)
+
+- Latest branch commit: `5a978119681d13292b3df2d059dbeb2cf765aae1` (DOCX no-wrap applies explicit WordprocessingML `w:noWrap` to every table cell; regression fixture covers multiple cells).
+- Push workflow run #1320 (`46633187223`): **success**. Flutter dependency setup, Analyze, full Tests, Android release APK build, release APK signature/install-metadata verification, package-content verification, and APK upload all succeeded.
+- Verified artifact: `OFFYNEXBD-Android-APK`, artifact ID `15481312421`, created 2026-12-01 11:15 UTC, expires 2026-12-15 11:14 UTC.
+- PR workflow run #1321 (`46633203952`): Analyze, Tests, APK build, signature verification, package verification, and APK upload succeeded; Android keyboard integration test was still running at checkpoint. The push run skipped that integration test, so do not mark it verified until PR run completes.
+- This APK is current for commit `5a978119681d13292b3df2d059dbeb2cf765aae1`; it is a usable test build, but it does **not** mean Writer A–Z is complete.
+- Remaining major Writer gaps remain: real page-by-page editable surfaces/content-aware pagination; image resize/crop/alt text and Word-style wrap/position/layering; shapes and formatting controls; full review/track-changes and live TOC/true footnote-endnote layout; further round-trip/export and Bengali print fidelity verification; mobile bottom-toolbar interference.
+- Continue in this same branch/PR. No duplicate implementation of already completed DOCX/PDF/table wrap work. Verify keyboard integration CI and then continue grouped A–Z feature implementation with regression tests.
