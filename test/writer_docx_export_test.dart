@@ -242,4 +242,23 @@ void main() {
       contains('/officeDocument/2006/relationships/settings'),
     );
   });
+
+  test('DOCX field refresh normalizes self-closing and paired settings elements', () {
+    const paired = '<w:settings><w:updateFields w:val="false"></w:updateFields></w:settings>';
+    const selfClosing = '<w:settings><w:updateFields w:val="false"/></w:settings>';
+    const missing = '<w:settings></w:settings>';
+
+    for (final input in [paired, selfClosing, missing]) {
+      final updated = WriterDocxExportService.ensureFieldUpdatesEnabled(input);
+      expect(updated, contains('<w:updateFields w:val="true"/>'));
+      expect(RegExp(r'<w:updateFields\\b').allMatches(updated).length, 1);
+      expect(updated, isNot(contains('</w:updateFields>')));
+    }
+
+    expect(
+      () => WriterDocxExportService.ensureFieldUpdatesEnabled('<w:settings>'),
+      throwsFormatException,
+    );
+  });
+
 }
