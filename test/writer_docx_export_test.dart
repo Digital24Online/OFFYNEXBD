@@ -208,6 +208,7 @@ void main() {
     expect(document, contains('First line'));
     expect(document, contains('Second line'));
     expect(document, contains('<w:br/>'));
+    expect(document, contains('<w:noWrap/>'));
   });
 
 }
