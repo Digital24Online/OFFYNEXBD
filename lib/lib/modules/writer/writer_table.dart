@@ -520,6 +520,9 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
 
   void addRow() {
     setState(() {
+      merges = WriterTableBlockEmbed.insertRowInMerges(
+        merges, rowCount: cells.length, columnCount: columnCount, index: cells.length,
+      );
       cells.add(List.generate(columnCount, (_) => TextEditingController()));
       rowHeights.add(56.0);
     });
@@ -582,6 +585,9 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
 
   void addColumn() {
     setState(() {
+      merges = WriterTableBlockEmbed.insertColumnInMerges(
+        merges, rowCount: cells.length, columnCount: columnCount, index: columnCount,
+      );
       for (final row in cells) {
         row.add(TextEditingController());
       }
@@ -853,48 +859,48 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
                   runSpacing: 8,
                   children: [
                 _actionButton(
-                  onPressed: merges.isEmpty ? addRow : null,
+                  onPressed: addRow,
                   icon: const Icon(Icons.add),
                   label: Text(_t('সারি যোগ', 'Add Row')),
                 ),
                 _actionButton(
                   key: const ValueKey('writer-table-insert-row-before'),
-                  onPressed: merges.isEmpty ? insertRowBefore : null,
+                  onPressed: insertRowBefore,
                   icon: const Icon(Icons.arrow_upward),
                   label: Text(_t('উপরে সারি', 'Insert Above')),
                 ),
                 _actionButton(
                   key: const ValueKey('writer-table-insert-row-after'),
-                  onPressed: merges.isEmpty ? insertRowAfter : null,
+                  onPressed: insertRowAfter,
                   icon: const Icon(Icons.arrow_downward),
                   label: Text(_t('নিচে সারি', 'Insert Below')),
                 ),
                 _actionButton(
                   key: const ValueKey('writer-table-delete-selected-row'),
-                  onPressed: cells.length <= 1 || merges.isNotEmpty ? null : removeRow,
+                  onPressed: cells.length <= 1 ? null : removeRow,
                   icon: const Icon(Icons.remove),
                   label: Text(_t('নির্বাচিত সারি মুছুন', 'Delete Selected Row')),
                 ),
                 _actionButton(
-                  onPressed: merges.isEmpty ? addColumn : null,
+                  onPressed: addColumn,
                   icon: const Icon(Icons.add),
                   label: Text(_t('কলাম যোগ', 'Add Column')),
                 ),
                 _actionButton(
                   key: const ValueKey('writer-table-insert-column-before'),
-                  onPressed: merges.isEmpty ? insertColumnBefore : null,
+                  onPressed: insertColumnBefore,
                   icon: const Icon(Icons.arrow_back),
                   label: Text(_t('বামে কলাম', 'Insert Left')),
                 ),
                 _actionButton(
                   key: const ValueKey('writer-table-insert-column-after'),
-                  onPressed: merges.isEmpty ? insertColumnAfter : null,
+                  onPressed: insertColumnAfter,
                   icon: const Icon(Icons.arrow_forward),
                   label: Text(_t('ডানে কলাম', 'Insert Right')),
                 ),
                 _actionButton(
                   key: const ValueKey('writer-table-delete-selected-column'),
-                  onPressed: columnCount <= 1 || merges.isNotEmpty ? null : removeColumn,
+                  onPressed: columnCount <= 1 ? null : removeColumn,
                   icon: const Icon(Icons.remove),
                   label: Text(_t('নির্বাচিত কলাম মুছুন', 'Delete Selected Column')),
                 ),

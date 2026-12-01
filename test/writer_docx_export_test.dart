@@ -261,4 +261,23 @@ void main() {
     );
   });
 
+  test('Writer DOCX exports aligned editable shape geometry and label', () async {
+    final bytes = await WriterDocxExportService.build(
+      title: 'Shape export',
+      delta: [
+        {'insert': {'offynexbd-writer-shape': jsonEncode({
+          'type': 'roundedRectangle', 'width': 220, 'height': 100,
+          'alignment': 'center', 'fillColor': 0xFFEAF2FF,
+          'strokeColor': 0xFF2457A6, 'strokeWidth': 2,
+          'text': 'Centered shape label',
+        })}},
+        {'insert': '\n'},
+      ],
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final xml = utf8.decode(archive.findFile('word/document.xml')!.readBytes()!);
+    expect(xml, contains('Centered shape label'));
+    expect(xml.toUpperCase(), contains('EAF2FF'));
+  });
+
 }

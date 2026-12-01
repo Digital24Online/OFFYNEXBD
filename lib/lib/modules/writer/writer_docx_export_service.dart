@@ -497,15 +497,20 @@ class WriterDocxExportService {
     final strokeWidth = (data['strokeWidth'] as num).toStringAsFixed(1);
     final radius = type == 'ellipse' ? '50%' : type == 'roundedRectangle' ? '16px' : '0';
     final lineStyle = type == 'line' || type == 'arrow';
+    final alignment = data['alignment'] == 'center'
+        ? 'margin-left:auto;margin-right:auto;'
+        : data['alignment'] == 'right'
+            ? 'margin-left:auto;margin-right:0;'
+            : 'margin-left:0;margin-right:auto;';
     final style = lineStyle
-        ? 'width:${width}px;height:${height}px;border-top:${strokeWidth}px solid $stroke;'
-        : 'display:flex;align-items:center;justify-content:center;text-align:center;'
+        ? 'display:block;$alignment width:${width}px;height:${height}px;border-top:${strokeWidth}px solid $stroke;'
+        : 'display:flex;$alignment align-items:center;justify-content:center;text-align:center;'
           'box-sizing:border-box;width:${width}px;height:${height}px;'
           'background-color:$fill;border:${strokeWidth}px solid $stroke;border-radius:$radius;'
           'transform:rotate(${data['rotation']}deg);';
     final label = _escape(data['text']?.toString() ?? '');
     final arrow = type == 'arrow' ? ' ➜' : '';
-    return '<p><div style="$style">${lineStyle ? arrow : label}</div></p>';
+    return '<div style="$style">${lineStyle ? arrow : label}</div>';
   }
 
   static String _tableHtml(String raw) {

@@ -255,12 +255,20 @@ class WriterPdfExportService {
                     ),
                   ),
           );
-          widgets.add(pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(vertical: 6),
+          final alignedShape = pw.Align(
+            alignment: switch (shape['alignment']) {
+              'center' => pw.Alignment.center,
+              'right' => pw.Alignment.centerRight,
+              _ => pw.Alignment.centerLeft,
+            },
             child: pw.Transform.rotate(
               angle: (shape['rotation'] as num).toDouble() * 3.141592653589793 / 180,
               child: shapeContent,
             ),
+          );
+          widgets.add(pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(vertical: 6),
+            child: alignedShape,
           ));
         }
       }

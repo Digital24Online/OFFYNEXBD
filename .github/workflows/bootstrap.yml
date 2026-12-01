@@ -20,8 +20,6 @@ on:
       - '.github/workflows/bootstrap.yml'
       - '.github/scripts/**'
       - 'integration_test/**'
-      - '.github/scripts/**'
-      - 'integration_test/**'
   pull_request:
     branches:
       - main
@@ -36,6 +34,8 @@ on:
       - 'windows/**'
       - 'macos/**'
       - '.github/workflows/bootstrap.yml'
+      - '.github/scripts/**'
+      - 'integration_test/**'
 
 permissions:
   contents: write
@@ -283,10 +283,10 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          # Give the TCG emulator enough CPU and memory to avoid SystemUI ANRs.
-          cores: 4
-          ram-size: 6144M
-          heap-size: 1024M
+          # Keep the software-emulated device within hosted-runner memory limits.
+          cores: 2
+          ram-size: 3072M
+          heap-size: 512M
           emulator-boot-timeout: 1800
           disable-spellchecker: true
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save -gpu swiftshader_indirect

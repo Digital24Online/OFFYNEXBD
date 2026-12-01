@@ -179,5 +179,24 @@ void main() {
         throwsArgumentError,
       );
     });
+    test('shape embeds reserve their configured visual height', () {
+      final short = WriterContentMetrics.estimateHeight(
+        delta: [
+          {'insert': {'offynexbd-writer-shape': '{"height":24}'}},
+        ],
+        maxWidth: 300,
+        pageContentHeight: pageHeight,
+      );
+      final tall = WriterContentMetrics.estimateHeight(
+        delta: [
+          {'insert': {'offynexbd-writer-shape': '{"height":180}'}},
+        ],
+        maxWidth: 300,
+        pageContentHeight: pageHeight,
+      );
+      expect(short, closeTo(40, 0.001));
+      expect(tall, closeTo(196, 0.001));
+    });
+
   });
 }

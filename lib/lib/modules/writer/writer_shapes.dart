@@ -32,6 +32,7 @@ class WriterShapeEmbed extends CustomBlockEmbed {
       'strokeColor': color('strokeColor', 0xFF2457A6),
       'strokeWidth': number('strokeWidth', 2, 0, 20),
       'rotation': number('rotation', 0, -360, 360),
+      'alignment': const {'left', 'center', 'right'}.contains(value['alignment']) ? value['alignment'] : 'left',
       'text': rawText.length > 500 ? rawText.substring(0, 500) : rawText,
     };
   }
@@ -165,6 +166,17 @@ class _WriterShapeEditorDialogState extends State<_WriterShapeEditorDialog> {
                 onChanged: (v) => setState(() => data['type'] = v ?? 'rectangle'),
               ),
               const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: data['alignment'] as String,
+                decoration: InputDecoration(labelText: t('অবস্থান', 'Alignment')),
+                items: [
+                  DropdownMenuItem(value: 'left', child: Text(t('বামে', 'Left'))),
+                  DropdownMenuItem(value: 'center', child: Text(t('মাঝে', 'Center'))),
+                  DropdownMenuItem(value: 'right', child: Text(t('ডানে', 'Right'))),
+                ],
+                onChanged: (value) => setState(() => data['alignment'] = value ?? 'left'),
+              ),
+              const SizedBox(height: 12),
               Text(t('ভরাটের রং', 'Fill color')),
               Wrap(
                 spacing: 8,
@@ -281,9 +293,16 @@ class WriterShapeEmbedBuilder extends EmbedBuilder {
     final data = WriterShapeEmbed.decode(raw);
     final width = (data['width'] as num).toDouble();
     final height = (data['height'] as num).toDouble();
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
+    final alignment = switch (data['alignment']) {
+      'center' => Alignment.center,
+      'right' => Alignment.centerRight,
+      _ => Alignment.centerLeft,
+    };
+    return Align(
+      alignment: alignment,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Transform.rotate(
@@ -313,6 +332,7 @@ class WriterShapeEmbedBuilder extends EmbedBuilder {
               onPressed: () => onEdit!(raw),
             ),
         ],
+        ),
       ),
     );
   }

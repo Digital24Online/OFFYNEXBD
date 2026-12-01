@@ -72,10 +72,21 @@ for run_attempt in 1 2; do
     exit "$test_status"
   fi
 
-  # Retry only the transient ADB/emulator disconnect observed after the test
-  # reported that the keyboard opened. Never mask a real assertion failure.
-  if ! grep -q 'Android software keyboard opens from Writer title and document body' "$log_file" ||
-     ! grep -q 'No tests were found' "$log_file"; then
+  # Retry only known emulator failures: ADB lost the device after a passing
+  # keyboard assertion, or Android system_server restarted while Flutter was
+  # installing the test APK. Never retry a Dart/Flutter assertion failure.
+  keyboard_passed_and_lost_result=false
+  package_manager_restarted=false
+  if grep -q 'Android software keyboard opens from Writer title and document body' "$log_file" &&
+     grep -q 'No tests were found' "$log_file"; then
+    keyboard_passed_and_lost_result=true
+  fi
+  if grep -q "Can't find service: package" "$log_file" &&
+     grep -q 'Unable to start the app on the device' "$log_file"; then
+    package_manager_restarted=true
+  fi
+  if [[ "$keyboard_passed_and_lost_result" != true &&
+        "$package_manager_restarted" != true ]]; then
     exit "$test_status"
   fi
   if ! recover_android_device; then

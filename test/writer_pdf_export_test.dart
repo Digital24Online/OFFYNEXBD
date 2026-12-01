@@ -431,4 +431,25 @@ void main() {
     expect(extracted, contains('Footer Page 2 of 2'));
   });
 
+  test('Writer PDF exports aligned editable vector shapes and their labels', () async {
+    final sans = await rootBundle.load('assets/fonts/NotoSansBengali.ttf');
+    final serif = await rootBundle.load('assets/fonts/NotoSerifBengali.ttf');
+    final latin = await rootBundle.load('assets/fonts/NotoSans.ttf');
+    final bytes = await WriterPdfExportService.build(
+      title: 'Shape export',
+      delta: [
+        {'insert': {'offynexbd-writer-shape': jsonEncode({
+          'type': 'roundedRectangle', 'width': 220, 'height': 100,
+          'alignment': 'center', 'text': 'Centered shape label',
+        })}},
+        {'insert': '\n'},
+      ],
+      sansFontData: sans, serifFontData: serif, latinFontData: latin,
+      pageFormat: PdfPageFormat.a4,
+      marginTop: 54, marginBottom: 54, marginLeft: 54, marginRight: 54,
+    );
+    expect(bytes.take(2).toList(), [0x25, 0x50]);
+    expect(BanglaPdfExtractor.extract(bytes).text, contains('Centered shape label'));
+  });
+
 }

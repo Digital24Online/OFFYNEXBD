@@ -22,6 +22,7 @@ void main() {
     expect(decoded['strokeColor'], 0xFF2457A6);
     expect(decoded['strokeWidth'], 4);
     expect(decoded['rotation'], 25);
+    expect(decoded['alignment'], 'left');
     expect(decoded['text'], 'OFFYNEXBD');
   });
 
@@ -32,6 +33,7 @@ void main() {
       'height': 9000,
       'strokeWidth': 200,
       'rotation': 9999,
+      'alignment': 'center',
       'text': List.filled(600, 'x').join(),
     });
     expect(decoded['type'], 'rectangle');
@@ -39,6 +41,7 @@ void main() {
     expect(decoded['height'], 600);
     expect(decoded['strokeWidth'], 20);
     expect(decoded['rotation'], 360);
+    expect(decoded['alignment'], 'center');
     expect((decoded['text'] as String).length, 500);
   });
 }

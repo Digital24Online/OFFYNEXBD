@@ -299,4 +299,67 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('merged tables keep structural row and column actions enabled', (tester) async {
+    tester.view.physicalSize = const Size(900, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => showWriterTableEditor(
+              context,
+              initialData: {
+                'rows': [['A', 'B'], ['C', 'D']],
+                'merges': [
+                  {'row': 0, 'column': 0, 'rowSpan': 1, 'columnSpan': 2},
+                ],
+              },
+            ),
+            child: const Text('Open merged table'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Open merged table'));
+    await tester.pumpAndSettle();
+    for (final label in const ['Add Row', 'Add Column']) {
+      final button = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, label),
+      );
+      expect(button.onPressed, isNotNull, reason: '$label should work with merged cells');
+    }
+    for (final key in const [
+      'writer-table-insert-row-before',
+      'writer-table-insert-row-after',
+      'writer-table-delete-selected-row',
+      'writer-table-insert-column-before',
+      'writer-table-insert-column-after',
+      'writer-table-delete-selected-column',
+    ]) {
+      final button = tester.widget<OutlinedButton>(find.byKey(ValueKey(key)));
+      expect(button.onPressed, isNotNull, reason: '$key should work with merged cells');
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  test('appending rows and columns preserves existing merged ranges', () {
+    const merges = <Map<String, int>>[
+      {'row': 0, 'column': 0, 'rowSpan': 2, 'columnSpan': 2},
+    ];
+    expect(
+      WriterTableBlockEmbed.insertRowInMerges(
+        merges, rowCount: 2, columnCount: 3, index: 2,
+      ),
+      merges,
+    );
+    expect(
+      WriterTableBlockEmbed.insertColumnInMerges(
+        merges, rowCount: 2, columnCount: 3, index: 3,
+      ),
+      merges,
+    );
+  });
+
 }
