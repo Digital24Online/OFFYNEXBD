@@ -337,7 +337,7 @@ class WriterDocxExportService {
         if (!indexes.contains(currentIndex)) return tableMatch.group(0)!;
         final table = tableMatch.group(0)!;
         return table.replaceAllMapped(
-          RegExp(r'<w:tc>([\s\S]*?)</w:tc>'),
+          RegExp(r'<w:tc\b[^>]*>[\s\S]*?</w:tc>'),
           (cellMatch) {
             var cell = cellMatch.group(0)!;
             final properties = RegExp(r'<w:tcPr\b[^>]*>[\s\S]*?</w:tcPr>');
@@ -356,9 +356,10 @@ class WriterDocxExportService {
                   '<w:tcPr><w:noWrap/></w:tcPr>',
                 );
               } else {
+                final openingTag = RegExp(r'^<w:tc\b[^>]*>').firstMatch(cell)?.group(0) ?? '<w:tc>';
                 cell = cell.replaceFirst(
-                  '<w:tc>',
-                  '<w:tc><w:tcPr><w:noWrap/></w:tcPr>',
+                  openingTag,
+                  '$openingTag<w:tcPr><w:noWrap/></w:tcPr>',
                 );
               }
             }
