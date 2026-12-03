@@ -278,7 +278,7 @@ void main() {
     final xml = utf8.decode(archive.findFile('word/document.xml')!.readBytes()!);
     expect(xml, contains('Centered shape label'));
     expect(xml.toUpperCase(), contains('EAF2FF'));
-    expect(xml, contains('w:jc w:val="right"'));
+    expect(xml.toUpperCase(), contains('W:JC W:VAL="END"'));
   });
 
   test('DOCX exports rotated line and arrow shape elements', () async {
