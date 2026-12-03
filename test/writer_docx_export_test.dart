@@ -310,6 +310,8 @@ void main() {
     );
 
     expect(xml, contains('<w:drawing>'));
+    // The 1×1 PNG must remain square when fitted to the 5×3 inch box.
+    expect(xml, contains('<wp:extent cx="2743200" cy="2743200"/>'));
     expect(xml, contains('descr="বাংলা &quot;ছবি&quot; &amp; দৃশ্য"'));
     expect(
       archive.findFile('word/media/offynexbd-image-1.png'),
