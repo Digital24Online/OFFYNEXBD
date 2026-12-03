@@ -267,7 +267,7 @@ void main() {
       delta: [
         {'insert': {'offynexbd-writer-shape': jsonEncode({
           'type': 'roundedRectangle', 'width': 220, 'height': 100,
-          'alignment': 'center', 'fillColor': 0xFFEAF2FF,
+          'alignment': 'center', 'textAlignment': 'right', 'fillColor': 0xFFEAF2FF,
           'strokeColor': 0xFF2457A6, 'strokeWidth': 2,
           'text': 'Centered shape label',
         })}},
@@ -278,6 +278,7 @@ void main() {
     final xml = utf8.decode(archive.findFile('word/document.xml')!.readBytes()!);
     expect(xml, contains('Centered shape label'));
     expect(xml.toUpperCase(), contains('EAF2FF'));
+    expect(xml, contains('w:jc w:val="right"'));
   });
 
   test('DOCX exports rotated line and arrow shape elements', () async {
