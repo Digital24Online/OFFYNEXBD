@@ -1,5 +1,6 @@
 import 'dart:convert';
-import 'dart:io';\nimport 'dart:math' as math;
+import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:archive/archive.dart';
 import 'package:docx_creator/docx_creator.dart';
