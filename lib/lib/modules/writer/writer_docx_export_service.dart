@@ -256,14 +256,14 @@ class WriterDocxExportService {
     }
 
     var nextRelationshipId = 1;
-    for (final match in RegExp(r'Id="rId(\\d+)"').allMatches(relationships)) {
+    for (final match in RegExp(r'Id="rId(\d+)"').allMatches(relationships)) {
       final value = int.tryParse(match.group(1) ?? '');
       if (value != null && value >= nextRelationshipId) {
         nextRelationshipId = value + 1;
       }
     }
     var nextDrawingId = 1;
-    for (final match in RegExp(r'<wp:docPr\\b[^>]*\\bid="(\\d+)"').allMatches(documentXml)) {
+    for (final match in RegExp(r'<wp:docPr\b[^>]*\bid="(\d+)"').allMatches(documentXml)) {
       final value = int.tryParse(match.group(1) ?? '');
       if (value != null && value >= nextDrawingId) nextDrawingId = value + 1;
     }
@@ -293,13 +293,13 @@ class WriterDocxExportService {
           '<wp:docPr id="$drawingId" name="OFFYNEXBD image ${index + 1}" descr="$alt"/>'
           '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
           '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
-          '<pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="$mediaName" descr="$alt"/>'
+          '<pic:pic><pic:nvPicPr><pic:cNvPr id="$drawingId" name="$mediaName" descr="$alt"/>'
           '<pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="$relationshipId"/>'
           '<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr>'
           '<a:xfrm><a:off x="0" y="0"/><a:ext cx="$widthEmu" cy="$heightEmu"/></a:xfrm>'
           '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>'
           '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
-      final runPattern = RegExp(r'<w:r\\b[^>]*>[\\s\\S]*?</w:r>');
+      final runPattern = RegExp(r'<w:r\b[^>]*>[\s\S]*?</w:r>');
       var replaced = false;
       documentXml = documentXml.replaceAllMapped(runPattern, (match) {
         final run = match.group(0)!;
