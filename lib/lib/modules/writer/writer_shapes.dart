@@ -311,42 +311,83 @@ class WriterShapeEmbedBuilder extends EmbedBuilder {
       'right' => Alignment.centerRight,
       _ => Alignment.centerLeft,
     };
-    return Align(
-      alignment: alignment,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Transform.rotate(
-            angle: (data['rotation'] as num) * 3.141592653589793 / 180,
-            child: SizedBox(
-              width: width.clamp(40, 900).toDouble(),
-              height: height.clamp(24, 600).toDouble(),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  CustomPaint(painter: WriterShapePainter(data)),
-                  if ((data['text'] as String).isNotEmpty)
-                    Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Text(data['text'] as String, textAlign: switch (data['textAlignment']) { 'left' => TextAlign.left, 'right' => TextAlign.right, 'justify' => TextAlign.justify, _ => TextAlign.center }),
-                      ),
+    final crossAxisAlignment = switch (data['alignment']) {
+      'center' => CrossAxisAlignment.center,
+      'right' => CrossAxisAlignment.end,
+      _ => CrossAxisAlignment.start,
+    };
+    final angle = (data['rotation'] as num) * 3.141592653589793 / 180;
+    final label = data['text'] as String;
+    final textAlignment = switch (data['textAlignment']) {
+      'left' => TextAlign.left,
+      'right' => TextAlign.right,
+      'justify' => TextAlign.justify,
+      _ => TextAlign.center,
+    };
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : width;
+        final displayWidth = availableWidth < width
+            ? availableWidth.clamp(40.0, width).toDouble()
+            : width;
+        final scale = displayWidth / width;
+        final displayHeight = height * scale;
+        final shape = Transform.rotate(
+          angle: angle,
+          child: SizedBox(
+            width: displayWidth,
+            height: displayHeight,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                CustomPaint(painter: WriterShapePainter(data)),
+                if (label.isNotEmpty)
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Text(label, textAlign: textAlignment),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
-          if (onEdit != null)
-            IconButton(
-              tooltip: 'Edit shape',
-              icon: const Icon(Icons.edit, size: 18),
-              onPressed: () => onEdit!(raw),
-            ),
-        ],
-        ),
-      ),
+        );
+        final editButton = onEdit == null
+            ? const SizedBox.shrink()
+            : IconButton(
+                tooltip: 'Edit shape',
+                icon: const Icon(Icons.edit, size: 18),
+                onPressed: () => onEdit!(raw),
+              );
+        final needsCompactLayout =
+            onEdit != null && displayWidth + 48 > availableWidth;
+
+        return Align(
+          alignment: alignment,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: needsCompactLayout
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: crossAxisAlignment,
+                    children: [
+                      shape,
+                      editButton,
+                    ],
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      shape,
+                      editButton,
+                    ],
+                  ),
+          ),
+        );
+      },
     );
   }
-}
+}}
