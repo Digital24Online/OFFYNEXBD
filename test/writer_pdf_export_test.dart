@@ -440,7 +440,7 @@ void main() {
       delta: [
         {'insert': {'offynexbd-writer-shape': jsonEncode({
           'type': 'roundedRectangle', 'width': 220, 'height': 100,
-          'alignment': 'center', 'text': 'Centered shape label',
+          'alignment': 'center', 'textAlignment': 'right', 'text': 'Centered shape label',
         })}},
         {'insert': '\n'},
       ],
