@@ -2370,3 +2370,11 @@ Not yet complete or verified:
 - Prepared DOCX image description export/import using Word drawing metadata and ODT export/import using the ODF frame description attribute; XML/HTML attribute escaping is covered by regression tests.
 - Prepared DOCX/ODT import/export round-trip tests for Bangla image descriptions. These changes are not yet committed or test-verified; do not mark complete until Analyze, all Flutter tests, signed APK verification and Android keyboard integration pass on the exact commit.
 - Tagged PDF/ PDF-UA image accessibility is not included in this change and remains separate.
+
+
+## Writer image-editor CI timeout correction — 2026-12-03
+
+- Latest checked PR workflow Build #1414 / run `47143430331` on head `9727fdb3fd939450812f1aaa53d75f3bc129bef9`: Flutter Analyze passed; 380 tests passed and the Writer image-editor controls widget test timed out after 10 minutes. APK build, signature/package checks and artifact upload were skipped. Push Build #1413 / run `47143416821` also failed at the same test stage.
+- The timed-out widget test generated and decoded a real file image even though it only needed to assert crop/resize/rotation controls. Updated it in commit `5c843a42fa7d4f009a63472c51ff47347721962d` to exercise the dialog's missing-image fallback while testing the controls, avoiding unnecessary asynchronous file-image decoding in the widget test. Image processing itself remains covered by separate real-image unit tests.
+- [ ] Re-run Analyze, all tests, Android keyboard integration, signed APK build, signature/install metadata, package verification and artifact upload on the resulting exact PR head. This test correction is not yet CI-verified.
+- Writer remains incomplete: true page-by-page editable pagination, image wrap/anchor/layering and broader formatting, shapes/connectors/grouping, complete table parity, live TOC and true footnote/endnote placement, track changes, Bangla visual/print fidelity, ribbon end-to-end audit and Android device acceptance remain open.
