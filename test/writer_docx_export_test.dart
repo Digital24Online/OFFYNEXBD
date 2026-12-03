@@ -143,7 +143,7 @@ void main() {
             ],
           }),
         }},
-        {'insert': '\\n'},
+        {'insert': '\n'},
       ],
     );
     final archive = ZipDecoder().decodeBytes(bytes);
@@ -289,13 +289,13 @@ void main() {
           'rotation': 35, 'strokeColor': 0xFF2457A6,
           'strokeWidth': 3, 'fillColor': 0x00000000,
         })}},
-        {'insert': '\\n'},
+        {'insert': '\n'},
         {'insert': {'offynexbd-writer-shape': jsonEncode({
           'type': 'arrow', 'width': 160, 'height': 2,
           'rotation': -25, 'strokeColor': 0xFF2457A6,
           'strokeWidth': 2, 'fillColor': 0x00000000,
         })}},
-        {'insert': '\\n'},
+        {'insert': '\n'},
       ],
     );
     final archive = ZipDecoder().decodeBytes(bytes);
