@@ -816,7 +816,6 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   void _captureRevisionIfNeeded() {
     if (!captureRevisions) return;
     final text = quillController.document.toPlainText();
-    if (text.trim().isEmpty) return;
     final delta = quillController.document.toDelta().toJson();
     final pageLayout = _pageLayoutToJson();
     final revisionState = <String, dynamic>{
@@ -841,7 +840,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       'fingerprint': fingerprint,
       'savedAt': DateTime.now().toIso8601String(),
     });
-    if (writerRevisions.length > 50) {
+    // Keep the history bounded so metadata snapshots cannot grow without limit.
+    if (writerRevisions.length > 20) {
       writerRevisions.removeAt(0);
     }
   }
@@ -852,9 +852,10 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         ? Map<String, dynamic>.from(rawLayout)
         : null;
     final rawAltTexts = revision['imageAltTexts'];
+    final hasAltTextSnapshot = rawAltTexts is Map;
     final altTexts = <String, String>{};
-    if (rawAltTexts is Map) {
-      for (final entry in rawAltTexts.entries) {
+    if (hasAltTextSnapshot) {
+      for (final entry in (rawAltTexts as Map).entries) {
         final key = entry.key?.toString() ?? '';
         final value = entry.value?.toString() ?? '';
         if (key.isNotEmpty && value.trim().isNotEmpty) {
@@ -895,9 +896,13 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           pageBackgroundColorValue = background;
         }
       }
-      writerImageAltTexts
-        ..clear()
-        ..addAll(altTexts);
+      // Older revision entries predate image-alt snapshots. Preserve the
+      // current document metadata when restoring one of those legacy entries.
+      if (hasAltTextSnapshot) {
+        writerImageAltTexts
+          ..clear()
+          ..addAll(altTexts);
+      }
       headerText = revision['headerText']?.toString() ?? headerText;
       footerText = revision['footerText']?.toString() ?? footerText;
     });
