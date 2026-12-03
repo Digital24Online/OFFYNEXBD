@@ -319,7 +319,7 @@ class WriterDocxExportService {
         'Target="media/$mediaName"/></Relationships>',
       );
       final extensionPattern = RegExp(
-        '<Default\\s+Extension="$extension"\\b',
+        'Extension="$extension"',
         caseSensitive: false,
       );
       if (!extensionPattern.hasMatch(contentTypes)) {
