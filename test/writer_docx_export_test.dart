@@ -326,4 +326,63 @@ void main() {
       contains('Extension="png" ContentType="image/png"'),
     );
   });
+  test('DOCX image export assigns unique media and relationship IDs to repeated images', () async {
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-multi-image-');
+    addTearDown(() => directory.delete(recursive: true));
+    final pngBytes = <int>[
+      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+      0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+      0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+      0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+      0x89, 0x00, 0x00, 0x00, 0x0B, 0x49, 0x44, 0x41,
+      0x54, 0x78, 0x9C, 0x63, 0x60, 0x00, 0x02, 0x00,
+      0x00, 0x05, 0x00, 0x01, 0xA5, 0xF6, 0x45, 0x40,
+      0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44,
+      0xAE, 0x42, 0x60, 0x82,
+    ];
+    final first = File('${directory.path}/first.png');
+    final second = File('${directory.path}/second.png');
+    await first.writeAsBytes(pngBytes);
+    await second.writeAsBytes(pngBytes);
+
+    final bytes = await WriterDocxExportService.build(
+      title: 'Two images',
+      delta: [
+        {'insert': {'image': first.path}},
+        {'insert': '\n'},
+        {'insert': {'image': second.path}},
+      ],
+      imageAltTexts: {
+        first.path: 'First image',
+        second.path: 'Second image',
+      },
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final xml = utf8.decode(archive.findFile('word/document.xml')!.readBytes()!);
+    final relationships = utf8.decode(
+      archive.findFile('word/_rels/document.xml.rels')!.readBytes()!,
+    );
+
+    expect(RegExp(r'<w:drawing>').allMatches(xml).length, 2);
+    expect(xml, contains('descr="First image"'));
+    expect(xml, contains('descr="Second image"'));
+    expect(
+      archive.findFile('word/media/offynexbd-image-1.png'),
+      isNotNull,
+    );
+    expect(
+      archive.findFile('word/media/offynexbd-image-2.png'),
+      isNotNull,
+    );
+    expect(
+      RegExp(r'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"')
+          .allMatches(relationships).length,
+      2,
+    );
+    expect(
+      RegExp(r'r:embed="rId\d+"').allMatches(xml).length,
+      2,
+    );
+  });
+
 }
