@@ -62,6 +62,23 @@ class WriterDocumentBackupService {
           }
         }
       }
+      final writerMetaRaw = document['writerMeta'];
+      if (writerMetaRaw is Map) {
+        final writerMeta = Map<String, dynamic>.from(writerMetaRaw);
+        final rawAltTexts = writerMeta['imageAltTexts'];
+        if (rawAltTexts is Map) {
+          final portableAltTexts = <String, dynamic>{};
+          for (final entry in rawAltTexts.entries) {
+            final sourcePath = entry.key.toString();
+            final archivePath = seen[sourcePath];
+            portableAltTexts[archivePath == null
+                ? sourcePath
+                : '$_assetPrefix$archivePath'] = entry.value;
+          }
+          writerMeta['imageAltTexts'] = portableAltTexts;
+        }
+        document['writerMeta'] = writerMeta;
+      }
       final index = portable.indexOf(rawDocument);
       portable[index] = document;
     }
@@ -130,6 +147,25 @@ class WriterDocumentBackupService {
           }
           insert['image'] = extracted[archivePath]!;
         }
+      }
+      final writerMetaRaw = document['writerMeta'];
+      if (writerMetaRaw is Map) {
+        final writerMeta = Map<String, dynamic>.from(writerMetaRaw);
+        final rawAltTexts = writerMeta['imageAltTexts'];
+        if (rawAltTexts is Map) {
+          final restoredAltTexts = <String, dynamic>{};
+          for (final entry in rawAltTexts.entries) {
+            final key = entry.key.toString();
+            if (key.startsWith(_assetPrefix)) {
+              final archivePath = key.substring(_assetPrefix.length);
+              restoredAltTexts[extracted[archivePath] ?? key] = entry.value;
+            } else {
+              restoredAltTexts[key] = entry.value;
+            }
+          }
+          writerMeta['imageAltTexts'] = restoredAltTexts;
+        }
+        document['writerMeta'] = writerMeta;
       }
       return documents;
     } catch (_) {

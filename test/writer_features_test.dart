@@ -531,4 +531,25 @@ void main() {
   });
 
 
+  testWidgets('Writer File Save reports failure instead of false success', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Document'));
+    await tester.pumpAndSettle();
+
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.remove('offynex_writer_documents');
+
+    await tester.ensureVisible(find.text('File'));
+    await tester.tap(find.text('File'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Save failed:'), findsOneWidget);
+    expect(find.text('Document saved.'), findsNothing);
+  });
+
 }
