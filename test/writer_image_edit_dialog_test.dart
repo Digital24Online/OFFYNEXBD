@@ -116,4 +116,51 @@ void main() {
     );
   });
 
+  testWidgets('Writer image editor exposes crop, resize and rotation controls', (tester) async {
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    canvas.drawRect(
+      const ui.Rect.fromLTWH(0, 0, 40, 20),
+      ui.Paint()..color = const Color(0xFF336699),
+    );
+    final sourceImage = await recorder.endRecording().toImage(40, 20);
+    final sourceData = await sourceImage.toByteData(
+      format: ui.ImageByteFormat.png,
+    );
+    final directory = await Directory.systemTemp.createTemp(
+      'offynexbd_writer_image_ui_test_',
+    );
+    addTearDown(() async {
+      sourceImage.dispose();
+      await directory.delete(recursive: true);
+    });
+    final source = File('${directory.path}/source.png');
+    await source.writeAsBytes(sourceData!.buffer.asUint8List(), flush: true);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: WriterImageEditDialog(
+            imagePath: source.path,
+            isBangla: false,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('writer-image-crop-slider')), findsOneWidget);
+    expect(find.byKey(const ValueKey('writer-image-resize-slider')), findsOneWidget);
+    final rotate90 = find.byKey(const ValueKey('writer-image-rotate-90'));
+    expect(rotate90, findsOneWidget);
+    await tester.tap(rotate90);
+    await tester.pumpAndSettle();
+
+    final preview = tester.widget<RotatedBox>(
+      find.byKey(const ValueKey('writer-image-rotation-preview')),
+    );
+    expect(preview.quarterTurns, 1);
+    expect(tester.takeException(), isNull);
+  });
+
 }
