@@ -155,7 +155,6 @@ class WriterDocxExportService {
             bytes: bytes,
             extension: extension,
             altText: imageAltTexts[path]?.trim() ?? '',
-            sourcePath: path,
           ));
           html.write('<p>${line.toString()}OFFYNEXBD_WRITER_IMAGE_$imageIndex</p>');
           line.clear();
@@ -320,7 +319,7 @@ class WriterDocxExportService {
         'Target="media/$mediaName"/></Relationships>',
       );
       final extensionPattern = RegExp(
-        '<Default\\\\s+Extension="$extension"\\\\b',
+        '<Default\\s+Extension="$extension"\\b',
         caseSensitive: false,
       );
       if (!extensionPattern.hasMatch(contentTypes)) {
@@ -799,13 +798,11 @@ class _WriterEmbeddedImage {
     required this.bytes,
     required this.extension,
     required this.altText,
-    required this.sourcePath,
   });
 
   final List<int> bytes;
   final String extension;
   final String altText;
-  final String sourcePath;
 }
 
 class _WriterFontSegment {
