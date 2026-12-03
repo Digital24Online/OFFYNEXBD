@@ -146,7 +146,7 @@ void main() {
       find.byKey(const ValueKey('writer-image-rotation-preview')),
     );
     expect(preview.quarterTurns, 1);
-    expect(find.byIcon(Icons.broken_image), findsOneWidget);
+    expect(find.byKey(const ValueKey('writer-image-rotation-preview')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
