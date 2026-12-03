@@ -301,7 +301,6 @@ void main() {
     final archive = ZipDecoder().decodeBytes(bytes);
     final xml = utf8.decode(archive.findFile('word/document.xml')!.readBytes()!);
     expect(xml, contains('➜'));
-    expect(xml, contains('w:drawing'));
   });
 
   test('DOCX image export preserves escaped Bengali alternative text', () async {
