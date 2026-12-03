@@ -247,7 +247,12 @@ class WriterPdfExportService {
                     padding: const pw.EdgeInsets.all(6),
                     child: pw.Text(
                       shape['text'] as String,
-                      textAlign: pw.TextAlign.center,
+                      textAlign: switch (shape['textAlignment']) {
+                        'left' => pw.TextAlign.left,
+                        'right' => pw.TextAlign.right,
+                        'justify' => pw.TextAlign.justify,
+                        _ => pw.TextAlign.center,
+                      },
                       style: pw.TextStyle(
                         font: _containsBangla(shape['text'] as String) ? sansFont : latinFont,
                         fontFallback: _containsBangla(shape['text'] as String) ? [latinFont] : const [],
