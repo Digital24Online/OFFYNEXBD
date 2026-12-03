@@ -302,6 +302,26 @@ void main() {
     );
     final archive = ZipDecoder().decodeBytes(bytes);
     final xml = utf8.decode(archive.findFile('word/document.xml')!.readBytes()!);
-    expect(xml, contains('alt="বাংলা &quot;ছবি&quot; &amp; দৃশ্য"'));
+    final relationships = utf8.decode(
+      archive.findFile('word/_rels/document.xml.rels')!.readBytes()!,
+    );
+    final contentTypes = utf8.decode(
+      archive.findFile('[Content_Types].xml')!.readBytes()!,
+    );
+
+    expect(xml, contains('<w:drawing>'));
+    expect(xml, contains('descr="বাংলা &quot;ছবি&quot; &amp; দৃশ্য"'));
+    expect(
+      archive.findFile('word/media/offynexbd-image-1.png'),
+      isNotNull,
+    );
+    expect(
+      relationships,
+      contains('Target="media/offynexbd-image-1.png"'),
+    );
+    expect(
+      contentTypes,
+      contains('Extension="png" ContentType="image/png"'),
+    );
   });
 }
