@@ -552,4 +552,37 @@ void main() {
     expect(find.text('Document saved.'), findsNothing);
   });
 
+
+  testWidgets('Writer Shape ribbon inserts editable shape labels with text alignment', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Document'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Insert'));
+    await tester.tap(find.text('Insert'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Shape'));
+    await tester.tap(find.text('Shape'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Insert / Edit Shape'), findsOneWidget);
+    final textAlignment = find.byType(DropdownButtonFormField<String>).last;
+    await tester.ensureVisible(textAlignment);
+    await tester.tap(textAlignment);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Right').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+
+    final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    final serialized = editor.controller.document.toDelta().toJson().toString();
+    expect(serialized, contains('offynexbd-writer-shape'));
+    expect(serialized, contains('textAlignment'));
+    expect(serialized, contains('right'));
+    expect(tester.takeException(), isNull);
+  });
+
 }
