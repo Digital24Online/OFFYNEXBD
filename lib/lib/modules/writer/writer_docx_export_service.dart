@@ -708,13 +708,16 @@ class WriterDocxExportService {
             : 'margin-left:0;margin-right:auto;';
     final style = lineStyle
         ? 'display:block;$alignment width:${width}px;height:${height}px;border-top:${strokeWidth}px solid $stroke;transform:rotate(${data['rotation']}deg);transform-origin:center center;'
-        : 'display:flex;$alignment align-items:center;justify-content:center;'
-          'text-align:${data['textAlignment']};box-sizing:border-box;width:${width}px;height:${height}px;'
+        : 'display:flex;$alignment align-items:center;justify-content:flex-start;'
+          'box-sizing:border-box;width:${width}px;height:${height}px;'
           'background-color:$fill;border:${strokeWidth}px solid $stroke;border-radius:$radius;'
           'transform:rotate(${data['rotation']}deg);';
     final label = _escape(data['text']?.toString() ?? '');
     final arrow = type == 'arrow' ? ' ➜' : '';
-    return '<div style="$style">${lineStyle ? arrow : label}</div>';
+    final labelContent = lineStyle
+        ? arrow
+        : '<div style="width:100%;text-align:${data['textAlignment']};">$label</div>';
+    return '<div style="$style">$labelContent</div>';
   }
 
   static String _tableHtml(String raw) {
