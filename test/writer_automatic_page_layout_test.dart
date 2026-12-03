@@ -310,5 +310,43 @@ void main() {
           'প্রথম অংশ\n'.length + 1);
     });
 
+
+    test('maps every UTF-16 text unit exactly once across page fragments', () {
+      const first = 'বাংলা যুক্তাক্ষর ক্ষ ত্র জ্ঞ এবং emoji 😀 ';
+      const second = 'formatted দ্বিতীয় অংশ with wrapping across multiple pages.\\n';
+      final layout = WriterAutomaticPageLayout.fromDelta(
+        delta: [
+          {'insert': first, 'attributes': {'bold': true}},
+          {'insert': second, 'attributes': {'italic': true}},
+        ],
+        maxWidth: 58,
+        pageContentHeight: 34,
+      );
+
+      final ranges = layout.pages
+          .expand((page) => page.fragments)
+          .where((fragment) => fragment.kind == 'text')
+          .map((fragment) => (
+                start: fragment.documentOffset,
+                end: fragment.documentOffset + fragment.documentLength,
+              ))
+          .toList()
+        ..sort((a, b) => a.start.compareTo(b.start));
+
+      expect(layout.pageCount, greaterThan(1));
+      expect(layout.documentLength, first.length + second.length);
+      var expectedOffset = 0;
+      for (final range in ranges) {
+        expect(
+          range.start,
+          expectedOffset,
+          reason: 'Unexpected gap or overlap in source mapping at $expectedOffset',
+        );
+        expect(range.end, greaterThan(range.start));
+        expectedOffset = range.end;
+      }
+      expect(expectedOffset, layout.documentLength);
+    });
+
   });
 }
