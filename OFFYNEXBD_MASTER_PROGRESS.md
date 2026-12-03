@@ -2378,3 +2378,13 @@ Not yet complete or verified:
 - The timed-out widget test generated and decoded a real file image even though it only needed to assert crop/resize/rotation controls. Updated it in commit `5c843a42fa7d4f009a63472c51ff47347721962d` to exercise the dialog's missing-image fallback while testing the controls, avoiding unnecessary asynchronous file-image decoding in the widget test. Image processing itself remains covered by separate real-image unit tests.
 - [ ] Re-run Analyze, all tests, Android keyboard integration, signed APK build, signature/install metadata, package verification and artifact upload on the resulting exact PR head. This test correction is not yet CI-verified.
 - Writer remains incomplete: true page-by-page editable pagination, image wrap/anchor/layering and broader formatting, shapes/connectors/grouping, complete table parity, live TOC and true footnote/endnote placement, track changes, Bangla visual/print fidelity, ribbon end-to-end audit and Android device acceptance remain open.
+
+## Writer shape-label alignment batch — 2026-12-03 (verification pending)
+
+- Added a separate shape-label text alignment property (left/center/right/justify), preserving the existing independent shape-block alignment property and defaulting older saved shapes to centered label text.
+- Added the control to the Insert/Edit Shape dialog and applied it in the live Writer embed.
+- Updated PDF and DOCX shape export paths to preserve label text alignment; DOCX uses a full-width inner label container so text alignment is not overridden by flex centering.
+- Added model normalization/round-trip assertions, DOCX output alignment assertion, PDF export fixture, and an Insert-ribbon widget test that creates a shape with right-aligned label text.
+- Latest source batch commit: 5739cf8bafc4af3775975d0869941cc09107688c; latest widget-test commit: 6b9532b9f5fe97734c44a8ee706f1a89a5591a1b.
+- Latest push workflow run #1442 (47161193192) was queued at this checkpoint; exact-head Analyze, full tests, Android build/signature/package checks and keyboard integration are not yet verified. Do not mark this batch complete until the latest head's CI is finished.
+- This is a focused shape-label formatting improvement, not completion of the broader shape system. Still open: true page-by-page editable pagination, image text wrapping/anchoring/layering, live TOC and true footnote/endnote placement, track changes, full DOCX/ODT section fidelity, Bangla print visual verification and Android device acceptance.
