@@ -2388,3 +2388,14 @@ Not yet complete or verified:
 - Latest source batch commit: 5739cf8bafc4af3775975d0869941cc09107688c; latest widget-test commit: 6b9532b9f5fe97734c44a8ee706f1a89a5591a1b.
 - Latest push workflow run #1442 (47161193192) was queued at this checkpoint; exact-head Analyze, full tests, Android build/signature/package checks and keyboard integration are not yet verified. Do not mark this batch complete until the latest head's CI is finished.
 - This is a focused shape-label formatting improvement, not completion of the broader shape system. Still open: true page-by-page editable pagination, image text wrapping/anchoring/layering, live TOC and true footnote/endnote placement, track changes, full DOCX/ODT section fidelity, Bangla print visual verification and Android device acceptance.
+
+## Writer execution checkpoint — 2026-12-03 (PR #13 exact-head CI completed)
+
+- Exact PR head tested: `93c63824ec4bccac70a81da968663ebd95fd2764`.
+- PR workflow run #1453 / run ID `47162394217`: **success**. Flutter Analyze, complete Flutter Test Suite, signed Android APK build, signing certificate/install-metadata validation, package-content validation, APK artifact upload, and Android keyboard integration test all completed successfully.
+- Verified artifact: `OFFYNEXBD-Android-APK`, artifact ID `15755680589`, size 53,396,205 bytes; SHA-256 `c12e254418c2c35f91d10f3ef410d647951ae9736892355457b8dfba62e248fc`; created 2026-12-03 17:34 UTC; expires 2026-12-17 17:34 UTC. Artifact is tied to the exact head above.
+- This closes the CI verification gate for this source head only. It does **not** close Writer feature-completion or real-device acceptance.
+- Reconfirmed unresolved implementation gap: `insertNote` currently inserts a superscript text marker and appends a plain `Footnote n:` / `Endnote n:` paragraph to the document body. It is not a true page-bottom footnote or a dedicated endnote data model; DOCX/PDF export has no verified native footnote/endnote structure for this path.
+- Reconfirmed unresolved pagination gap: the canonical editing surface remains one continuous Quill document; measured page projection and painted page boundaries do not yet provide independent editable pages with synchronized caret/selection and real page flow.
+- Continue Writer-only scope in this PR. Prioritize a correct, backwards-compatible footnote/endnote representation and export strategy only after tracing the document codec, Quill embed rendering, DOCX package assembly and PDF pagination. Do not claim native note placement until both on-screen layout and exported files are verified.
+- Other remaining acceptance gates remain open: full ribbon command end-to-end audit/no-op removal; image wrap/anchor/layering; table/shape parity; revision tracking; DOCX/ODT round-trip; Bengali shaping and print fidelity; Android physical-device acceptance and mobile bottom-toolbar usability.
