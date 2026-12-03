@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io';
+import 'dart:io';\nimport 'dart:math' as math;
 
 import 'package:archive/archive.dart';
 import 'package:docx_creator/docx_creator.dart';
@@ -285,8 +285,15 @@ class WriterDocxExportService {
       final mediaPath = 'word/media/$mediaName';
       final relationshipId = 'rId${nextRelationshipId++}';
       final drawingId = nextDrawingId++;
-      const widthEmu = 4572000; // 5 inches.
-      const heightEmu = 2743200; // 3 inches; bounded default display size.
+      final dimensions = _imagePixelDimensions(image.bytes, extension);
+      const maxWidthEmu = 4572000; // 5 inches.
+      const maxHeightEmu = 2743200; // 3 inches.
+      final fit = math.min(
+        maxWidthEmu / dimensions.$1,
+        maxHeightEmu / dimensions.$2,
+      );
+      final widthEmu = (dimensions.$1 * fit).round();
+      final heightEmu = (dimensions.$2 * fit).round();
       final alt = _escape(image.altText.isEmpty ? 'Image ${index + 1}' : image.altText);
       final drawing = '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
           '<wp:extent cx="$widthEmu" cy="$heightEmu"/>'
@@ -339,6 +346,78 @@ class WriterDocxExportService {
       output.addFile(ArchiveFile(entry.key, entry.value.length, entry.value));
     }
     return ZipEncoder().encodeBytes(output);
+  }
+
+  /// Reads intrinsic dimensions from supported raster formats so DOCX
+  /// export fits images into a 5×3 inch area without distorting their ratio.
+  static (int, int) _imagePixelDimensions(List<int> bytes, String extension) {
+    int u16be(int offset) => (bytes[offset] << 8) | bytes[offset + 1];
+    int u16le(int offset) => bytes[offset] | (bytes[offset + 1] << 8);
+    int u32be(int offset) =>
+        (bytes[offset] << 24) |
+        (bytes[offset + 1] << 16) |
+        (bytes[offset + 2] << 8) |
+        bytes[offset + 3];
+    int u32le(int offset) =>
+        bytes[offset] |
+        (bytes[offset + 1] << 8) |
+        (bytes[offset + 2] << 16) |
+        (bytes[offset + 3] << 24);
+
+    bool has(int offset, int count) => offset >= 0 && offset + count <= bytes.length;
+    int width = 0;
+    int height = 0;
+    switch (extension) {
+      case 'png':
+        if (has(0, 24) &&
+            bytes[0] == 0x89 &&
+            bytes[1] == 0x50 &&
+            bytes[2] == 0x4E &&
+            bytes[3] == 0x47) {
+          width = u32be(16);
+          height = u32be(20);
+        }
+      case 'gif':
+        if (has(0, 10)) {
+          width = u16le(6);
+          height = u16le(8);
+        }
+      case 'bmp':
+        if (has(0, 26) && bytes[0] == 0x42 && bytes[1] == 0x4D) {
+          width = u32le(18);
+          height = u32le(22).abs();
+        }
+      case 'jpg':
+      case 'jpeg':
+        if (has(0, 4) && bytes[0] == 0xFF && bytes[1] == 0xD8) {
+          var offset = 2;
+          while (has(offset, 4)) {
+            if (bytes[offset] != 0xFF) break;
+            final marker = bytes[offset + 1];
+            offset += 2;
+            if (marker == 0xD8 || marker == 0xD9 ||
+                (marker >= 0xD0 && marker <= 0xD7)) {
+              continue;
+            }
+            final segmentLength = u16be(offset);
+            if (segmentLength < 2 || !has(offset, segmentLength)) break;
+            final isFrame = const {
+              0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
+              0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF,
+            }.contains(marker);
+            if (isFrame && segmentLength >= 7) {
+              height = u16be(offset + 3);
+              width = u16be(offset + 5);
+              break;
+            }
+            offset += segmentLength;
+          }
+        }
+    }
+    if (width <= 0 || height <= 0) {
+      throw FormatException('Could not read $extension image dimensions for DOCX export.');
+    }
+    return (width, height);
   }
 
   static List<int> _applyPageAndHeaderFooter(
