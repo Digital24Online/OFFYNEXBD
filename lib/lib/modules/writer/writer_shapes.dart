@@ -33,6 +33,7 @@ class WriterShapeEmbed extends CustomBlockEmbed {
       'strokeWidth': number('strokeWidth', 2, 0, 20),
       'rotation': number('rotation', 0, -360, 360),
       'alignment': const {'left', 'center', 'right'}.contains(value['alignment']) ? value['alignment'] : 'left',
+      'textAlignment': const {'left', 'center', 'right', 'justify'}.contains(value['textAlignment']) ? value['textAlignment'] : 'center',
       'text': rawText.length > 500 ? rawText.substring(0, 500) : rawText,
     };
   }
@@ -177,6 +178,18 @@ class _WriterShapeEditorDialogState extends State<_WriterShapeEditorDialog> {
                 onChanged: (value) => setState(() => data['alignment'] = value ?? 'left'),
               ),
               const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: data['textAlignment'] as String,
+                decoration: InputDecoration(labelText: t('Shape-এর লেখার অবস্থান', 'Text alignment')),
+                items: [
+                  DropdownMenuItem(value: 'left', child: Text(t('বামে', 'Left'))),
+                  DropdownMenuItem(value: 'center', child: Text(t('মাঝে', 'Center'))),
+                  DropdownMenuItem(value: 'right', child: Text(t('ডানে', 'Right'))),
+                  DropdownMenuItem(value: 'justify', child: Text(t('সমান', 'Justify'))),
+                ],
+                onChanged: (value) => setState(() => data['textAlignment'] = value ?? 'center'),
+              ),
+              const SizedBox(height: 12),
               Text(t('ভরাটের রং', 'Fill color')),
               Wrap(
                 spacing: 8,
@@ -318,7 +331,7 @@ class WriterShapeEmbedBuilder extends EmbedBuilder {
                     Center(
                       child: Padding(
                         padding: const EdgeInsets.all(8),
-                        child: Text(data['text'] as String, textAlign: TextAlign.center),
+                        child: Text(data['text'] as String, textAlign: switch (data['textAlignment']) { 'left' => TextAlign.left, 'right' => TextAlign.right, 'justify' => TextAlign.justify, _ => TextAlign.center }),
                       ),
                     ),
                 ],
