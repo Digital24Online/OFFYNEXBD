@@ -280,6 +280,30 @@ void main() {
     expect(xml.toUpperCase(), contains('EAF2FF'));
   });
 
+  test('DOCX exports rotated line and arrow shape elements', () async {
+    final bytes = await WriterDocxExportService.build(
+      title: 'Rotated line and arrow',
+      delta: [
+        {'insert': {'offynexbd-writer-shape': jsonEncode({
+          'type': 'line', 'width': 180, 'height': 2,
+          'rotation': 35, 'strokeColor': 0xFF2457A6,
+          'strokeWidth': 3, 'fillColor': 0x00000000,
+        })}},
+        {'insert': '\\n'},
+        {'insert': {'offynexbd-writer-shape': jsonEncode({
+          'type': 'arrow', 'width': 160, 'height': 2,
+          'rotation': -25, 'strokeColor': 0xFF2457A6,
+          'strokeWidth': 2, 'fillColor': 0x00000000,
+        })}},
+        {'insert': '\\n'},
+      ],
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final xml = utf8.decode(archive.findFile('word/document.xml')!.readBytes()!);
+    expect(xml, contains('➜'));
+    expect(xml, contains('w:drawing'));
+  });
+
   test('DOCX image export preserves escaped Bengali alternative text', () async {
     final directory = await Directory.systemTemp.createTemp('offynex-docx-alt-');
     addTearDown(() => directory.delete(recursive: true));
