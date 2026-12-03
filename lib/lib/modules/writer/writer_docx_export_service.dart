@@ -377,16 +377,19 @@ class WriterDocxExportService {
           width = u32be(16);
           height = u32be(20);
         }
+        break;
       case 'gif':
         if (has(0, 10)) {
           width = u16le(6);
           height = u16le(8);
         }
+        break;
       case 'bmp':
         if (has(0, 26) && bytes[0] == 0x42 && bytes[1] == 0x4D) {
           width = u32le(18);
           height = u32le(22).abs();
         }
+        break;
       case 'jpg':
       case 'jpeg':
         if (has(0, 4) && bytes[0] == 0xFF && bytes[1] == 0xD8) {
