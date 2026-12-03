@@ -12,6 +12,7 @@ void main() {
       'strokeWidth': 4,
       'rotation': 25,
       'text': 'OFFYNEXBD',
+      'textAlignment': 'right',
     };
     final encoded = WriterShapeEmbed.fromData(source);
     final decoded = WriterShapeEmbed.decode(encoded.data);
@@ -23,6 +24,7 @@ void main() {
     expect(decoded['strokeWidth'], 4);
     expect(decoded['rotation'], 25);
     expect(decoded['alignment'], 'left');
+    expect(decoded['textAlignment'], 'right');
     expect(decoded['text'], 'OFFYNEXBD');
   });
 
@@ -42,6 +44,7 @@ void main() {
     expect(decoded['strokeWidth'], 20);
     expect(decoded['rotation'], 360);
     expect(decoded['alignment'], 'center');
+    expect(decoded['textAlignment'], 'center');
     expect((decoded['text'] as String).length, 500);
   });
 }
