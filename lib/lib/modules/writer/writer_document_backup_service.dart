@@ -121,51 +121,61 @@ class WriterDocumentBackupService {
     final createdFiles = <File>[];
     try {
       for (final document in documents) {
-      final content = document['content'];
-      if (content is! List) continue;
-      for (final rawOperation in content) {
-        if (rawOperation is! Map) continue;
-        final insert = rawOperation['insert'];
-        if (insert is! Map || insert['image'] is! String) continue;
-        final source = insert['image'] as String;
-        if (!source.startsWith(_assetPrefix)) continue;
-        final archivePath = source.substring(_assetPrefix.length);
-        if (archivePath.startsWith('/') || archivePath.contains('..') || !archivePath.startsWith('images/')) {
-          throw const FormatException('Writer backup contains an unsafe image path.');
-        }
-          if (!extracted.containsKey(archivePath)) {
-            final file = archive.findFile(archivePath);
-            final data = file?.readBytes();
-            if (data == null || data.isEmpty || data.length > maxImageBytes) {
-              throw const FormatException('Writer backup image is missing or invalid.');
+        final content = document['content'];
+        if (content is List) {
+          for (final rawOperation in content) {
+            if (rawOperation is! Map) continue;
+            final insert = rawOperation['insert'];
+            if (insert is! Map || insert['image'] is! String) continue;
+            final source = insert['image'] as String;
+            if (!source.startsWith(_assetPrefix)) continue;
+            final archivePath = source.substring(_assetPrefix.length);
+            if (archivePath.startsWith('/') ||
+                archivePath.contains('..') ||
+                !archivePath.startsWith('images/')) {
+              throw const FormatException(
+                'Writer backup contains an unsafe image path.',
+              );
             }
-            final extension = _safeExtension(archivePath);
-            final target = File('${imageDirectory.path}/backup_${DateTime.now().microsecondsSinceEpoch}_${extracted.length}.$extension');
-            await target.writeAsBytes(data, flush: true);
-            createdFiles.add(target);
-            extracted[archivePath] = target.path;
-          }
-          insert['image'] = extracted[archivePath]!;
-        }
-      }
-      final writerMetaRaw = document['writerMeta'];
-      if (writerMetaRaw is Map) {
-        final writerMeta = Map<String, dynamic>.from(writerMetaRaw);
-        final rawAltTexts = writerMeta['imageAltTexts'];
-        if (rawAltTexts is Map) {
-          final restoredAltTexts = <String, dynamic>{};
-          for (final entry in rawAltTexts.entries) {
-            final key = entry.key.toString();
-            if (key.startsWith(_assetPrefix)) {
-              final archivePath = key.substring(_assetPrefix.length);
-              restoredAltTexts[extracted[archivePath] ?? key] = entry.value;
-            } else {
-              restoredAltTexts[key] = entry.value;
+            if (!extracted.containsKey(archivePath)) {
+              final file = archive.findFile(archivePath);
+              final data = file?.readBytes();
+              if (data == null || data.isEmpty || data.length > maxImageBytes) {
+                throw const FormatException(
+                  'Writer backup image is missing or invalid.',
+                );
+              }
+              final extension = _safeExtension(archivePath);
+              final target = File(
+                '${imageDirectory.path}/backup_${DateTime.now().microsecondsSinceEpoch}_${extracted.length}.$extension',
+              );
+              await target.writeAsBytes(data, flush: true);
+              createdFiles.add(target);
+              extracted[archivePath] = target.path;
             }
+            insert['image'] = extracted[archivePath]!;
           }
-          writerMeta['imageAltTexts'] = restoredAltTexts;
         }
-        document['writerMeta'] = writerMeta;
+
+        final writerMetaRaw = document['writerMeta'];
+        if (writerMetaRaw is Map) {
+          final writerMeta = Map<String, dynamic>.from(writerMetaRaw);
+          final rawAltTexts = writerMeta['imageAltTexts'];
+          if (rawAltTexts is Map) {
+            final restoredAltTexts = <String, dynamic>{};
+            for (final entry in rawAltTexts.entries) {
+              final key = entry.key.toString();
+              if (key.startsWith(_assetPrefix)) {
+                final archivePath = key.substring(_assetPrefix.length);
+                restoredAltTexts[extracted[archivePath] ?? key] = entry.value;
+              } else {
+                restoredAltTexts[key] = entry.value;
+              }
+            }
+            writerMeta['imageAltTexts'] = restoredAltTexts;
+          }
+          document['writerMeta'] = writerMeta;
+        }
       }
       return documents;
     } catch (_) {
