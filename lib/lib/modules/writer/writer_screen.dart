@@ -818,20 +818,89 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     final text = quillController.document.toPlainText();
     if (text.trim().isEmpty) return;
     final delta = quillController.document.toDelta().toJson();
-    final encodedDelta = jsonEncode(delta);
+    final pageLayout = _pageLayoutToJson();
+    final revisionState = <String, dynamic>{
+      'title': titleController.text,
+      'delta': delta,
+      'pageLayout': pageLayout,
+      'imageAltTexts': Map<String, String>.from(writerImageAltTexts),
+      'headerText': headerText,
+      'footerText': footerText,
+    };
+    // A layout-only or metadata-only edit is a real revision too; comparing
+    // only the Delta silently discarded those historical states.
+    final fingerprint = jsonEncode(revisionState);
     if (writerRevisions.isNotEmpty &&
-        writerRevisions.last['deltaJson'] == encodedDelta) {
+        writerRevisions.last['fingerprint'] == fingerprint) {
       return;
     }
     writerRevisions.add({
       'content': text,
-      'delta': delta,
-      'deltaJson': encodedDelta,
+      ...revisionState,
+      'deltaJson': jsonEncode(delta),
+      'fingerprint': fingerprint,
       'savedAt': DateTime.now().toIso8601String(),
     });
-    if (writerRevisions.length > 20) {
+    if (writerRevisions.length > 50) {
       writerRevisions.removeAt(0);
     }
+  }
+
+  void _restoreRevisionMetadata(Map<String, dynamic> revision) {
+    final rawLayout = revision['pageLayout'];
+    final layout = rawLayout is Map
+        ? Map<String, dynamic>.from(rawLayout)
+        : null;
+    final rawAltTexts = revision['imageAltTexts'];
+    final altTexts = <String, String>{};
+    if (rawAltTexts is Map) {
+      for (final entry in rawAltTexts.entries) {
+        final key = entry.key?.toString() ?? '';
+        final value = entry.value?.toString() ?? '';
+        if (key.isNotEmpty && value.trim().isNotEmpty) {
+          altTexts[key] = value;
+        }
+      }
+    }
+    setState(() {
+      final restoredTitle = revision['title']?.toString();
+      if (restoredTitle != null && restoredTitle.trim().isNotEmpty) {
+        titleController.text = restoredTitle;
+      }
+      if (layout != null) {
+        final savedSize = layout['pageSize']?.toString();
+        final savedOrientation = layout['orientation']?.toString();
+        final savedPreset = layout['marginPreset']?.toString();
+        if (const ['A4', 'A5', 'Letter', 'Legal'].contains(savedSize)) {
+          pageSize = savedSize!;
+        }
+        if (const ['Portrait', 'Landscape'].contains(savedOrientation)) {
+          pageOrientation = savedOrientation!;
+        }
+        if (savedPreset != null && savedPreset.isNotEmpty) {
+          marginPreset = savedPreset;
+        }
+        double margin(String key, double fallback) {
+          final value = layout[key];
+          return value is num && value.isFinite
+              ? value.toDouble().clamp(0.25, 2.5).toDouble()
+              : fallback;
+        }
+        marginTop = margin('top', marginTop);
+        marginBottom = margin('bottom', marginBottom);
+        marginLeft = margin('left', marginLeft);
+        marginRight = margin('right', marginRight);
+        final background = layout['pageBackgroundColor'];
+        if (background is int && background >= 0 && background <= 0xFFFFFFFF) {
+          pageBackgroundColorValue = background;
+        }
+      }
+      writerImageAltTexts
+        ..clear()
+        ..addAll(altTexts);
+      headerText = revision['headerText']?.toString() ?? headerText;
+      footerText = revision['footerText']?.toString() ?? footerText;
+    });
   }
 
   void _showMessage(String message) {
@@ -1505,6 +1574,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                                   ),
                                   ChangeSource.local,
                                 );
+                                _restoreRevisionMetadata(item);
                               } else {
                                 // পুরোনো plain-text snapshot সমর্থন।
                                 quillController.replaceText(
