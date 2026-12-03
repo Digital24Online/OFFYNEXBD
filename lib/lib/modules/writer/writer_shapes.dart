@@ -331,7 +331,7 @@ class WriterShapeEmbedBuilder extends EmbedBuilder {
             ? constraints.maxWidth
             : width;
         final displayWidth = availableWidth < width
-            ? availableWidth.clamp(40.0, width).toDouble()
+            ? availableWidth.clamp(1.0, width).toDouble()
             : width;
         final scale = displayWidth / width;
         final displayHeight = height * scale;
