@@ -147,14 +147,16 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byKey(const ValueKey('writer-image-crop-slider')), findsOneWidget);
     expect(find.byKey(const ValueKey('writer-image-resize-slider')), findsOneWidget);
     final rotate90 = find.byKey(const ValueKey('writer-image-rotate-90'));
     expect(rotate90, findsOneWidget);
     await tester.tap(rotate90);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     final preview = tester.widget<RotatedBox>(
       find.byKey(const ValueKey('writer-image-rotation-preview')),
