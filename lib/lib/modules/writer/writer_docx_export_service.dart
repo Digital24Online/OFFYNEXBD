@@ -707,7 +707,7 @@ class WriterDocxExportService {
             ? 'margin-left:auto;margin-right:0;'
             : 'margin-left:0;margin-right:auto;';
     final style = lineStyle
-        ? 'display:block;$alignment width:${width}px;height:${height}px;border-top:${strokeWidth}px solid $stroke;'
+        ? 'display:block;$alignment width:${width}px;height:${height}px;border-top:${strokeWidth}px solid $stroke;transform:rotate(${data['rotation']}deg);transform-origin:center center;'
         : 'display:flex;$alignment align-items:center;justify-content:center;text-align:center;'
           'box-sizing:border-box;width:${width}px;height:${height}px;'
           'background-color:$fill;border:${strokeWidth}px solid $stroke;border-radius:$radius;'
