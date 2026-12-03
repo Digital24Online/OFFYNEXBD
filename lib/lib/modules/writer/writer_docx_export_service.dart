@@ -69,6 +69,7 @@ class WriterDocxExportService {
     final listTags = <String>[];
     final listItemOpen = <bool>[];
     var pageBreakCount = 0;
+    final embeddedImages = <_WriterEmbeddedImage>[];
 
     void closeDeepestListLevel() {
       if (listTags.isEmpty) return;
@@ -146,15 +147,17 @@ class WriterDocxExportService {
           final bytes = await file.readAsBytes();
           if (bytes.isEmpty) throw StateError('Writer image is empty: $path');
           final extension = path.split('.').last.toLowerCase();
-          final mime = switch (extension) {
-            'jpg' || 'jpeg' => 'image/jpeg',
-            'webp' => 'image/webp',
-            'gif' => 'image/gif',
-            'bmp' => 'image/bmp',
-            _ => 'image/png',
-          };
-          final altText = _escape(imageAltTexts[path]?.trim() ?? '');
-          html.write('<p>${line.toString()}<img alt="$altText" src="data:$mime;base64:${base64Encode(bytes)}" /></p>');
+          if (!const {'png', 'jpg', 'jpeg', 'gif', 'bmp'}.contains(extension)) {
+            throw FormatException('Unsupported DOCX image format: $extension');
+          }
+          final imageIndex = embeddedImages.length;
+          embeddedImages.add(_WriterEmbeddedImage(
+            bytes: bytes,
+            extension: extension,
+            altText: imageAltTexts[path]?.trim() ?? '',
+            sourcePath: path,
+          ));
+          html.write('<p>${line.toString()}OFFYNEXBD_WRITER_IMAGE_$imageIndex</p>');
           line.clear();
         } else if (insert.containsKey(WriterPageBreakEmbed.embedType)) {
           closeAllLists();
@@ -206,7 +209,7 @@ class WriterDocxExportService {
       }
       exportedTableIndex++;
     }
-    final bytes = _applyPageAndHeaderFooter(
+    final pageFormattedBytes = _applyPageAndHeaderFooter(
       originalBytes,
       pageLayout: pageLayout ?? const {},
       headerText: headerText,
@@ -215,12 +218,129 @@ class WriterDocxExportService {
       fontSegments: fontSegments,
       noWrapTableIndexes: noWrapTableIndexes,
     );
+    final bytes = _applyEmbeddedImages(pageFormattedBytes, embeddedImages);
     if (bytes.isEmpty || bytes.length < 4 || bytes[0] != 0x50 || bytes[1] != 0x4B) {
       throw StateError('DOCX export did not produce a valid ZIP-based document.');
     }
     return bytes;
   }
 
+
+
+  /// Inserts image parts after HTML conversion. The HTML parser used by the
+  /// DOCX builder drops data-URI images, so placeholders preserve document
+  /// order while this pass writes native DrawingML and package relationships.
+  static List<int> _applyEmbeddedImages(
+    List<int> source,
+    List<_WriterEmbeddedImage> images,
+  ) {
+    if (images.isEmpty) return source;
+    final archive = ZipDecoder().decodeBytes(source);
+    final files = <String, List<int>>{
+      for (final file in archive.files.where((entry) => entry.isFile))
+        file.name: file.readBytes() ?? <int>[],
+    };
+    const documentPath = 'word/document.xml';
+    const relationshipsPath = 'word/_rels/document.xml.rels';
+    const contentTypesPath = '[Content_Types].xml';
+    var documentXml = utf8.decode(files[documentPath] ?? <int>[]);
+    if (documentXml.isEmpty) {
+      throw const FormatException('DOCX document.xml is missing during image insertion.');
+    }
+    var relationships = utf8.decode(files[relationshipsPath] ?? <int>[]);
+    if (relationships.isEmpty || !relationships.contains('</Relationships>')) {
+      throw const FormatException('DOCX image relationships part is invalid.');
+    }
+    var contentTypes = utf8.decode(files[contentTypesPath] ?? <int>[]);
+    if (contentTypes.isEmpty || !contentTypes.contains('</Types>')) {
+      throw const FormatException('DOCX content types part is invalid.');
+    }
+
+    var nextRelationshipId = 1;
+    for (final match in RegExp(r'Id="rId(\\d+)"').allMatches(relationships)) {
+      final value = int.tryParse(match.group(1) ?? '');
+      if (value != null && value >= nextRelationshipId) {
+        nextRelationshipId = value + 1;
+      }
+    }
+    var nextDrawingId = 1;
+    for (final match in RegExp(r'<wp:docPr\\b[^>]*\\bid="(\\d+)"').allMatches(documentXml)) {
+      final value = int.tryParse(match.group(1) ?? '');
+      if (value != null && value >= nextDrawingId) nextDrawingId = value + 1;
+    }
+
+    for (var index = 0; index < images.length; index++) {
+      final image = images[index];
+      final marker = 'OFFYNEXBD_WRITER_IMAGE_$index';
+      if (!documentXml.contains(marker)) {
+        throw StateError('DOCX image placeholder $index was not found.');
+      }
+      final extension = image.extension == 'jpeg' ? 'jpg' : image.extension;
+      final contentType = switch (extension) {
+        'jpg' => 'image/jpeg',
+        'gif' => 'image/gif',
+        'bmp' => 'image/bmp',
+        _ => 'image/png',
+      };
+      final mediaName = 'offynexbd-image-${index + 1}.$extension';
+      final mediaPath = 'word/media/$mediaName';
+      final relationshipId = 'rId${nextRelationshipId++}';
+      final drawingId = nextDrawingId++;
+      const widthEmu = 4572000; // 5 inches.
+      const heightEmu = 2743200; // 3 inches; bounded default display size.
+      final alt = _escape(image.altText.isEmpty ? 'Image ${index + 1}' : image.altText);
+      final drawing = '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
+          '<wp:extent cx="$widthEmu" cy="$heightEmu"/>'
+          '<wp:docPr id="$drawingId" name="OFFYNEXBD image ${index + 1}" descr="$alt"/>'
+          '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+          '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+          '<pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="$mediaName" descr="$alt"/>'
+          '<pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="$relationshipId"/>'
+          '<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr>'
+          '<a:xfrm><a:off x="0" y="0"/><a:ext cx="$widthEmu" cy="$heightEmu"/></a:xfrm>'
+          '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>'
+          '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
+      final runPattern = RegExp(r'<w:r\\b[^>]*>[\\s\\S]*?</w:r>');
+      var replaced = false;
+      documentXml = documentXml.replaceAllMapped(runPattern, (match) {
+        final run = match.group(0)!;
+        if (!replaced && run.contains(marker)) {
+          replaced = true;
+          return drawing;
+        }
+        return run;
+      });
+      if (!replaced) {
+        throw StateError('DOCX image placeholder $index was not inside a text run.');
+      }
+      relationships = relationships.replaceFirst(
+        '</Relationships>',
+        '<Relationship Id="$relationshipId" '
+        'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
+        'Target="media/$mediaName"/></Relationships>',
+      );
+      final extensionPattern = RegExp(
+        '<Default\\\\s+Extension="$extension"\\\\b',
+        caseSensitive: false,
+      );
+      if (!extensionPattern.hasMatch(contentTypes)) {
+        contentTypes = contentTypes.replaceFirst(
+          '</Types>',
+          '<Default Extension="$extension" ContentType="$contentType"/></Types>',
+        );
+      }
+      files[mediaPath] = image.bytes;
+    }
+
+    files[documentPath] = utf8.encode(documentXml);
+    files[relationshipsPath] = utf8.encode(relationships);
+    files[contentTypesPath] = utf8.encode(contentTypes);
+    final output = Archive();
+    for (final entry in files.entries) {
+      output.addFile(ArchiveFile(entry.key, entry.value.length, entry.value));
+    }
+    return ZipEncoder().encodeBytes(output);
+  }
 
   static List<int> _applyPageAndHeaderFooter(
     List<int> source, {
@@ -671,6 +791,21 @@ class WriterDocxExportService {
       .replaceAll('&amp;', '&');
 
 
+}
+
+
+class _WriterEmbeddedImage {
+  const _WriterEmbeddedImage({
+    required this.bytes,
+    required this.extension,
+    required this.altText,
+    required this.sourcePath,
+  });
+
+  final List<int> bytes;
+  final String extension;
+  final String altText;
+  final String sourcePath;
 }
 
 class _WriterFontSegment {
