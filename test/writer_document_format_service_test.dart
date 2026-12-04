@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/writer/writer_document_format_service.dart';
+import 'package:offynexbd/lib/modules/writer/writer_shapes.dart';
 
 Uint8List makeZip(Map<String, String> files) {
   final archive = Archive();
