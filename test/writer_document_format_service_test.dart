@@ -378,7 +378,7 @@ void main() {
       title: 'Indent.odt',
     );
     Map<String, dynamic> paragraph(String text) => imported.delta.firstWhere(
-      (operation) => operation['insert'] == '$text\\n',
+      (operation) => operation['insert'] == '$text\n',
     );
     expect((paragraph('Two levels')['attributes'] as Map)['indent'], 2);
     expect((paragraph('Clamped')['attributes'] as Map)['indent'], 8);
@@ -401,5 +401,39 @@ void main() {
     expect(styles, contains('fo:margin-left="0.95250cm"'));
     expect(styles, contains('fo:margin-left="3.81000cm"'));
   });
+
+  test('ODT automatic paragraph styles import without a styles.xml part', () async {
+    final bytes = makeZip({
+      'content.xml': '''
+        <office:document-content
+          xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+          xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+          xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+          xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+          <office:automatic-styles>
+            <style:style style:name="AutoIndent" style:family="paragraph">
+              <style:paragraph-properties fo:margin-left="0.95cm"/>
+            </style:style>
+          </office:automatic-styles>
+          <office:body><office:text>
+            <text:p text:style-name="AutoIndent">Automatic style</text:p>
+          </office:text></office:body>
+        </office:document-content>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-auto-indent-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'odt',
+      imageDirectory: directory,
+      title: 'Automatic style.odt',
+    );
+    final paragraph = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Automatic style\n',
+    );
+    expect((paragraph['attributes'] as Map)['indent'], 2);
+  });
+
 
 }
