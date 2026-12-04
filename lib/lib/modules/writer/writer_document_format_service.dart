@@ -929,11 +929,12 @@ class WriterDocumentFormatService {
       final tag = heading is int && heading >= 1 && heading <= 6 ? 'text:h' : 'text:p';
       final level = heading is int ? ' text:outline-level="$heading"' : '';
       final indent = block['indent'];
-      final paragraphStyle = indent is int && indent > 0
+      final listKind = block['list'];
+      final isListParagraph = listKind == 'bullet' || listKind == 'ordered';
+      final paragraphStyle = !isListParagraph && indent is int && indent > 0
           ? ' text:style-name="P_Indent_${indent.clamp(1, 8)}"'
           : '';
       final element = '<$tag$level$paragraphStyle>$value</$tag>';
-      final listKind = block['list'];
       if (listKind == 'bullet' || listKind == 'ordered') {
         if (openListKind != listKind) {
           closeList();
