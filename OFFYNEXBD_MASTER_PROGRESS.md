@@ -2435,3 +2435,15 @@ Not yet complete or verified:
 - Existing successful baseline remains head `83b3f4d26145c9b8daea17d4d538c81c8983287b` (run #1534); the newer changes are ahead of it and are not yet covered by a completed full build.
 - Confirmed from source inspection: Shapes, image crop/resize/rotate/flip, explicit page breaks, measured page projections, revision snapshots, table/image/shape embeds and DOCX/ODT import/export services exist. However, the Quill editor still edits one canonical continuous document; the page projection is not yet a separate native page-by-page editing surface. True image text wrapping/anchoring and full Office interoperability remain open acceptance gates. Shape alignment is supported, but this must not be described as text-wrap-around-shape/image.
 - Keep PR #13 Draft and do not merge. Continue with end-to-end feature work and verification; do not treat CI pass alone as Writer feature completion.
+
+
+## Writer DOCX/ODT paragraph-indent continuation — 2026-12-05 (verification pending)
+
+- DOCX paragraph-indent import regression test now matches real newline-terminated Quill Delta operations; the earlier CI failure was a test-fixture matcher error, not a production parser exception.
+- ODT paragraph-style import now reads `content.xml` automatic styles even when the optional `styles.xml` part is absent.
+- ODT export now declares the `style` and `fo` namespaces on `content.xml`, where paragraph automatic styles are emitted. Without these declarations, the exported XML used unbound prefixes.
+- ODT list paragraphs no longer receive a second paragraph-indent style on top of their list-level formatting.
+- Regression coverage now checks DOCX indentation levels and clamping, ODT automatic styles without `styles.xml`, ODT export namespace declarations, and a full ODT indentation export/import round trip.
+- Commits in this continuation: `1ebdb3153446fe2c04cae2bfdcb129c60d68edd0`, `3e8bbeef7a27ae3982dfa76f991568798f57ea31`, `24a7fffdbda804759128491f444236d4ca160ed5`, `b8185e409859e8a4c102fb1d7bc4be2d0778b4ed`, `36fce4c77af1494a456cc8934c166edc125c1e60`, `436442a7131b9ae3063c268b9b3ff279b9f3b490`, `9f80608798a2e5cf68ae740a2d69f2b978de0cc3`, `d143a8d8bd4809c6113b5d4835a3e648d75a2541`, `d968d75b4b77d3ca6f99f6e5d1b47ee3f1c08b60`, `6a816899aefa01b73650548b2b35a34eedfd5f96`, and `be352fadb995f3632b75695f3d6dbf56cd17d99a`.
+- PR #13 remains open and Draft; exact-head workflow runs #1568 and #1569 are still in progress at this checkpoint. No test/build success is claimed for this head until the complete workflow finishes.
+- Broader Writer acceptance gates remain open as documented above: independent editable page flow, native page-bottom footnotes/endnotes, full ribbon command audit, image wrap/anchoring/layering, complete table/shape parity, track changes, DOCX/ODT parity, Bengali print shaping, and Android physical-device usability.
