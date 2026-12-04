@@ -90,6 +90,12 @@ class WriterDocxExportService {
       line.clear();
       final heading = attributes['header'];
       final list = attributes['list'];
+      final rawParagraphIndent = attributes['indent'];
+      final paragraphIndent = (rawParagraphIndent is num
+              ? rawParagraphIndent.toInt()
+              : int.tryParse(rawParagraphIndent?.toString() ?? '') ?? 0)
+          .clamp(0, 8)
+          .toInt();
       if (list == 'bullet' || list == 'ordered') {
         final tag = list == 'bullet' ? 'ul' : 'ol';
         final rawIndent = attributes['indent'];
@@ -121,7 +127,10 @@ class WriterDocxExportService {
       } else {
         closeAllLists();
         final tag = heading is num && heading >= 1 && heading <= 6 ? 'h${heading.toInt()}' : 'p';
-        html.write('<$tag>$content</$tag>');
+        final indentStyle = paragraphIndent > 0
+            ? ' style="margin-left:${paragraphIndent * 18}px"'
+            : '';
+        html.write('<$tag$indentStyle>$content</$tag>');
       }
     }
 
