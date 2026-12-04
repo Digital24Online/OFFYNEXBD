@@ -43,7 +43,7 @@ class WriterImageEditDialog extends StatefulWidget {
     if (!cropFraction.isFinite || cropFraction < 0 || cropFraction > 0.3) {
       throw ArgumentError.value(cropFraction, 'cropFraction');
     }
-    if (!scale.isFinite || scale < 0.25 || scale > 1) {
+    if (!scale.isFinite || scale < 0.25 || scale > 2) {
       throw ArgumentError.value(scale, 'scale');
     }
     if (rotationQuarterTurns < 0 || rotationQuarterTurns > 3) {
@@ -91,10 +91,14 @@ class WriterImageEditDialog extends StatefulWidget {
         source.width - insetX,
         source.height - insetY,
       );
-      final targetWidth =
-          (sourceRect.width * scale).round().clamp(1, 4096).toInt();
-      final targetHeight =
-          (sourceRect.height * scale).round().clamp(1, 8192).toInt();
+      // Fit both dimensions with one scale factor so the aspect ratio is
+      // preserved even when a very large source reaches the output limits.
+      final outputScale = math.min(
+        scale,
+        math.min(4096 / sourceRect.width, 8192 / sourceRect.height),
+      );
+      final targetWidth = (sourceRect.width * outputScale).round().clamp(1, 4096).toInt();
+      final targetHeight = (sourceRect.height * outputScale).round().clamp(1, 8192).toInt();
       final recorder = ui.PictureRecorder();
       final canvas = ui.Canvas(recorder);
       canvas.drawImageRect(
@@ -241,8 +245,8 @@ class _WriterImageEditDialogState extends State<WriterImageEditDialog> {
                 key: const ValueKey('writer-image-resize-slider'),
                 value: _scale,
                 min: 0.25,
-                max: 1,
-                divisions: 15,
+                max: 2,
+                divisions: 35,
                 onChanged: _working
                     ? null
                     : (value) => setState(() => _scale = value),
