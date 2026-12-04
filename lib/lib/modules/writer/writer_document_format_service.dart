@@ -755,10 +755,12 @@ class WriterDocumentFormatService {
       'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
       'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" '
       'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" '
-      'xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.2"><office:body><office:text>',
+      'xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.2"><office:body><office:text>',
     );
     final paragraph = StringBuffer();
     final inlineTextStyles = <String, String>{};
+    final graphicStyles = <String>[];
+    var shapeIndex = 0;
     String inlineStyleName(Map<String, dynamic> attrs) {
       final properties = <String>[];
       if (attrs['bold'] == true) properties.add('fo:font-weight="bold"');
@@ -897,6 +899,60 @@ class WriterDocumentFormatService {
           }
           content.write('</table:table>');
         }
+      } else if (insert is Map && insert.containsKey(WriterShapeEmbed.embedType)) {
+        flushParagraph();
+        closeList();
+        final shape = WriterShapeEmbed.decode(
+          insert[WriterShapeEmbed.embedType]?.toString() ?? '{}',
+        );
+        final index = ++shapeIndex;
+        final styleName = 'G_WriterShape$index';
+        final fill = (shape['fillColor'] as int).toRadixString(16).padLeft(8, '0').substring(2);
+        final stroke = (shape['strokeColor'] as int).toRadixString(16).padLeft(8, '0').substring(2);
+        final strokeWidth = (shape['strokeWidth'] as num).toDouble() * 0.0264583333;
+        graphicStyles.add(
+          '<style:style style:name="$styleName" style:family="graphic">'
+          '<style:graphic-properties draw:fill="solid" draw:fill-color="#$fill" '
+          'draw:stroke="solid" svg:stroke-color="#$stroke" '
+          'svg:stroke-width="${strokeWidth.toStringAsFixed(3)}cm"/>'
+          '</style:style>',
+        );
+        final width = ((shape['width'] as num).toDouble() * 0.0264583333)
+            .clamp(0.5, 23.0).toStringAsFixed(3);
+        final height = ((shape['height'] as num).toDouble() * 0.0264583333)
+            .clamp(0.3, 15.0).toStringAsFixed(3);
+        final rotation = (shape['rotation'] as num).toDouble() *
+            3.141592653589793 / 180;
+        final transform = rotation.abs() < 0.000001
+            ? ''
+            : ' draw:transform="rotate(${rotation.toStringAsFixed(5)})"';
+        final shapeName = switch (shape['type']) {
+          'ellipse' => 'ellipse',
+          'line' || 'arrow' => 'line',
+          _ => 'rect',
+        };
+        final text = _xmlEscape(shape['text'] as String);
+        final paragraphText = text.isEmpty
+            ? (shape['type'] == 'arrow' ? '→' : '')
+            : text;
+        final textParagraph = paragraphText.isEmpty
+            ? ''
+            : '<text:p>$paragraphText</text:p>';
+        if (shapeName == 'line') {
+          final centerY = (double.parse(height) / 2).toStringAsFixed(3);
+          content.write(
+            '<text:p><draw:line draw:name="WriterShape$index" '
+            'draw:style-name="$styleName" svg:x1="0cm" svg:y1="${centerY}cm" '
+            'svg:x2="${width}cm" svg:y2="${centerY}cm"$transform/>'
+            '</text:p>',
+          );
+        } else {
+          content.write(
+            '<text:p><draw:$shapeName draw:name="WriterShape$index" '
+            'draw:style-name="$styleName" svg:width="${width}cm" '
+            'svg:height="${height}cm"$transform>$textParagraph</draw:$shapeName></text:p>',
+          );
+        }
       }
     }
     if (paragraph.isNotEmpty || delta.isEmpty) flushParagraph();
@@ -924,6 +980,7 @@ class WriterDocumentFormatService {
 <style:style style:name="T_Italic" style:family="text"><style:text-properties fo:font-style="italic"/></style:style>
 <style:style style:name="T_Underline" style:family="text"><style:text-properties style:text-underline-style="solid"/></style:style>
 ${inlineTextStyles.entries.map((entry) => '<style:style style:name="${entry.value}" style:family="text"><style:text-properties ${entry.key}/></style:style>').join('\n')}
+${graphicStyles.join('\n')}
 </office:styles>
 <office:automatic-styles><style:style style:name="OFFYNEXPageBreak" style:family="paragraph"><style:paragraph-properties fo:break-before="page"/></style:style><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="${page[0].toStringAsFixed(2)}cm" fo:page-height="${page[1].toStringAsFixed(2)}cm" style:print-orientation="${pageLayout['orientation'] == 'Landscape' ? 'landscape' : 'portrait'}" fo:margin-top="${margin('top')}" fo:margin-bottom="${margin('bottom')}" fo:margin-left="${margin('left')}" fo:margin-right="${margin('right')}"/></style:page-layout></office:automatic-styles>
 <office:master-styles><style:master-page style:name="Default" style:page-layout-name="pm1"><style:header><text:p>${_xmlEscape(headerText)}</text:p></style:header><style:footer><text:p>${_xmlEscape(footerText)}</text:p></style:footer></style:master-page></office:master-styles>
