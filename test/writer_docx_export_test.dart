@@ -91,6 +91,23 @@ void main() {
     expect(document, contains('<w:ilvl w:val="0"/>'));
   });
 
+  test('Writer DOCX export preserves paragraph indentation', () async {
+    final bytes = await WriterDocxExportService.build(
+      title: 'Indented paragraphs',
+      delta: [
+        {'insert': 'Indented paragraph\n', 'attributes': {'indent': 2}},
+        {'insert': 'Normal paragraph\n'},
+      ],
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final document = utf8.decode(
+      archive.findFile('word/document.xml')!.readBytes()!,
+    );
+    expect(document, contains('Indented paragraph'));
+    expect(document, contains('w:ind'));
+    expect(document, contains('w:left='));
+  });
+
   test('Writer DOCX export rejects missing local image instead of creating broken link', () async {
     expect(
       () => WriterDocxExportService.build(
