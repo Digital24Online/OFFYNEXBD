@@ -345,4 +345,61 @@ void main() {
       op['insert'] is Map && (op['insert'] as Map).containsKey('image'))['insert'] as Map)['image'] as String;
     expect(imported.imageAltTexts[imagePath], 'বাংলা ছবি & বর্ণনা');
   });
+  test('ODT paragraph indentation round-trips through automatic styles', () async {
+    final bytes = makeZip({
+      'content.xml': '''
+        <office:document-content
+          xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+          xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+          xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+          xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+          <office:automatic-styles>
+            <style:style style:name="P_Indent_2" style:family="paragraph">
+              <style:paragraph-properties fo:margin-left="0.95cm"/>
+            </style:style>
+            <style:style style:name="P_Indent_TooFar" style:family="paragraph">
+              <style:paragraph-properties fo:margin-left="10cm"/>
+            </style:style>
+          </office:automatic-styles>
+          <office:body><office:text>
+            <text:p text:style-name="P_Indent_2">Two levels</text:p>
+            <text:p text:style-name="P_Indent_TooFar">Clamped</text:p>
+            <text:p>Normal</text:p>
+          </office:text></office:body>
+        </office:document-content>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-indent-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'odt',
+      imageDirectory: directory,
+      title: 'Indent.odt',
+    );
+    Map<String, dynamic> paragraph(String text) => imported.delta.firstWhere(
+      (operation) => operation['insert'] == '$text\\n',
+    );
+    expect((paragraph('Two levels')['attributes'] as Map)['indent'], 2);
+    expect((paragraph('Clamped')['attributes'] as Map)['indent'], 8);
+    expect(
+      (paragraph('Normal')['attributes'] as Map?)?.containsKey('indent') ?? false,
+      isFalse,
+    );
+
+    final exported = await WriterDocumentFormatService.exportOdt(
+      title: 'Indent round trip',
+      delta: imported.delta,
+      imageDirectory: directory,
+      pageLayout: imported.pageLayout ?? const {},
+    );
+    final archive = ZipDecoder().decodeBytes(exported);
+    final content = utf8.decode(archive.findFile('content.xml')!.readBytes()!);
+    final styles = utf8.decode(archive.findFile('styles.xml')!.readBytes()!);
+    expect(content, contains('text:style-name="P_Indent_2"'));
+    expect(content, contains('text:style-name="P_Indent_8"'));
+    expect(styles, contains('fo:margin-left="0.95250cm"'));
+    expect(styles, contains('fo:margin-left="3.81000cm"'));
+  });
+
 }
