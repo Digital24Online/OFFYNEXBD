@@ -884,7 +884,7 @@ class WriterDocumentFormatService {
       final marginCm = (0.47625 * level).toStringAsFixed(5);
       paragraphIndentStyles.add(
         '<style:style style:name="P_Indent_$level" style:family="paragraph">'
-        '<style:paragraph-properties fo:margin-left="$marginCm cm"/>'
+        '<style:paragraph-properties fo:margin-left="${marginCm}cm"/>'
         '</style:style>',
       );
     }
