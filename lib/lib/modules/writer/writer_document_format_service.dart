@@ -526,21 +526,36 @@ class WriterDocumentFormatService {
     final stylesFile = archive.findFile('styles.xml');
     if (stylesFile != null) {
       final doc = XmlDocument.parse(utf8.decode(_fileBytes(stylesFile)));
-      for (final style in _descendants(doc, 'style')) {
-        final name = _attribute(style, 'name');
-        final props = _firstDescendant(style, 'text-properties');
-        final graphicProps = _firstDescendant(style, 'graphic-properties');
-        if (name != null && (props != null || graphicProps != null)) {
-          styles[name] = {
-            if (props != null) ..._odtTextAttributes(props),
-            if (graphicProps != null) ...{
-              '_writerFillColor': _attribute(graphicProps, 'fill-color'),
-              '_writerStrokeColor': _attribute(graphicProps, 'stroke-color'),
-            },
-          };
+      void readStyles(XmlDocument source) {
+        for (final style in _descendants(source, 'style')) {
+          final name = _attribute(style, 'name');
+          final props = _firstDescendant(style, 'text-properties');
+          final graphicProps = _firstDescendant(style, 'graphic-properties');
+          final paragraphProps = _firstDescendant(style, 'paragraph-properties');
+          final marginLeft = paragraphProps == null
+              ? null
+              : _lengthInches(_attribute(paragraphProps, 'margin-left'));
+          final indent = marginLeft == null
+              ? null
+              : (marginLeft / 0.1875).round().clamp(0, 8).toInt();
+          if (name != null &&
+              (props != null || graphicProps != null || indent != null)) {
+            styles[name] = {
+              if (props != null) ..._odtTextAttributes(props),
+              if (graphicProps != null) ...{
+                '_writerFillColor': _attribute(graphicProps, 'fill-color'),
+                '_writerStrokeColor': _attribute(graphicProps, 'stroke-color'),
+              },
+              if (indent != null && indent > 0) '_writerParagraphIndent': indent,
+            };
+          }
         }
       }
+      readStyles(doc);
     }
+    // LibreOffice and Writer commonly place paragraph styles in
+    // content.xml's office:automatic-styles rather than styles.xml.
+    readStyles(content);
 
     await imageDirectory.create(recursive: true);
     final delta = <Map<String, dynamic>>[];
@@ -557,6 +572,11 @@ class WriterDocumentFormatService {
         if (child.name.local == 'h') {
           final level = int.tryParse(_attribute(child, 'outline-level') ?? '1') ?? 1;
           block['header'] = level.clamp(1, 6).toInt();
+        }
+        final paragraphStyle = styles[_attribute(child, 'style-name') ?? ''];
+        final paragraphIndent = paragraphStyle?['_writerParagraphIndent'];
+        if (paragraphIndent is int && paragraphIndent > 0) {
+          block['indent'] = paragraphIndent;
         }
         await _appendOdtParagraph(child, styles, delta, archive, imageDirectory, () => imageIndex++, imageAltTexts);
         delta.add({'insert': '\n', if (block.isNotEmpty) 'attributes': block});
@@ -859,6 +879,15 @@ class WriterDocumentFormatService {
     final paragraph = StringBuffer();
     final inlineTextStyles = <String, String>{};
     final graphicStyles = <String>[];
+    final paragraphIndentStyles = <String>[];
+    for (var level = 1; level <= 8; level++) {
+      final marginCm = (0.47625 * level).toStringAsFixed(5);
+      paragraphIndentStyles.add(
+        '<style:style style:name="P_Indent_$level" style:family="paragraph">'
+        '<style:paragraph-properties fo:margin-left="$marginCm cm"/>'
+        '</style:style>',
+      );
+    }
     var shapeIndex = 0;
     String inlineStyleName(Map<String, dynamic> attrs) {
       final properties = <String>[];
@@ -899,7 +928,11 @@ class WriterDocumentFormatService {
       final heading = block['header'];
       final tag = heading is int && heading >= 1 && heading <= 6 ? 'text:h' : 'text:p';
       final level = heading is int ? ' text:outline-level="$heading"' : '';
-      final element = '<$tag$level>$value</$tag>';
+      final indent = block['indent'];
+      final paragraphStyle = indent is int && indent > 0
+          ? ' text:style-name="P_Indent_${indent.clamp(1, 8)}"'
+          : '';
+      final element = '<$tag$level$paragraphStyle>$value</$tag>';
       final listKind = block['list'];
       if (listKind == 'bullet' || listKind == 'ordered') {
         if (openListKind != listKind) {
@@ -1080,7 +1113,7 @@ class WriterDocumentFormatService {
 <style:style style:name="T_Underline" style:family="text"><style:text-properties style:text-underline-style="solid"/></style:style>
 ${inlineTextStyles.entries.map((entry) => '<style:style style:name="${entry.value}" style:family="text"><style:text-properties ${entry.key}/></style:style>').join('\n')}
 </office:styles>
-<office:automatic-styles>${graphicStyles.join('\n')}<style:style style:name="OFFYNEXPageBreak" style:family="paragraph"><style:paragraph-properties fo:break-before="page"/></style:style><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="${page[0].toStringAsFixed(2)}cm" fo:page-height="${page[1].toStringAsFixed(2)}cm" style:print-orientation="${pageLayout['orientation'] == 'Landscape' ? 'landscape' : 'portrait'}" fo:margin-top="${margin('top')}" fo:margin-bottom="${margin('bottom')}" fo:margin-left="${margin('left')}" fo:margin-right="${margin('right')}"/></style:page-layout></office:automatic-styles>
+<office:automatic-styles>${paragraphIndentStyles.join('\n')}${graphicStyles.join('\n')}<style:style style:name="OFFYNEXPageBreak" style:family="paragraph"><style:paragraph-properties fo:break-before="page"/></style:style><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="${page[0].toStringAsFixed(2)}cm" fo:page-height="${page[1].toStringAsFixed(2)}cm" style:print-orientation="${pageLayout['orientation'] == 'Landscape' ? 'landscape' : 'portrait'}" fo:margin-top="${margin('top')}" fo:margin-bottom="${margin('bottom')}" fo:margin-left="${margin('left')}" fo:margin-right="${margin('right')}"/></style:page-layout></office:automatic-styles>
 <office:master-styles><style:master-page style:name="Default" style:page-layout-name="pm1"><style:header><text:p>${_xmlEscape(headerText)}</text:p></style:header><style:footer><text:p>${_xmlEscape(footerText)}</text:p></style:footer></style:master-page></office:master-styles>
 </office:document-styles>''';
     final manifest = '''<?xml version="1.0" encoding="UTF-8"?>
