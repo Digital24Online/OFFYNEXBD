@@ -39,6 +39,8 @@ class WriterImageEditDialog extends StatefulWidget {
     required double cropFraction,
     required double scale,
     int rotationQuarterTurns = 0,
+    bool flipHorizontal = false,
+    bool flipVertical = false,
   }) async {
     if (!cropFraction.isFinite || cropFraction < 0 || cropFraction > 0.3) {
       throw ArgumentError.value(cropFraction, 'cropFraction');
@@ -55,6 +57,7 @@ class WriterImageEditDialog extends StatefulWidget {
     final frame = await codec.getNextFrame();
     final decodedSource = frame.image;
     ui.Image? rotatedSource;
+    ui.Image? transformedSource;
     try {
       var source = decodedSource;
       if (rotationQuarterTurns != 0) {
@@ -82,6 +85,21 @@ class WriterImageEditDialog extends StatefulWidget {
             .endRecording()
             .toImage(rotatedWidth, rotatedHeight);
         source = rotatedSource;
+      }
+      if (flipHorizontal || flipVertical) {
+        final recorder = ui.PictureRecorder();
+        final canvas = ui.Canvas(recorder);
+        canvas
+          ..translate(
+            flipHorizontal ? source.width.toDouble() : 0,
+            flipVertical ? source.height.toDouble() : 0,
+          )
+          ..scale(flipHorizontal ? -1.0 : 1.0, flipVertical ? -1.0 : 1.0)
+          ..drawImage(source, ui.Offset.zero, ui.Paint());
+        transformedSource = await recorder
+            .endRecording()
+            .toImage(source.width, source.height);
+        source = transformedSource;
       }
       final insetX = source.width * cropFraction;
       final insetY = source.height * cropFraction;
@@ -138,6 +156,7 @@ class WriterImageEditDialog extends StatefulWidget {
         outputImage.dispose();
       }
     } finally {
+      transformedSource?.dispose();
       rotatedSource?.dispose();
       decodedSource.dispose();
       codec.dispose();
@@ -152,6 +171,8 @@ class _WriterImageEditDialogState extends State<WriterImageEditDialog> {
   double _cropFraction = 0;
   double _scale = 1;
   int _rotationQuarterTurns = 0;
+  bool _flipHorizontal = false;
+  bool _flipVertical = false;
   bool _working = false;
   String? _error;
 
@@ -169,6 +190,8 @@ class _WriterImageEditDialogState extends State<WriterImageEditDialog> {
         cropFraction: _cropFraction,
         scale: _scale,
         rotationQuarterTurns: _rotationQuarterTurns,
+        flipHorizontal: _flipHorizontal,
+        flipVertical: _flipVertical,
       );
       if (!mounted) return;
       Navigator.of(context).pop(path);
@@ -236,6 +259,28 @@ class _WriterImageEditDialogState extends State<WriterImageEditDialog> {
                         : (_) => setState(() => _rotationQuarterTurns = turns),
                   );
                 }),
+              ),
+              Text(_t('উল্টান', 'Flip')),
+              Wrap(
+                spacing: 8,
+                children: [
+                  FilterChip(
+                    key: const ValueKey('writer-image-flip-horizontal'),
+                    label: Text(_t('আড়াআড়ি', 'Horizontal')),
+                    selected: _flipHorizontal,
+                    onSelected: _working
+                        ? null
+                        : (value) => setState(() => _flipHorizontal = value),
+                  ),
+                  FilterChip(
+                    key: const ValueKey('writer-image-flip-vertical'),
+                    label: Text(_t('লম্বালম্বি', 'Vertical')),
+                    selected: _flipVertical,
+                    onSelected: _working
+                        ? null
+                        : (value) => setState(() => _flipVertical = value),
+                  ),
+                ],
               ),
               Text(_t(
                 'Resize — মূল আকারের ${(_scale * 100).round()}%',
