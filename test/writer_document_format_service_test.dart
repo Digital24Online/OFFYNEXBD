@@ -70,13 +70,13 @@ void main() {
       title: 'Indent.docx',
     );
     final indented = imported.delta.firstWhere(
-      (operation) => operation['insert'] == 'Indented two levels\\n',
+      (operation) => operation['insert'] == 'Indented two levels\n',
     );
     final clamped = imported.delta.firstWhere(
-      (operation) => operation['insert'] == 'Clamped indentation\\n',
+      (operation) => operation['insert'] == 'Clamped indentation\n',
     );
     final normal = imported.delta.firstWhere(
-      (operation) => operation['insert'] == 'Normal paragraph\\n',
+      (operation) => operation['insert'] == 'Normal paragraph\n',
     );
     expect((indented['attributes'] as Map)['indent'], 2);
     expect((clamped['attributes'] as Map)['indent'], 8);
