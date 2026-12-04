@@ -48,6 +48,42 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+
+  test('Writer image editor supports aspect-ratio-safe upscaling', () async {
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    canvas.drawRect(
+      const ui.Rect.fromLTWH(0, 0, 40, 20),
+      ui.Paint()..color = const Color(0xFF336699),
+    );
+    final sourceImage = await recorder.endRecording().toImage(40, 20);
+    final sourceData = await sourceImage.toByteData(
+      format: ui.ImageByteFormat.png,
+    );
+    final directory = await Directory.systemTemp.createTemp(
+      'offynexbd_writer_upscale_test_',
+    );
+    final source = File('${directory.path}/source.png');
+    await source.writeAsBytes(sourceData!.buffer.asUint8List(), flush: true);
+
+    final outputPath = await WriterImageEditDialog.processImage(
+      imagePath: source.path,
+      cropFraction: 0,
+      scale: 2,
+    );
+    final codec = await ui.instantiateImageCodec(await File(outputPath).readAsBytes());
+    final frame = await codec.getNextFrame();
+    expect(frame.image.width, 80);
+    expect(frame.image.height, 40);
+    expect(frame.image.width / frame.image.height, 2);
+    expect(source.existsSync(), isTrue);
+
+    frame.image.dispose();
+    codec.dispose();
+    sourceImage.dispose();
+    await directory.delete(recursive: true);
+  });
+
   test('Writer image editor rejects unsafe crop and resize values', () async {
     expect(
       () => WriterImageEditDialog.processImage(
@@ -62,6 +98,14 @@ void main() {
         imagePath: 'missing.png',
         cropFraction: 0,
         scale: 0.1,
+      ),
+      throwsArgumentError,
+    );
+    expect(
+      () => WriterImageEditDialog.processImage(
+        imagePath: 'missing.png',
+        cropFraction: 0,
+        scale: 2.1,
       ),
       throwsArgumentError,
     );
@@ -136,7 +180,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byKey(const ValueKey('writer-image-crop-slider')), findsOneWidget);
-    expect(find.byKey(const ValueKey('writer-image-resize-slider')), findsOneWidget);
+    final resizeSliderFinder = find.byKey(const ValueKey('writer-image-resize-slider'));
+    expect(resizeSliderFinder, findsOneWidget);
+    expect(tester.widget<Slider>(resizeSliderFinder).max, 2);
     final rotate90 = find.byKey(const ValueKey('writer-image-rotate-90'));
     expect(rotate90, findsOneWidget);
     await tester.tap(rotate90);
