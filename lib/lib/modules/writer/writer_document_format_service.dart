@@ -524,33 +524,33 @@ class WriterDocumentFormatService {
 
     final styles = <String, Map<String, dynamic>>{};
     final stylesFile = archive.findFile('styles.xml');
-    if (stylesFile != null) {
-      final doc = XmlDocument.parse(utf8.decode(_fileBytes(stylesFile)));
-      void readStyles(XmlDocument source) {
-        for (final style in _descendants(source, 'style')) {
-          final name = _attribute(style, 'name');
-          final props = _firstDescendant(style, 'text-properties');
-          final graphicProps = _firstDescendant(style, 'graphic-properties');
-          final paragraphProps = _firstDescendant(style, 'paragraph-properties');
-          final marginLeft = paragraphProps == null
-              ? null
-              : _lengthInches(_attribute(paragraphProps, 'margin-left'));
-          final indent = marginLeft == null
-              ? null
-              : (marginLeft / 0.1875).round().clamp(0, 8).toInt();
-          if (name != null &&
-              (props != null || graphicProps != null || indent != null)) {
-            styles[name] = {
-              if (props != null) ..._odtTextAttributes(props),
-              if (graphicProps != null) ...{
-                '_writerFillColor': _attribute(graphicProps, 'fill-color'),
-                '_writerStrokeColor': _attribute(graphicProps, 'stroke-color'),
-              },
-              if (indent != null && indent > 0) '_writerParagraphIndent': indent,
-            };
-          }
+    void readStyles(XmlDocument source) {
+      for (final style in _descendants(source, 'style')) {
+        final name = _attribute(style, 'name');
+        final props = _firstDescendant(style, 'text-properties');
+        final graphicProps = _firstDescendant(style, 'graphic-properties');
+        final paragraphProps = _firstDescendant(style, 'paragraph-properties');
+        final marginLeft = paragraphProps == null
+            ? null
+            : _lengthInches(_attribute(paragraphProps, 'margin-left'));
+        final indent = marginLeft == null
+            ? null
+            : (marginLeft / 0.1875).round().clamp(0, 8).toInt();
+        if (name != null &&
+            (props != null || graphicProps != null || indent != null)) {
+          styles[name] = {
+            if (props != null) ..._odtTextAttributes(props),
+            if (graphicProps != null) ...{
+              '_writerFillColor': _attribute(graphicProps, 'fill-color'),
+              '_writerStrokeColor': _attribute(graphicProps, 'stroke-color'),
+            },
+            if (indent != null && indent > 0) '_writerParagraphIndent': indent,
+          };
         }
       }
+    }
+    if (stylesFile != null) {
+      final doc = XmlDocument.parse(utf8.decode(_fileBytes(stylesFile)));
       readStyles(doc);
     }
     // LibreOffice and Writer commonly place paragraph styles in
