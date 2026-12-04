@@ -115,6 +115,8 @@ void main() {
   });
 
   test('ODT export preserves editable Writer shape geometry and formatting', () async {
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-shape-');
+    addTearDown(() => directory.delete(recursive: true));
     final bytes = await WriterDocumentFormatService.exportOdt(
       title: 'Shape export',
       delta: [
@@ -134,7 +136,7 @@ void main() {
         },
         {'insert': '\n'},
       ],
-      imageDirectory: temp,
+      imageDirectory: directory,
       pageLayout: {'pageSize': 'A4', 'orientation': 'Portrait'},
     );
     final archive = ZipDecoder().decodeBytes(bytes);
@@ -151,7 +153,7 @@ void main() {
     final imported = await WriterDocumentFormatService.importFile(
       bytes: bytes,
       extension: 'odt',
-      imageDirectory: temp,
+      imageDirectory: directory,
       title: 'shape-round-trip.odt',
     );
     final importedShape = imported.delta.firstWhere(
