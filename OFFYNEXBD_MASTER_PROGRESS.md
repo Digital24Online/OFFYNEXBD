@@ -2423,3 +2423,15 @@ Not yet complete or verified:
 - This closes CI verification for this exact source head only. It does **not** establish full Writer completion or physical-device acceptance.
 - Confirmed remaining Writer acceptance gates: real independent page-by-page editable flow (the current Quill editor is still continuous with a measured visual page projection); native page-bottom footnotes and a true endnote model/export; complete ribbon command end-to-end audit; true image text wrapping/anchoring/layering; complete table/shape parity; track changes; full DOCX/ODT round-trip fidelity; Bengali shaping and print visual verification; and physical Android usability, including the bottom-toolbar interaction.
 - Continue Writer-only scope in PR #13. Preserve all existing documents, Delta/embed formats, images, layout, autosave, recovery, backups, citations, comments, revisions and exports. Keep the PR Draft and do not merge.
+
+
+## Writer continuation checkpoint — 2026-12-05
+
+- Continued from the existing PR #13 branch; no duplicate branch, PR, or baseline implementation was created.
+- Added a Home-ribbon paragraph indentation control (levels 0–8) with Bangla/English labels and a widget test that selects a level and verifies the saved document Delta contains the indentation attribute.
+- DOCX export now maps Quill paragraph indentation to a left paragraph margin; added a DOCX XML regression test for the generated indentation property.
+- Exact head at this checkpoint: `93a4f3a57cc7fe195281e1cd1b5cf07796750f8c`.
+- GitHub Actions run #1543 on this exact head: Analyze Project **passed**, Run Tests **passed**, Android signing-key decode and pre-build verification **passed**, NDK install **passed**; Android APK build and downstream signature/package/artifact/keyboard checks were still running at the last check. Do not mark this head CI-complete until the full run is successful.
+- Existing successful baseline remains head `83b3f4d26145c9b8daea17d4d538c81c8983287b` (run #1534); the newer changes are ahead of it and are not yet covered by a completed full build.
+- Confirmed from source inspection: Shapes, image crop/resize/rotate/flip, explicit page breaks, measured page projections, revision snapshots, table/image/shape embeds and DOCX/ODT import/export services exist. However, the Quill editor still edits one canonical continuous document; the page projection is not yet a separate native page-by-page editing surface. True image text wrapping/anchoring and full Office interoperability remain open acceptance gates. Shape alignment is supported, but this must not be described as text-wrap-around-shape/image.
+- Keep PR #13 Draft and do not merge. Continue with end-to-end feature work and verification; do not treat CI pass alone as Writer feature completion.
