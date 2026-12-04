@@ -10,6 +10,7 @@ import 'writer_table.dart';
 import 'writer_image_edit_dialog.dart';
 import 'writer_shapes.dart';
 import 'writer_page_break.dart';
+import 'writer_note_position.dart';
 import 'writer_pdf_export_service.dart';
 import 'writer_document_codec.dart';
 import 'writer_document_backup_service.dart';
@@ -75,19 +76,6 @@ Future<void> storeDocuments(
   if (!saved) throw StateError('Writer library could not be saved.');
 }
 
-
-/// Places a footnote after the paragraph containing its superscript marker.
-/// Endnotes are inserted separately at the end of the document.
-int _writerFootnoteInsertionOffset({
-  required String plainText,
-  required int selectionOffset,
-  required int markerLength,
-}) {
-  final safeSelection = selectionOffset.clamp(0, plainText.length);
-  final paragraphEnd = plainText.indexOf('\n', safeSelection);
-  final baseOffset = paragraphEnd < 0 ? plainText.length : paragraphEnd;
-  return baseOffset + (baseOffset >= safeSelection ? markerLength : 0);
-}
 
 class WriterScreen extends StatefulWidget {
   final bool isBangla;
@@ -1173,7 +1161,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         : '\n$kind $number: $note';
     final noteOffset = endnote
         ? quillController.document.length - 1
-        : _writerFootnoteInsertionOffset(
+        : writerFootnoteInsertionOffset(
             plainText: plainText,
             selectionOffset: markerOffset,
             markerLength: marker.length,
