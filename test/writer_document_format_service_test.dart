@@ -165,6 +165,11 @@ void main() {
     );
     expect(importedData['type'], 'ellipse');
     expect(importedData['text'], 'বাংলা Shape');
+    expect(((importedData['width'] as num).toDouble() - 320).abs, lessThan(1));
+    expect(((importedData['height'] as num).toDouble() - 160).abs, lessThan(1));
+    expect(importedData['fillColor'], 0xFFEAF2FF);
+    expect(importedData['strokeColor'], 0xFF2457A6);
+    expect(((importedData['rotation'] as num).toDouble() - 15).abs, lessThan(0.1));
   });
 
   test('ODT export writes merged-cell row and column spans', () async {
