@@ -985,8 +985,8 @@ class WriterDocumentFormatService {
         );
         final index = ++shapeIndex;
         final styleName = 'G_WriterShape$index';
-        final fill = (shape['fillColor'] as int).toRadixString(16).padLeft(8, '0').substring(2);
-        final stroke = (shape['strokeColor'] as int).toRadixString(16).padLeft(8, '0').substring(2);
+        final fill = (shape['fillColor'] as int).toRadixString(16).padLeft(8, '0').substring(2).toUpperCase();
+        final stroke = (shape['strokeColor'] as int).toRadixString(16).padLeft(8, '0').substring(2).toUpperCase();
         final strokeWidth = (shape['strokeWidth'] as num).toDouble() * 0.0264583333;
         graphicStyles.add(
           '<style:style style:name="$styleName" style:family="graphic">'
