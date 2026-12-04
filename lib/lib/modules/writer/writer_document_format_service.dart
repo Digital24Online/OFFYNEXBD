@@ -1218,8 +1218,18 @@ ${manifestImages.join('\n')}
     try {
       final value = jsonDecode(raw);
       if (value is! Map || value['rows'] is! List) return [];
-      return (value['rows'] as List).take(20).whereType<List>().map((row) => row.take(10).map((v) => v?.toString() ?? '').toList()).toList();
-    } catch (_) { return []; }
+      // Writer-owned tables may be larger than the conservative import limits.
+      // Export every stored row and cell; silently truncating at 20×10 loses
+      // user content when saving an existing document as ODT.
+      return (value['rows'] as List).map<List<String>>((row) {
+        if (row is List) {
+          return row.map((cell) => cell?.toString() ?? '').toList();
+        }
+        return <String>[row?.toString() ?? ''];
+      }).toList();
+    } catch (_) {
+      return [];
+    }
   }
 
   static String? _safeLink(String? raw) {
