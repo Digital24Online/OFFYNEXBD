@@ -273,7 +273,7 @@ jobs:
       # A slow hosted emulator must never prevent delivery of the release artifact.
       - name: Run Android keyboard integration test
         if: github.event_name == 'pull_request'
-        timeout-minutes: 40
+        timeout-minutes: 55
         uses: reactivecircus/android-emulator-runner@v2
         env:
           # Newer Android Emulator builds reject software acceleration unless TCG is explicitly enabled.
