@@ -1148,8 +1148,15 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     }
 
     final marker = '[$number]';
-    final markerOffset = quillController.selection.start;
-    insertTextAtSelection(marker);
+    // Keep selected body text intact and place the reference immediately after
+    // the selection, as a word processor does when inserting a note reference.
+    final markerOffset = quillController.selection.end;
+    quillController.replaceText(
+      markerOffset,
+      0,
+      marker,
+      TextSelection.collapsed(offset: markerOffset + marker.length),
+    );
     // Word-style note references are superscripted in the body text.
     quillController.formatText(
       markerOffset,
