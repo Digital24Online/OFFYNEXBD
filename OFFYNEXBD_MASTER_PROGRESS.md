@@ -2410,3 +2410,16 @@ Not yet complete or verified:
 - The clean ODT importer/exporter implementation is now on the PR branch head 410a8ae833997658381819ec395576ef89242dea; exact-head Analyze, full Flutter tests, signed APK/package checks, and Android keyboard integration must all pass before verification.
 - The current Android keyboard integration job on the preceding tested head completed APK build, signature/install-metadata verification, package verification and artifact upload, but keyboard integration was still running at the last poll.
 - This does not close the broader Writer gaps: continuous Quill editing rather than independently editable pages; true image text wrap/anchoring/layering; native footnote/endnote layout; track changes; complete DOCX/ODT parity; Bengali shaping/print fidelity; full ribbon end-to-end audit; and physical Android acceptance.
+
+
+## Writer execution checkpoint — 2026-12-04 (PR #13 exact-head verification)
+
+- Exact branch: `work/writer-sheets-pdf-scan-completion-20261120`.
+- Exact tested head: `83b3f4d26145c9b8daea17d4d538c81c8983287b`.
+- PR #13 remains open and Draft; no merge performed.
+- PR workflow Build #1534 / run ID `47397293704`: **SUCCESS** on the exact head. Flutter Analyze, complete Flutter Test Suite, signed Android APK build, signing certificate/install metadata checks, package-content verification, artifact upload, and Android keyboard integration all passed.
+- Verified artifact: `OFFYNEXBD-Android-APK`, artifact ID `15876667599`, size 53,420,391 bytes; created 2026-12-04 18:32 UTC; not expired at verification time.
+- Changes included in the exact tested head: preserve selected text when inserting footnote/endnote references; calculate the footnote insertion position relative to its containing paragraph; add regression coverage for note offsets; add safe image upscaling with aspect-ratio and output-dimension bounds; add horizontal/vertical image flipping and pixel-orientation tests.
+- This closes CI verification for this exact source head only. It does **not** establish full Writer completion or physical-device acceptance.
+- Confirmed remaining Writer acceptance gates: real independent page-by-page editable flow (the current Quill editor is still continuous with a measured visual page projection); native page-bottom footnotes and a true endnote model/export; complete ribbon command end-to-end audit; true image text wrapping/anchoring/layering; complete table/shape parity; track changes; full DOCX/ODT round-trip fidelity; Bengali shaping and print visual verification; and physical Android usability, including the bottom-toolbar interaction.
+- Continue Writer-only scope in PR #13. Preserve all existing documents, Delta/embed formats, images, layout, autosave, recovery, backups, citations, comments, revisions and exports. Keep the PR Draft and do not merge.
