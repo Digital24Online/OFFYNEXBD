@@ -30,7 +30,7 @@ Map<String, dynamic> paragraphBlock(WriterImportedDocument document, String text
   );
   if (textIndex < 0) throw StateError('Imported paragraph text not found: $text');
   for (var index = textIndex + 1; index < document.delta.length; index++) {
-    if (document.delta[index]['insert'] == '\\n') return document.delta[index];
+    if (document.delta[index]['insert'] == '\n') return document.delta[index];
     if (document.delta[index]['insert'] is Map) break;
   }
   throw StateError('Imported paragraph terminator not found: $text');
