@@ -120,20 +120,21 @@ void main() {
     final bytes = await WriterDocumentFormatService.exportOdt(
       title: 'Shape export',
       delta: [
-        {
-          'insert': {
-            WriterShapeEmbed.embedType: jsonEncode({
-              'type': 'ellipse',
-              'width': 320,
-              'height': 160,
-              'fillColor': 0xFFEAF2FF,
-              'strokeColor': 0xFF2457A6,
-              'strokeWidth': 3,
-              'rotation': 15,
-              'text': 'বাংলা Shape',
-            }),
+        for (final type in ['ellipse', 'roundedRectangle', 'arrow', 'line', 'rectangle'])
+          {
+            'insert': {
+              WriterShapeEmbed.embedType: jsonEncode({
+                'type': type,
+                'width': 320,
+                'height': 160,
+                'fillColor': 0xFFEAF2FF,
+                'strokeColor': 0xFF2457A6,
+                'strokeWidth': 3,
+                'rotation': 15,
+                'text': type == 'ellipse' ? 'বাংলা Shape' : '',
+              }),
+            },
           },
-        },
         {'insert': '\n'},
       ],
       imageDirectory: directory,
@@ -156,13 +157,20 @@ void main() {
       imageDirectory: directory,
       title: 'shape-round-trip.odt',
     );
-    final importedShape = imported.delta.firstWhere(
+    final importedShapes = imported.delta.where(
       (operation) => operation['insert'] is Map &&
           (operation['insert'] as Map).containsKey(WriterShapeEmbed.embedType),
-    );
+    ).toList();
+    expect(importedShapes, hasLength(5));
     final importedData = WriterShapeEmbed.decode(
-      (importedShape['insert'] as Map)[WriterShapeEmbed.embedType] as String,
+      (importedShapes.first['insert'] as Map)[WriterShapeEmbed.embedType] as String,
     );
+    final importedTypes = importedShapes.map((operation) =>
+      WriterShapeEmbed.decode(
+        (operation['insert'] as Map)[WriterShapeEmbed.embedType] as String,
+      )['type'],
+    ).toList();
+    expect(importedTypes, ['ellipse', 'roundedRectangle', 'arrow', 'line', 'rectangle']);
     expect(importedData['type'], 'ellipse');
     expect(importedData['text'], 'বাংলা Shape');
     expect(((importedData['width'] as num).toDouble() - 320).abs, lessThan(1));
