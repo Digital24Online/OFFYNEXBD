@@ -1880,7 +1880,9 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       'Underline': 'নিচে দাগ', 'Strikethrough': 'মাঝে দাগ',
       'Red Text': 'লাল লেখা', 'Yellow Highlight': 'হলুদ হাইলাইট',
       'Font Color': 'ফন্টের রং', 'Text Highlight Color': 'লেখা হাইলাইটের রং',
-      'Paragraph Styles': 'অনুচ্ছেদের স্টাইল', 'Styles': 'স্টাইল',
+      'Paragraph Styles': 'অনুচ্ছেদের স্টাইল',
+      'Paragraph Indent': 'অনুচ্ছেদের ইনডেন্ট',
+      'No Indent': 'ইনডেন্ট নেই', 'Styles': 'স্টাইল',
       'Title / Heading 1': 'শিরোনাম / হেডিং ১',
       'Subtitle / Heading 2': 'উপশিরোনাম / হেডিং ২',
       'Heading 3': 'হেডিং ৩', 'Heading 4': 'হেডিং ৪',
@@ -2297,6 +2299,49 @@ Future<void> showCustomFontSizeDialog() async {
                 const Icon(Icons.text_fields, size: 17),
                 const SizedBox(width: 4),
                 Text(_ribbonLabel('Styles'), style: const TextStyle(fontSize: 11)),
+                const Icon(Icons.arrow_drop_down, size: 17),
+              ],
+            ),
+          ),
+        ),
+
+        PopupMenuButton<int>(
+          key: const ValueKey('writer-home-paragraph-indent'),
+          tooltip: _ribbonLabel('Paragraph Indent'),
+          onSelected: (level) {
+            final template = Attribute.fromKeyValue('indent', 1);
+            final attribute = level == 0
+                ? (template == null ? null : Attribute.clone(template, null))
+                : Attribute.fromKeyValue('indent', level);
+            if (attribute != null) {
+              quillController.formatSelection(attribute);
+            }
+          },
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              value: 0,
+              child: Text(_ribbonLabel('No Indent')),
+            ),
+            for (var level = 1; level <= 8; level++)
+              PopupMenuItem(
+                value: level,
+                child: Text('Indent $level'),
+              ),
+          ],
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 32),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: const Color(0xFFD5DDE7)),
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.format_indent_increase, size: 17),
+                const SizedBox(width: 4),
+                Text(_ribbonLabel('Paragraph Indent'), style: const TextStyle(fontSize: 11)),
                 const Icon(Icons.arrow_drop_down, size: 17),
               ],
             ),
