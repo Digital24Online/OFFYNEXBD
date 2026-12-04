@@ -240,6 +240,20 @@ class WriterDocumentFormatService {
       result['list'] = 'ordered';
     }
     if (level > 0 && result.containsKey('list')) result['indent'] = level;
+
+    // Restore ordinary paragraph indentation as well as nested-list levels.
+    // Writer DOCX export uses 18 CSS px per indentation level (270 twips).
+    // Keep list nesting authoritative because Word stores it separately in numPr.
+    if (!result.containsKey('list')) {
+      final indentation = _firstChild(props, 'ind');
+      final leftTwips = int.tryParse(
+        indentation == null ? '' : (_attribute(indentation, 'left') ?? ''),
+      );
+      if (leftTwips != null && leftTwips > 0) {
+        final indentLevel = (leftTwips / 270).round().clamp(0, 8).toInt();
+        if (indentLevel > 0) result['indent'] = indentLevel;
+      }
+    }
     return result;
   }
 
