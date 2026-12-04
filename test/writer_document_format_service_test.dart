@@ -24,6 +24,18 @@ Map<String, dynamic> tableData(WriterImportedDocument document) {
       as Map<String, dynamic>;
 }
 
+Map<String, dynamic> paragraphBlock(WriterImportedDocument document, String text) {
+  final textIndex = document.delta.indexWhere(
+    (operation) => operation['insert'] == text,
+  );
+  if (textIndex < 0) throw StateError('Imported paragraph text not found: $text');
+  for (var index = textIndex + 1; index < document.delta.length; index++) {
+    if (document.delta[index]['insert'] == '\\n') return document.delta[index];
+    if (document.delta[index]['insert'] is Map) break;
+  }
+  throw StateError('Imported paragraph terminator not found: $text');
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -69,15 +81,9 @@ void main() {
       imageDirectory: directory,
       title: 'Indent.docx',
     );
-    final indented = imported.delta.firstWhere(
-      (operation) => operation['insert'] == 'Indented two levels\n',
-    );
-    final clamped = imported.delta.firstWhere(
-      (operation) => operation['insert'] == 'Clamped indentation\n',
-    );
-    final normal = imported.delta.firstWhere(
-      (operation) => operation['insert'] == 'Normal paragraph\n',
-    );
+    final indented = paragraphBlock(imported, 'Indented two levels');
+    final clamped = paragraphBlock(imported, 'Clamped indentation');
+    final normal = paragraphBlock(imported, 'Normal paragraph');
     expect((indented['attributes'] as Map)['indent'], 2);
     expect((clamped['attributes'] as Map)['indent'], 8);
     expect((normal['attributes'] as Map?)?.containsKey('indent') ?? false, isFalse);
@@ -377,9 +383,8 @@ void main() {
       imageDirectory: directory,
       title: 'Indent.odt',
     );
-    Map<String, dynamic> paragraph(String text) => imported.delta.firstWhere(
-      (operation) => operation['insert'] == '$text\n',
-    );
+    Map<String, dynamic> paragraph(String text) =>
+        paragraphBlock(imported, text);
     expect((paragraph('Two levels')['attributes'] as Map)['indent'], 2);
     expect((paragraph('Clamped')['attributes'] as Map)['indent'], 8);
     expect(
@@ -409,9 +414,7 @@ void main() {
       imageDirectory: directory,
       title: 'Indent round trip.odt',
     );
-    final restored = roundTripped.delta.firstWhere(
-      (operation) => operation['insert'] == 'Two levels\n',
-    );
+    final restored = paragraphBlock(roundTripped, 'Two levels');
     expect((restored['attributes'] as Map)['indent'], 2);
   });
 
@@ -442,9 +445,7 @@ void main() {
       imageDirectory: directory,
       title: 'Automatic style.odt',
     );
-    final paragraph = imported.delta.firstWhere(
-      (operation) => operation['insert'] == 'Automatic style\n',
-    );
+    final paragraph = paragraphBlock(imported, 'Automatic style');
     expect((paragraph['attributes'] as Map)['indent'], 2);
   });
 
