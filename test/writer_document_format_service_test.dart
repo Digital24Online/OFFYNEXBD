@@ -402,6 +402,17 @@ void main() {
     expect(content, contains('text:style-name="P_Indent_8"'));
     expect(styles, contains('fo:margin-left="0.95250cm"'));
     expect(styles, contains('fo:margin-left="3.81000cm"'));
+
+    final roundTripped = await WriterDocumentFormatService.importFile(
+      bytes: exported,
+      extension: 'odt',
+      imageDirectory: directory,
+      title: 'Indent round trip.odt',
+    );
+    final restored = roundTripped.delta.firstWhere(
+      (operation) => operation['insert'] == 'Two levels\n',
+    );
+    expect((restored['attributes'] as Map)['indent'], 2);
   });
 
   test('ODT automatic paragraph styles import without a styles.xml part', () async {
