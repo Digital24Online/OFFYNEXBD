@@ -195,6 +195,62 @@ void main() {
     );
   });
 
+  test('Writer image flips mirror actual pixel positions on both axes', () async {
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    canvas
+      ..drawRect(
+        const ui.Rect.fromLTWH(0, 0, 1, 1),
+        ui.Paint()..color = const Color(0xFFFF0000),
+      )
+      ..drawRect(
+        const ui.Rect.fromLTWH(1, 0, 1, 1),
+        ui.Paint()..color = const Color(0xFF00FF00),
+      )
+      ..drawRect(
+        const ui.Rect.fromLTWH(0, 1, 1, 1),
+        ui.Paint()..color = const Color(0xFF0000FF),
+      )
+      ..drawRect(
+        const ui.Rect.fromLTWH(1, 1, 1, 1),
+        ui.Paint()..color = const Color(0xFFFFFF00),
+      );
+    final sourceImage = await recorder.endRecording().toImage(2, 2);
+    final sourceData = await sourceImage.toByteData(format: ui.ImageByteFormat.png);
+    final directory = await Directory.systemTemp.createTemp(
+      'offynexbd_writer_flip_pixels_test_',
+    );
+    final source = File('${directory.path}/quadrants.png');
+    await source.writeAsBytes(sourceData!.buffer.asUint8List(), flush: true);
+
+    final outputPath = await WriterImageEditDialog.processImage(
+      imagePath: source.path,
+      cropFraction: 0,
+      scale: 1,
+      flipHorizontal: true,
+      flipVertical: true,
+    );
+    final outputCodec = await ui.instantiateImageCodec(
+      await File(outputPath).readAsBytes(),
+    );
+    final outputFrame = await outputCodec.getNextFrame();
+    final outputPixels = (await outputFrame.image.toByteData(
+      format: ui.ImageByteFormat.rawRgba,
+    ))!;
+    // After flipping both axes, the original bottom-right yellow pixel
+    // becomes the output's top-left pixel.
+    expect(outputPixels.getUint8(0), 255);
+    expect(outputPixels.getUint8(1), 255);
+    expect(outputPixels.getUint8(2), 0);
+    expect(outputPixels.getUint8(3), 255);
+    expect(source.existsSync(), isTrue);
+
+    outputFrame.image.dispose();
+    outputCodec.dispose();
+    sourceImage.dispose();
+    await directory.delete(recursive: true);
+  });
+
   testWidgets('Writer image editor exposes crop, resize and rotation controls', (tester) async {
     // This widget test verifies the editor controls, not the platform image
     // decoder. A missing preview file exercises the dialog's safe fallback
