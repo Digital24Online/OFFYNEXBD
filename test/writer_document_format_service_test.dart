@@ -171,6 +171,13 @@ void main() {
       )['type'],
     ).toList();
     expect(importedTypes, ['ellipse', 'roundedRectangle', 'arrow', 'line', 'rectangle']);
+    for (final operation in importedShapes) {
+      final shape = WriterShapeEmbed.decode(
+        (operation['insert'] as Map)[WriterShapeEmbed.embedType] as String,
+      );
+      expect(((shape['width'] as num).toDouble() - 320).abs, lessThan(1));
+      expect(((shape['height'] as num).toDouble() - 160).abs, lessThan(1));
+    }
     expect(importedData['type'], 'ellipse');
     expect(importedData['text'], 'বাংলা Shape');
     expect(((importedData['width'] as num).toDouble() - 320).abs, lessThan(1));
