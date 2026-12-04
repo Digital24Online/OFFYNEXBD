@@ -118,19 +118,21 @@ void main() {
     final bytes = await WriterDocumentFormatService.exportOdt(
       title: 'Shape export',
       delta: [
+        {
+          'insert': {
+            WriterShapeEmbed.embedType: jsonEncode({
+              'type': 'ellipse',
+              'width': 320,
+              'height': 160,
+              'fillColor': 0xFFEAF2FF,
+              'strokeColor': 0xFF2457A6,
+              'strokeWidth': 3,
+              'rotation': 15,
+              'text': 'বাংলা Shape',
+            }),
+          },
+        },
         {'insert': '\n'},
-          WriterShapeEmbed.embedType: jsonEncode({
-            'type': 'ellipse',
-            'width': 320,
-            'height': 160,
-            'fillColor': 0xFFEAF2FF,
-            'strokeColor': 0xFF2457A6,
-            'strokeWidth': 3,
-            'rotation': 15,
-            'text': 'বাংলা Shape',
-          }),
-        }},
-        {'insert': '\\n'},
       ],
       imageDirectory: temp,
       pageLayout: {'pageSize': 'A4', 'orientation': 'Portrait'},
@@ -145,6 +147,7 @@ void main() {
     expect(styles, contains('G_WriterShape1'));
     expect(styles, contains('#EAF2FF'));
     expect(styles, contains('#2457A6'));
+
     final imported = await WriterDocumentFormatService.importFile(
       bytes: bytes,
       extension: 'odt',
