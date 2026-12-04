@@ -643,7 +643,15 @@ class WriterDocumentFormatService {
         }
         final shapeName = _attribute(node, 'name') ?? '';
         final declaredType = RegExp(
-          r'^WriterShape\d+_(rectangle|roundedRectangle|ellipse|line|arrow)
+          r'^WriterShape\\d+_(rectangle|roundedRectangle|ellipse|line|arrow)$',
+        ).firstMatch(shapeName)?.group(1);
+        final shape = WriterShapeEmbed.fromData({
+          'type': declaredType ??
+              (name == 'ellipse'
+                  ? 'ellipse'
+                  : name == 'line'
+                      ? 'line'
+                      : 'rectangle'),
           'width': width,
           'height': height,
           'fillColor': colorValue(
