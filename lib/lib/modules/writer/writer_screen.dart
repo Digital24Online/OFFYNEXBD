@@ -75,6 +75,20 @@ Future<void> storeDocuments(
   if (!saved) throw StateError('Writer library could not be saved.');
 }
 
+
+/// Places a footnote after the paragraph containing its superscript marker.
+/// Endnotes are inserted separately at the end of the document.
+int _writerFootnoteInsertionOffset({
+  required String plainText,
+  required int selectionOffset,
+  required int markerLength,
+}) {
+  final safeSelection = selectionOffset.clamp(0, plainText.length);
+  final paragraphEnd = plainText.indexOf('\n', safeSelection);
+  final baseOffset = paragraphEnd < 0 ? plainText.length : paragraphEnd;
+  return baseOffset + (baseOffset >= safeSelection ? markerLength : 0);
+}
+
 class WriterScreen extends StatefulWidget {
   final bool isBangla;
   const WriterScreen({super.key, this.isBangla = true});
@@ -1154,13 +1168,21 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       marker.length,
       Attribute.fromKeyValue('script', 'super'),
     );
-    final noteText = '\n\n$kind $number: $note';
-    final end = quillController.document.length - 1;
+    final noteText = endnote
+        ? '\n\n$kind $number: $note'
+        : '\n$kind $number: $note';
+    final noteOffset = endnote
+        ? quillController.document.length - 1
+        : _writerFootnoteInsertionOffset(
+            plainText: plainText,
+            selectionOffset: markerOffset,
+            markerLength: marker.length,
+          );
     quillController.replaceText(
-      end,
+      noteOffset,
       0,
       noteText,
-      TextSelection.collapsed(offset: end + noteText.length),
+      TextSelection.collapsed(offset: noteOffset + noteText.length),
     );
     scheduleSave();
   }
