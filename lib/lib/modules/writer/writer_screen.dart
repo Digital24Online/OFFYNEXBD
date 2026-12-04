@@ -855,7 +855,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     final hasAltTextSnapshot = rawAltTexts is Map;
     final altTexts = <String, String>{};
     if (hasAltTextSnapshot) {
-      for (final entry in (rawAltTexts as Map).entries) {
+      for (final entry in rawAltTexts.entries) {
         final key = entry.key?.toString() ?? '';
         final value = entry.value?.toString() ?? '';
         if (key.isNotEmpty && value.trim().isNotEmpty) {
