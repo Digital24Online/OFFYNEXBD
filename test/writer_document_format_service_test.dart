@@ -49,6 +49,40 @@ void main() {
     ]);
   });
 
+  test('DOCX import restores non-list paragraph indentation', () async {
+    final bytes = makeZip({
+      'word/document.xml': '''
+        <w:document xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:body>
+            <w:p><w:pPr><w:ind w:left="540"/></w:pPr><w:r><w:t>Indented two levels</w:t></w:r></w:p>
+            <w:p><w:pPr><w:ind w:left="2700"/></w:pPr><w:r><w:t>Clamped indentation</w:t></w:r></w:p>
+            <w:p><w:r><w:t>Normal paragraph</w:t></w:r></w:p>
+          </w:body>
+        </w:document>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-indent-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'docx',
+      imageDirectory: directory,
+      title: 'Indent.docx',
+    );
+    final indented = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Indented two levels\\n',
+    );
+    final clamped = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Clamped indentation\\n',
+    );
+    final normal = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Normal paragraph\\n',
+    );
+    expect((indented['attributes'] as Map)['indent'], 2);
+    expect((clamped['attributes'] as Map)['indent'], 8);
+    expect(normal['attributes'] ?? const {}, isNot(contains('indent')));
+  });
+
   test('DOCX vMerge restart and continuation import as a vertical span', () async {
     final bytes = makeZip({
       'word/document.xml': '''
