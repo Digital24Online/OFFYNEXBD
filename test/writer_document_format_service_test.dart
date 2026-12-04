@@ -450,4 +450,48 @@ void main() {
   });
 
 
+
+  test('ODT export preserves table rows and columns beyond the former 20 by 10 limit', () async {
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-large-table-');
+    addTearDown(() => directory.delete(recursive: true));
+    final rows = List<List<String>>.generate(
+      24,
+      (row) => List<String>.generate(
+        12,
+        (column) => 'R${row + 1}C${column + 1}',
+      ),
+    );
+    final exported = await WriterDocumentFormatService.exportOdt(
+      title: 'Large table',
+      delta: [
+        {'insert': {'offynexbd-writer-table': jsonEncode({'rows': rows})}},
+        {'insert': '\n'},
+      ],
+      imageDirectory: directory,
+      pageLayout: {'pageSize': 'A4', 'orientation': 'Portrait'},
+    );
+    final archive = ZipDecoder().decodeBytes(exported);
+    final content = utf8.decode(archive.findFile('content.xml')!.readBytes()!);
+    expect(content, contains('R24C12'));
+    expect(RegExp(r'<table:table-cell\b').allMatches(content), hasLength(288));
+
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: exported,
+      extension: 'odt',
+      imageDirectory: directory,
+      title: 'Large table.odt',
+    );
+    final tableOperation = imported.delta.firstWhere((operation) {
+      final insert = operation['insert'];
+      return insert is Map && insert.containsKey('offynexbd-writer-table');
+    });
+    final tableData = jsonDecode(
+      (tableOperation['insert'] as Map)['offynexbd-writer-table'] as String,
+    ) as Map<String, dynamic>;
+    final restoredRows = tableData['rows'] as List;
+    expect(restoredRows, hasLength(24));
+    expect(restoredRows.last, hasLength(12));
+    expect(restoredRows.last.last, 'R24C12');
+  });
+
 }
