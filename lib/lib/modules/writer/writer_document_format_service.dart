@@ -586,13 +586,22 @@ class WriterDocumentFormatService {
     Map<String, String> imageAltTexts,
   ) async {
     Future<void> walk(XmlNode node, Map<String, dynamic> attrs) async {
-      if (node is XmlText) { _addText(delta, node.value, attrs); return; }
+      if (node is XmlText) {
+        _addText(delta, node.value, attrs);
+        return;
+      }
       if (node is! XmlElement) return;
       final name = node.name.local;
       if (name == 'frame') {
         final description = _attribute(node, 'desc');
-        final imageAttrs = <String, dynamic>{...attrs, if (description != null && description.trim().isNotEmpty) '_writerImageAltText': description};
-        for (final child in node.children) { await walk(child, imageAttrs); }
+        final imageAttrs = <String, dynamic>{
+          ...attrs,
+          if (description != null && description.trim().isNotEmpty)
+            '_writerImageAltText': description,
+        };
+        for (final child in node.children) {
+          await walk(child, imageAttrs);
+        }
         return;
       }
       if (name == 'rect' || name == 'ellipse' || name == 'line') {
@@ -602,26 +611,103 @@ class WriterDocumentFormatService {
             : styles[styleName] ?? const <String, dynamic>{};
         double lengthInPixels(String? raw, double fallback) {
           if (raw == null) return fallback;
-          final match = RegExp(r'^([0-9]+(?:\\.[0-9]+)?)(cm|mm|in|pt)?
+          final numeric = double.tryParse(raw.replaceAll(RegExp('[^0-9.]'), ''));
+          if (numeric == null || !numeric.isFinite) return fallback;
+          final factor = raw.endsWith('cm')
+              ? 37.7952755906
+              : raw.endsWith('mm')
+                  ? 3.7795275591
+                  : raw.endsWith('in')
+                      ? 96.0
+                      : raw.endsWith('pt')
+                          ? 1.3333333333
+                          : 1.0;
+          return (numeric * factor).clamp(1.0, 900.0).toDouble();
+        }
+        int colorValue(dynamic raw, int fallback) {
+          if (raw is! String || !raw.startsWith('#') || raw.length != 7) {
+            return fallback;
+          }
+          final parsed = int.tryParse(raw.substring(1), radix: 16);
+          return parsed == null ? fallback : 0xFF000000 | parsed;
+        }
+        final width = name == 'line'
+            ? lengthInPixels(_attribute(node, 'x2'), 240)
+            : lengthInPixels(_attribute(node, 'width'), 240);
+        final height = name == 'line'
+            ? lengthInPixels(_attribute(node, 'y2'), 120)
+            : lengthInPixels(_attribute(node, 'height'), 120);
+        final transform = _attribute(node, 'transform') ?? '';
+        var rotation = 0.0;
+        final rotateStart = transform.indexOf('rotate(');
+        if (rotateStart >= 0) {
+          final valueStart = rotateStart + 7;
+          final valueEnd = transform.indexOf(')', valueStart);
+          if (valueEnd > valueStart) {
+            rotation = double.tryParse(
+                  transform.substring(valueStart, valueEnd).split(',').first,
+                ) ??
+                0.0;
+          }
+        }
+        final shapeText = _plainText(node).trim();
+        final shape = WriterShapeEmbed.fromData({
+          'type': name == 'ellipse'
+              ? 'ellipse'
+              : name == 'line'
+                  ? 'line'
+                  : 'rectangle',
+          'width': width,
+          'height': height,
+          'fillColor': colorValue(
+            graphicStyle['_writerFillColor'],
+            0xFFEAF2FF,
+          ),
+          'strokeColor': colorValue(
+            graphicStyle['_writerStrokeColor'],
+            0xFF2457A6,
+          ),
+          'rotation': rotation * 180 / 3.141592653589793,
+          'text': shapeText,
+        });
+        delta.add({'insert': {WriterShapeEmbed.embedType: shape.data}});
+        return;
+      }
       if (name == 'a') {
         final target = _safeLink(_attribute(node, 'href'));
         final linked = <String, dynamic>{...attrs, 'link': ?target};
-        for (final child in node.children) { await walk(child, linked); }
+        for (final child in node.children) {
+          await walk(child, linked);
+        }
         return;
       }
       if (name == 'span') {
         final style = _attribute(node, 'style-name');
-        final merged = <String, dynamic>{...attrs, if (style != null && styles.containsKey(style)) ...styles[style]!};
-        for (final child in node.children) { await walk(child, merged); }
+        final merged = <String, dynamic>{
+          ...attrs,
+          if (style != null && styles.containsKey(style)) ...styles[style]!,
+        };
+        for (final child in node.children) {
+          await walk(child, merged);
+        }
         return;
       }
       if (name == 's') {
-        final count = (int.tryParse(_attribute(node, 'c') ?? '1') ?? 1).clamp(1, 100).toInt();
+        final count =
+            (int.tryParse(_attribute(node, 'c') ?? '1') ?? 1)
+                .clamp(1, 100)
+                .toInt();
         _addText(delta, List<String>.filled(count, ' ').join(), attrs);
         return;
       }
-      if (name == 'tab') { _addText(delta, '\t', attrs); return; }
-      if (name == 'line-break') { _addText(delta, '\n', attrs); return; }
+      if (name == 'tab') {
+        _addText(delta, '\t', attrs);
+        return;
+      }
+      if (name == 'line-break') {
+        _addText(delta, '\n', attrs);
+        return;
+      }
       if (name == 'image') {
         final href = _attribute(node, 'href');
         if (href != null && !href.startsWith('/') && !href.contains('..')) {
@@ -630,19 +716,28 @@ class WriterDocumentFormatService {
             final data = _fileBytes(image);
             if (data.isNotEmpty && data.length <= maxImageBytes) {
               final ext = _safeImageExtension(href);
-              final path = '${imageDirectory.path}/odt_${DateTime.now().microsecondsSinceEpoch}_${nextImage()}.$ext';
+              final path =
+                  '${imageDirectory.path}/odt_${DateTime.now().microsecondsSinceEpoch}_${nextImage()}.$ext';
               await File(path).writeAsBytes(data, flush: true);
               delta.add({'insert': {'image': path}});
-              final description = attrs['_writerImageAltText']?.toString().trim();
-              if (description != null && description.isNotEmpty) imageAltTexts[path] = description;
+              final description =
+                  attrs['_writerImageAltText']?.toString().trim();
+              if (description != null && description.isNotEmpty) {
+                imageAltTexts[path] = description;
+              }
             }
           }
         }
         return;
       }
-      for (final child in node.children) { await walk(child, attrs); }
+      for (final child in node.children) {
+        await walk(child, attrs);
+      }
     }
-    for (final child in paragraph.children) { await walk(child, const <String, dynamic>{}); }
+
+    for (final child in paragraph.children) {
+      await walk(child, const <String, dynamic>{});
+    }
   }
 
   static String _odtListKind(ArchiveFile? stylesFile, String? styleName) {
