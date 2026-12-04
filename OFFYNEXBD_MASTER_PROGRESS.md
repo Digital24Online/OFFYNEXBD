@@ -2399,3 +2399,14 @@ Not yet complete or verified:
 - Reconfirmed unresolved pagination gap: the canonical editing surface remains one continuous Quill document; measured page projection and painted page boundaries do not yet provide independent editable pages with synchronized caret/selection and real page flow.
 - Continue Writer-only scope in this PR. Prioritize a correct, backwards-compatible footnote/endnote representation and export strategy only after tracing the document codec, Quill embed rendering, DOCX package assembly and PDF pagination. Do not claim native note placement until both on-screen layout and exported files are verified.
 - Other remaining acceptance gates remain open: full ribbon command end-to-end audit/no-op removal; image wrap/anchor/layering; table/shape parity; revision tracking; DOCX/ODT round-trip; Bengali shaping and print fidelity; Android physical-device acceptance and mobile bottom-toolbar usability.
+
+
+## Writer ODT shape interchange hardening — 2026-12-04 (exact-head CI pending)
+
+- Repaired the ODT shape import path to read the shape's graphic style, fill/stroke colors, width/height and rotation, and rebuild a native Writer shape embed instead of dropping the drawing object.
+- Added stable Writer-owned ODT shape-name metadata so the five supported shape kinds (rectangle, roundedRectangle, ellipse, line, arrow) survive export/import instead of collapsing rounded rectangles to rectangles and arrows to lines.
+- Expanded the ODT round-trip regression to cover all five shape kinds and assert ellipse text, dimensions, fill/stroke colors and rotation.
+- Source/test commits in this batch: 3fff700ba48b7b5c15a89c1a714256c4099b4229, 7473a7a44b0868cae84ad70900bee7b29dd313d3, 8d9a1f6b027e96008a1315c7576a5b27912fbf83, 6b33a614b27588b680b8a7d874adbd8cf30ee8a2.
+- The exact-head PR workflow for 6b33a614b27588b680b8a7d874adbd8cf30ee8a2 is queued; do not mark this change verified until Analyze, all Flutter tests, signed APK/package checks, and Android keyboard integration finish successfully.
+- The current Android keyboard integration job on the preceding tested head completed APK build, signature/install-metadata verification, package verification and artifact upload, but keyboard integration was still running at the last poll.
+- This does not close the broader Writer gaps: continuous Quill editing rather than independently editable pages; true image text wrap/anchoring/layering; native footnote/endnote layout; track changes; complete DOCX/ODT parity; Bengali shaping/print fidelity; full ribbon end-to-end audit; and physical Android acceptance.
