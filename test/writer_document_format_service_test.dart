@@ -145,6 +145,21 @@ void main() {
     expect(styles, contains('G_WriterShape1'));
     expect(styles, contains('#EAF2FF'));
     expect(styles, contains('#2457A6'));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'odt',
+      imageDirectory: temp,
+      title: 'shape-round-trip.odt',
+    );
+    final importedShape = imported.delta.firstWhere(
+      (operation) => operation['insert'] is Map &&
+          (operation['insert'] as Map).containsKey(WriterShapeEmbed.embedType),
+    );
+    final importedData = WriterShapeEmbed.decode(
+      (importedShape['insert'] as Map)[WriterShapeEmbed.embedType] as String,
+    );
+    expect(importedData['type'], 'ellipse');
+    expect(importedData['text'], 'বাংলা Shape');
   });
 
   test('ODT export writes merged-cell row and column spans', () async {
