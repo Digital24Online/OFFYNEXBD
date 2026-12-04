@@ -113,6 +113,39 @@ void main() {
     ]);
   });
 
+  test('ODT export preserves editable Writer shape geometry and formatting', () async {
+    final bytes = await WriterDocumentFormatService.exportOdt(
+      title: 'Shape export',
+      delta: [
+        {'insert': {
+          WriterShapeEmbed.embedType: jsonEncode({
+            'type': 'ellipse',
+            'width': 320,
+            'height': 160,
+            'fillColor': 0xFFEAF2FF,
+            'strokeColor': 0xFF2457A6,
+            'strokeWidth': 3,
+            'rotation': 15,
+            'text': 'বাংলা Shape',
+          }),
+        }},
+        {'insert': '\\n'},
+      ],
+      imageDirectory: temp,
+      pageLayout: {'pageSize': 'A4', 'orientation': 'Portrait'},
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final content = utf8.decode(archive.findFile('content.xml')!.readBytes()!);
+    final styles = utf8.decode(archive.findFile('styles.xml')!.readBytes()!);
+    expect(content, contains('<draw:ellipse'));
+    expect(content, contains('বাংলা Shape'));
+    expect(content, contains('draw:transform="rotate('));
+    expect(content, contains('svg:width='));
+    expect(styles, contains('G_WriterShape1'));
+    expect(styles, contains('#EAF2FF'));
+    expect(styles, contains('#2457A6'));
+  });
+
   test('ODT export writes merged-cell row and column spans', () async {
     final directory = await Directory.systemTemp.createTemp('offynex-odt-export-');
     addTearDown(() => directory.delete(recursive: true));
