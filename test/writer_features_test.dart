@@ -114,6 +114,11 @@ void main() {
     expect(find.text('Indent 8'), findsOneWidget);
     await tester.tap(find.text('Indent 2'));
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    final preferences = await SharedPreferences.getInstance();
+    final saved = preferences.getString('offynex_writer_documents');
+    expect(saved, isNotNull);
+    expect(saved, contains('"indent":2'));
     expect(tester.takeException(), isNull);
   });
 
