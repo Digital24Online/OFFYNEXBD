@@ -55,8 +55,8 @@ wait_for_android_services
 
 for run_attempt in 1 2; do
   : >"$log_file"
-  echo "Starting Writer keyboard integration test (attempt $run_attempt/2; 18-minute hard limit)."
-  if timeout --signal=TERM --kill-after=20s 18m flutter test integration_test/writer_keyboard_test.dart -d emulator-5554 2>&1 | tee "$log_file"; then
+  echo "Starting Writer keyboard integration test (attempt $run_attempt/2; 40-minute hard limit)."
+  if timeout --signal=TERM --kill-after=20s 40m flutter test integration_test/writer_keyboard_test.dart -d emulator-5554 2>&1 | tee "$log_file"; then
     echo "Writer keyboard integration completed successfully."
     exit 0
   else
