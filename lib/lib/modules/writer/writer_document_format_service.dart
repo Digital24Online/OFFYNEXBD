@@ -626,7 +626,7 @@ class WriterDocumentFormatService {
             ? dimension(_attribute(node, 'x2'), 240)
             : dimension(_attribute(node, 'width'), 240);
         final height = name == 'line'
-            ? dimension(_attribute(node, 'y2'), 120)
+            ? dimension(_attribute(node, 'y2'), 60) * 2
             : dimension(_attribute(node, 'height'), 120);
         final transform = _attribute(node, 'transform') ?? '';
         var rotation = 0.0;
