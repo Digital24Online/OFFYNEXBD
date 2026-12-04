@@ -396,6 +396,8 @@ void main() {
     final archive = ZipDecoder().decodeBytes(exported);
     final content = utf8.decode(archive.findFile('content.xml')!.readBytes()!);
     final styles = utf8.decode(archive.findFile('styles.xml')!.readBytes()!);
+    expect(content, contains('xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"'));
+    expect(content, contains('xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"'));
     expect(content, contains('text:style-name="P_Indent_2"'));
     expect(content, contains('text:style-name="P_Indent_8"'));
     expect(styles, contains('fo:margin-left="0.95250cm"'));
