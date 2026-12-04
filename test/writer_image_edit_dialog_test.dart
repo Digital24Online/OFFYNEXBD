@@ -200,22 +200,22 @@ void main() {
     final canvas = ui.Canvas(recorder);
     canvas
       ..drawRect(
-        const ui.Rect.fromLTWH(0, 0, 1, 1),
+        const ui.Rect.fromLTWH(0, 0, 10, 10),
         ui.Paint()..color = const Color(0xFFFF0000),
       )
       ..drawRect(
-        const ui.Rect.fromLTWH(1, 0, 1, 1),
+        const ui.Rect.fromLTWH(10, 0, 10, 10),
         ui.Paint()..color = const Color(0xFF00FF00),
       )
       ..drawRect(
-        const ui.Rect.fromLTWH(0, 1, 1, 1),
+        const ui.Rect.fromLTWH(0, 10, 10, 10),
         ui.Paint()..color = const Color(0xFF0000FF),
       )
       ..drawRect(
-        const ui.Rect.fromLTWH(1, 1, 1, 1),
+        const ui.Rect.fromLTWH(10, 10, 10, 10),
         ui.Paint()..color = const Color(0xFFFFFF00),
       );
-    final sourceImage = await recorder.endRecording().toImage(2, 2);
+    final sourceImage = await recorder.endRecording().toImage(20, 20);
     final sourceData = await sourceImage.toByteData(format: ui.ImageByteFormat.png);
     final directory = await Directory.systemTemp.createTemp(
       'offynexbd_writer_flip_pixels_test_',
@@ -238,11 +238,13 @@ void main() {
       format: ui.ImageByteFormat.rawRgba,
     ))!;
     // After flipping both axes, the original bottom-right yellow pixel
-    // becomes the output's top-left pixel.
-    expect(outputPixels.getUint8(0), 255);
-    expect(outputPixels.getUint8(1), 255);
-    expect(outputPixels.getUint8(2), 0);
-    expect(outputPixels.getUint8(3), 255);
+    // becomes the output's top-left quadrant. Sample well inside that
+    // quadrant so the resampling filter cannot blend adjacent colors.
+    const topLeftPixel = (5 * 20 + 5) * 4;
+    expect(outputPixels.getUint8(topLeftPixel), 255);
+    expect(outputPixels.getUint8(topLeftPixel + 1), 255);
+    expect(outputPixels.getUint8(topLeftPixel + 2), 0);
+    expect(outputPixels.getUint8(topLeftPixel + 3), 255);
     expect(source.existsSync(), isTrue);
 
     outputFrame.image.dispose();
