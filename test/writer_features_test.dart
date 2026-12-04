@@ -95,6 +95,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Writer Home exposes paragraph indentation levels', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Document'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Home'));
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+
+    final indent = find.byKey(const ValueKey('writer-home-paragraph-indent'));
+    expect(indent, findsOneWidget);
+    await tester.tap(indent);
+    await tester.pumpAndSettle();
+    expect(find.text('No Indent'), findsOneWidget);
+    expect(find.text('Indent 1'), findsOneWidget);
+    expect(find.text('Indent 8'), findsOneWidget);
+    await tester.tap(find.text('Indent 2'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Writer table editor follows Bangla and English language settings', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
