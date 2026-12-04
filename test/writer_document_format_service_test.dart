@@ -118,7 +118,7 @@ void main() {
     final bytes = await WriterDocumentFormatService.exportOdt(
       title: 'Shape export',
       delta: [
-        {'insert': {
+        {'insert': '\n'},
           WriterShapeEmbed.embedType: jsonEncode({
             'type': 'ellipse',
             'width': 320,
