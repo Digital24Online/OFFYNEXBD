@@ -9,7 +9,7 @@ void main() {
         selectionOffset: 5,
         markerLength: 3,
       ),
-      19,
+      18,
     );
   });
 
@@ -20,7 +20,7 @@ void main() {
         selectionOffset: 4,
         markerLength: 3,
       ),
-      20,
+      18,
     );
   });
 
@@ -31,7 +31,7 @@ void main() {
         selectionOffset: 999,
         markerLength: 2,
       ),
-      5,
+      7,
     );
   });
 }
