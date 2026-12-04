@@ -80,7 +80,7 @@ void main() {
     );
     expect((indented['attributes'] as Map)['indent'], 2);
     expect((clamped['attributes'] as Map)['indent'], 8);
-    expect(normal['attributes'] ?? const {}, isNot(contains('indent')));
+    expect((normal['attributes'] as Map?)?.containsKey('indent') ?? false, isFalse);
   });
 
   test('DOCX vMerge restart and continuation import as a vertical span', () async {
