@@ -310,7 +310,7 @@ class WriterDocumentFormatService {
       if (file == null || file.size > 2 * 1024 * 1024) return '';
       try {
         final xml = XmlDocument.parse(utf8.decode(_fileBytes(file)));
-        return _descendants(xml, 'p').map(_docxFieldAwareText).where((line) => line.isNotEmpty).join('\n');
+        return _descendants(xml, 'p').map(_docxFieldAwareText).map((line) => line.trim()).where((line) => line.isNotEmpty).join('\n');
       } catch (_) { return ''; }
     }
     return (readPart('headerReference'), readPart('footerReference'));
