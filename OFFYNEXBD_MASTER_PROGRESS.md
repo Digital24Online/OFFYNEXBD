@@ -2489,3 +2489,10 @@ Not yet complete or verified:
 - Extended the existing five-shape ODT round-trip regression to assert that a 3 px outline remains 3 px after export/import.
 - Source/test commits: `f850689911e8402c6e3293155b9e8bc642c2c401`, `3bb46c07ced0f34fee5afacef7c069ab0790e62e`, and parser correction `0beb7f77c1e7f3d98cb8164422534b98287c406f`.
 - The new exact-head CI run must pass before this shape-width change is considered verified. PR #13 remains Draft and unmerged.
+
+
+### ODT shape-width CI correction — 2026-12-05
+
+- CI run #1620 / run ID `47513653325` caught a malformed source-file update during Analyze before tests could run. No APK was produced from that run.
+- Restored the complete pre-change `writer_document_format_service.dart` from the known-good PR head, then reapplied the outline-width import change against the intact source. Confirmed one service class, the original closing class brace, and exactly two expected `_writerStrokeWidth` references (style read + shape restore).
+- The 3 px ODT shape round-trip assertion remains in the test file. The corrected source commit is `5d870c78e08307b6b5e14fa71975f442baeeb50e`; a fresh exact-head CI run is required.
