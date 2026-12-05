@@ -648,7 +648,18 @@ void main() {
     await tester.tap(find.byTooltip('Edit document'));
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('Edit shape'), findsOneWidget);
+    final editShape = find.byTooltip('Edit shape');
+    expect(editShape, findsOneWidget);
+    await tester.tap(editShape);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Preview shape updated');
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+
+    final preferences = await SharedPreferences.getInstance();
+    final saved = preferences.getString('offynex_writer_documents');
+    expect(saved, contains('Preview shape updated'));
     expect(tester.takeException(), isNull);
   });
 
