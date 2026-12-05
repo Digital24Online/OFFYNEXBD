@@ -310,7 +310,7 @@ class WriterDocumentFormatService {
       if (file == null || file.size > 2 * 1024 * 1024) return '';
       try {
         final xml = XmlDocument.parse(utf8.decode(_fileBytes(file)));
-        return _descendants(xml, 'p').map(_plainText).where((line) => line.isNotEmpty).join('\n');
+        return _descendants(xml, 'p').map(_docxFieldAwareText).where((line) => line.isNotEmpty).join('\n');
       } catch (_) { return ''; }
     }
     return (readPart('headerReference'), readPart('footerReference'));
@@ -1198,6 +1198,41 @@ ${manifestImages.join('\n')}
   static String? _attribute(XmlElement e, String name) {
     for (final a in e.attributes) { if (a.name.local == name) return a.value; }
     return null;
+  }
+
+  static String _docxFieldAwareText(XmlElement paragraph) {
+    final buffer = StringBuffer();
+
+    void visit(XmlNode node) {
+      if (node is XmlText) {
+        buffer.write(node.value);
+        return;
+      }
+      if (node is! XmlElement) return;
+      if (node.name.local == 'fldSimple') {
+        final instruction = (_attribute(node, 'instr') ?? '').toUpperCase();
+        if (RegExp(r'\\bPAGE\\b').hasMatch(instruction)) {
+          buffer.write('{page}');
+        } else if (RegExp(r'\\bNUMPAGES\\b').hasMatch(instruction)) {
+          buffer.write('{pages}');
+        } else {
+          for (final child in node.children) {
+            visit(child);
+          }
+        }
+        return;
+      }
+      // Field instructions are metadata, not visible header/footer text.
+      if (node.name.local == 'instrText' || node.name.local == 'fldChar') {
+        return;
+      }
+      for (final child in node.children) {
+        visit(child);
+      }
+    }
+
+    visit(paragraph);
+    return buffer.toString();
   }
 
   static String _plainText(XmlElement e) => e.descendants.whereType<XmlText>().map((x) => x.value).join();
