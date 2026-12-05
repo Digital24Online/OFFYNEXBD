@@ -154,6 +154,58 @@ void main() {
     ]);
   });
 
+  test('DOCX header and footer import live page number and page count fields', () async {
+    final bytes = makeZip({
+      'word/document.xml': '''
+        <w:document
+          xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+          xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+          <w:body>
+            <w:p><w:r><w:t>Body</w:t></w:r></w:p>
+            <w:sectPr>
+              <w:headerReference w:type="default" r:id="rIdHeader"/>
+              <w:footerReference w:type="default" r:id="rIdFooter"/>
+            </w:sectPr>
+          </w:body>
+        </w:document>
+      ''',
+      'word/_rels/document.xml.rels': '''
+        <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+          <Relationship Id="rIdHeader" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>
+          <Relationship Id="rIdFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>
+        </Relationships>
+      ''',
+      'word/header1.xml': '''
+        <w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+          <w:p>
+            <w:r><w:t>Header &amp; </w:t></w:r>
+            <w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple>
+          </w:p>
+        </w:hdr>
+      ''',
+      'word/footer1.xml': '''
+        <w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+          <w:p>
+            <w:r><w:t>পৃষ্ঠা </w:t></w:r>
+            <w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple>
+            <w:r><w:t> / মোট </w:t></w:r>
+            <w:fldSimple w:instr=" NUMPAGES "><w:r><w:t>1</w:t></w:r></w:fldSimple>
+          </w:p>
+        </w:ftr>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-page-fields-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'docx',
+      imageDirectory: directory,
+      title: 'Page fields.docx',
+    );
+    expect(imported.headerText, 'Header & {page}');
+    expect(imported.footerText, 'পৃষ্ঠা {page} / মোট {pages}');
+  });
+
   test('ODT header and footer export live page number and page count fields', () async {
     final directory = await Directory.systemTemp.createTemp('offynex-odt-page-fields-');
     addTearDown(() => directory.delete(recursive: true));
