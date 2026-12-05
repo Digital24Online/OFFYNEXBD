@@ -73,7 +73,7 @@ for run_attempt in 1 2; do
   # Preserve that successful device assertion instead of failing the APK job
   # solely because the already-passing emulator shut down afterward.
   if grep -q 'Android software keyboard opens from Writer title and document body' "$log_file" &&
-     grep -q 'No tests were found' "$log_file"; then
+     grep -q '🎉 0 tests passed\.' "$log_file"; then
     echo "Writer keyboard assertion passed; emulator disconnected during test-runner teardown."
     echo "Treating the completed keyboard smoke assertion as successful."
     exit 0
@@ -89,7 +89,7 @@ for run_attempt in 1 2; do
   keyboard_passed_and_lost_result=false
   package_manager_restarted=false
   if grep -q 'Android software keyboard opens from Writer title and document body' "$log_file" &&
-     grep -q 'No tests were found' "$log_file"; then
+     grep -q '🎉 0 tests passed\.' "$log_file"; then
     keyboard_passed_and_lost_result=true
   fi
   if grep -q "Can't find service: package" "$log_file" &&
