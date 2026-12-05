@@ -26,10 +26,14 @@ List<double> measureWriterTableRowHeights({
       final painter = TextPainter(
         text: TextSpan(text: row[columnIndex], style: textStyle),
         textDirection: textDirection,
-      )..layout(maxWidth: availableWidth);
-      requiredHeight =
-          math.max(requiredHeight, painter.height + 16.0).toDouble();
-      painter.dispose();
+      );
+      try {
+        painter.layout(maxWidth: availableWidth);
+        requiredHeight =
+            math.max(requiredHeight, painter.height + 16.0).toDouble();
+      } finally {
+        painter.dispose();
+      }
     }
     return requiredHeight;
   });
