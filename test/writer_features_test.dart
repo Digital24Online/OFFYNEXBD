@@ -19,6 +19,109 @@ Widget _writerTestApp(Widget home) => MaterialApp(
     );
 
 void main() {
+  testWidgets('Writer Home exposes color palettes, text scripts and clear formatting', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Document'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Home'));
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+
+    final fontColor = find.byKey(const ValueKey('writer-home-font-color'));
+    final highlight = find.byKey(const ValueKey('writer-home-text-highlight'));
+    final superscript = find.byKey(const ValueKey('writer-home-superscript'));
+    final subscript = find.byKey(const ValueKey('writer-home-subscript'));
+    final clear = find.byKey(const ValueKey('writer-home-clear-formatting'));
+    for (final control in [fontColor, highlight, superscript, subscript, clear]) {
+      expect(control, findsOneWidget);
+      await tester.ensureVisible(control);
+    }
+
+    await tester.tap(fontColor);
+    await tester.pumpAndSettle();
+    expect(find.text('Blue'), findsOneWidget);
+    await tester.tap(find.text('Blue'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(highlight);
+    await tester.pumpAndSettle();
+    expect(find.text('Bright Green'), findsOneWidget);
+    await tester.tap(find.text('Bright Green'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(superscript);
+    await tester.pumpAndSettle();
+    await tester.tap(subscript);
+    await tester.pumpAndSettle();
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Writer Home exposes Word-style paragraph heading styles', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Document'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Home'));
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+
+    final styles = find.byKey(const ValueKey('writer-home-paragraph-styles'));
+    expect(styles, findsOneWidget);
+    await tester.tap(styles);
+    await tester.pumpAndSettle();
+    for (final label in [
+      'Normal',
+      'Title / Heading 1',
+      'Subtitle / Heading 2',
+      'Heading 3',
+      'Heading 4',
+      'Heading 5',
+      'Heading 6',
+    ]) {
+      // "Normal" is intentionally visible both as the currently selected
+      // paragraph style and as an option in the open menu.
+      expect(
+        find.text(label),
+        label == 'Normal' ? findsNWidgets(2) : findsOneWidget,
+      );
+    }
+    await tester.tap(find.text('Title / Heading 1'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Writer Home exposes paragraph indentation levels', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Document'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Home'));
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+
+    final indent = find.byKey(const ValueKey('writer-home-paragraph-indent'));
+    expect(indent, findsOneWidget);
+    await tester.tap(indent);
+    await tester.pumpAndSettle();
+    expect(find.text('No Indent'), findsOneWidget);
+    expect(find.text('Indent 1'), findsOneWidget);
+    expect(find.text('Indent 8'), findsOneWidget);
+    await tester.tap(find.text('Indent 2'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    final preferences = await SharedPreferences.getInstance();
+    final saved = preferences.getString('offynex_writer_documents');
+    expect(saved, isNotNull);
+    expect(saved, contains('"indent":2'));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Writer table editor follows Bangla and English language settings', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
@@ -54,6 +157,54 @@ void main() {
     expect(find.text('Add Row'), findsOneWidget);
     expect(find.text('Add Column'), findsOneWidget);
     expect(find.text('Apply Table'), findsOneWidget);
+  });
+
+  testWidgets('Writer table editor does not overflow on a compact phone viewport', (tester) async {
+    final flutterErrors = <FlutterErrorDetails>[];
+    final previousFlutterErrorHandler = FlutterError.onError;
+    FlutterError.onError = (details) {
+      flutterErrors.add(details);
+      previousFlutterErrorHandler?.call(details);
+    };
+    addTearDown(() => FlutterError.onError = previousFlutterErrorHandler);
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(360, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Document'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Insert'));
+    await tester.tap(find.text('Insert'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Table'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply Table'));
+    await tester.pumpAndSettle();
+
+    final editTableButton = find.byKey(const ValueKey('writer-table-edit-button'));
+    expect(editTableButton, findsOneWidget);
+    // Scroll the actual embed action into the unobstructed viewport. A drag
+    // centered on QuillEditor can land on a nested table cell instead of its
+    // vertical scrollable, leaving the action underneath the compact viewport.
+    await tester.ensureVisible(editTableButton);
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(editTableButton).dy, lessThan(580));
+    await tester.tap(editTableButton);
+    await tester.pumpAndSettle();
+
+    // The table action remains visible behind the dialog, so the label is
+    // present once on the action and once as the dialog title.
+    expect(find.text('Edit Table'), findsNWidgets(2));
+    expect(find.text('Insert Above'), findsOneWidget);
+    expect(find.text('Insert Left'), findsOneWidget);
+    final renderException = tester.takeException();
+    expect(
+      renderException,
+      isNull,
+      reason: flutterErrors.map((details) => details.toString()).join('\n'),
+    );
   });
 
   testWidgets('Writer ribbon follows Bangla and English app language', (tester) async {
@@ -139,6 +290,11 @@ void main() {
     // The editor also has a compact bottom zoom slider; both controls are valid.
     expect(find.byType(Slider), findsAtLeastNWidgets(1));
     expect(find.byType(InteractiveViewer), findsOneWidget);
+    expect(
+      tester.widget<InteractiveViewer>(find.byType(InteractiveViewer)).panEnabled,
+      isTrue,
+      reason: 'The page canvas must support drag panning as well as pinch zoom.',
+    );
 
     await tester.tap(pageWidthLabel);
     await tester.pumpAndSettle();
@@ -232,6 +388,20 @@ void main() {
     expect(slider.value, closeTo(1.0, 0.001));
   });
 
+  testWidgets('new Writer documents persist Full Page as their initial view', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('নতুন ডকুমেন্ট'));
+    await tester.pumpAndSettle();
+
+    final preferences = await SharedPreferences.getInstance();
+    final savedDocuments = preferences.getString('offynex_writer_documents');
+    expect(savedDocuments, isNotNull);
+    expect(savedDocuments, contains('"viewFit":"Page"'));
+    expect(savedDocuments, contains('"viewFitVersion":2'));
+  });
+
   testWidgets('Writer opens with page width filling the mobile editor viewport', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.binding.setSurfaceSize(const Size(600, 1200));
@@ -292,4 +462,202 @@ void main() {
       );
     }
   });
+
+  testWidgets('Writer document body receives tap focus for Android text input', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(400, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('নতুন ডকুমেন্ট'));
+    await tester.pumpAndSettle();
+
+    final editor = find.byType(QuillEditor);
+    expect(editor, findsOneWidget);
+    await tester.ensureVisible(editor);
+    await tester.tapAt(tester.getCenter(editor));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final quillEditor = tester.widget<QuillEditor>(editor);
+    expect(
+      quillEditor.focusNode.hasFocus,
+      isTrue,
+      reason: 'Tapping the Writer document body must focus the Quill editor so Android can show the soft keyboard.',
+    );
+  });
+
+  testWidgets('Writer table supports persisted cell text wrapping control', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Document'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Insert'));
+    await tester.tap(find.text('Insert'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Table'));
+    await tester.pumpAndSettle();
+
+    final wrapToggle = find.byKey(const ValueKey('writer-table-wrap-text-toggle'));
+    expect(wrapToggle, findsOneWidget);
+    expect(tester.widget<SwitchListTile>(wrapToggle).value, isTrue);
+    await tester.ensureVisible(wrapToggle);
+    await tester.tap(wrapToggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(wrapToggle).value, isFalse);
+
+    await tester.ensureVisible(find.text('Apply Table'));
+    await tester.tap(find.text('Apply Table'));
+    await tester.pumpAndSettle();
+    final tableEditor = find.byKey(const ValueKey('writer-table-edit-button'));
+    expect(tableEditor, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+
+
+  testWidgets('Writer footnote inserts a superscript body reference and note text', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Document'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('References'));
+    await tester.tap(find.text('References'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Footnote'));
+    await tester.tap(find.text('Footnote'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'A verified note');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Insert'));
+    await tester.pumpAndSettle();
+
+    final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    final delta = editor.controller.document.toDelta().toJson();
+    final serialized = delta.toString();
+    expect(serialized, contains('[1]'));
+    expect(serialized, contains('Footnote 1: A verified note'));
+    expect(serialized, contains('super'));
+
+    await tester.ensureVisible(find.text('Endnote'));
+    await tester.tap(find.text('Endnote'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'A separate endnote');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Insert'));
+    await tester.pumpAndSettle();
+
+    final updatedEditor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    final updatedDelta = updatedEditor.controller.document.toDelta().toJson();
+    final updatedSerialized = updatedDelta.toString();
+    expect(updatedSerialized, contains('Footnote 1: A verified note'));
+    expect(updatedSerialized, contains('Endnote 1: A separate endnote'));
+    expect(tester.takeException(), isNull);
+  });
+
+
+  testWidgets('Writer File Save reports failure instead of false success', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Document'));
+    await tester.pumpAndSettle();
+
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.remove('offynex_writer_documents');
+
+    await tester.ensureVisible(find.text('File'));
+    await tester.tap(find.text('File'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Save failed:'), findsOneWidget);
+    expect(find.text('Document saved.'), findsNothing);
+  });
+
+
+  testWidgets('Writer image embed exposes working edit and alt-text actions', (tester) async {
+    final controller = QuillController(
+      document: Document.fromJson([
+        {'insert': {'image': '/missing/writer-preview-test.png'}},
+        {'insert': '\n'},
+      ]),
+      selection: const TextSelection.collapsed(offset: 0),
+    );
+    final focusNode = FocusNode();
+    var imageEditCalled = false;
+    var altTextEditCalled = false;
+    await tester.pumpWidget(_writerTestApp(
+      Scaffold(
+        body: QuillEditor.basic(
+          controller: controller,
+          focusNode: focusNode,
+          config: QuillEditorConfig(
+            embedBuilders: [
+              WriterImageEmbedBuilder(
+                onEditImage: (_) async { imageEditCalled = true; },
+                onEditAltText: (_) async { altTextEditCalled = true; },
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final imageEdit = find.byKey(const ValueKey('writer-image-edit-button'));
+    final altEdit = find.byKey(const ValueKey('writer-image-alt-text-button'));
+    expect(imageEdit, findsOneWidget);
+    expect(altEdit, findsOneWidget);
+    await tester.tap(imageEdit);
+    await tester.pumpAndSettle();
+    await tester.tap(altEdit);
+    await tester.pumpAndSettle();
+    expect(imageEditCalled, isTrue);
+    expect(altTextEditCalled, isTrue);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    controller.dispose();
+    focusNode.dispose();
+  });
+
+
+  testWidgets('Writer Shape ribbon inserts editable shape labels with text alignment', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Document'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Insert'));
+    await tester.tap(find.text('Insert'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Shape'));
+    await tester.tap(find.text('Shape'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Insert / Edit Shape'), findsOneWidget);
+    final textAlignment = find.byType(DropdownButtonFormField<String>).last;
+    await tester.ensureVisible(textAlignment);
+    await tester.tap(textAlignment);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Right').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+
+    final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    final serialized = editor.controller.document.toDelta().toJson().toString();
+    expect(serialized, contains('offynexbd-writer-shape'));
+    expect(serialized, contains('textAlignment'));
+    expect(serialized, contains('right'));
+    expect(tester.takeException(), isNull);
+  });
+
 }
