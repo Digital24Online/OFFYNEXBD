@@ -2522,3 +2522,13 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - For each feature, update editor behavior + persistence/recovery + DOCX + ODT + PDF + regression tests in the same completion pass; do not add controls that merely change a label or metadata without changing rendered output.
 - Complete the page-editor architecture and image wrap/anchor foundation before declaring Writer A–Z complete.
 - Re-run Analyze, every Writer test and the full Flutter suite, signed Android build/package checks, and keyboard integration; keyboard integration remains an outstanding gate until its job reports success.
+
+
+### Print Preview editing parity — 2026-12-05 (CI pending)
+
+- Fixed a real editor parity gap found during the A–Z audit: Print Preview's Edit mode previously enabled table editing but silently omitted image edit, image alt-text edit, and shape edit callbacks.
+- Preview edit mode now receives the same image crop/resize editor, alt-text editor, and shape editor as the main Writer canvas.
+- Preview now shares the live image-alt-text metadata map with the parent document. This prevents preview edits from being written only to a temporary map that the document save queue never persists.
+- Added a regression widget test that inserts a shape, opens Print Preview, enters Edit mode, and verifies the shape edit action remains available.
+- Source commit: `0c68dfd3e9ef013650ba21a7aa9a4d2df893ed8a`; regression test commit: `62793f41eb3be31d5948033605a0c0415cfecc5f`.
+- Push CI `47515037538` and PR CI `47515042844` were queued after the changes. The PR workflow is the one that runs the Android emulator keyboard integration step; the push workflow intentionally skips that PR-only step.
