@@ -2542,3 +2542,12 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Artifact `OFFYNEXBD-Android-APK` was uploaded (53,442,304 bytes; SHA-256 `acab3524dabb654b37823daeb754fa818899a0577541854e98c71157f706348c`; expires 2026-12-19). This confirms the CI package exists; it does not establish manual installation or device acceptance.
 - Android keyboard integration was skipped in push workflow #1646. The matching PR workflow #1645 had completed build, signing, package checks and artifact upload and was running the Android keyboard integration step at the time of this update; its final result must be checked separately.
 - Writer remains **not complete**. The previously documented open acceptance gaps remain, including independent page-by-page editing, image wrap/anchoring, paragraph spacing/advanced layout, section/column behavior, dynamic references/native notes, durable review workflows, spellcheck/navigation, device verification and DOCX/ODT/PDF interoperability acceptance. PR #13 remains Draft and unmerged.
+
+
+## Writer continuation — 2026-12-05
+- Audited all 15 Writer Dart source files for `TextPainter` lifecycle handling.
+- Fixed `writer_content_metrics.dart`: both paragraph and table-cell measurement now dispose `TextPainter` in `finally`, including exceptional layout paths. Commit: `593622323f02b52df0ab3428b053e159f1ca17ce`.
+- Fixed `writer_table.dart`: wrapped-cell row-height measurement now disposes `TextPainter` in `finally`. Commit: `94e2e735a7dd927a514b847ac98242e06b4e225c`.
+- Confirmed `writer_automatic_page_layout.dart` already uses `finally` disposal.
+- CI for latest commit `94e2e735a7dd927a514b847ac98242e06b4e225c`: push workflow run #1652 (ID `47534266969`) was pending at the time of this note; do not mark this commit CI-verified until it completes.
+- Main Writer blocker remains: measured pagination is still only a visual projection over one continuous Quill editor; independent editable page flow and cross-page selection/IME/undo behavior are not implemented or device-verified. Writer is not complete.
