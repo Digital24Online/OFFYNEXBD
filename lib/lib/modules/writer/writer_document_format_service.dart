@@ -1247,7 +1247,7 @@ ${manifestImages.join('\n')}
 
   static String _odtTextWithPageFields(String value) {
     final buffer = StringBuffer();
-    final fields = RegExp(r'\\{(page|pages)\\}');
+    final fields = RegExp(r'\{(page|pages)\}');
     var cursor = 0;
     for (final match in fields.allMatches(value)) {
       buffer.write(_xmlEscape(value.substring(cursor, match.start)));
