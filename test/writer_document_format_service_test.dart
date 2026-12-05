@@ -154,6 +154,26 @@ void main() {
     ]);
   });
 
+  test('ODT header and footer export live page number and page count fields', () async {
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-page-fields-');
+    addTearDown(() => directory.delete(recursive: true));
+    final bytes = await WriterDocumentFormatService.exportOdt(
+      title: 'Page fields',
+      delta: const [],
+      imageDirectory: directory,
+      pageLayout: {'pageSize': 'A4', 'orientation': 'Portrait'},
+      headerText: 'Header & {page}',
+      footerText: 'পৃষ্ঠা {page} / মোট {pages}',
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final styles = utf8.decode(archive.findFile('styles.xml')!.readBytes()!);
+
+    expect(styles, contains('Header &amp; <text:page-number/>'));
+    expect(styles, contains('পৃষ্ঠা <text:page-number/> / মোট <text:page-count/>'));
+    expect(styles, isNot(contains('{page}')));
+    expect(styles, isNot(contains('{pages}')));
+  });
+
   test('ODT export preserves editable Writer shape geometry and formatting', () async {
     final directory = await Directory.systemTemp.createTemp('offynex-odt-shape-');
     addTearDown(() => directory.delete(recursive: true));
