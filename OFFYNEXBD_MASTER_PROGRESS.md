@@ -2459,3 +2459,14 @@ Not yet complete or verified:
 - Latest exact-head CI run #1595 (push) and PR run #1596 were starting/running at the time this checkpoint was written. No pass is claimed for the new ODT page-field regression until the complete exact-head Analyze, Flutter tests, signed APK checks, artifact upload and keyboard integration result finish.
 - The 401-test suite and Analyze had passed on Build #1584 before the keyboard teardown timeout, but that does not validate the newer ODT page-field changes.
 - Remaining Writer acceptance gates are unchanged: true independent editable page flow; complete ribbon command audit; native footnote/endnote layout; true image wrap/anchoring/layering; full DOCX/ODT parity; Bengali shaping/print fidelity; and physical Android acceptance. Keep PR Draft and do not merge.
+
+
+## Writer DOCX live page-field import — 2026-12-05 (test correction pending CI)
+
+- Added DOCX header/footer import recognition for both simple `w:fldSimple` PAGE/NUMPAGES fields and complex Word fields split across `w:fldChar` begin/separate/end runs and `w:instrText`.
+- Added a regression fixture covering a simple PAGE field and a complex NUMPAGES field, including Bangla footer text.
+- First exact-head workflow #1608 / run `47501581910` on `7ef5ef576d41e6f51f729a14a9a56425a41b9974`: Analyze passed; 402 tests passed and one new DOCX header/footer test failed because pretty-printed XML indentation whitespace was retained around paragraph text. APK and keyboard stages were correctly skipped after the test failure.
+- Corrected DOCX header/footer paragraph extraction to trim XML formatting whitespace before joining visible paragraphs. This is a parsing-output normalization fix; it does not change the imported page-field tokens.
+- Correction commit: `10cdeb020f7d55dda161448356c93c58e5553411`.
+- Exact-head push workflow #1610 / run `47501939949` is running. Analyze, full tests, signed APK, signature/package checks, artifact upload and Android keyboard integration remain unverified until this run completes.
+- PR #13 remains Draft and unmerged. No CI pass is claimed for the new DOCX import behavior until run #1610 succeeds.
