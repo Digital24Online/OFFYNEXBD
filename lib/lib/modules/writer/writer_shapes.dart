@@ -255,7 +255,7 @@ class _WriterShapeEditorDialogState extends State<_WriterShapeEditorDialog> {
               Text('${t('সীমানার পুরুত্ব', 'Outline width')}: ${data['strokeWidth']} px'),
               Slider(
                 value: (data['rotation'] as num).toDouble(),
-                min: -180, max: 180, divisions: 72,
+                min: -360, max: 360, divisions: 144,
                 onChanged: (v) => setState(() => data['rotation'] = v),
               ),
               Text('${t('ঘূর্ণন', 'Rotation')}: ${(data['rotation'] as num).round()}°'),
