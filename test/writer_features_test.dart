@@ -580,6 +580,51 @@ void main() {
   });
 
 
+  testWidgets('Writer image embed exposes working edit and alt-text actions', (tester) async {
+    final controller = QuillController(
+      document: Document.fromJson([
+        {'insert': {'image': '/missing/writer-preview-test.png'}},
+        {'insert': '\\n'},
+      ]),
+      selection: const TextSelection.collapsed(offset: 0),
+    );
+    final focusNode = FocusNode();
+    var imageEditCalled = false;
+    var altTextEditCalled = false;
+    await tester.pumpWidget(_writerTestApp(
+      Scaffold(
+        body: QuillEditor.basic(
+          controller: controller,
+          focusNode: focusNode,
+          config: QuillEditorConfig(
+            embedBuilders: [
+              WriterImageEmbedBuilder(
+                onEditImage: (_) async => imageEditCalled = true,
+                onEditAltText: (_) async => altTextEditCalled = true,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final imageEdit = find.byKey(const ValueKey('writer-image-edit-button'));
+    final altEdit = find.byKey(const ValueKey('writer-image-alt-text-button'));
+    expect(imageEdit, findsOneWidget);
+    expect(altEdit, findsOneWidget);
+    await tester.tap(imageEdit);
+    await tester.pumpAndSettle();
+    await tester.tap(altEdit);
+    await tester.pumpAndSettle();
+    expect(imageEditCalled, isTrue);
+    expect(altTextEditCalled, isTrue);
+    expect(tester.takeException(), isNull);
+
+    controller.dispose();
+    focusNode.dispose();
+  });
+
   testWidgets('Print Preview edit mode keeps inserted shapes editable', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
