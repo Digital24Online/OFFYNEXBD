@@ -2479,3 +2479,13 @@ Not yet complete or verified:
 - Commit: `07353540d90f1d9676050d1e6154de516171b17c`.
 - Push workflow #1613 / run `47502199266` is running. The preceding PR run #1612 was still in progress on the prior commit when this correction was pushed; its result does not validate this correction.
 - Exact-head Analyze, full tests, signed APK, package/signature checks, artifact upload and Android keyboard integration remain pending for commit `07353540d90f1d9676050d1e6154de516171b17c`.
+
+
+## Writer ODT shape outline-width round-trip — 2026-12-05 (CI pending)
+
+- The latest successful push workflow #1613 / run `47502199266` passed Analyze, the complete Flutter test suite, signed Android APK build, APK signature/install-metadata verification, package-content verification, and artifact upload. Android keyboard integration was **skipped**, so it is not counted as passed.
+- The ODT shape round-trip audit found that fill/stroke colors and geometry were restored, but the exported SVG stroke width was not read back into the Writer shape model.
+- ODT style import now captures `svg:stroke-width`, converts cm/mm/in/pt/px values back to bounded Writer pixels, and restores the original outline width.
+- Extended the existing five-shape ODT round-trip regression to assert that a 3 px outline remains 3 px after export/import.
+- Source/test commits: `f850689911e8402c6e3293155b9e8bc642c2c401`, `3bb46c07ced0f34fee5afacef7c069ab0790e62e`, and parser correction `0beb7f77c1e7f3d98cb8164422534b98287c406f`.
+- The new exact-head CI run must pass before this shape-width change is considered verified. PR #13 remains Draft and unmerged.
