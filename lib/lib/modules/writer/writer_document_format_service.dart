@@ -1230,7 +1230,13 @@ ${manifestImages.join('\n')}
 
     void visit(XmlNode node) {
       if (node is XmlText) {
-        writeVisibleText(node.value);
+        // Word XML is commonly pretty-printed. Text between XML elements is
+        // indentation, not document content; visible run text lives in w:t.
+        final parent = node.parent;
+        if (parent is XmlElement &&
+            (parent.name.local == 't' || parent.name.local == 'delText')) {
+          writeVisibleText(node.value);
+        }
         return;
       }
       if (node is! XmlElement) return;
