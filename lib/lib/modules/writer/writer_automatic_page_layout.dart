@@ -226,15 +226,20 @@ class WriterAutomaticPageLayout {
         textDirection: paragraphDirection,
         textAlign: alignment,
       )..layout(maxWidth: contentWidth);
-      final lines = painter.computeLineMetrics();
-      if (lines.isEmpty) {
-        painter.dispose();
-        paragraph.clear();
-        paragraphTextLength = 0;
-        return;
-      }
+      try {
+        final lines = painter.computeLineMetrics();
+        if (lines.isEmpty) {
+          paragraph.clear();
+          paragraphTextLength = 0;
+          paragraphVisibleTextLength = 0;
+          paragraphAttributes = <String, dynamic>{};
+          paragraphTerminatorOperationIndex = null;
+          paragraphTerminatorDocumentOffset = null;
+          paragraphTerminatorLocalOffset = null;
+          return;
+        }
 
-      var measuredSourceOffset = 0;
+        var measuredSourceOffset = 0;
       final paragraphText = paragraph.map((run) => run.text).join();
       for (final line in lines) {
         final lineHeight = math.max(line.height, defaultFontSize * 1.2).toDouble();
@@ -334,22 +339,24 @@ class WriterAutomaticPageLayout {
         measuredSourceOffset = lineEnd;
         pageTop += lineHeight;
       }
-      painter.dispose();
-      pageTop += 4;
-      mutablePages[pageIndex].endOffset = math.max(
-        mutablePages[pageIndex].endOffset,
-        paragraph.fold<int>(
-          0,
-          (end, run) => math.max(end, run.documentOffset + run.text.length).toInt(),
-        ),
-      );
-      paragraph.clear();
-      paragraphTextLength = 0;
-      paragraphVisibleTextLength = 0;
-      paragraphAttributes = <String, dynamic>{};
-      paragraphTerminatorOperationIndex = null;
-      paragraphTerminatorDocumentOffset = null;
-      paragraphTerminatorLocalOffset = null;
+        pageTop += 4;
+        mutablePages[pageIndex].endOffset = math.max(
+          mutablePages[pageIndex].endOffset,
+          paragraph.fold<int>(
+            0,
+            (end, run) => math.max(end, run.documentOffset + run.text.length).toInt(),
+          ),
+        );
+        paragraph.clear();
+        paragraphTextLength = 0;
+        paragraphVisibleTextLength = 0;
+        paragraphAttributes = <String, dynamic>{};
+        paragraphTerminatorOperationIndex = null;
+        paragraphTerminatorDocumentOffset = null;
+        paragraphTerminatorLocalOffset = null;
+      } finally {
+        painter.dispose();
+      }
     }
 
     for (var operationIndex = 0;
