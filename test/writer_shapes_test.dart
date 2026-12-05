@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_quill/flutter_quill.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:offynexbd/lib/modules/writer/writer_shapes.dart';
 
@@ -47,6 +48,46 @@ void main() {
     expect(decoded['alignment'], 'center');
     expect(decoded['textAlignment'], 'center');
     expect((decoded['text'] as String).length, 500);
+  });
+
+  testWidgets('Writer shape embed exposes a working edit action', (tester) async {
+    final controller = QuillController(
+      document: Document.fromJson([
+        {'insert': {WriterShapeEmbed.embedType: WriterShapeEmbed.fromData({'text': 'shape'}).data}},
+        {'insert': '\n'},
+      ]),
+      selection: const TextSelection.collapsed(offset: 0),
+    );
+    final focusNode = FocusNode();
+    var editCalled = false;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: QuillEditor.basic(
+          controller: controller,
+          focusNode: focusNode,
+          config: QuillEditorConfig(
+            embedBuilders: [
+              WriterShapeEmbedBuilder(
+                onEdit: (_) async { editCalled = true; },
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final editButton = find.byTooltip('Edit shape');
+    expect(editButton, findsOneWidget);
+    await tester.tap(editButton);
+    await tester.pumpAndSettle();
+    expect(editCalled, isTrue);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    controller.dispose();
+    focusNode.dispose();
   });
 
   testWidgets('shape editor accepts saved rotations across the full supported range', (tester) async {
