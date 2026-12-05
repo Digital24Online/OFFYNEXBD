@@ -2532,3 +2532,13 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Added a regression widget test that inserts a shape, opens Print Preview, enters Edit mode, and verifies the shape edit action remains available.
 - Source commit: `0c68dfd3e9ef013650ba21a7aa9a4d2df893ed8a`; regression test commit: `62793f41eb3be31d5948033605a0c0415cfecc5f`.
 - Push CI `47515037538` and PR CI `47515042844` were queued after the changes. The PR workflow is the one that runs the Android emulator keyboard integration step; the push workflow intentionally skips that PR-only step.
+
+
+## Writer paragraph measurement resource cleanup and CI verification — 2026-12-05
+
+- Audited the automatic page-layout paragraph measurement path and confirmed each constructed `TextPainter` is now disposed after line metrics and source fragments are calculated; the empty-line early-return path also disposes it. This prevents paragraph-by-paragraph native/Flutter text-layout resource retention during long-document pagination measurement.
+- Commit: `bd73897267af9a0e16c611e5fc7e36a716585cbc`.
+- Exact-head push workflow #1646 / run `47530537192` completed successfully: Flutter Analyze, full automated test suite, signed Android APK build, APK signature/install-metadata verification, package-content verification and artifact upload all passed.
+- Artifact `OFFYNEXBD-Android-APK` was uploaded (53,442,304 bytes; SHA-256 `acab3524dabb654b37823daeb754fa818899a0577541854e98c71157f706348c`; expires 2026-12-19). This confirms the CI package exists; it does not establish manual installation or device acceptance.
+- Android keyboard integration was skipped in push workflow #1646. The matching PR workflow #1645 had completed build, signing, package checks and artifact upload and was running the Android keyboard integration step at the time of this update; its final result must be checked separately.
+- Writer remains **not complete**. The previously documented open acceptance gaps remain, including independent page-by-page editing, image wrap/anchoring, paragraph spacing/advanced layout, section/column behavior, dynamic references/native notes, durable review workflows, spellcheck/navigation, device verification and DOCX/ODT/PDF interoperability acceptance. PR #13 remains Draft and unmerged.
