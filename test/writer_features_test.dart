@@ -584,7 +584,7 @@ void main() {
     final controller = QuillController(
       document: Document.fromJson([
         {'insert': {'image': '/missing/writer-preview-test.png'}},
-        {'insert': '\\n'},
+        {'insert': '\n'},
       ]),
       selection: const TextSelection.collapsed(offset: 0),
     );
