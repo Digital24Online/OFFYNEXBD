@@ -53,9 +53,14 @@ class WriterContentMetrics {
       final painter = TextPainter(
         text: TextSpan(children: spans),
         textDirection: textDirection,
-      )..layout(maxWidth: width);
-      final height = math.max(defaultFontSize * 1.35, painter.height).toDouble();
-      totalHeight += height + 4;
+      );
+      try {
+        painter.layout(maxWidth: width);
+        final height = math.max(defaultFontSize * 1.35, painter.height).toDouble();
+        totalHeight += height + 4;
+      } finally {
+        painter.dispose();
+      }
       paragraph.clear();
       paragraphAttributes = <String, dynamic>{};
     }
@@ -207,8 +212,13 @@ class WriterContentMetrics {
               style: TextStyle(fontSize: defaultFontSize),
             ),
             textDirection: direction,
-          )..layout(maxWidth: cellWidth);
-          rowHeight = math.max(rowHeight, painter.height + 16).toDouble();
+          );
+          try {
+            painter.layout(maxWidth: cellWidth);
+            rowHeight = math.max(rowHeight, painter.height + 16).toDouble();
+          } finally {
+            painter.dispose();
+          }
         }
         height += rowHeight;
       }
