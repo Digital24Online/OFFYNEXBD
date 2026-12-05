@@ -1117,7 +1117,7 @@ class WriterDocumentFormatService {
 ${inlineTextStyles.entries.map((entry) => '<style:style style:name="${entry.value}" style:family="text"><style:text-properties ${entry.key}/></style:style>').join('\n')}
 </office:styles>
 <office:automatic-styles>${paragraphIndentStyles.join('\n')}${graphicStyles.join('\n')}<style:style style:name="OFFYNEXPageBreak" style:family="paragraph"><style:paragraph-properties fo:break-before="page"/></style:style><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="${page[0].toStringAsFixed(2)}cm" fo:page-height="${page[1].toStringAsFixed(2)}cm" style:print-orientation="${pageLayout['orientation'] == 'Landscape' ? 'landscape' : 'portrait'}" fo:margin-top="${margin('top')}" fo:margin-bottom="${margin('bottom')}" fo:margin-left="${margin('left')}" fo:margin-right="${margin('right')}"/></style:page-layout></office:automatic-styles>
-<office:master-styles><style:master-page style:name="Default" style:page-layout-name="pm1"><style:header><text:p>${_xmlEscape(headerText)}</text:p></style:header><style:footer><text:p>${_xmlEscape(footerText)}</text:p></style:footer></style:master-page></office:master-styles>
+<office:master-styles><style:master-page style:name="Default" style:page-layout-name="pm1"><style:header><text:p>${_odtTextWithPageFields(headerText)}</text:p></style:header><style:footer><text:p>${_odtTextWithPageFields(footerText)}</text:p></style:footer></style:master-page></office:master-styles>
 </office:document-styles>''';
     final manifest = '''<?xml version="1.0" encoding="UTF-8"?>
 <manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">
@@ -1243,6 +1243,21 @@ ${manifestImages.join('\n')}
       return uri.path.isEmpty || uri.path.contains(RegExp(r'[\\r\\n]')) ? null : uri.toString();
     }
     return null;
+  }
+
+  static String _odtTextWithPageFields(String value) {
+    final buffer = StringBuffer();
+    final fields = RegExp(r'\\{(page|pages)\\}');
+    var cursor = 0;
+    for (final match in fields.allMatches(value)) {
+      buffer.write(_xmlEscape(value.substring(cursor, match.start)));
+      buffer.write(match.group(1) == 'page'
+          ? '<text:page-number/>'
+          : '<text:page-count/>');
+      cursor = match.end;
+    }
+    buffer.write(_xmlEscape(value.substring(cursor)));
+    return buffer.toString();
   }
 
   static String _xmlEscape(String value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
