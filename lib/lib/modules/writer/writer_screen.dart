@@ -2821,7 +2821,11 @@ Future<void> showCustomFontSizeDialog() async {
             isBangla: widget.isBangla,
             onSave: () => saveDocument(rethrowOnError: true),
             onEditTable: editWriterTable,
-            imageAltTexts: Map<String, String>.from(writerImageAltTexts),
+            onEditImage: editWriterImage,
+            onEditImageAltText: editWriterImageAltText,
+            onEditShape: editWriterShape,
+            // Keep the live map so preview edits persist with the document.
+            imageAltTexts: writerImageAltTexts,
           ),
         ),
       );
@@ -4224,6 +4228,9 @@ class _WriterPrintPreviewScreen extends StatefulWidget {
     Map<String, dynamic>,
     int,
   ) onEditTable;
+  final Future<void> Function(String imagePath) onEditImage;
+  final Future<void> Function(String imagePath) onEditImageAltText;
+  final Future<void> Function(String raw) onEditShape;
   final Map<String, String> imageAltTexts;
 
   const _WriterPrintPreviewScreen({
@@ -4235,6 +4242,9 @@ class _WriterPrintPreviewScreen extends StatefulWidget {
     required this.isBangla,
     required this.onSave,
     required this.onEditTable,
+    required this.onEditImage,
+    required this.onEditImageAltText,
+    required this.onEditShape,
     required this.imageAltTexts,
   });
 
@@ -4371,9 +4381,11 @@ class _WriterPrintPreviewScreenState
                             isBangla: widget.isBangla,
                           ),
                           WriterImageEmbedBuilder(
+                            onEditImage: widget.onEditImage,
+                            onEditAltText: widget.onEditImageAltText,
                             altTextForImage: (path) => widget.imageAltTexts[path],
                           ),
-                          WriterShapeEmbedBuilder(),
+                          WriterShapeEmbedBuilder(onEdit: widget.onEditShape),
                           WriterPageBreakEmbedBuilder(),
                         ],
                       ),
