@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:offynexbd/lib/modules/writer/writer_shapes.dart';
 
 void main() {
@@ -47,4 +48,40 @@ void main() {
     expect(decoded['textAlignment'], 'center');
     expect((decoded['text'] as String).length, 500);
   });
+
+  testWidgets('shape editor accepts saved rotations across the full supported range', (tester) async {
+    Map<String, dynamic>? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                result = await showWriterShapeEditor(
+                  context,
+                  isBangla: false,
+                  initial: {'rotation': 270},
+                );
+              },
+              child: const Text('Open shape editor'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open shape editor'));
+    await tester.pumpAndSettle();
+
+    final rotationSlider = tester.widget<Slider>(find.byType(Slider).at(3));
+    expect(rotationSlider.min, -360);
+    expect(rotationSlider.max, 360);
+    expect(rotationSlider.value, 270);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    expect(result?['rotation'], 270);
+  });
+
 }
