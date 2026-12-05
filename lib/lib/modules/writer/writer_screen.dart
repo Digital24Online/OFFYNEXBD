@@ -2148,6 +2148,7 @@ Future<void> showCustomFontSizeDialog() async {
       Attribute.fromKeyValue('font', 'sans-serif'),
       Attribute.fromKeyValue('size', '16'),
       Attribute.fromKeyValue('script', 'super'),
+      Attribute.fromKeyValue('script', 'sub'),
     ];
     for (final attribute in attributes) {
       if (attribute == null) continue;
