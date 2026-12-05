@@ -228,6 +228,7 @@ class WriterAutomaticPageLayout {
       )..layout(maxWidth: contentWidth);
       final lines = painter.computeLineMetrics();
       if (lines.isEmpty) {
+        painter.dispose();
         paragraph.clear();
         paragraphTextLength = 0;
         return;
@@ -333,6 +334,7 @@ class WriterAutomaticPageLayout {
         measuredSourceOffset = lineEnd;
         pageTop += lineHeight;
       }
+      painter.dispose();
       pageTop += 4;
       mutablePages[pageIndex].endOffset = math.max(
         mutablePages[pageIndex].endOffset,
