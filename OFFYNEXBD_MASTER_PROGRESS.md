@@ -2470,3 +2470,12 @@ Not yet complete or verified:
 - Correction commit: `10cdeb020f7d55dda161448356c93c58e5553411`.
 - Exact-head push workflow #1610 / run `47501939949` is running. Analyze, full tests, signed APK, signature/package checks, artifact upload and Android keyboard integration remain unverified until this run completes.
 - PR #13 remains Draft and unmerged. No CI pass is claimed for the new DOCX import behavior until run #1610 succeeds.
+
+
+## DOCX page-field XML text-node correction — 2026-12-05
+
+- The first whitespace-trim correction was insufficient: CI run #1610 still showed a newline and indentation between the visible header text and the PAGE field because Word's pretty-printed XML contains whitespace-only text nodes between runs.
+- Corrected the DOCX header/footer visitor to read visible content only from Word `w:t` / `w:delText` elements and ignore XML formatting text between elements. This preserves meaningful spaces inside actual Word text runs while excluding serializer indentation.
+- Commit: `07353540d90f1d9676050d1e6154de516171b17c`.
+- Push workflow #1613 / run `47502199266` is running. The preceding PR run #1612 was still in progress on the prior commit when this correction was pushed; its result does not validate this correction.
+- Exact-head Analyze, full tests, signed APK, package/signature checks, artifact upload and Android keyboard integration remain pending for commit `07353540d90f1d9676050d1e6154de516171b17c`.
