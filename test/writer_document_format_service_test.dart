@@ -189,7 +189,11 @@ void main() {
             <w:r><w:t>পৃষ্ঠা </w:t></w:r>
             <w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple>
             <w:r><w:t> / মোট </w:t></w:r>
-            <w:fldSimple w:instr=" NUMPAGES "><w:r><w:t>1</w:t></w:r></w:fldSimple>
+            <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+            <w:r><w:instrText xml:space="preserve"> NUMPAGES </w:instrText></w:r>
+            <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+            <w:r><w:t>1</w:t></w:r>
+            <w:r><w:fldChar w:fldCharType="end"/></w:r>
           </w:p>
         </w:ftr>
       ''',
