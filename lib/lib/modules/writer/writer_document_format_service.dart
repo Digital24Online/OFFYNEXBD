@@ -363,6 +363,33 @@ class WriterDocumentFormatService {
     return defaults;
   }
 
+  static String _odtFieldAwareText(XmlElement element) {
+    final buffer = StringBuffer();
+    void visit(XmlNode node) {
+      if (node is XmlText) {
+        buffer.write(node.value);
+        return;
+      }
+      if (node is! XmlElement) return;
+      switch (node.name.local) {
+        case 'page-number':
+          buffer.write('{page}');
+          return;
+        case 'page-count':
+          buffer.write('{pages}');
+          return;
+      }
+      for (final child in node.children) {
+        visit(child);
+      }
+    }
+
+    for (final child in element.children) {
+      visit(child);
+    }
+    return buffer.toString();
+  }
+
   static (String, String) _odtHeaderFooter(ArchiveFile? stylesFile) {
     if (stylesFile == null) return ('', '');
     try {
@@ -372,8 +399,8 @@ class WriterDocumentFormatService {
       final header = _firstChild(master, 'header');
       final footer = _firstChild(master, 'footer');
       return (
-        header == null ? '' : _descendants(header, 'p').map(_plainText).join('\n'),
-        footer == null ? '' : _descendants(footer, 'p').map(_plainText).join('\n'),
+        header == null ? '' : _descendants(header, 'p').map(_odtFieldAwareText).join('\n'),
+        footer == null ? '' : _descendants(footer, 'p').map(_odtFieldAwareText).join('\n'),
       );
     } catch (_) { return ('', ''); }
   }
