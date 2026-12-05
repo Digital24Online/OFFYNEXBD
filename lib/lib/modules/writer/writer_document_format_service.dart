@@ -1211,9 +1211,9 @@ ${manifestImages.join('\n')}
       if (node is! XmlElement) return;
       if (node.name.local == 'fldSimple') {
         final instruction = (_attribute(node, 'instr') ?? '').toUpperCase();
-        if (RegExp(r'\\bPAGE\\b').hasMatch(instruction)) {
+        if (RegExp(r'\bPAGE\b').hasMatch(instruction)) {
           buffer.write('{page}');
-        } else if (RegExp(r'\\bNUMPAGES\\b').hasMatch(instruction)) {
+        } else if (RegExp(r'\bNUMPAGES\b').hasMatch(instruction)) {
           buffer.write('{pages}');
         } else {
           for (final child in node.children) {
