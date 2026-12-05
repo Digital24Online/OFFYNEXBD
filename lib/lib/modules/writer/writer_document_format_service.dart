@@ -727,8 +727,21 @@ class WriterDocumentFormatService {
           'strokeWidth': (() {
             final raw = graphicStyle['_writerStrokeWidth']?.toString().trim();
             if (raw == null) return 2.0;
-            final match = RegExp(
-              r'^([0-9]+(?:\\.[0-9]+)?)(cm|mm|in|pt|px)?
+            final amount = double.tryParse(
+              raw.replaceAll(RegExp('[^0-9.]'), ''),
+            );
+            if (amount == null || !amount.isFinite) return 2.0;
+            final factor = raw.endsWith('cm')
+                ? 37.7952755906
+                : raw.endsWith('mm')
+                    ? 3.7795275591
+                    : raw.endsWith('in')
+                        ? 96.0
+                        : raw.endsWith('pt')
+                            ? 1.3333333333
+                            : 1.0;
+            return (amount * factor).clamp(0.0, 20.0).toDouble();
+          })(),
           'text': declaredType == 'arrow' && _plainText(node).trim() == '→'
               ? ''
               : _plainText(node).trim(),
