@@ -599,8 +599,8 @@ void main() {
           config: QuillEditorConfig(
             embedBuilders: [
               WriterImageEmbedBuilder(
-                onEditImage: (_) async => imageEditCalled = true,
-                onEditAltText: (_) async => altTextEditCalled = true,
+                onEditImage: (_) async { imageEditCalled = true; },
+                onEditAltText: (_) async { altTextEditCalled = true; },
               ),
             ],
           ),
