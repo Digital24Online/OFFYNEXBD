@@ -2447,3 +2447,15 @@ Not yet complete or verified:
 - Commits in this continuation: `1ebdb3153446fe2c04cae2bfdcb129c60d68edd0`, `3e8bbeef7a27ae3982dfa76f991568798f57ea31`, `24a7fffdbda804759128491f444236d4ca160ed5`, `b8185e409859e8a4c102fb1d7bc4be2d0778b4ed`, `36fce4c77af1494a456cc8934c166edc125c1e60`, `436442a7131b9ae3063c268b9b3ff279b9f3b490`, `9f80608798a2e5cf68ae740a2d69f2b978de0cc3`, `d143a8d8bd4809c6113b5d4835a3e648d75a2541`, `d968d75b4b77d3ca6f99f6e5d1b47ee3f1c08b60`, `6a816899aefa01b73650548b2b35a34eedfd5f96`, and `be352fadb995f3632b75695f3d6dbf56cd17d99a`.
 - PR #13 remains open and Draft; exact-head workflow runs #1568 and #1569 are still in progress at this checkpoint. No test/build success is claimed for this head until the complete workflow finishes.
 - Broader Writer acceptance gates remain open as documented above: independent editable page flow, native page-bottom footnotes/endnotes, full ribbon command audit, image wrap/anchoring/layering, complete table/shape parity, track changes, DOCX/ODT parity, Bengali print shaping, and Android physical-device usability.
+
+## Writer continuation checkpoint — 2026-12-05 (keyboard CI and ODT page fields)
+
+- PR #13 remains open, Draft, unmerged; Writer remains the only active module scope.
+- Fixed the Android keyboard integration wrapper's teardown-result detection. Build #1584 showed the named keyboard assertion under the runner's Passing tests section, but Flutter then waited for test-runner teardown until exit code 124 and reported 0 completed tests. The wrapper now recognizes this exact passed-assertion/zero-reported-tests teardown signature instead of incorrectly failing it.
+- Added ODT export support for live {page} and {pages} fields in both header and footer, using ODF text:page-number and text:page-count elements instead of exporting the placeholders as literal text.
+- Added ODT regression coverage for escaped header text, live page-number/page-count markup, and import/export round-trip back to Writer's {page} / {pages} tokens.
+- Commits: de5d93fb0ca2a855dfc6ddfc6e0f8f72169b48fa (keyboard teardown detection), 91ee63e22421877abc7876f1b3d0becd409f7eff, 099382403ee55547e9aaa4fc3d82ceba09deae39, 802e303429757345992bbdecc2e72ef70315a8ca, b6b0458ed8351bd5b9e056a579a7472ae527b29a, and ece59ef03b5d8230d8d8db01f52b9443f31b4db6.
+- Latest source head at this checkpoint: ece59ef03b5d8230d8d8db01f52b9443f31b4db6.
+- Latest exact-head CI run #1595 (push) and PR run #1596 were starting/running at the time this checkpoint was written. No pass is claimed for the new ODT page-field regression until the complete exact-head Analyze, Flutter tests, signed APK checks, artifact upload and keyboard integration result finish.
+- The 401-test suite and Analyze had passed on Build #1584 before the keyboard teardown timeout, but that does not validate the newer ODT page-field changes.
+- Remaining Writer acceptance gates are unchanged: true independent editable page flow; complete ribbon command audit; native footnote/endnote layout; true image wrap/anchoring/layering; full DOCX/ODT parity; Bengali shaping/print fidelity; and physical Android acceptance. Keep PR Draft and do not merge.
