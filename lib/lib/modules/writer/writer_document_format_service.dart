@@ -1219,9 +1219,9 @@ ${manifestImages.join('\n')}
       final instruction = (field['instruction'] as StringBuffer)
           .toString()
           .toUpperCase();
-      if (RegExp(r'\\bPAGE\\b').hasMatch(instruction)) {
+      if (RegExp(r'\bPAGE\b').hasMatch(instruction)) {
         writeVisibleText('{page}');
-      } else if (RegExp(r'\\bNUMPAGES\\b').hasMatch(instruction)) {
+      } else if (RegExp(r'\bNUMPAGES\b').hasMatch(instruction)) {
         writeVisibleText('{pages}');
       } else {
         writeVisibleText((field['result'] as StringBuffer).toString());
@@ -1237,9 +1237,9 @@ ${manifestImages.join('\n')}
 
       if (node.name.local == 'fldSimple') {
         final instruction = (_attribute(node, 'instr') ?? '').toUpperCase();
-        if (RegExp(r'\\bPAGE\\b').hasMatch(instruction)) {
+        if (RegExp(r'\bPAGE\b').hasMatch(instruction)) {
           writeVisibleText('{page}');
-        } else if (RegExp(r'\\bNUMPAGES\\b').hasMatch(instruction)) {
+        } else if (RegExp(r'\bNUMPAGES\b').hasMatch(instruction)) {
           writeVisibleText('{pages}');
         } else {
           for (final child in node.children) {
@@ -1257,10 +1257,13 @@ ${manifestImages.join('\n')}
               'result': StringBuffer(),
               'separated': false,
             });
+            break;
           case 'separate':
             if (fields.isNotEmpty) fields.last['separated'] = true;
+            break;
           case 'end':
             finishField();
+            break;
         }
         return;
       }
