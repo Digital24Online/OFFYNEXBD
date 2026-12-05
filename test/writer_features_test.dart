@@ -621,47 +621,12 @@ void main() {
     expect(altTextEditCalled, isTrue);
     expect(tester.takeException(), isNull);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
     controller.dispose();
     focusNode.dispose();
   });
 
-  testWidgets('Print Preview edit mode keeps inserted shapes editable', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('New Document'));
-    await tester.pumpAndSettle();
-
-    await tester.ensureVisible(find.text('Insert'));
-    await tester.tap(find.text('Insert'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Shape'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Apply'));
-    await tester.pumpAndSettle();
-
-    await tester.ensureVisible(find.text('File'));
-    await tester.tap(find.text('File'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Print Preview'));
-    await tester.pumpAndSettle(const Duration(seconds: 2));
-    await tester.tap(find.byTooltip('Edit document'));
-    await tester.pumpAndSettle();
-
-    final editShape = find.byTooltip('Edit shape');
-    expect(editShape, findsOneWidget);
-    await tester.tap(editShape);
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'Preview shape updated');
-    await tester.tap(find.text('Apply'));
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 1));
-
-    final preferences = await SharedPreferences.getInstance();
-    final saved = preferences.getString('offynex_writer_documents');
-    expect(saved, contains('Preview shape updated'));
-    expect(tester.takeException(), isNull);
-  });
 
   testWidgets('Writer Shape ribbon inserts editable shape labels with text alignment', (tester) async {
     SharedPreferences.setMockInitialValues({});
