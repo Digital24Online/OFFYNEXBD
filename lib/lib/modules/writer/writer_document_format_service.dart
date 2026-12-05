@@ -1202,19 +1202,45 @@ ${manifestImages.join('\n')}
 
   static String _docxFieldAwareText(XmlElement paragraph) {
     final buffer = StringBuffer();
+    final fields = <Map<String, dynamic>>[];
+
+    void writeVisibleText(String value) {
+      if (fields.isNotEmpty && fields.last['separated'] == true) {
+        final result = fields.last['result'] as StringBuffer;
+        result.write(value);
+      } else {
+        buffer.write(value);
+      }
+    }
+
+    void finishField() {
+      if (fields.isEmpty) return;
+      final field = fields.removeLast();
+      final instruction = (field['instruction'] as StringBuffer)
+          .toString()
+          .toUpperCase();
+      if (RegExp(r'\\bPAGE\\b').hasMatch(instruction)) {
+        writeVisibleText('{page}');
+      } else if (RegExp(r'\\bNUMPAGES\\b').hasMatch(instruction)) {
+        writeVisibleText('{pages}');
+      } else {
+        writeVisibleText((field['result'] as StringBuffer).toString());
+      }
+    }
 
     void visit(XmlNode node) {
       if (node is XmlText) {
-        buffer.write(node.value);
+        writeVisibleText(node.value);
         return;
       }
       if (node is! XmlElement) return;
+
       if (node.name.local == 'fldSimple') {
         final instruction = (_attribute(node, 'instr') ?? '').toUpperCase();
-        if (RegExp(r'\bPAGE\b').hasMatch(instruction)) {
-          buffer.write('{page}');
-        } else if (RegExp(r'\bNUMPAGES\b').hasMatch(instruction)) {
-          buffer.write('{pages}');
+        if (RegExp(r'\\bPAGE\\b').hasMatch(instruction)) {
+          writeVisibleText('{page}');
+        } else if (RegExp(r'\\bNUMPAGES\\b').hasMatch(instruction)) {
+          writeVisibleText('{pages}');
         } else {
           for (final child in node.children) {
             visit(child);
@@ -1222,16 +1248,39 @@ ${manifestImages.join('\n')}
         }
         return;
       }
-      // Field instructions are metadata, not visible header/footer text.
-      if (node.name.local == 'instrText' || node.name.local == 'fldChar') {
+
+      if (node.name.local == 'fldChar') {
+        switch (_attribute(node, 'fldCharType')) {
+          case 'begin':
+            fields.add({
+              'instruction': StringBuffer(),
+              'result': StringBuffer(),
+              'separated': false,
+            });
+          case 'separate':
+            if (fields.isNotEmpty) fields.last['separated'] = true;
+          case 'end':
+            finishField();
+        }
         return;
       }
+
+      if (node.name.local == 'instrText') {
+        if (fields.isNotEmpty && fields.last['separated'] != true) {
+          (fields.last['instruction'] as StringBuffer).write(_plainText(node));
+        }
+        return;
+      }
+
       for (final child in node.children) {
         visit(child);
       }
     }
 
     visit(paragraph);
+    while (fields.isNotEmpty) {
+      finishField();
+    }
     return buffer.toString();
   }
 
