@@ -172,6 +172,15 @@ void main() {
     expect(styles, contains('পৃষ্ঠা <text:page-number/> / মোট <text:page-count/>'));
     expect(styles, isNot(contains('{page}')));
     expect(styles, isNot(contains('{pages}')));
+
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'odt',
+      imageDirectory: directory,
+      title: 'Page fields.odt',
+    );
+    expect(imported.headerText, 'Header & {page}');
+    expect(imported.footerText, 'পৃষ্ঠা {page} / মোট {pages}');
   });
 
   test('ODT export preserves editable Writer shape geometry and formatting', () async {
