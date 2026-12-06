@@ -158,6 +158,32 @@ void main() {
       expect(merged, lessThan(unmerged));
     });
 
+    test('table page estimate respects cells with wrapping disabled', () {
+      final rows = [
+        ['A very long table cell value that would otherwise wrap many times.'],
+      ];
+      double estimate(bool wrapText) {
+        return WriterContentMetrics.estimateHeight(
+          delta: [
+            {
+              'insert': {
+                'offynexbd-writer-table': {
+                  'rows': rows,
+                  'columnWidths': [70],
+                  'rowHeights': [36],
+                  'wrapText': wrapText,
+                },
+              },
+            },
+          ],
+          maxWidth: 300,
+          pageContentHeight: pageHeight,
+        );
+      }
+
+      expect(estimate(true), greaterThan(estimate(false)));
+    });
+
     test('explicit page break advances the estimate to the next page', () {
       final height = WriterContentMetrics.estimateHeight(
         delta: [
