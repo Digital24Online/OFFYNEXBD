@@ -305,19 +305,14 @@ class WriterAutomaticPageLayout {
           lineEnd++;
         }
 
-        int? lineDocumentStart;
-        for (final run in paragraph) {
-          final intersectionStart = math.max(lineStart, run.paragraphStart).toInt();
-          final intersectionEnd = math.min(lineEnd, run.paragraphEnd).toInt();
-          if (intersectionEnd <= intersectionStart) continue;
-          final localStart = run.localStart +
-              intersectionStart - run.paragraphStart;
-          final runDocumentStart = run.documentOffset + localStart;
-          if (lineDocumentStart == null ||
-              runDocumentStart < lineDocumentStart) {
-            lineDocumentStart = runDocumentStart;
-          }
-        }
+        // Delta formatting may split a single grapheme across adjacent
+        // operations. Derive the visual line's canonical offset from the
+        // paragraph's first source position, not from the first intersecting
+        // run: a later run can begin in the middle of that grapheme.
+        final firstRun = paragraph.first;
+        final paragraphDocumentStart = firstRun.documentOffset +
+            firstRun.localStart - firstRun.paragraphStart;
+        final lineDocumentStart = paragraphDocumentStart + lineStart;
         ensureRoom(
           lineHeight,
           nextOffset: lineDocumentStart ??
