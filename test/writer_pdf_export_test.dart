@@ -101,6 +101,34 @@ void main() {
     expect(extracted, contains('ক্ষ্ম'));
     expect(extracted, isNot(contains('ঊহমষরংয')));
   });
+  test('Writer PDF embeds imported custom fonts for English-only runs', () async {
+    final sans = await rootBundle.load('assets/fonts/NotoSansBengali.ttf');
+    final serif = await rootBundle.load('assets/fonts/NotoSerifBengali.ttf');
+    final latin = await rootBundle.load('assets/fonts/NotoSans.ttf');
+    final bytes = await WriterPdfExportService.build(
+      title: 'Custom font selection',
+      delta: [
+        {'insert': 'Custom Latin typography', 'attributes': {'font': 'OFFYNEX Test Font'}},
+        {'insert': '\\n'},
+      ],
+      sansFontData: sans,
+      serifFontData: serif,
+      latinFontData: latin,
+      customFontData: {'OFFYNEX Test Font': serif},
+      pageFormat: PdfPageFormat.a4,
+      marginTop: 54,
+      marginBottom: 54,
+      marginLeft: 54,
+      marginRight: 54,
+    );
+
+    expect(
+      String.fromCharCodes(bytes),
+      contains('NotoSerifBengali'),
+      reason: 'English-only text must use its selected imported font in PDF.',
+    );
+  });
+
   test('Writer PDF line-height formatting changes paragraph pagination', () async {
     final sans = await rootBundle.load('assets/fonts/NotoSansBengali.ttf');
     final serif = await rootBundle.load('assets/fonts/NotoSerifBengali.ttf');
