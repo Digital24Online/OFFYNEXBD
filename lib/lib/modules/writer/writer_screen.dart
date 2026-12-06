@@ -3531,7 +3531,7 @@ Future<void> showCustomFontSizeDialog() async {
     scheduleSave();
   }
 
-  Future<void> editWriterShape(String raw) async {
+  Future<void> editWriterShape(String raw, int originalOffset) async {
     final existing = WriterShapeEmbed.decode(raw);
     final data = await showWriterShapeEditor(
       context,
@@ -3540,20 +3540,27 @@ Future<void> showCustomFontSizeDialog() async {
     );
     if (data == null || !mounted) return;
     var offset = 0;
+    int? matchingOffset;
+    var nearestDistance = 0x7fffffff;
     for (final operation in quillController.document.toDelta().toJson()) {
       final insert = operation['insert'];
       if (insert is Map && insert[WriterShapeEmbed.embedType] == raw) {
-        quillController.replaceText(
-          offset,
-          1,
-          BlockEmbed.custom(WriterShapeEmbed.fromData(data)),
-          TextSelection.collapsed(offset: offset + 1),
-        );
-        scheduleSave();
-        return;
+        final distance = (offset - originalOffset).abs();
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          matchingOffset = offset;
+        }
       }
       offset += insert is String ? insert.length : 1;
     }
+    if (matchingOffset == null) return;
+    quillController.replaceText(
+      matchingOffset,
+      1,
+      BlockEmbed.custom(WriterShapeEmbed.fromData(data)),
+      TextSelection.collapsed(offset: matchingOffset + 1),
+    );
+    scheduleSave();
   }
 
   Future<void> insertWriterTable() async {
@@ -4250,7 +4257,7 @@ class _WriterPrintPreviewScreen extends StatefulWidget {
   ) onEditTable;
   final Future<void> Function(String imagePath, int documentOffset) onEditImage;
   final Future<void> Function(String imagePath) onEditImageAltText;
-  final Future<void> Function(String raw) onEditShape;
+  final Future<void> Function(String raw, int documentOffset) onEditShape;
   final Map<String, String> imageAltTexts;
 
   const _WriterPrintPreviewScreen({
