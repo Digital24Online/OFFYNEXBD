@@ -118,7 +118,7 @@ void main() {
 
     test('paragraph line height and before/after spacing affect page geometry', () {
       final normal = WriterAutomaticPageLayout.fromDelta(
-        delta: [{'insert': 'A paragraph with custom vertical rhythm.\n'}],
+        delta: [{'insert': 'A paragraph with custom vertical rhythm.\nSecond paragraph.\n'}],
         maxWidth: 300,
         pageContentHeight: 500,
       );
@@ -133,6 +133,7 @@ void main() {
               'spaceAfter': 18.0,
             },
           },
+          {'insert': 'Second paragraph.\n'},
         ],
         maxWidth: 300,
         pageContentHeight: 500,
