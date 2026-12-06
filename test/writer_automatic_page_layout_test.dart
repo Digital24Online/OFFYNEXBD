@@ -116,6 +116,38 @@ void main() {
       );
     });
 
+    test('paragraph line height and before/after spacing affect page geometry', () {
+      final normal = WriterAutomaticPageLayout.fromDelta(
+        delta: [{'insert': 'A paragraph with custom vertical rhythm.\n'}],
+        maxWidth: 300,
+        pageContentHeight: 500,
+      );
+      final spaced = WriterAutomaticPageLayout.fromDelta(
+        delta: [
+          {'insert': 'A paragraph with custom vertical rhythm.'},
+          {
+            'insert': '\n',
+            'attributes': {
+              'lineHeight': 2.0,
+              'spaceBefore': 12.0,
+              'spaceAfter': 18.0,
+            },
+          },
+        ],
+        maxWidth: 300,
+        pageContentHeight: 500,
+      );
+
+      expect(
+        spaced.pages.single.usedHeight,
+        greaterThan(normal.pages.single.usedHeight + 25),
+      );
+      expect(
+        spaced.pages.single.fragments.first.height,
+        greaterThan(normal.pages.single.fragments.first.height),
+      );
+    });
+
     test('paragraph indentation reduces available line width', () {
       const text = 'বাংলা অনুচ্ছেদের দীর্ঘ লেখা যা নির্দিষ্ট প্রস্থে একাধিক লাইনে '
           'ভাঙবে এবং ইন্ডেন্ট থাকলে আরও বেশি জায়গা নেবে।';
