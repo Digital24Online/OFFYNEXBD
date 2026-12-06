@@ -14,6 +14,36 @@ import 'writer_paragraph_metrics.dart';
 /// Converts supported OFFYNEX Writer Quill content into a real DOCX file.
 /// Images are embedded as bytes; device-local file paths are never exported.
 class WriterDocxExportService {
+  static String? _imageExtensionFromBytes(List<int> bytes) {
+    if (bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47 &&
+        bytes[4] == 0x0D &&
+        bytes[5] == 0x0A &&
+        bytes[6] == 0x1A &&
+        bytes[7] == 0x0A) {
+      return 'png';
+    }
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xFF &&
+        bytes[1] == 0xD8 &&
+        bytes[2] == 0xFF) {
+      return 'jpg';
+    }
+    if (bytes.length >= 6 &&
+        String.fromCharCodes(bytes.take(6)) == 'GIF87a' ||
+        bytes.length >= 6 &&
+            String.fromCharCodes(bytes.take(6)) == 'GIF89a') {
+      return 'gif';
+    }
+    if (bytes.length >= 2 && bytes[0] == 0x42 && bytes[1] == 0x4D) {
+      return 'bmp';
+    }
+    return null;
+  }
+
   static Future<Uint8List> _convertImageToPng(List<int> bytes) async {
     final codec = await ui.instantiateImageCodec(Uint8List.fromList(bytes));
     try {
@@ -230,8 +260,8 @@ class WriterDocxExportService {
           if (bytes.length > 15 * 1024 * 1024) {
             throw const FormatException('Writer image exceeds 15 MB.');
           }
-          var extension = path.split('.').last.toLowerCase();
-          if (!const {'png', 'jpg', 'jpeg', 'gif', 'bmp'}.contains(extension)) {
+          var extension = _imageExtensionFromBytes(bytes) ?? '';
+          if (extension.isEmpty) {
             bytes = await _convertImageToPng(bytes);
             extension = 'png';
           }
