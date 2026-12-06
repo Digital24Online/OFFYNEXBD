@@ -62,9 +62,11 @@ class WriterPdfExportService {
     final serifFont = pw.Font.ttf(serifFontData);
     final latinFont = pw.Font.ttf(latinFontData);
     final customFonts = <String, pw.Font>{};
+    final customFontSupportsBengali = <String, bool>{};
     for (final entry in customFontData.entries) {
       try {
         customFonts[entry.key] = pw.Font.ttf(entry.value);
+        customFontSupportsBengali[entry.key] = _fontSupportsBengali(entry.value);
       } catch (_) {
         // Unsupported optional font files fall back to the bundled Bengali font.
       }
@@ -219,7 +221,7 @@ class WriterPdfExportService {
           pw.Padding(
             padding: pw.EdgeInsets.only(
               top: spaceBefore,
-              bottom: 5 + spaceAfter,
+              bottom: 2 + spaceAfter,
               left: indentLevel * 18.0,
             ),
             child: pw.RichText(
@@ -233,9 +235,26 @@ class WriterPdfExportService {
     }
 
     void appendText(String value, Map<String, dynamic> attributes) {
-      if (value.isNotEmpty) {
-        spans.add(_WriterPdfTextSegment(value, Map<String, dynamic>.from(attributes)));
+      if (value.isEmpty) return;
+      final family = attributes['font']?.toString();
+      if (_containsBangla(value) &&
+          family != null &&
+          customFonts.containsKey(family) &&
+          customFontSupportsBengali[family] != true) {
+        // Keep the requested custom font for Latin runs while explicitly
+        // switching Bengali clusters to the bundled shaping-safe font.
+        final clusters = RegExp(
+          r'[\u0980-\u09FF\u200C\u200D]+|[^\u0980-\u09FF\u200C\u200D]+',
+        );
+        for (final match in clusters.allMatches(value)) {
+          final segment = match.group(0)!;
+          final segmentAttributes = Map<String, dynamic>.from(attributes);
+          if (_containsBangla(segment)) segmentAttributes['font'] = 'sans-serif';
+          spans.add(_WriterPdfTextSegment(segment, segmentAttributes));
+        }
+        return;
       }
+      spans.add(_WriterPdfTextSegment(value, Map<String, dynamic>.from(attributes)));
     }
 
     for (final operation in delta) {
