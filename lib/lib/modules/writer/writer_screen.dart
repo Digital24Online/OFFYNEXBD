@@ -1293,7 +1293,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       final pageNumber = measuredLayout.pageIndexForOffset(heading.offset) + 1;
       final pageNumberText = isBangla
           ? pageNumber.toString().replaceAllMapped(
-              RegExp(r'\\d'),
+              RegExp(r'\d'),
               (match) => '০১২৩৪৫৬৭৮৯'[int.parse(match.group(0)!)],
             )
           : pageNumber.toString();
