@@ -327,7 +327,7 @@ void main() {
             ],
           }),
         }},
-        {'insert': '\\n'},
+        {'insert': '\n'},
       ],
       imageDirectory: directory,
       pageLayout: {'pageSize': 'A4', 'orientation': 'Portrait'},
@@ -401,7 +401,7 @@ void main() {
     await image.writeAsBytes([1, 2, 3]);
     final bytes = await WriterDocumentFormatService.exportOdt(
       title: 'Alt text',
-      delta: [{'insert': {'image': image.path}}, {'insert': '\\n'}],
+      delta: [{'insert': {'image': image.path}}, {'insert': '\n'}],
       imageDirectory: directory,
       pageLayout: {'pageSize': 'A4', 'orientation': 'Portrait'},
       imageAltTexts: {image.path: 'বাংলা "ছবি" & বর্ণনা'},
