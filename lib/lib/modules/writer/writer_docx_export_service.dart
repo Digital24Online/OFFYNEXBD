@@ -334,14 +334,14 @@ class WriterDocxExportService {
       final marker = segment.marker;
       var found = false;
       documentXml = documentXml.replaceAllMapped(
-        RegExp(r'<w:p\\b[^>]*>[\\s\\S]*?</w:p>'),
+        RegExp(r'<w:p\b[^>]*>[\s\S]*?</w:p>'),
         (match) {
           final paragraph = match.group(0)!;
           if (!paragraph.contains(marker)) return paragraph;
           found = true;
           var updated = paragraph.replaceAll(marker, '');
           if (properties.isEmpty) return updated;
-          final pairedProperties = RegExp(r'<w:pPr\\b[^>]*>');
+          final pairedProperties = RegExp(r'<w:pPr\b[^>]*>');
           final existing = pairedProperties.firstMatch(updated);
           if (existing != null) {
             return updated.replaceRange(
@@ -350,14 +350,14 @@ class WriterDocxExportService {
               properties.toString(),
             );
           }
-          final selfClosing = RegExp(r'<w:pPr\\b[^>]*/>');
+          final selfClosing = RegExp(r'<w:pPr\b[^>]*/>');
           if (selfClosing.hasMatch(updated)) {
             return updated.replaceFirstMapped(
               selfClosing,
               (_) => '<w:pPr>${properties.toString()}</w:pPr>',
             );
           }
-          final paragraphStart = RegExp(r'<w:p\\b[^>]*>').firstMatch(updated);
+          final paragraphStart = RegExp(r'<w:p\b[^>]*>').firstMatch(updated);
           if (paragraphStart == null) return updated;
           return updated.replaceRange(
             paragraphStart.end,
