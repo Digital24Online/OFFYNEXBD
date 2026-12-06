@@ -130,8 +130,22 @@ class WriterPdfExportService {
         orderedListNumber = 0;
       }
 
+      double paragraphSpacing(String key) {
+        final raw = attributes[key];
+        final value = raw is num
+            ? raw.toDouble()
+            : double.tryParse(raw?.toString() ?? '');
+        if (value == null || !value.isFinite) return 0;
+        // Writer stores paragraph spacing in logical pixels; PDF uses points.
+        return value.clamp(0.0, 240.0).toDouble() * 0.75;
+      }
+
+      final spaceBefore = paragraphSpacing('spaceBefore');
+      final spaceAfter = paragraphSpacing('spaceAfter');
       if (spans.isEmpty && !isBullet && !isOrdered) {
-        widgets.add(pw.SizedBox(height: 8));
+        widgets.add(pw.SizedBox(
+          height: 8 * lineHeightFactor + spaceBefore + spaceAfter,
+        ));
       } else {
         final alignment = switch (attributes['align']?.toString()) {
           'center' => pw.TextAlign.center,
@@ -164,20 +178,11 @@ class WriterPdfExportService {
             lineHeightFactor: lineHeightFactor,
           ),
         )));
-        double paragraphSpacing(String key) {
-          final raw = attributes[key];
-          final value = raw is num
-              ? raw.toDouble()
-              : double.tryParse(raw?.toString() ?? '');
-          if (value == null || !value.isFinite) return 0;
-          // Writer stores paragraph spacing in logical pixels; PDF uses points.
-          return value.clamp(0.0, 240.0).toDouble() * 0.75;
-        }
         widgets.add(
           pw.Padding(
             padding: pw.EdgeInsets.only(
-              top: paragraphSpacing('spaceBefore'),
-              bottom: 5 + paragraphSpacing('spaceAfter'),
+              top: spaceBefore,
+              bottom: 5 + spaceAfter,
               left: indentLevel * 18.0,
             ),
             child: pw.RichText(
