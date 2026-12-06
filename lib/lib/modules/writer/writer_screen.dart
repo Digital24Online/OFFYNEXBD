@@ -3527,6 +3527,190 @@ Future<void> showCustomFontSizeDialog() async {
     );
   }
 
+  Future<void> addWriterBookmark() async {
+    final nameController = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_t('বুকমার্ক যোগ করুন', 'Add Bookmark')),
+        content: TextField(
+          controller: nameController,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(
+            labelText: _t('বুকমার্কের নাম', 'Bookmark name'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(_ribbonLabel('Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(
+              dialogContext,
+              nameController.text.trim(),
+            ),
+            child: Text(_ribbonLabel('Save')),
+          ),
+        ],
+      ),
+    );
+    nameController.dispose();
+    if (name == null || name.trim().isEmpty || !mounted) return;
+
+    final plainText = quillController.document.toPlainText();
+    final maximumOffset = math.max(0, plainText.length - 1).toInt();
+    final offset = quillController.selection.isValid
+        ? quillController.selection.start.clamp(0, maximumOffset).toInt()
+        : 0;
+    final anchorStart = math.max(0, offset - 24).toInt();
+    final anchorEnd = math.min(plainText.length, offset + 24).toInt();
+    final anchorText = plainText.substring(anchorStart, anchorEnd);
+    final existingIndex = writerBookmarks.indexWhere(
+      (item) =>
+          item['name']?.toString().toLowerCase() == name.trim().toLowerCase(),
+    );
+    final id = existingIndex >= 0
+        ? writerBookmarks[existingIndex]['id']?.toString() ??
+            DateTime.now().microsecondsSinceEpoch.toString()
+        : DateTime.now().microsecondsSinceEpoch.toString();
+    final bookmark = <String, dynamic>{
+      'id': id,
+      'name': name.trim(),
+      'offset': offset,
+      'anchorText': anchorText,
+      'anchorOffset': offset - anchorStart,
+    };
+
+    setState(() {
+      if (existingIndex >= 0) {
+        writerBookmarks[existingIndex] = bookmark;
+      } else {
+        writerBookmarks.add(bookmark);
+      }
+    });
+    scheduleSave();
+    _showMessage(_t('বুকমার্ক সংরক্ষণ হয়েছে।', 'Bookmark saved.'));
+  }
+
+  int _resolveWriterBookmarkOffset(Map<String, dynamic> bookmark) {
+    final plainText = quillController.document.toPlainText();
+    final maximumOffset = math.max(0, plainText.length - 1).toInt();
+    final rawOffset = bookmark['offset'];
+    final storedOffset = rawOffset is num ? rawOffset.toInt() : 0;
+    final anchorText = bookmark['anchorText']?.toString() ?? '';
+    final rawAnchorOffset = bookmark['anchorOffset'];
+    final anchorOffset =
+        rawAnchorOffset is num ? rawAnchorOffset.toInt() : 0;
+
+    if (anchorText.isNotEmpty) {
+      var searchFrom = 0;
+      int? bestOffset;
+      var bestDistance = 1 << 62;
+      while (searchFrom <= plainText.length) {
+        final found = plainText.indexOf(anchorText, searchFrom);
+        if (found < 0) break;
+        final candidate = (found + anchorOffset)
+            .clamp(0, maximumOffset)
+            .toInt();
+        final distance = (candidate - storedOffset).abs();
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          bestOffset = candidate;
+        }
+        searchFrom = found + 1;
+      }
+      if (bestOffset != null) return bestOffset;
+    }
+
+    return storedOffset.clamp(0, maximumOffset).toInt();
+  }
+
+  Future<void> showWriterBookmarks() async {
+    final selected = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) {
+        final bookmarks = List<Map<String, dynamic>>.from(writerBookmarks);
+        final height = math.min(
+          360.0,
+          math.max(100.0, bookmarks.length * 68.0),
+        ).toDouble();
+        return AlertDialog(
+          title: Text(_ribbonLabel('Bookmarks')),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: height,
+            child: bookmarks.isEmpty
+                ? Center(
+                    child: Text(
+                      _t('এখনো কোনো বুকমার্ক নেই।', 'No bookmarks yet.'),
+                    ),
+                  )
+                : ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: bookmarks.length,
+                    itemBuilder: (context, index) {
+                      final bookmark = bookmarks[index];
+                      final id = bookmark['id']?.toString() ?? '';
+                      final anchor = bookmark['anchorText']?.toString() ?? '';
+                      return ListTile(
+                        dense: true,
+                        title: Text(bookmark['name']?.toString() ?? ''),
+                        subtitle: anchor.isEmpty
+                            ? null
+                            : Text(
+                                anchor.replaceAll('\n', ' '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                        onTap: () => Navigator.pop(dialogContext, bookmark),
+                        trailing: IconButton(
+                          tooltip: _t('মুছুন', 'Delete'),
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => Navigator.pop(
+                            dialogContext,
+                            <String, dynamic>{
+                              '_delete': true,
+                              'id': id,
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(_ribbonLabel('Close')),
+            ),
+          ],
+        );
+      },
+    );
+    if (selected == null || !mounted) return;
+
+    if (selected['_delete'] == true) {
+      final id = selected['id']?.toString();
+      setState(() {
+        writerBookmarks.removeWhere(
+          (bookmark) => bookmark['id']?.toString() == id,
+        );
+      });
+      scheduleSave();
+      _showMessage(_t('বুকমার্ক মুছে ফেলা হয়েছে।', 'Bookmark deleted.'));
+      return;
+    }
+
+    final offset = _resolveWriterBookmarkOffset(selected);
+    quillController.updateSelection(
+      TextSelection.collapsed(offset: offset),
+      ChangeSource.local,
+    );
+    editorFocusNode.requestFocus();
+  }
+
   Future<void> insertHyperlink() async {
     final selection = quillController.selection;
 
