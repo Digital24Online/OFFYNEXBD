@@ -55,6 +55,7 @@ void main() {
   testWidgets('Writer shape embed exposes a working edit action', (tester) async {
     final controller = QuillController(
       document: Document.fromJson([
+        {'insert': 'prefix'},
         {'insert': {WriterShapeEmbed.embedType: WriterShapeEmbed.fromData({'text': 'shape'}).data}},
         {'insert': '\n'},
       ]),
@@ -95,7 +96,7 @@ void main() {
     await tester.tap(editButton);
     await tester.pumpAndSettle();
     expect(editCalled, isTrue);
-    expect(editedOffset, 0);
+    expect(editedOffset, 6);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
