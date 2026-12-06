@@ -44,6 +44,23 @@ void main() {
     expect(footerXml, contains('w:instr=" NUMPAGES "'));
   });
 
+  test('DOCX export writes paragraph spacing, line height and alignment to Word XML', () async {
+    final bytes = await WriterDocxExportService.build(
+      title: 'Paragraph metrics',
+      delta: [
+        {'insert': 'Measured paragraph\n', 'attributes': {'spaceBefore': 12, 'spaceAfter': 18, 'lineHeight': 1.5, 'align': 'justify'}},
+        {'insert': 'Second paragraph\n', 'attributes': {'spaceAfter': 6, 'align': 'center'}},
+      ],
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final document = utf8.decode(archive.findFile('word/document.xml')!.readBytes()!);
+    expect(document, contains('<w:spacing w:before="240" w:after="360" w:line="360" w:lineRule="auto"/>'));
+    expect(document, contains('<w:jc w:val="both"/>'));
+    expect(document, contains('<w:spacing w:after="120"/>'));
+    expect(document, contains('<w:jc w:val="center"/>'));
+    expect(document, isNot(contains('OFFYNEXBD_WRITER_PARAGRAPH_')));
+  });
+
   test('Writer DOCX export preserves heading levels four through six', () async {
     final bytes = await WriterDocxExportService.build(
       title: 'Heading levels',
