@@ -158,6 +158,8 @@ void main() {
     expect(find.text('2.0×'), findsOneWidget);
     await tester.tap(find.text('1.5×'));
     await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText).last, 'Line height text');
+    await tester.pumpAndSettle();
 
     await tester.pump(const Duration(seconds: 1));
 
