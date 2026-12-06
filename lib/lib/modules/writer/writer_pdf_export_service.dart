@@ -81,7 +81,8 @@ class WriterPdfExportService {
       // Quill stores line height as a multiplier. package:pdf/bangla_pdf
       // expresses it as extra leading in points, so convert against this run's
       // actual font size rather than treating the multiplier as points.
-      final extraLeading = size * (lineHeightFactor.clamp(0.75, 3.0) - 1.0);
+      final extraLeading =
+          (size * (lineHeightFactor.clamp(0.75, 3.0) - 1.0)).toDouble();
       return pw.TextStyle(
         font: fontFor(attributes, text),
         fontFallback: _containsBangla(text) ? [latinFont] : const [],
@@ -144,7 +145,7 @@ class WriterPdfExportService {
       final spaceAfter = paragraphSpacing('spaceAfter');
       if (spans.isEmpty && !isBullet && !isOrdered) {
         widgets.add(pw.SizedBox(
-          height: 8 * lineHeightFactor + spaceBefore + spaceAfter,
+          height: (8.0 * lineHeightFactor + spaceBefore + spaceAfter).toDouble(),
         ));
       } else {
         final alignment = switch (attributes['align']?.toString()) {
