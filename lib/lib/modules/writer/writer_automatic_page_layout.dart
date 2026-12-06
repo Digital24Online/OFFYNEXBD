@@ -242,6 +242,12 @@ class WriterAutomaticPageLayout {
 
         var measuredSourceOffset = 0;
       final paragraphText = paragraph.map((run) => run.text).join();
+      final graphemeBoundaries = <int>[0];
+      var graphemeOffset = 0;
+      for (final grapheme in paragraphText.characters) {
+        graphemeOffset += grapheme.length;
+        graphemeBoundaries.add(graphemeOffset);
+      }
       for (final line in lines) {
         final lineHeight = math.max(line.height, defaultFontSize * 1.2).toDouble();
 
@@ -269,7 +275,7 @@ class WriterAutomaticPageLayout {
         ).clamp(lineStart, paragraphTextLength).toInt();
         // A visual line boundary must never split a Bengali conjunct, vowel
         // sign, combining sequence, emoji modifier or joined emoji cluster.
-        lineEnd = _nextGraphemeBoundary(paragraphText, lineEnd);
+        lineEnd = _nextGraphemeBoundary(graphemeBoundaries, lineEnd);
 
         // Glyph-edge hit testing may snap to the adjacent Bengali conjunct.
         // The next visual line still starts exactly where this one ended;
@@ -286,7 +292,7 @@ class WriterAutomaticPageLayout {
               .toInt();
         }
         if (lineEnd <= lineStart && lineStart < paragraphTextLength) {
-          lineEnd = _nextGraphemeBoundary(paragraphText, lineStart);
+          lineEnd = _nextGraphemeBoundary(graphemeBoundaries, lineStart);
         }
         // TextPainter may report a final zero-length visual line after a
         // paragraph-ending newline. The newline is already mapped to the
@@ -523,16 +529,19 @@ class WriterAutomaticPageLayout {
 /// Advances a UTF-16 offset to the next extended-grapheme boundary.
 /// Quill still stores UTF-16 offsets, but page fragments must keep visible
 /// grapheme clusters intact when a line wraps at a complex-script boundary.
-int _nextGraphemeBoundary(String text, int offset) {
-  final safeOffset = offset.clamp(0, text.length).toInt();
-  var cursor = 0;
-  for (final grapheme in text.characters) {
-    final end = cursor + grapheme.length;
-    if (safeOffset <= cursor) return cursor;
-    if (safeOffset < end) return end;
-    cursor = end;
+int _nextGraphemeBoundary(List<int> boundaries, int offset) {
+  final safeOffset = offset.clamp(0, boundaries.last).toInt();
+  var low = 0;
+  var high = boundaries.length - 1;
+  while (low < high) {
+    final middle = low + ((high - low) >> 1);
+    if (boundaries[middle] < safeOffset) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
   }
-  return text.length;
+  return boundaries[low];
 }
 
 class _WriterTextRun {
