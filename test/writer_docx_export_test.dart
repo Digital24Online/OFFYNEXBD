@@ -185,7 +185,7 @@ void main() {
   });
 
 
-  test('Writer DOCX export converts legacy WebP-path images to PNG', () async {
+  test('Writer DOCX export detects legacy image content by signature', () async {
     final directory = await Directory.systemTemp.createTemp('writer-docx-webp-');
     try {
       final image = File('${directory.path}/legacy.webp');
@@ -197,12 +197,12 @@ void main() {
         delta: [{'insert': {'image': image.path}}],
       );
       final archive = ZipDecoder().decodeBytes(bytes);
-      final embedded = archive.findFile('word/media/offynexbd-image-1.png');
+      final embedded = archive.findFile('word/media/offynexbd-image-1.gif');
       expect(embedded, isNotNull);
       final contentTypes = utf8.decode(
         archive.findFile('[Content_Types].xml')!.readBytes()!,
       );
-      expect(contentTypes, contains('Extension="png" ContentType="image/png"'));
+      expect(contentTypes, contains('Extension="gif" ContentType="image/gif"'));
     } finally {
       await directory.delete(recursive: true);
     }
