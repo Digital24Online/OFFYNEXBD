@@ -1017,7 +1017,7 @@ class WriterDocumentFormatService {
           : int.tryParse(indent?.toString() ?? '') ?? 0).clamp(0, 8);
       final before = metric('spaceBefore');
       final after = metric('spaceAfter');
-      final lineHeight = metric('lineHeight');
+      final lineHeight = metric('line-height') ?? metric('lineHeight');
       if (indentLevel > 0 && block['list'] != 'bullet' && block['list'] != 'ordered') {
         properties.add('fo:margin-left="${(indentLevel * 0.47625).toStringAsFixed(5)}cm"');
       }
