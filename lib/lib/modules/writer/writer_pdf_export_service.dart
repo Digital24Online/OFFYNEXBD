@@ -642,6 +642,64 @@ class WriterPdfExportService {
     );
   }
 
+  /// Checks the Unicode cmap before choosing an imported font for Bengali.
+  /// A font that only has Latin glyphs must never substitute Bengali letters
+  /// with unrelated glyph IDs; those runs use the bundled shaping font.
+  static bool _fontSupportsBengali(ByteData data) {
+    try {
+      final bytes = ByteData.view(data.buffer, data.offsetInBytes, data.lengthInBytes);
+      if (bytes.lengthInBytes < 12) return false;
+      final tableCount = bytes.getUint16(4, Endian.big);
+      int? cmapOffset;
+      int? cmapLength;
+      for (var index = 0; index < tableCount; index++) {
+        final record = 12 + index * 16;
+        if (record + 16 > bytes.lengthInBytes) return false;
+        final tag = String.fromCharCodes(List<int>.generate(
+          4, (offset) => bytes.getUint8(record + offset),
+        ));
+        if (tag == 'cmap') {
+          cmapOffset = bytes.getUint32(record + 8, Endian.big);
+          cmapLength = bytes.getUint32(record + 12, Endian.big);
+          break;
+        }
+      }
+      if (cmapOffset == null || cmapLength == null ||
+          cmapOffset + cmapLength > bytes.lengthInBytes || cmapLength < 4) {
+        return false;
+      }
+      final encodingCount = bytes.getUint16(cmapOffset + 2, Endian.big);
+      for (var index = 0; index < encodingCount; index++) {
+        final record = cmapOffset + 4 + index * 8;
+        if (record + 8 > cmapOffset + cmapLength) break;
+        final subtable = cmapOffset + bytes.getUint32(record + 4, Endian.big);
+        if (subtable + 2 > cmapOffset + cmapLength) continue;
+        final format = bytes.getUint16(subtable, Endian.big);
+        if (format == 4 && subtable + 16 <= cmapOffset + cmapLength) {
+          final segmentCount = bytes.getUint16(subtable + 6, Endian.big) ~/ 2;
+          final endCodes = subtable + 14;
+          final startCodes = endCodes + segmentCount * 2 + 2;
+          for (var segment = 0; segment < segmentCount; segment++) {
+            final end = bytes.getUint16(endCodes + segment * 2, Endian.big);
+            final start = bytes.getUint16(startCodes + segment * 2, Endian.big);
+            if (start <= 0x09FF && end >= 0x0980) return true;
+          }
+        } else if (format == 12 && subtable + 16 <= cmapOffset + cmapLength) {
+          final groups = bytes.getUint32(subtable + 12, Endian.big);
+          for (var group = 0; group < groups; group++) {
+            final offset = subtable + 16 + group * 12;
+            if (offset + 12 > cmapOffset + cmapLength) break;
+            final start = bytes.getUint32(offset, Endian.big);
+            final end = bytes.getUint32(offset + 4, Endian.big);
+            if (start <= 0x09FF && end >= 0x0980) return true;
+          }
+        }
+      }
+    } catch (_) {
+      return false;
+    }
+    return false;
+  }
   static String _firstParagraphText(List<Map<String, dynamic>> delta) {
     final paragraph = StringBuffer();
     for (final operation in delta) {
