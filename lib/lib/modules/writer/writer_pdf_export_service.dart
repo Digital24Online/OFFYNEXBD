@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:pdf/pdf.dart';
 import 'package:bangla_pdf/widgets.dart' as pw;
@@ -11,6 +12,37 @@ import 'writer_shapes.dart';
 
 /// Builds Writer print/PDF output with HarfBuzz-compatible OpenType Bengali shaping.
 class WriterPdfExportService {
+  static Future<Uint8List> _pdfSafeImageBytes(Uint8List bytes) async {
+    final isPng = bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47;
+    final isJpeg = bytes.length >= 3 &&
+        bytes[0] == 0xFF &&
+        bytes[1] == 0xD8 &&
+        bytes[2] == 0xFF;
+    if (isPng || isJpeg) return bytes;
+
+    final codec = await ui.instantiateImageCodec(bytes);
+    try {
+      final frame = await codec.getNextFrame();
+      try {
+        final pngData = await frame.image.toByteData(
+          format: ui.ImageByteFormat.png,
+        );
+        if (pngData == null) {
+          throw const FormatException('Image could not be converted for PDF export.');
+        }
+        return pngData.buffer.asUint8List();
+      } finally {
+        frame.image.dispose();
+      }
+    } finally {
+      codec.dispose();
+    }
+  }
+
   static Future<Uint8List> build({
     required String title,
     required List<Map<String, dynamic>> delta,
@@ -230,11 +262,12 @@ class WriterPdfExportService {
           }
           final imageBytes = await file.readAsBytes();
           if (imageBytes.isNotEmpty) {
+            final pdfImageBytes = await _pdfSafeImageBytes(imageBytes);
             widgets.add(
               pw.Padding(
                 padding: const pw.EdgeInsets.symmetric(vertical: 8),
                 child: pw.Image(
-                  pw.MemoryImage(imageBytes),
+                  pw.MemoryImage(pdfImageBytes),
                   width: imageContentWidth(
                     pageFormat: pageFormat,
                     marginLeft: marginLeft,
