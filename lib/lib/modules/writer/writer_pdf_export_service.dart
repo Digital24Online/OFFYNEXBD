@@ -261,8 +261,14 @@ class WriterPdfExportService {
             throw StateError('Writer image file is missing: $path');
           }
           final imageBytes = await file.readAsBytes();
+          if (imageBytes.isEmpty || imageBytes.length > 15 * 1024 * 1024) {
+            throw const FormatException('Writer image is empty or exceeds 15 MB.');
+          }
           if (imageBytes.isNotEmpty) {
             final pdfImageBytes = await _pdfSafeImageBytes(imageBytes);
+            if (pdfImageBytes.length > 15 * 1024 * 1024) {
+              throw const FormatException('Converted PDF image exceeds 15 MB.');
+            }
             widgets.add(
               pw.Padding(
                 padding: const pw.EdgeInsets.symmetric(vertical: 8),
