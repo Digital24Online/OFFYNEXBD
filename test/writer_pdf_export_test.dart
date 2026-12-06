@@ -406,9 +406,9 @@ void main() {
     final bytes = await WriterPdfExportService.build(
       title: 'Multi-page page fields',
       delta: [
-        {'insert': 'First page body\\n'},
+        {'insert': 'First page body\n'},
         {'insert': {'offynexbd-writer-page-break': 'page'}},
-        {'insert': 'Second page body\\n'},
+        {'insert': 'Second page body\n'},
       ],
       sansFontData: sans,
       serifFontData: serif,
