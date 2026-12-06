@@ -70,7 +70,7 @@ void main() {
           {
             'insert': '\n',
             'attributes': {
-              'lineHeight': 2.0,
+              'line-height': 2.0,
               'spaceBefore': 12.0,
               'spaceAfter': 18.0,
             },
