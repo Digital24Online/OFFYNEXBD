@@ -149,6 +149,29 @@ void main() {
       );
     });
 
+    test('canonical Quill line-height changes page geometry', () {
+      final normal = WriterAutomaticPageLayout.fromDelta(
+        delta: [{'insert': 'A paragraph with normal line spacing.\\n'}],
+        maxWidth: 300,
+        pageContentHeight: 500,
+      );
+      final spacious = WriterAutomaticPageLayout.fromDelta(
+        delta: [
+          {
+            'insert': 'A paragraph with normal line spacing.\\n',
+            'attributes': {'line-height': 2.0},
+          },
+        ],
+        maxWidth: 300,
+        pageContentHeight: 500,
+      );
+
+      expect(
+        spacious.pages.single.usedHeight,
+        greaterThan(normal.pages.single.usedHeight),
+      );
+    });
+
     test('paragraph indentation reduces available line width', () {
       const text = 'বাংলা অনুচ্ছেদের দীর্ঘ লেখা যা নির্দিষ্ট প্রস্থে একাধিক লাইনে '
           'ভাঙবে এবং ইন্ডেন্ট থাকলে আরও বেশি জায়গা নেবে।';
