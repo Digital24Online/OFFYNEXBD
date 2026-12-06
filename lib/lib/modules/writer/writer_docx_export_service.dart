@@ -341,6 +341,13 @@ class WriterDocxExportService {
           found = true;
           var updated = paragraph.replaceAll(marker, '');
           if (properties.isEmpty) return updated;
+          final selfClosing = RegExp(r'<w:pPr\b[^>]*/>');
+          if (selfClosing.hasMatch(updated)) {
+            return updated.replaceFirstMapped(
+              selfClosing,
+              (_) => '<w:pPr>${properties.toString()}</w:pPr>',
+            );
+          }
           final pairedProperties = RegExp(r'<w:pPr\b[^>]*>');
           final existing = pairedProperties.firstMatch(updated);
           if (existing != null) {
@@ -348,13 +355,6 @@ class WriterDocxExportService {
               existing.end,
               existing.end,
               properties.toString(),
-            );
-          }
-          final selfClosing = RegExp(r'<w:pPr\b[^>]*/>');
-          if (selfClosing.hasMatch(updated)) {
-            return updated.replaceFirstMapped(
-              selfClosing,
-              (_) => '<w:pPr>${properties.toString()}</w:pPr>',
             );
           }
           final paragraphStart = RegExp(r'<w:p\b[^>]*>').firstMatch(updated);
