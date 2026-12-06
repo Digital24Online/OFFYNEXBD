@@ -23,6 +23,25 @@ Map<String, dynamic> normalizeWriterParagraphAttributes(
   return attributes;
 }
 
+/// Migrates legacy Writer paragraph attributes before Quill parses a Delta.
+List<Map<String, dynamic>> normalizeWriterDelta(List rawDelta) {
+  return rawDelta.map((rawOperation) {
+    final operation = Map<String, dynamic>.from(rawOperation as Map);
+    final rawAttributes = operation['attributes'];
+    if (rawAttributes is Map) {
+      final attributes = Map<String, dynamic>.from(rawAttributes);
+      final legacyLineHeight = attributes.remove('lineHeight');
+      if (!attributes.containsKey('line-height') &&
+          legacyLineHeight != null) {
+        attributes['line-height'] = legacyLineHeight;
+      }
+      operation['attributes'] =
+          normalizeWriterParagraphAttributes(attributes);
+    }
+    return operation;
+  }).toList(growable: false);
+}
+
 /// Reads a paragraph spacing value from either a legacy Delta key or the
 /// durable metadata stored inside Quill's registered `style` attribute.
 double? writerParagraphMetric(
