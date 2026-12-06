@@ -174,6 +174,30 @@ void main() {
     expect(styles, contains('fo:line-height="200%"'));
   });
 
+  test('ODT export converts legacy WebP image paths to PNG', () async {
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-webp-');
+    addTearDown(() => directory.delete(recursive: true));
+    final image = File('${directory.path}/legacy.webp');
+    await image.writeAsBytes(
+      base64Decode('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='),
+    );
+    final bytes = await WriterDocumentFormatService.exportOdt(
+      title: 'Legacy image format',
+      delta: [
+        {'insert': {'image': image.path}},
+        {'insert': '\\n'},
+      ],
+      imageDirectory: directory,
+      pageLayout: const {},
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    expect(archive.findFile('Pictures/image_1.png'), isNotNull);
+    final manifest = utf8.decode(
+      archive.findFile('META-INF/manifest.xml')!.readBytes()!,
+    );
+    expect(manifest, contains('manifest:media-type="image/png"'));
+  });
+
   test('ODT export keeps paragraph spacing stored in Quill style metadata', () async {
     final directory = await Directory.systemTemp.createTemp('offynex-odt-style-spacing-');
     addTearDown(() => directory.delete(recursive: true));
