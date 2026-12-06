@@ -184,6 +184,29 @@ void main() {
   });
 
 
+  test('Writer DOCX export converts legacy WebP-path images to PNG', () async {
+    final directory = await Directory.systemTemp.createTemp('writer-docx-webp-');
+    try {
+      final image = File('${directory.path}/legacy.webp');
+      await image.writeAsBytes(
+        base64Decode('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='),
+      );
+      final bytes = await WriterDocxExportService.build(
+        title: 'Legacy image format',
+        delta: [{'insert': {'image': image.path}}],
+      );
+      final archive = ZipDecoder().decodeBytes(bytes);
+      final embedded = archive.findFile('word/media/offynexbd-image-1.png');
+      expect(embedded, isNotNull);
+      final contentTypes = utf8.decode(
+        archive.findFile('[Content_Types].xml')!.readBytes()!,
+      );
+      expect(contentTypes, contains('Extension="png" ContentType="image/png"'));
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  });
+
   test('DOCX export preserves merged table cell spans', () async {
     final bytes = await WriterDocxExportService.build(
       title: 'Merged cells',
