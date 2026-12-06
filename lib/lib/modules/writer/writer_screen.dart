@@ -3707,7 +3707,12 @@ Future<void> insertWriterImage() async {
     );
 
     await savedImage.writeAsBytes(bytes, flush: true);
-    if (!mounted) return;
+    if (!mounted) {
+      try {
+        await savedImage.delete();
+      } catch (_) {}
+      return;
+    }
 
     // The file picker and disk I/O are asynchronous. Read the current
     // selection only after they finish so the image is inserted at the
