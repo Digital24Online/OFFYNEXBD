@@ -1,5 +1,6 @@
-import 'package:characters/characters.dart';
 import 'dart:math' as math;
+
+import 'package:characters/characters.dart';
 
 import 'package:material_ui/material_ui.dart';
 
