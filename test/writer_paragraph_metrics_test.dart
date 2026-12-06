@@ -63,6 +63,26 @@ void main() {
       );
     });
 
+    test('migrates legacy line-height and paragraph spacing keys', () {
+      final migrated = normalizeWriterDelta([
+        {
+          'insert': 'Legacy paragraph\\n',
+          'attributes': {
+            'lineHeight': 1.5,
+            'spaceBefore': 12.0,
+            'spaceAfter': 18.0,
+          },
+        },
+      ]);
+      final attributes =
+          migrated.single['attributes'] as Map<String, dynamic>;
+
+      expect(attributes.containsKey('lineHeight'), isFalse);
+      expect(attributes['line-height'], 1.5);
+      expect(writerParagraphMetric(attributes, 'spaceBefore'), 12.0);
+      expect(writerParagraphMetric(attributes, 'spaceAfter'), 18.0);
+    });
+
     test('reads legacy direct values during round-trip migration', () {
       expect(
         writerParagraphMetric({'spaceBefore': '9.5'}, 'spaceBefore'),
