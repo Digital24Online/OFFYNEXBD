@@ -575,7 +575,11 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         }
       }
       if (!mounted) return;
-      setState(() => importedFontFamilies = families);
+      setState(() {
+        importedFontFamilies = families;
+        _measuredPageLayoutCacheKey = null;
+        _measuredPageLayoutCache = null;
+      });
     } catch (_) {
       // A damaged optional font catalogue must not prevent document editing.
     }
