@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'writer_content_metrics.dart';
+import 'writer_paragraph_metrics.dart';
 
 /// A measured visual fragment that still points to the canonical Quill Delta.
 class WriterPageLayoutFragment {
@@ -156,7 +157,11 @@ class WriterAutomaticPageLayout {
     double paragraphMetric(String key, {double fallback = 0}) {
       final raw = paragraphAttributes[key] ??
           (key == 'lineHeight' ? paragraphAttributes['line-height'] : null);
-      final value = raw is num ? raw.toDouble() : double.tryParse(raw?.toString() ?? '');
+      final value = key == 'spaceBefore' || key == 'spaceAfter'
+          ? writerParagraphMetric(paragraphAttributes, key)
+          : raw is num
+              ? raw.toDouble()
+              : double.tryParse(raw?.toString() ?? '');
       if (value == null || !value.isFinite) return fallback;
       return value.clamp(0.0, 240.0).toDouble();
     }
