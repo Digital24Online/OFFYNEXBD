@@ -53,7 +53,8 @@ class WriterContentMetrics {
     void flushParagraph() {
       final spaceBefore = paragraphMetric('spaceBefore');
       final spaceAfter = paragraphMetric('spaceAfter');
-      final rawLineHeight = paragraphAttributes['lineHeight'];
+      final rawLineHeight =
+          paragraphAttributes['line-height'] ?? paragraphAttributes['lineHeight'];
       final parsedLineHeight = rawLineHeight is num
           ? rawLineHeight.toDouble()
           : double.tryParse(rawLineHeight?.toString() ?? '');
