@@ -72,7 +72,7 @@ void main() {
     final bytes = await WriterDocxExportService.build(
       title: 'Preserved paragraph spacing',
       delta: [
-        {'insert': 'Spaced paragraph\\n', 'attributes': {'style': style}},
+        {'insert': 'Spaced paragraph\n', 'attributes': {'style': style}},
       ],
     );
     final archive = ZipDecoder().decodeBytes(bytes);
