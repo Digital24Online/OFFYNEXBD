@@ -237,6 +237,7 @@ class WriterContentMetrics {
         textStyle: TextStyle(fontSize: defaultFontSize),
         textDirection: direction,
         merges: merges,
+        wrapText: decoded['wrapText'] != false,
       );
       return heights.fold<double>(0, (sum, height) => sum + height) + 8;
     } catch (_) {
