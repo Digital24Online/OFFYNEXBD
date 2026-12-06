@@ -184,7 +184,7 @@ void main() {
     final exported = await WriterDocumentFormatService.exportOdt(
       title: 'Preserved paragraph spacing',
       delta: [
-        {'insert': 'Spaced paragraph\\n', 'attributes': {'style': style}},
+        {'insert': 'Spaced paragraph\n', 'attributes': {'style': style}},
       ],
       imageDirectory: directory,
       pageLayout: const {},
