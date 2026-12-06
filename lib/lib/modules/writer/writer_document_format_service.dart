@@ -7,6 +7,7 @@ import 'package:xml/xml.dart';
 import 'writer_page_break.dart';
 import 'writer_table.dart';
 import 'writer_shapes.dart';
+import 'writer_paragraph_metrics.dart';
 
 class WriterImportedDocument {
   const WriterImportedDocument({required this.delta, required this.title, required this.format, this.pageLayout, this.headerText = '', this.footerText = '', this.imageAltTexts = const <String, String>{}});
@@ -1007,7 +1008,11 @@ class WriterDocumentFormatService {
       final properties = <String>[];
       double? metric(String key) {
         final raw = block[key];
-        final value = raw is num ? raw.toDouble() : double.tryParse(raw?.toString() ?? '');
+        final value = key == 'spaceBefore' || key == 'spaceAfter'
+            ? writerParagraphMetric(block, key)
+            : raw is num
+                ? raw.toDouble()
+                : double.tryParse(raw?.toString() ?? '');
         if (value == null || !value.isFinite) return null;
         return value.clamp(0.0, 240.0).toDouble();
       }
