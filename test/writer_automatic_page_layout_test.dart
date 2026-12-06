@@ -179,14 +179,14 @@ void main() {
         {'spaceBefore': 24.0, 'spaceAfter': 16.0},
       );
       final normal = WriterAutomaticPageLayout.fromDelta(
-        delta: [{'insert': 'A paragraph.\\n'}],
+        delta: [{'insert': 'A paragraph.\n'}],
         maxWidth: 300,
         pageContentHeight: 500,
       );
       final spaced = WriterAutomaticPageLayout.fromDelta(
         delta: [
           {
-            'insert': 'A paragraph.\\n',
+            'insert': 'A paragraph.\n',
             'attributes': {'style': style},
           },
         ],
