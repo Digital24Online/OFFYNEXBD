@@ -53,8 +53,13 @@ class WriterContentMetrics {
     void flushParagraph() {
       final spaceBefore = paragraphMetric('spaceBefore');
       final spaceAfter = paragraphMetric('spaceAfter');
-      final lineHeightFactor = paragraphMetric('lineHeight', fallback: 1.0)
-          .clamp(0.75, 3.0).toDouble();
+      final rawLineHeight = paragraphAttributes['lineHeight'];
+      final parsedLineHeight = rawLineHeight is num
+          ? rawLineHeight.toDouble()
+          : double.tryParse(rawLineHeight?.toString() ?? '');
+      final lineHeightFactor = parsedLineHeight != null && parsedLineHeight.isFinite
+          ? parsedLineHeight.clamp(0.75, 3.0).toDouble()
+          : null;
       totalHeight += spaceBefore;
       final indentValue = paragraphAttributes['indent'];
       final indent = indentValue is num
@@ -91,11 +96,16 @@ class WriterContentMetrics {
                 text: ' ',
                 style: TextStyle(
                   fontSize: defaultFontSize * headerScale,
-                  height: lineHeightFactor,
+                  height: lineHeightFactor ?? 1.0,
                 ),
               ),
             ]
-          : List<InlineSpan>.of(paragraph);
+          : paragraph.map((span) {
+              if (span is! TextSpan) return span;
+              return span.copyWith(
+                style: span.style?.copyWith(height: lineHeightFactor),
+              );
+            }).toList(growable: false);
       final painter = TextPainter(
         text: TextSpan(children: spans),
         textDirection: paragraphDirection,
@@ -131,7 +141,6 @@ class WriterContentMetrics {
         text: value,
         style: TextStyle(
           fontSize: fontSize,
-          height: lineHeightFactor,
           fontWeight: attributes['bold'] == true ? FontWeight.bold : FontWeight.normal,
           fontStyle: attributes['italic'] == true ? FontStyle.italic : FontStyle.normal,
           decoration: _decoration(attributes),
