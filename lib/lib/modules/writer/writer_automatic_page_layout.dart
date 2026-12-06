@@ -513,9 +513,9 @@ class WriterAutomaticPageLayout {
     final parsedLineHeight = rawLineHeight is num
         ? rawLineHeight.toDouble()
         : double.tryParse(rawLineHeight?.toString() ?? '');
-    final lineHeight = parsedLineHeight != null && parsedLineHeight.isFinite
+    final double? lineHeight = parsedLineHeight != null && parsedLineHeight.isFinite
         ? parsedLineHeight.clamp(0.75, 3.0).toDouble()
-        : 1.0;
+        : null;
     return TextStyle(
       fontSize: fontSize,
       height: lineHeight,
