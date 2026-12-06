@@ -1514,32 +1514,27 @@ ${manifestImages.join('\n')}
       'png' || 'gif' || 'webp' || 'bmp' => fallbackExtension.toLowerCase(),
       _ => 'png',
     };
-    ui.Codec codec;
+    ui.Codec? codec;
     try {
       codec = await ui.instantiateImageCodec(bytes);
-    } catch (_) {
-      // Keep legacy/corrupt image bytes and their original safe extension;
-      // dropping the embed would also discard its alternative text/anchor.
-      return (bytes: bytes, extension: safeFallback);
-    }
-    try {
       final frame = await codec.getNextFrame();
       try {
         final pngData = await frame.image.toByteData(
           format: ui.ImageByteFormat.png,
         );
         if (pngData == null) {
-          throw const FormatException('Imported image could not be converted to PNG.');
+          return (bytes: bytes, extension: safeFallback);
         }
-        return (
-          bytes: pngData.buffer.asUint8List(),
-          extension: 'png',
-        );
+        return (bytes: pngData.buffer.asUint8List(), extension: 'png');
       } finally {
         frame.image.dispose();
       }
+    } catch (_) {
+      // Keep legacy/corrupt image bytes and their original safe extension;
+      // dropping the embed would also discard its alternative text/anchor.
+      return (bytes: bytes, extension: safeFallback);
     } finally {
-      codec.dispose();
+      codec?.dispose();
     }
   }
 
