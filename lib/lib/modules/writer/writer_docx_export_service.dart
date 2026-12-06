@@ -71,6 +71,8 @@ class WriterDocxExportService {
     final listItemOpen = <bool>[];
     var pageBreakCount = 0;
     final embeddedImages = <_WriterEmbeddedImage>[];
+    final paragraphSegments = <_WriterParagraphSegment>[];
+    var paragraphSegmentIndex = 0;
 
     void closeDeepestListLevel() {
       if (listTags.isEmpty) return;
@@ -112,6 +114,12 @@ class WriterDocxExportService {
     void flushLine(Map<String, dynamic> attributes) {
       final content = line.toString();
       line.clear();
+      final paragraphMarker = 'OFFYNEXBD_WRITER_PARAGRAPH_${paragraphSegmentIndex++}';
+      paragraphSegments.add(_WriterParagraphSegment(
+        marker: paragraphMarker,
+        attributes: Map<String, dynamic>.from(attributes),
+      ));
+      final markedContent = '$content$paragraphMarker';
       final heading = attributes['header'];
       final list = attributes['list'];
       final rawParagraphIndent = attributes['indent'];
@@ -146,7 +154,7 @@ class WriterDocxExportService {
           listTags.add(tag);
           listItemOpen.add(false);
         }
-        html.write('<li${paragraphCss(attributes)}>$content');
+        html.write('<li${paragraphCss(attributes)}>$markedContent');
         listItemOpen[listItemOpen.length - 1] = true;
       } else {
         closeAllLists();
@@ -162,7 +170,7 @@ class WriterDocxExportService {
                 ' style="',
                 ' style="${paragraphStyles.isEmpty ? '' : '${paragraphStyles.join(';')};'}',
               );
-        html.write('<$tag$paragraphStyle>$content</$tag>');
+        html.write('<$tag$paragraphStyle>$markedContent</$tag>');
       }
     }
 
@@ -221,6 +229,10 @@ class WriterDocxExportService {
     final nodes = await DocxParser.fromHtml(html.toString());
     final document = DocxBuiltDocument(elements: nodes);
     final originalBytes = await DocxExporter().exportToBytes(document);
+    final paragraphFormattedBytes = _applyParagraphFormatting(
+      originalBytes,
+      paragraphSegments,
+    );
     final fontSegments = <_WriterFontSegment>[];
     for (final operation in delta) {
       final insert = operation['insert'];
@@ -251,7 +263,7 @@ class WriterDocxExportService {
       exportedTableIndex++;
     }
     final pageFormattedBytes = _applyPageAndHeaderFooter(
-      originalBytes,
+      paragraphFormattedBytes,
       pageLayout: pageLayout ?? const {},
       headerText: headerText,
       footerText: footerText,
