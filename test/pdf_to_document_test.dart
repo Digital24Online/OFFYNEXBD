@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:bangla_pdf/widgets.dart' as bpw;
 import 'package:offynexbd/lib/modules/pdf/pdf_to_document_service.dart';
 
 void main() {
@@ -32,6 +33,28 @@ void main() {
       expect(converted.pageCount, 1);
       expect(writerText, contains('PDF conversion integration test'));
       expect(converted.docxBytes, isNotEmpty);
+    });
+
+    test('recovers Bangla text from a Bangla-shaped PDF', () async {
+      final source = bpw.Document();
+      source.addPage(
+        bpw.Page(
+          build: (_) => bpw.Center(
+            child: bpw.Text('বাংলা ভাষার PDF পরীক্ষা'),
+          ),
+        ),
+      );
+      final bytes = Uint8List.fromList(await source.save());
+      final converted = await PdfToDocumentService.convert(
+        bytes,
+        sourceName: 'bangla-document.pdf',
+        runOcr: false,
+      );
+      final writerText = converted.writerDelta
+          .map((operation) => operation['insert'])
+          .whereType<String>()
+          .join();
+      expect(writerText, contains('বাংলা ভাষার PDF পরীক্ষা'));
     });
 
     test('builds a real editable DOCX from Bangla and English OCR text', () async {
