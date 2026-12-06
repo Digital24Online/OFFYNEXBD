@@ -100,6 +100,39 @@ void main() {
     expect(extracted, contains('ক্ষ্ম'));
     expect(extracted, isNot(contains('ঊহমষরংয')));
   });
+  test('Writer PDF line-height formatting changes paragraph pagination', () async {
+    final sans = await rootBundle.load('assets/fonts/NotoSansBengali.ttf');
+    final serif = await rootBundle.load('assets/fonts/NotoSerifBengali.ttf');
+    final latin = await rootBundle.load('assets/fonts/NotoSans.ttf');
+
+    Future<int> pageCountFor(double lineHeight) async {
+      final bytes = await WriterPdfExportService.build(
+        title: '',
+        delta: List.generate(
+          10,
+          (index) => {
+            'insert': 'Paragraph ${index + 1}\\n',
+            'attributes': {'lineHeight': lineHeight},
+          },
+        ),
+        sansFontData: sans,
+        serifFontData: serif,
+        latinFontData: latin,
+        pageFormat: const PdfPageFormat(220, 220),
+        marginTop: 10,
+        marginBottom: 10,
+        marginLeft: 10,
+        marginRight: 10,
+      );
+      return BanglaPdfExtractor.extract(bytes).pages.length;
+    }
+
+    final normalPages = await pageCountFor(1.0);
+    final spaciousPages = await pageCountFor(3.0);
+    expect(normalPages, 1);
+    expect(spaciousPages, greaterThan(normalPages));
+  });
+
   test('Writer PDF preserves all six Word heading levels in exported content', () async {
     final sans = await rootBundle.load('assets/fonts/NotoSansBengali.ttf');
     final serif = await rootBundle.load('assets/fonts/NotoSerifBengali.ttf');
