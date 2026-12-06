@@ -72,6 +72,7 @@ class PdfToDocumentService {
     Uint8List bytes, {
     required String sourceName,
     bool runOcr = true,
+    bool includeDocx = true,
   }) async {
     validatePdfBytes(bytes);
     final dynamic pdf = await dc.PdfReader.loadFromBytes(bytes);
@@ -83,13 +84,16 @@ class PdfToDocumentService {
     final pageCount = (pdf.pageCount as int?) ?? 0;
     validatePageCount(pageCount);
     final images = ((pdf.images as Iterable?) ?? const []).toList();
-    final dynamic docx = pdf.toDocx();
-    final dynamic exported = await dc.DocxExporter().exportToBytes(docx);
-    var docxBytes = exported is Uint8List
-        ? exported
-        : Uint8List.fromList(List<int>.from(exported as List));
-    if (!isValidDocxBytes(docxBytes)) {
-      throw const FormatException('PDF conversion did not produce a valid DOCX archive.');
+    var docxBytes = Uint8List(0);
+    if (includeDocx) {
+      final dynamic docx = pdf.toDocx();
+      final dynamic exported = await dc.DocxExporter().exportToBytes(docx);
+      docxBytes = exported is Uint8List
+          ? exported
+          : Uint8List.fromList(List<int>.from(exported as List));
+      if (!isValidDocxBytes(docxBytes)) {
+        throw const FormatException('PDF conversion did not produce a valid DOCX archive.');
+      }
     }
 
     var delta = await _toWriterDelta(pdf.elements);
@@ -114,7 +118,9 @@ class PdfToDocumentService {
             // The PDF parser's initial DOCX contains no selectable text for
             // image-only PDFs. Rebuild the DOCX from OCR output as well as the
             // Writer Delta, so both exported formats contain the same text.
-            docxBytes = await buildDocxFromPlainText(recognized.trim());
+            if (includeDocx) {
+              docxBytes = await buildDocxFromPlainText(recognized.trim());
+            }
             ocrUsed = true;
           } else {
             warning = 'OCR কোনো লেখা শনাক্ত করতে পারেনি।';
