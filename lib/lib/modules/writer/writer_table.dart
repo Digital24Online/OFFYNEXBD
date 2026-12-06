@@ -5,38 +5,102 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 
 /// Measures wrapped cell text so preview rows expand instead of clipping it.
-/// The minimum row heights remain authoritative for manually enlarged rows.
+/// Merged cells are measured at their full grid width and height is distributed
+/// across their row span without reducing manually enlarged row heights.
 List<double> measureWriterTableRowHeights({
   required List<List<String>> rows,
   required List<double> columnWidths,
   required List<double> minimumHeights,
   required TextStyle textStyle,
   required TextDirection textDirection,
+  List<Map<String, int>> merges = const <Map<String, int>>[],
 }) {
-  return List<double>.generate(rows.length, (rowIndex) {
-    var requiredHeight = rowIndex < minimumHeights.length
+  final heights = List<double>.generate(
+    rows.length,
+    (rowIndex) => rowIndex < minimumHeights.length
         ? minimumHeights[rowIndex]
-        : 56.0;
+        : 56.0,
+  );
+  final columnCount = rows.fold<int>(
+    0,
+    (maximum, row) => math.max(maximum, row.length).toInt(),
+  );
+  final validMerges = WriterTableBlockEmbed.normalizedMerges(
+    <String, dynamic>{'merges': merges},
+    rowCount: rows.length,
+    columnCount: columnCount,
+  );
+  final mergeByCell = <String, Map<String, int>>{};
+  for (final merge in validMerges) {
+    for (var row = merge['row']!;
+        row < merge['row']! + merge['rowSpan']!;
+        row++) {
+      for (var column = merge['column']!;
+          column < merge['column']! + merge['columnSpan']!;
+          column++) {
+        mergeByCell['$row:$column'] = merge;
+      }
+    }
+  }
+
+  final mergedRequiredHeights = <Map<String, double>>[];
+  for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
     final row = rows[rowIndex];
     for (var columnIndex = 0;
         columnIndex < row.length && columnIndex < columnWidths.length;
         columnIndex++) {
-      final availableWidth =
-          math.max(1.0, columnWidths[columnIndex] - 16.0).toDouble();
+      final merge = mergeByCell['$rowIndex:$columnIndex'];
+      if (merge != null &&
+          (merge['row'] != rowIndex || merge['column'] != columnIndex)) {
+        continue;
+      }
+      final span = merge?['columnSpan'] ?? 1;
+      final cellWidth = columnWidths
+          .skip(columnIndex)
+          .take(span)
+          .fold<double>(0, (sum, width) => sum + width);
+      final availableWidth = math.max(1.0, cellWidth - 16.0).toDouble();
       final painter = TextPainter(
         text: TextSpan(text: row[columnIndex], style: textStyle),
         textDirection: textDirection,
       );
       try {
         painter.layout(maxWidth: availableWidth);
-        requiredHeight =
-            math.max(requiredHeight, painter.height + 16.0).toDouble();
+        final requiredHeight = painter.height + 16.0;
+        if ((merge?['rowSpan'] ?? 1) > 1) {
+          mergedRequiredHeights.add(<String, double>{
+            'row': rowIndex.toDouble(),
+            'rowSpan': (merge!['rowSpan']!).toDouble(),
+            'height': requiredHeight,
+          });
+        } else {
+          heights[rowIndex] = math.max(
+            heights[rowIndex],
+            requiredHeight,
+          ).toDouble();
+        }
       } finally {
         painter.dispose();
       }
     }
-    return requiredHeight;
-  });
+  }
+
+  for (final required in mergedRequiredHeights) {
+    final start = required['row']!.toInt();
+    final span = required['rowSpan']!.toInt();
+    final end = math.min(rows.length, start + span).toInt();
+    final currentHeight = heights
+        .skip(start)
+        .take(end - start)
+        .fold<double>(0, (sum, height) => sum + height);
+    final deficit = required['height']! - currentHeight;
+    if (deficit <= 0 || end <= start) continue;
+    final addition = deficit / (end - start);
+    for (var row = start; row < end; row++) {
+      heights[row] += addition;
+    }
+  }
+  return heights;
 }
 
 /// A text move required before deleting the anchor row or column of a merge.
@@ -1158,6 +1222,7 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
       textStyle: Theme.of(context).textTheme.bodyMedium ??
           const TextStyle(fontSize: 14),
       textDirection: Directionality.of(context),
+      merges: merges,
     );
 
     return Container(
