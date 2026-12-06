@@ -2893,15 +2893,1871 @@ Future<void> showCustomFontSizeDialog() async {
       await saveDocument(rethrowOnError: true);
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
-      final conversion = await PdfToDocumentService.convertImage(
+      final recognized = await PdfToDocumentService.recognizeImageBytes(
         bytes,
         sourceName: picked.name,
       );
       if (!mounted) return;
+      final title = picked.name.replaceFirst(RegExp(r'\.[^.]+
+    } catch (error) {
+      if (mounted) {
+        _showMessage(_t(
+          'ছবি থেকে লেখা উদ্ধার করা যায়নি: $error',
+          'Could not extract text from image: $error',
+        ));
+      }
+    }
+  }
+
+  Future<void> exportOdt() async {
+    try {
+      await saveDocument();
+      final appDirectory = await getApplicationSupportDirectory();
+      final delta = quillController.document.toDelta().toJson()
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+      final bytes = await WriterDocumentFormatService.exportOdt(
+        title: titleController.text.trim().isEmpty ? 'Untitled Document' : titleController.text.trim(),
+        delta: delta,
+        imageDirectory: Directory('${appDirectory.path}/offynexbd_images'),
+        pageLayout: _pageLayoutToJson(),
+        imageAltTexts: writerImageAltTexts,
+        headerText: headerText,
+        footerText: footerText,
+      );
+      if (!mounted) return;
+      final rawName = titleController.text.trim().isEmpty ? 'OFFYNEXBD-Document' : titleController.text.trim();
+      final safeName = rawName.replaceAll(' ', '_').replaceAll('/', '_').replaceAll('\\\\', '_');
+      final saved = await FilePicker.saveFile(
+        fileName: '$safeName.odt',
+        bytes: bytes,
+        mimeType: 'application/vnd.oasis.opendocument.text',
+        dialogTitle: _t('ODT ফাইল সংরক্ষণ', 'Save ODT document'),
+      );
+      if (saved == null || !mounted) return;
+      _showMessage(_t('ODT Export সম্পন্ন হয়েছে।', 'ODT export completed.'));
+    } catch (error) {
+      if (mounted) {
+        _showMessage(_t('ODT তৈরি করা যায়নি: $error', 'Could not create ODT: $error'));
+      }
+    }
+  }
+
+  Future<void> exportDocx() async {
+    try {
+      await saveDocument();
+      final delta = quillController.document.toDelta().toJson()
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+      final bytes = await WriterDocxExportService.build(
+        title: titleController.text.trim().isEmpty
+            ? 'Untitled Document'
+            : titleController.text.trim(),
+        delta: delta,
+        pageLayout: _pageLayoutToJson(),
+        imageAltTexts: writerImageAltTexts,
+        headerText: headerText,
+        footerText: footerText,
+      );
+      if (!mounted) return;
+      final baseName = titleController.text.trim().isEmpty
+          ? 'OFFYNEXBD-Document'
+          : titleController.text.trim();
+      final fileName = '${baseName.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}.docx';
+      final saved = await FilePicker.saveFile(
+        fileName: fileName,
+        bytes: Uint8List.fromList(bytes),
+        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        dialogTitle: _t('DOCX ফাইল সংরক্ষণ', 'Save DOCX document'),
+      );
+      if (saved == null || !mounted) return;
+      _showMessage(_t('DOCX Export সম্পন্ন হয়েছে।', 'DOCX export completed.'));
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(_t('DOCX তৈরি করা যায়নি: $error', 'Could not create DOCX: $error'));
+    }
+  }
+
+  Future<void> editHeaderFooter() async {
+    final result = await showDialog<List<String>>(
+      context: context,
+      builder: (dialogContext) => _WriterHeaderFooterDialog(
+        initialHeader: headerText,
+        initialFooter: footerText,
+        isBangla: widget.isBangla,
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      headerText = result[0];
+      footerText = result[1];
+    });
+    await saveDocument();
+    _showMessage(_t('Header ও Footer সংরক্ষিত হয়েছে।', 'Header and footer saved.'));
+  }
+
+  Future<void> openPrintPreview() async {
+    try {
+      await saveDocument(rethrowOnError: true);
+      if (!mounted) return;
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => _WriterPrintPreviewScreen(
+            fileName: titleController.text.trim().isEmpty
+                ? 'OFFYNEXBD-Document'
+                : titleController.text.trim(),
+            initialPageFormat: _selectedPdfFormat,
+            buildPdf: _buildWriterPdf,
+            controller: quillController,
+            focusNode: editorFocusNode,
+            isBangla: widget.isBangla,
+            onSave: () => saveDocument(rethrowOnError: true),
+            onEditTable: editWriterTable,
+            onEditImage: editWriterImage,
+            onEditImageAltText: editWriterImageAltText,
+            onEditShape: editWriterShape,
+            // Keep the live map so preview edits persist with the document.
+            imageAltTexts: writerImageAltTexts,
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) _showMessage(_t('সংরক্ষণ ব্যর্থ হওয়ায় প্রিন্ট প্রিভিউ খোলা যায়নি: $error', 'Print Preview could not open because saving failed: $error'));
+    }
+  }
+
+  Future<void> printDocument() async {
+    try {
+      await saveDocument(rethrowOnError: true);
+      if (!mounted) return;
+      await Printing.layoutPdf(
+        name: titleController.text.trim().isEmpty
+            ? 'OFFYNEXBD-Document.pdf'
+            : '${titleController.text.trim()}.pdf',
+        format: _selectedPdfFormat,
+        onLayout: _buildWriterPdf,
+      );
+    } catch (error) {
+      if (mounted) _showMessage('প্রিন্ট তৈরি করা যায়নি: $error');
+    }
+  }
+
+
+  void _setZoomLevel(double value, {bool save = true}) {
+    setState(() {
+      zoomLevel = value.clamp(
+        WriterViewportLayout.minimumZoom,
+        WriterViewportLayout.maximumZoom,
+      ).toDouble();
+    });
+    _pageTransformController.value = Matrix4.identity();
+    if (save) scheduleSave();
+  }
+
+  void _adjustZoom(double amount) {
+    _setZoomLevel(zoomLevel + amount);
+  }
+
+  // Use Quill's own keyboard connection. requestFocus() by itself does
+  // not reopen Android's IME when the editor already owns focus but its
+  // TextInputConnection was closed (for example, after pressing Back).
+  void _focusEditorAndShowKeyboard() {
+    if (!mounted) return;
+    if (!editorFocusNode.hasFocus) {
+      editorFocusNode.requestFocus();
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _writerEditorKey.currentState?.requestKeyboard();
+    });
+  }
+
+  WriterAutomaticPageLayout _measuredPageLayoutFor({
+    required double maxWidth,
+    required double pageContentHeight,
+    required TextDirection textDirection,
+  }) {
+    final key = '$_documentRevision|'
+        '${maxWidth.toStringAsPrecision(10)}|'
+        '${pageContentHeight.toStringAsPrecision(10)}|'
+        '${textDirection.name}';
+    if (_measuredPageLayoutCacheKey == key &&
+        _measuredPageLayoutCache != null) {
+      return _measuredPageLayoutCache!;
+    }
+    final layout = WriterAutomaticPageLayout.fromDelta(
+      delta: _documentDeltaCache,
+      maxWidth: maxWidth,
+      pageContentHeight: pageContentHeight,
+      textDirection: textDirection,
+    );
+    _measuredPageLayoutCacheKey = key;
+    _measuredPageLayoutCache = layout;
+    return layout;
+  }
+
+  void _handlePageInteractionEnd(ScaleEndDetails details) {
+    final matrix = _pageTransformController.value;
+    final gestureScale = matrix.getMaxScaleOnAxis();
+    if (!gestureScale.isFinite || (gestureScale - 1).abs() < 0.015) return;
+
+    final translateX = matrix.storage[12];
+    final translateY = matrix.storage[13];
+    setState(() {
+      zoomLevel = (zoomLevel * gestureScale)
+          .clamp(
+            WriterViewportLayout.minimumZoom,
+            WriterViewportLayout.maximumZoom,
+          )
+          .toDouble();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _pageTransformController.value = Matrix4.identity()
+        ..translateByDouble(translateX, translateY, 0, 1);
+    });
+    scheduleSave();
+  }
+
+  Widget _buildViewportControls() {
+    return Container(
+      height: 36,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(
+          top: BorderSide(color: OFFYNEXTheme.border),
+          bottom: BorderSide(color: OFFYNEXTheme.border),
+        ),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: _t('ছোট করুন', 'Zoom out'),
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+              padding: EdgeInsets.zero,
+              onPressed: () => _adjustZoom(-0.1),
+              icon: const Icon(Icons.remove_circle_outline, size: 20),
+            ),
+            SizedBox(
+              width: 88,
+              child: Slider(
+                value: zoomLevel,
+                min: WriterViewportLayout.minimumZoom,
+                max: WriterViewportLayout.maximumZoom,
+                divisions: 25,
+                onChanged: (value) => _setZoomLevel(value, save: false),
+                onChangeEnd: (_) => scheduleSave(),
+              ),
+            ),
+            SizedBox(
+              width: 48,
+              child: Text(
+                '${(zoomLevel * 100).round()}%',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+            ),
+            IconButton(
+              tooltip: _t('বড় করুন', 'Zoom in'),
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+              padding: EdgeInsets.zero,
+              onPressed: () => _adjustZoom(0.1),
+              icon: const Icon(Icons.add_circle_outline, size: 20),
+            ),
+            const VerticalDivider(width: 12, indent: 9, endIndent: 9),
+            TextButton(
+              onPressed: () => _setViewFit('Page'),
+              child: Text(_t('সম্পূর্ণ পৃষ্ঠা', 'Full Page')),
+            ),
+            TextButton(
+              onPressed: () => _setViewFit('Width'),
+              child: Text(_t('পৃষ্ঠার প্রস্থ', 'Page Width')),
+            ),
+            TextButton(
+              onPressed: () => _setViewFit('Actual'),
+              child: const Text('100%'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _setViewFit(String mode) {
+    setState(() {
+      viewFit = mode;
+      zoomLevel = 1.0;
+    });
+    _pageTransformController.value = Matrix4.identity();
+    scheduleSave();
+  }
+
+  void _saveLayoutChange(VoidCallback change) {
+    setState(change);
+    scheduleSave();
+  }
+
+  void _applyMarginPreset(String preset) {
+    final value = switch (preset) {
+      'Narrow' => 0.5,
+      'Moderate' => 0.75,
+      'Wide' => 1.25,
+      _ => 1.0,
+    };
+
+    _saveLayoutChange(() {
+      marginPreset = preset;
+      marginTop = value;
+      marginBottom = value;
+      marginLeft = value;
+      marginRight = value;
+    });
+  }
+
+  Future<void> _showCustomMarginsDialog() async {
+    var topValue = marginTop.toStringAsFixed(2);
+    var bottomValue = marginBottom.toStringAsFixed(2);
+    var leftValue = marginLeft.toStringAsFixed(2);
+    var rightValue = marginRight.toStringAsFixed(2);
+
+    final values = await showDialog<List<double>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_ribbonLabel('Custom Margins (inches)')),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                initialValue: topValue,
+                onChanged: (value) => topValue = value,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(labelText: _ribbonLabel('Top')),
+              ),
+              TextFormField(
+                initialValue: bottomValue,
+                onChanged: (value) => bottomValue = value,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(labelText: _ribbonLabel('Bottom')),
+              ),
+              TextFormField(
+                initialValue: leftValue,
+                onChanged: (value) => leftValue = value,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(labelText: _ribbonLabel('Left')),
+              ),
+              TextFormField(
+                initialValue: rightValue,
+                onChanged: (value) => rightValue = value,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(labelText: _ribbonLabel('Right')),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'প্রতিটি মার্জিন ০.২৫ থেকে ২.৫০ ইঞ্চির মধ্যে দিন।',
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(_ribbonLabel('Cancel')),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final parsed = [
+                double.tryParse(topValue.trim()),
+                double.tryParse(bottomValue.trim()),
+                double.tryParse(leftValue.trim()),
+                double.tryParse(rightValue.trim()),
+              ];
+              final hasInvalidMargin = parsed.any((value) {
+                if (value == null) return true;
+                return !value.isFinite || value < 0.25 || value > 2.5;
+              });
+              if (hasInvalidMargin) {
+                ScaffoldMessenger.of(dialogContext).showSnackBar(
+                  SnackBar(content: Text(_t('সঠিক মার্জিনের মান দিন।', 'Enter valid margin values.'))),
+                );
+                return;
+              }
+              Navigator.pop(dialogContext, parsed.cast<double>());
+            },
+            child: Text(_ribbonLabel('Apply')),
+          ),
+        ],
+      ),
+    );
+
+    if (values == null || !mounted) return;
+
+    final dimensions = _pageDimensions;
+    final pageWidthInches = dimensions.width / 96;
+    final pageHeightInches = dimensions.height / 96;
+    if (values[0] + values[1] >= pageHeightInches - 1 ||
+        values[2] + values[3] >= pageWidthInches - 1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_t('মার্জিনের যোগফল পৃষ্ঠার আকারের তুলনায় বেশি।', 'The combined margins are too large for this page size.')),
+        ),
+      );
+      return;
+    }
+
+    _saveLayoutChange(() {
+      marginPreset = 'Custom';
+      marginTop = values[0];
+      marginBottom = values[1];
+      marginLeft = values[2];
+      marginRight = values[3];
+    });
+  }
+  
+  Widget buildLayoutRibbon() {
+    return Container(
+      width: double.infinity,
+      color: const Color(0xFFF3F6FA),
+      padding: const EdgeInsets.all(12),
+      child: Wrap(
+        spacing: 14,
+        runSpacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_ribbonLabel('Page Size'), style: const TextStyle(fontSize: 11)),
+              DropdownButton<String>(
+                value: pageSize,
+                items: [
+                  const DropdownMenuItem(value: 'A4', child: Text('A4')),
+                  const DropdownMenuItem(value: 'A5', child: Text('A5')),
+                  DropdownMenuItem(value: 'Letter', child: Text(_ribbonLabel('Letter'))),
+                  DropdownMenuItem(value: 'Legal', child: Text(_ribbonLabel('Legal'))),
+                ],
+                onChanged: (value) {
+                  if (value == null) return;
+                  _saveLayoutChange(() => pageSize = value);
+                },
+              ),
+            ],
+          ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_ribbonLabel('Orientation'), style: const TextStyle(fontSize: 11)),
+              DropdownButton<String>(
+                value: pageOrientation,
+                items: [
+                  DropdownMenuItem(value: 'Portrait', child: Text(_ribbonLabel('Portrait'))),
+                  DropdownMenuItem(value: 'Landscape', child: Text(_ribbonLabel('Landscape'))),
+                ],
+                onChanged: (value) {
+                  if (value == null) return;
+                  _saveLayoutChange(() => pageOrientation = value);
+                },
+              ),
+            ],
+          ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_ribbonLabel('Margins'), style: const TextStyle(fontSize: 11)),
+              PopupMenuButton<String>(
+                tooltip: _ribbonLabel('Page Margins'),
+                onSelected: (value) {
+                  if (value == 'Custom') {
+                    _showCustomMarginsDialog();
+                  } else {
+                    _applyMarginPreset(value);
+                  }
+                },
+                itemBuilder: (context) => [
+                  PopupMenuItem(value: 'Normal', child: Text('${_ribbonLabel('Normal')} — 1.00"')),
+                  PopupMenuItem(value: 'Narrow', child: Text('${_ribbonLabel('Narrow')} — 0.50"')),
+                  PopupMenuItem(value: 'Moderate', child: Text('${_ribbonLabel('Moderate')} — 0.75"')),
+                  PopupMenuItem(value: 'Wide', child: Text('${_ribbonLabel('Wide')} — 1.25"')),
+                  const PopupMenuDivider(),
+                  PopupMenuItem(value: 'Custom', child: Text(_ribbonLabel('Custom Margins...'))),
+                ],
+                child: Chip(
+                  avatar: const Icon(Icons.border_outer, size: 17),
+                  label: Text(_ribbonLabel(marginPreset)),
+                ),
+              ),
+            ],
+          ),
+          OutlinedButton.icon(
+            onPressed: () {
+              _saveLayoutChange(() {
+                pageSize = 'A4';
+                pageOrientation = 'Portrait';
+                marginPreset = 'Normal';
+                marginTop = 1.0;
+                marginBottom = 1.0;
+                marginLeft = 1.0;
+                marginRight = 1.0;
+              });
+            },
+            icon: const Icon(Icons.restart_alt),
+            label: Text(_ribbonLabel('Reset')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void insertTextAtSelection(String text) {
+    final selection = quillController.selection;
+    final start = selection.start;
+    final length = selection.end - selection.start;
+
+    quillController.replaceText(
+      start,
+      length,
+      text,
+      TextSelection.collapsed(
+        offset: start + text.length,
+      ),
+    );
+  }
+
+  Future<void> insertHyperlink() async {
+    final selection = quillController.selection;
+
+    if (selection.isCollapsed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_t('প্রথমে যে লেখায় Link দিতে চান সেটি নির্বাচন করুন।', 'Select the text you want to turn into a link first.')),
+        ),
+      );
+      return;
+    }
+
+    var urlValue = '';
+
+    final url = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_ribbonLabel('Insert Hyperlink')),
+        content: TextField(
+          autofocus: true,
+          onChanged: (value) => urlValue = value,
+          keyboardType: TextInputType.url,
+          decoration: InputDecoration(
+            hintText: 'https://example.com',
+            labelText: _t('ওয়েবসাইটের ঠিকানা', 'Website URL'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(_ribbonLabel('Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(
+              dialogContext,
+              urlValue.trim(),
+            ),
+            child: Text(_ribbonLabel('Insert')),
+          ),
+        ],
+      ),
+    );
+
+    if (url == null || url.isEmpty) return;
+
+    final parsedUrl = Uri.tryParse(url);
+
+    if (parsedUrl == null ||
+        !['http', 'https'].contains(parsedUrl.scheme) ||
+        parsedUrl.host.isEmpty) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_t('সঠিক Website URL দিন।', 'Enter a valid website URL.')),
+        ),
+      );
+      return;
+    }
+
+    quillController.formatText(
+      selection.start,
+      selection.end - selection.start,
+      Attribute.fromKeyValue('link', url),
+    );
+  }
+  
+  Widget buildInsertRibbon() {
+    final now = DateTime.now();
+    final currentDate =
+        '${now.day.toString().padLeft(2, '0')}/'
+        '${now.month.toString().padLeft(2, '0')}/'
+        '${now.year}';
+
+    return Container(
+      width: double.infinity,
+      color: const Color(0xFFF3F6FA),
+      padding: const EdgeInsets.all(12),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          ElevatedButton.icon(
+            onPressed: () => insertTextAtSelection(currentDate),
+            icon: const Icon(Icons.calendar_today),
+            label: Text(_t('তারিখ', 'Date')),
+          ),
+          ElevatedButton.icon(
+            onPressed: insertWriterTable,
+            icon: const Icon(Icons.table_chart),
+            label: Text(_t('টেবিল', 'Table')),
+          ),
+          ElevatedButton.icon(
+            onPressed: insertWriterImage,
+            icon: const Icon(Icons.image),
+            label: Text(_t('ছবি', 'Image')),
+          ),
+          ElevatedButton.icon(
+            onPressed: insertWriterShape,
+            icon: const Icon(Icons.category),
+            label: Text(_t('Shape', 'Shape')),
+          ),
+          ElevatedButton.icon(
+            onPressed: insertWriterPageBreak,
+            icon: const Icon(Icons.insert_page_break),
+            label: Text(_t('পৃষ্ঠা বিরতি', 'Page Break')),
+          ),
+          ElevatedButton.icon(
+            onPressed: insertWriterPageNumber,
+            icon: const Icon(Icons.format_list_numbered),
+            label: Text(_t('পৃষ্ঠা নম্বর', 'Page Number')),
+          ),
+          ElevatedButton.icon(
+            onPressed: insertHyperlink,
+            icon: const Icon(Icons.link),
+            label: Text(_t('হাইপারলিংক', 'Hyperlink')),
+          ),
+          PopupMenuButton<String>(
+            tooltip: _t('প্রতীক যোগ করুন', 'Insert Symbol'),
+            onSelected: insertTextAtSelection,
+            itemBuilder: (context) => const [
+              PopupMenuItem(value: '©', child: Text('©  Copyright')),
+              PopupMenuItem(value: '®', child: Text('®  Registered')),
+              PopupMenuItem(value: '™', child: Text('™  Trademark')),
+              PopupMenuItem(value: '₹', child: Text('₹  Rupee')),
+              PopupMenuItem(value: '৳', child: Text('৳  Taka')),
+              PopupMenuItem(value: '°', child: Text('°  Degree')),
+              PopupMenuItem(value: '±', child: Text('±  Plus Minus')),
+              PopupMenuItem(value: '∞', child: Text('∞  Infinity')),
+              PopupMenuItem(value: '✓', child: Text('✓  Check')),
+            ],
+            child: Chip(
+              avatar: const Icon(Icons.functions),
+              label: Text(_ribbonLabel('Symbols')),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> editWriterImageAltText(String imagePath) async {
+    final controller = TextEditingController(
+      text: writerImageAltTexts[imagePath] ?? '',
+    );
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_t('ছবির বিকল্প বর্ণনা', 'Image alt text')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLines: 3,
+          maxLength: 250,
+          decoration: InputDecoration(
+            hintText: _t('ছবিটি কী দেখায় সংক্ষেপে লিখুন', 'Describe what the image communicates'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(_t('বাতিল', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: Text(_t('সংরক্ষণ', 'Save')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (result == null || !mounted) return;
+    setState(() {
+      if (result.isEmpty) {
+        writerImageAltTexts.remove(imagePath);
+      } else {
+        writerImageAltTexts[imagePath] = result;
+      }
+    });
+    await saveDocument();
+    _showMessage(_t('ছবির বিকল্প বর্ণনা সংরক্ষিত হয়েছে।', 'Image alt text saved.'));
+  }
+
+  void insertWriterPageBreak() {
+    final selection = quillController.selection;
+    final start = selection.start;
+    final length = selection.end - selection.start;
+    quillController.replaceText(
+      start,
+      length,
+      BlockEmbed.custom(const WriterPageBreakEmbed()),
+      TextSelection.collapsed(offset: start + 1),
+    );
+    scheduleSave();
+  }
+
+  Future<void> editWriterImage(String imagePath, int originalOffset) async {
+    final replacementPath = await WriterImageEditDialog.show(
+      context,
+      imagePath: imagePath,
+      isBangla: widget.isBangla,
+    );
+    if (replacementPath == null) return;
+    if (!mounted) {
+      if (replacementPath != imagePath) {
+        try {
+          await File(replacementPath).delete();
+        } catch (_) {}
+      }
+      return;
+    }
+    // The document may have changed while the image editor was open. Match
+    // the original image nearest to its captured embed offset so repeated
+    // uses of the same image path do not accidentally edit the first copy.
+    var documentOffset = 0;
+    int? matchingOffset;
+    var nearestDistance = 0x7fffffff;
+    for (final operation in quillController.document.toDelta().toJson()) {
+      final insert = operation['insert'];
+      if (insert is Map && insert['image'] == imagePath) {
+        final distance = (documentOffset - originalOffset).abs();
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          matchingOffset = documentOffset;
+        }
+      }
+      documentOffset += insert is String ? insert.length : 1;
+    }
+
+    if (matchingOffset != null) {
+      final existingAltText = writerImageAltTexts[imagePath];
+      if (existingAltText != null && existingAltText.isNotEmpty) {
+        writerImageAltTexts[replacementPath] = existingAltText;
+      }
+      quillController.replaceText(
+        matchingOffset,
+        1,
+        BlockEmbed.image(replacementPath),
+        TextSelection.collapsed(offset: matchingOffset + 1),
+      );
+      scheduleSave();
+      _showMessage(_t(
+        'ছবির Crop ও Resize প্রয়োগ হয়েছে।',
+        'Image crop and resize applied.',
+      ));
+      return;
+    }
+
+    if (replacementPath != imagePath) {
+      try {
+        await File(replacementPath).delete();
+      } catch (_) {}
+    }
+  }
+
+  Future<void> insertWriterPageNumber() async {
+    if (footerText.contains('{page}')) {
+      _showMessage(_t(
+        'ফুটারে পৃষ্ঠা নম্বর আগে থেকেই আছে।',
+        'Page numbering is already enabled in the footer.',
+      ));
+      return;
+    }
+
+    final pageNumber = widget.isBangla
+        ? 'পৃষ্ঠা {page} / {pages}'
+        : 'Page {page} of {pages}';
+    final existingFooter = footerText.trim();
+    setState(() {
+      footerText = existingFooter.isEmpty
+          ? pageNumber
+          : '$existingFooter  •  $pageNumber';
+    });
+
+    await saveDocument(rethrowOnError: true);
+    if (!mounted) return;
+    _showMessage(_t(
+      'সব পাতার জন্য পৃষ্ঠা নম্বর যোগ হয়েছে।',
+      'Page numbers were added to the document footer.',
+    ));
+  }
+
+  Future<void> insertWriterShape() async {
+    final data = await showWriterShapeEditor(
+      context,
+      isBangla: widget.isBangla,
+    );
+    if (data == null || !mounted) return;
+    final selection = quillController.selection;
+    final start = selection.start;
+    quillController.replaceText(
+      start,
+      selection.end - selection.start,
+      BlockEmbed.custom(WriterShapeEmbed.fromData(data)),
+      TextSelection.collapsed(offset: start + 1),
+    );
+    scheduleSave();
+  }
+
+  Future<void> editWriterShape(String raw, int originalOffset) async {
+    final existing = WriterShapeEmbed.decode(raw);
+    final data = await showWriterShapeEditor(
+      context,
+      isBangla: widget.isBangla,
+      initial: existing,
+    );
+    if (data == null || !mounted) return;
+    var offset = 0;
+    int? matchingOffset;
+    var nearestDistance = 0x7fffffff;
+    for (final operation in quillController.document.toDelta().toJson()) {
+      final insert = operation['insert'];
+      if (insert is Map && insert[WriterShapeEmbed.embedType] == raw) {
+        final distance = (offset - originalOffset).abs();
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          matchingOffset = offset;
+        }
+      }
+      offset += insert is String ? insert.length : 1;
+    }
+    if (matchingOffset == null) return;
+    quillController.replaceText(
+      matchingOffset,
+      1,
+      BlockEmbed.custom(WriterShapeEmbed.fromData(data)),
+      TextSelection.collapsed(offset: matchingOffset + 1),
+    );
+    scheduleSave();
+  }
+
+  Future<void> insertWriterTable() async {
+    final data = await showWriterTableEditor(context, isBangla: widget.isBangla);
+
+    if (data == null || !mounted) return;
+
+    final selection = quillController.selection;
+    final start = selection.start;
+    final length = selection.end - selection.start;
+
+    quillController.replaceText(
+      start,
+      length,
+      BlockEmbed.custom(
+        WriterTableBlockEmbed.fromData(data),
+      ),
+      TextSelection.collapsed(offset: start + 1),
+    );
+  }
+  
+  
+Future<void> insertWriterImage() async {
+  try {
+    final pickedFile = await FilePicker.pickFile(
+      type: FileType.image,
+    );
+
+    if (pickedFile == null || !mounted) return;
+
+    final fileSize = pickedFile.lengthSync() ?? await pickedFile.length();
+    if (!mounted) return;
+
+    if (fileSize == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_t('ছবির ফাইলের সাইজ পড়া যায়নি।', 'Could not read the image file size.')),
+        ),
+      );
+      return;
+    }
+
+    if (fileSize > 15 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_t('ছবির সর্বোচ্চ সাইজ ১৫ MB হতে পারবে।', 'Images must be 15 MB or smaller.')),
+        ),
+      );
+      return;
+    }
+
+    final extension =
+        (pickedFile.extension ?? 'png').toLowerCase();
+
+    const allowedExtensions = [
+      'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp',
+    ];
+
+    if (!allowedExtensions.contains(extension)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_t('এই ছবির ফরম্যাট সমর্থিত নয়।', 'This image format is not supported.')),
+        ),
+      );
+      return;
+    }
+
+    final bytes = await pickedFile.readAsBytes();
+
+    if (!mounted) return;
+
+    final appDirectory =
+        await getApplicationSupportDirectory();
+    if (!mounted) return;
+
+    final imageDirectory = Directory(
+      '${appDirectory.path}/offynexbd_images',
+    );
+
+    await imageDirectory.create(recursive: true);
+    if (!mounted) return;
+
+    final savedImage = File(
+      '${imageDirectory.path}/'
+      'offynex_${DateTime.now().microsecondsSinceEpoch}.'
+      '$extension',
+    );
+
+    await savedImage.writeAsBytes(bytes, flush: true);
+    if (!mounted) {
+      try {
+        await savedImage.delete();
+      } catch (_) {}
+      return;
+    }
+
+    // The file picker and disk I/O are asynchronous. Read the current
+    // selection only after they finish so the image is inserted at the
+    // user's latest caret/selection rather than a stale pre-picker offset.
+    final selection = quillController.selection;
+    if (!selection.isValid) {
+      await savedImage.delete();
+      return;
+    }
+    final start = selection.start;
+    final length = selection.end - selection.start;
+
+    quillController.replaceText(
+      start,
+      length,
+      BlockEmbed.image(savedImage.path),
+      TextSelection.collapsed(offset: start + 1),
+    );
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_t('ছবি ডকুমেন্টে যুক্ত হয়েছে।', 'Image added to the document.')),
+        ),
+      );
+    }
+  } catch (error) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(_t('ছবি যুক্ত করা যায়নি: $error', 'Could not add image: $error')),
+      ),
+    );
+  }
+}
+  
+  Future<void> editWriterTable(
+    BuildContext editorContext,
+    Map<String, dynamic> data,
+    int offset,
+  ) async {
+    final updatedData = await showWriterTableEditor(
+      editorContext,
+      initialData: data,
+      isBangla: widget.isBangla,
+    );
+
+    if (updatedData == null || !mounted) return;
+
+    quillController.replaceText(
+      offset,
+      1,
+      BlockEmbed.custom(
+        WriterTableBlockEmbed.fromData(updatedData),
+      ),
+      TextSelection.collapsed(offset: offset + 1),
+    );
+  }
+  
+  @override
+  void dispose() {
+    saveTimer?.cancel();
+
+    final title = titleController.text;
+    final content = quillController.document.toDelta().toJson();
+    final pageLayout = _pageLayoutToJson();
+    _captureRevisionIfNeeded();
+    final writerMeta = _writerMetaToJson();
+    final id = widget.document['id'];
+
+    quillController.removeListener(onEditorChanged);
+    final documentSubscription = _documentChangeSubscription;
+    if (documentSubscription != null) {
+      unawaited(documentSubscription.cancel());
+    }
+
+    // আগের Save শেষ হওয়ার পর সর্বশেষ লেখা সংরক্ষণ হবে।
+    saveQueue = saveQueue
+        .catchError((Object error) {})
+        .then((_) async {
+          final documents = await loadDocuments();
+
+          final index = documents.indexWhere(
+            (item) => item['id'] == id,
+          );
+
+          if (index == -1) return;
+
+          documents[index] = {
+            ...documents[index],
+            'title': title,
+            'content': content,
+            'pageLayout': pageLayout,
+            'writerMeta': writerMeta,
+            'updated': DateTime.now().toIso8601String(),
+          };
+
+          await storeDocuments(documents);
+        })
+        .catchError((Object error) {});
+
+    _pageTransformController.dispose();
+    editorFocusNode.dispose();
+    titleFocusNode.dispose();
+    titleController.dispose();
+    quillController.dispose();
+
+    super.dispose();
+  }
+    
+
+  @override
+  Widget build(BuildContext context) {
+    // কিবোর্ড খোলা থাকলে লেখার জায়গা সর্বোচ্চ রাখতে উপরের ও নিচের
+    // অপ্রয়োজনীয় বার সরিয়ে শুধু ছোট ribbon ও formatting toolbar রাখা হয়।
+    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return Scaffold(
+      resizeToAvoidBottomInset: true,
+      backgroundColor: OFFYNEXTheme.canvas,
+      appBar: (focusMode || keyboardVisible) ? null : AppBar(
+        backgroundColor: const Color(0xFF185C3B),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        title: TextField(
+          controller: titleController,
+          focusNode: titleFocusNode,
+          onChanged: (_) => scheduleSave(),
+          maxLines: 1,
+          textInputAction: TextInputAction.done,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+          decoration: InputDecoration(
+            isDense: true,
+            border: InputBorder.none,
+            hintText: _t('ডকুমেন্টের নাম', 'Document name'),
+            hintStyle: const TextStyle(color: Colors.white70, fontSize: 14),
+            contentPadding: const EdgeInsets.symmetric(vertical: 5),
+          ),
+        ),
+        actions: [
+          IconButton(tooltip: _t('সব নির্বাচন', 'Select all'), onPressed: selectAllText, icon: const Icon(Icons.select_all)),
+          IconButton(tooltip: _t('সংরক্ষণ', 'Save'), onPressed: () => saveDocument(), icon: const Icon(Icons.save_outlined)),
+          IconButton(tooltip: _t('ডকুমেন্ট খালি করুন', 'Clear document'), onPressed: clearDocument, icon: const Icon(Icons.delete_outline)),
+          IconButton(
+             tooltip: _t('ফোকাস মোড', 'Focus mode'),
+             onPressed: () {
+               setState(() => focusMode = !focusMode);
+               scheduleSave();
+             },
+             icon: const Icon(Icons.center_focus_strong),
+           ),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (!focusMode) Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (keyboardVisible) ...[
+                // তিন লাইনের কমপ্যাক্ট এডিটিং হেডার: ডকুমেন্ট নাম, ট্যাব, টুল।
+                Container(
+                  height: 30,
+                  color: const Color(0xFF185C3B),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  alignment: Alignment.centerLeft,
+                  child: TextField(
+                    controller: titleController,
+                    focusNode: titleFocusNode,
+                    onChanged: (_) => scheduleSave(),
+                    maxLines: 1,
+                    textInputAction: TextInputAction.done,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      border: InputBorder.none,
+                      hintText: _t('ডকুমেন্টের নাম', 'Document name'),
+                      hintStyle: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                      ),
+                      contentPadding: EdgeInsets.zero,
+                      prefixIcon: const Icon(
+                        Icons.description_outlined,
+                        color: Colors.white70,
+                        size: 16,
+                      ),
+                      prefixIconConstraints: const BoxConstraints(
+                        minWidth: 25,
+                        minHeight: 24,
+                      ),
+                    ),
+                  ),
+                ),
+                // Keyboard-open order: document name, ribbon tabs, formatting tools.
+                buildRibbonTabs(),
+                SizedBox(
+                  height: 32,
+                  child: ClipRect(
+                    child: QuillSimpleToolbar(
+                      controller: quillController,
+                      config: const QuillSimpleToolbarConfig(
+                        multiRowsDisplay: false,
+                        showFontFamily: false,
+                        showFontSize: false,
+                        showBoldButton: true,
+                        showItalicButton: true,
+                        showUnderLineButton: true,
+                        showAlignmentButtons: true,
+                        showListNumbers: true,
+                        showListBullets: true,
+                        showIndent: true,
+                        showLineHeightButton: true,
+                        showUndo: true,
+                        showRedo: true,
+                      ),
+                    ),
+                  ),
+                ),
+              ] else ...[
+                buildRibbonTabs(),
+                if (selectedRibbonTab == 0) ...[
+                buildFileRibbon(),
+                ] else if (selectedRibbonTab == 1) ...[
+                buildHomeRibbon(),
+                Container(
+                  color: Colors.white,
+                  child: QuillSimpleToolbar(
+                    controller: quillController,
+                    config: const QuillSimpleToolbarConfig(
+                      multiRowsDisplay: false,
+                      showFontFamily: false,
+                      showFontSize: false,
+                      showBoldButton: false,
+                      showItalicButton: false,
+                      showUnderLineButton: false,
+                      // Alignment, lists, undo and redo already exist in
+                      // the Home ribbon immediately above. Keep only indent
+                      // actions here to avoid duplicate controls.
+                      showAlignmentButtons: false,
+                      showListNumbers: false,
+                      showListBullets: false,
+                      showIndent: true,
+                      showUndo: false,
+                      showRedo: false,
+                    ),
+                  ),
+                ),
+              ] else if (selectedRibbonTab == 2) ...[
+                buildInsertRibbon(),
+              ] else if (selectedRibbonTab == 3) ...[
+                buildLayoutRibbon(),
+                buildDesignRibbon(),
+              ] else if (selectedRibbonTab == 4) ...[
+                buildReferencesRibbon(),
+              ] else if (selectedRibbonTab == 5) ...[
+                buildReviewRibbon(),
+              ] else if (selectedRibbonTab == 6) ...[
+                buildViewRibbon(),
+              ],
+              ],
+            ],
+          ),
+          if (showRuler && !focusMode && !keyboardVisible) _rulerWidget(),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final page = _pageDimensions;
+                final layout = WriterViewportLayout.calculate(
+                  pageWidth: page.width,
+                  pageHeight: page.height,
+                  viewportWidth: constraints.maxWidth,
+                  viewportHeight: constraints.maxHeight,
+                  viewFit: viewFit,
+                  zoom: zoomLevel,
+                );
+                final availableWidth = layout.availableWidth;
+                final scale = layout.scale;
+                final displayWidth = page.width * scale;
+                final displayHeight = page.height * scale;
+                final pageContentWidth = math.max(
+                  1,
+                  page.width - (marginLeft + marginRight) * 96,
+                ).toDouble();
+                final pageContentHeight = math.max(
+                  1,
+                  page.height - (marginTop + marginBottom) * 96,
+                ).toDouble();
+                // Use measured Flutter line metrics for the visual page count.
+                // The canonical Quill Delta remains untouched; this projection
+                // does not yet replace Quill's continuous editing surface.
+                final measuredPageLayout = _measuredPageLayoutFor(
+                  maxWidth: pageContentWidth,
+                  pageContentHeight: pageContentHeight,
+                  textDirection: Directionality.of(context),
+                );
+                final estimatedPageCount = measuredPageLayout.pageCount;
+                final documentCanvasHeight =
+                    displayHeight * estimatedPageCount;
+
+                return InteractiveViewer(
+                  transformationController: _pageTransformController,
+                  minScale: 0.5,
+                  maxScale: 4.0,
+                  constrained: false,
+                  panEnabled: true,
+                  scaleEnabled: true,
+                  boundaryMargin: const EdgeInsets.all(120),
+                  alignment: Alignment.topCenter,
+                  clipBehavior: Clip.hardEdge,
+                  onInteractionEnd: _handlePageInteractionEnd,
+                  child: SizedBox(
+                    width: math.max(availableWidth, displayWidth),
+                    height: documentCanvasHeight + 24,
+                    child: Center(
+                      child: Container(
+                        key: const ValueKey('writer-page-canvas'),
+                        width: displayWidth,
+                        height: documentCanvasHeight,
+                        // Keep the first document controls inside the
+                        // visible phone viewport; the page shadow remains
+                        // painted by the canvas painter.
+                        margin: EdgeInsets.zero,
+                        child: Stack(
+                          children: [
+                              Positioned.fill(
+                                child: CustomPaint(
+                                  painter: _WriterPagesPainter(
+                                    pageWidth: displayWidth,
+                                    pageHeight: displayHeight,
+                                    pageCount: estimatedPageCount,
+                                    pageColor: Color(pageBackgroundColorValue),
+                                    showBorder: showPageBorder,
+                                  ),
+                                ),
+                              ),
+                              Positioned.fill(
+                                child: Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    marginLeft * 96 * scale,
+                                    marginTop * 96 * scale,
+                                    marginRight * 96 * scale,
+                                    marginBottom * 96 * scale,
+                                  ),
+                                  child: Listener(
+                                    // Quill handles caret placement and selection;
+                                    // this non-gesture listener catches taps on
+                                    // blank page space as well as the placeholder.
+                                    behavior: HitTestBehavior.translucent,
+                                    onPointerDown: (event) {
+                                      _pagePointerDownPosition = event.position;
+                                      _pagePointerMoved = false;
+                                    },
+                                    onPointerMove: (event) {
+                                      final start = _pagePointerDownPosition;
+                                      if (start != null &&
+                                          (event.position - start).distance > 8) {
+                                        _pagePointerMoved = true;
+                                      }
+                                    },
+                                    onPointerUp: (_) {
+                                      final shouldFocusEditor = !_pagePointerMoved;
+                                      _pagePointerDownPosition = null;
+                                      _pagePointerMoved = false;
+                                      if (shouldFocusEditor) {
+                                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                                          _focusEditorAndShowKeyboard();
+                                        });
+                                      }
+                                    },
+                                    onPointerCancel: (_) {
+                                      _pagePointerDownPosition = null;
+                                      _pagePointerMoved = false;
+                                    },
+                                    child: QuillEditor.basic(
+                                      controller: quillController,
+                                      focusNode: editorFocusNode,
+                                      config: QuillEditorConfig(
+                                        editorKey: _writerEditorKey,
+                                        expands: true,
+                                        padding: EdgeInsets.zero,
+                                        placeholder: _t('এখানে আপনার লেখা শুরু করুন...', 'Start writing here...'),
+                                        embedBuilders: [
+                                          WriterTableEmbedBuilder(
+                                            onEdit: editWriterTable,
+                                            isBangla: widget.isBangla,
+                                          ),
+                                          WriterImageEmbedBuilder(
+                                            onEditImage: editWriterImage,
+                                            onEditAltText: editWriterImageAltText,
+                                            altTextForImage: (path) => writerImageAltTexts[path],
+                                          ),
+                                          WriterShapeEmbedBuilder(onEdit: editWriterShape),
+                                          WriterPageBreakEmbedBuilder(),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          if (!keyboardVisible) _buildViewportControls(),
+          if (showStatusBar && !keyboardVisible) Container(
+            width: double.infinity,
+            decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: OFFYNEXTheme.border))),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 12,
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.article_outlined,
+                  size: 18,
+                  color: Colors.grey,
+                ),
+                const SizedBox(width: 7),
+                Text(
+                  _t('শব্দ: $wordCount', 'Words: $wordCount'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+                const Spacer(),
+                Icon(
+                  isSaved ? Icons.save : Icons.sync,
+                  size: 15,
+                  color: isSaved ? OFFYNEXTheme.teal : const Color(0xFFE59A32),
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  isSaved ? _t('ডিভাইসে সংরক্ষিত', 'Saved on device') : _t('সংরক্ষণ হচ্ছে...', 'Saving...'),
+                  style: const TextStyle(fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+}
+
+    
+class _WriterHeaderFooterDialog extends StatefulWidget {
+  final String initialHeader;
+  final String initialFooter;
+  final bool isBangla;
+
+  const _WriterHeaderFooterDialog({
+    required this.initialHeader,
+    required this.initialFooter,
+    required this.isBangla,
+  });
+
+  @override
+  State<_WriterHeaderFooterDialog> createState() =>
+      _WriterHeaderFooterDialogState();
+}
+
+class _WriterHeaderFooterDialogState
+    extends State<_WriterHeaderFooterDialog> {
+  late final TextEditingController _headerController;
+  late final TextEditingController _footerController;
+
+  String _t(String bn, String en) => widget.isBangla ? bn : en;
+
+  @override
+  void initState() {
+    super.initState();
+    _headerController = TextEditingController(text: widget.initialHeader);
+    _footerController = TextEditingController(text: widget.initialFooter);
+  }
+
+  @override
+  void dispose() {
+    _headerController.dispose();
+    _footerController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(_t('Header ও Footer', 'Header and Footer')),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+            controller: _headerController,
+            maxLength: 180,
+            decoration: InputDecoration(
+              labelText: _t('Header লেখা', 'Header text'),
+              hintText: _t('প্রতিটি পৃষ্ঠার উপরে', 'Top of each page'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _footerController,
+            maxLength: 180,
+            decoration: InputDecoration(
+              labelText: _t('Footer লেখা', 'Footer text'),
+              hintText: _t('পৃষ্ঠা নম্বর: {page} / মোট: {pages}', 'Page {page} of {pages}'),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              _t('পৃষ্ঠা নম্বরের জন্য {page} এবং মোট পৃষ্ঠার জন্য {pages} লিখুন।', 'Use {page} for the current page and {pages} for total pages.'),
+              style: const TextStyle(fontSize: 12, color: Colors.black54),
+            ),
+          ),
+        ]),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(_t('বাতিল', 'Cancel')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, [
+            _headerController.text.trim(),
+            _footerController.text.trim(),
+          ]),
+          child: Text(_t('সংরক্ষণ', 'Save')),
+        ),
+      ],
+    );
+  }
+}
+
+class _WriterPagesPainter extends CustomPainter {
+  final double pageWidth;
+  final double pageHeight;
+  final int pageCount;
+  final Color pageColor;
+  final bool showBorder;
+
+  const _WriterPagesPainter({
+    required this.pageWidth,
+    required this.pageHeight,
+    required this.pageCount,
+    required this.pageColor,
+    required this.showBorder,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fill = Paint()
+      ..color = pageColor
+      ..style = PaintingStyle.fill;
+    final border = Paint()
+      ..color = const Color(0xFFD9E0EA)
+      ..strokeWidth = 1
+      ..style = PaintingStyle.stroke;
+
+    for (var index = 0; index < pageCount; index++) {
+      final rect = Rect.fromLTWH(
+        0,
+        index * pageHeight,
+        pageWidth,
+        pageHeight,
+      );
+      final path = Path()..addRect(rect);
+      canvas.drawShadow(path, const Color(0x33000000), 3, true);
+      canvas.drawRect(rect, fill);
+      if (showBorder) {
+        canvas.drawRect(rect, border);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WriterPagesPainter oldDelegate) {
+    return pageWidth != oldDelegate.pageWidth ||
+        pageHeight != oldDelegate.pageHeight ||
+        pageCount != oldDelegate.pageCount ||
+        pageColor != oldDelegate.pageColor ||
+        showBorder != oldDelegate.showBorder;
+  }
+}
+
+class _WriterPrintPreviewScreen extends StatefulWidget {
+  final String fileName;
+  final PdfPageFormat initialPageFormat;
+  final Future<Uint8List> Function(PdfPageFormat) buildPdf;
+  final QuillController controller;
+  final FocusNode focusNode;
+  final bool isBangla;
+  final Future<void> Function() onSave;
+  final Future<void> Function(
+    BuildContext,
+    Map<String, dynamic>,
+    int,
+  ) onEditTable;
+  final Future<void> Function(String imagePath, int documentOffset) onEditImage;
+  final Future<void> Function(String imagePath) onEditImageAltText;
+  final Future<void> Function(String raw, int documentOffset) onEditShape;
+  final Map<String, String> imageAltTexts;
+
+  const _WriterPrintPreviewScreen({
+    required this.fileName,
+    required this.initialPageFormat,
+    required this.buildPdf,
+    required this.controller,
+    required this.focusNode,
+    required this.isBangla,
+    required this.onSave,
+    required this.onEditTable,
+    required this.onEditImage,
+    required this.onEditImageAltText,
+    required this.onEditShape,
+    required this.imageAltTexts,
+  });
+
+  @override
+  State<_WriterPrintPreviewScreen> createState() =>
+      _WriterPrintPreviewScreenState();
+}
+
+class _WriterPrintPreviewScreenState
+    extends State<_WriterPrintPreviewScreen> {
+  bool _editing = false;
+  bool _saving = false;
+  int _previewRevision = 0;
+
+  String _t(String bn, String en) => widget.isBangla ? bn : en;
+
+  Future<void> _saveAndPreview() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await widget.onSave();
+      if (!mounted) return;
+      setState(() {
+        _editing = false;
+        _saving = false;
+        _previewRevision++;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_t('সংরক্ষণ ব্যর্থ হয়েছে: $error', 'Save failed: $error'))),
+      );
+    }
+  }
+
+  void _openEditor() {
+    setState(() => _editing = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.focusNode.requestFocus();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFE9EDF2),
+      appBar: AppBar(
+        title: Text(_editing
+            ? _t('প্রিভিউ থেকে সম্পাদনা', 'Edit from preview')
+            : _t('প্রিন্ট প্রিভিউ', 'Print Preview')),
+        actions: [
+          if (_editing)
+            IconButton(
+              tooltip: _t('সংরক্ষণ করে প্রিভিউ', 'Save and preview'),
+              onPressed: _saving ? null : _saveAndPreview,
+              icon: _saving
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.save_outlined),
+            )
+          else
+            IconButton(
+              tooltip: _t('ডকুমেন্ট সম্পাদনা', 'Edit document'),
+              onPressed: _openEditor,
+              icon: const Icon(Icons.edit_outlined),
+            ),
+          const SizedBox(width: 6),
+        ],
+      ),
+      body: _editing
+          ? Column(
+              children: [
+                Material(
+                  color: Colors.white,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.edit_document, color: Color(0xFF185C3B)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _t(
+                              'এখানকার পরিবর্তন মূল ডকুমেন্টে সংরক্ষিত হবে',
+                              'Changes here are made to the original document',
+                            ),
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: _saving ? null : _saveAndPreview,
+                          icon: const Icon(Icons.visibility_outlined),
+                          label: Text(_t('প্রিভিউ', 'Preview')),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Container(
+                    margin: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x18000000),
+                          blurRadius: 12,
+                          offset: Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: QuillEditor.basic(
+                      controller: widget.controller,
+                      focusNode: widget.focusNode,
+                      config: QuillEditorConfig(
+                        expands: true,
+                        padding: EdgeInsets.zero,
+                        placeholder: _t(
+                          'এখানে সম্পাদনা করুন...',
+                          'Edit your document here...',
+                        ),
+                        embedBuilders: [
+                          WriterTableEmbedBuilder(
+                            onEdit: widget.onEditTable,
+                            isBangla: widget.isBangla,
+                          ),
+                          WriterImageEmbedBuilder(
+                            onEditImage: widget.onEditImage,
+                            onEditAltText: widget.onEditImageAltText,
+                            altTextForImage: (path) => widget.imageAltTexts[path],
+                          ),
+                          WriterShapeEmbedBuilder(onEdit: widget.onEditShape),
+                          WriterPageBreakEmbedBuilder(),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : PdfPreview(
+              key: ValueKey(_previewRevision),
+              build: widget.buildPdf,
+              initialPageFormat: widget.initialPageFormat,
+              canChangePageFormat: true,
+              canChangeOrientation: true,
+              allowPrinting: true,
+              allowSharing: true,
+              pdfFileName: '${widget.fileName}.pdf',
+              maxPageWidth: 700,
+            ),
+    );
+  }
+}
+
+class WriterImageEmbedBuilder extends EmbedBuilder {
+  WriterImageEmbedBuilder({
+    this.onEditImage,
+    this.onEditAltText,
+    this.altTextForImage,
+  });
+
+  final Future<void> Function(String imagePath, int documentOffset)? onEditImage;
+  final Future<void> Function(String imagePath)? onEditAltText;
+  final String? Function(String imagePath)? altTextForImage;
+
+  @override
+  String get key => BlockEmbed.imageType;
+
+  @override
+  Widget build(
+    BuildContext context,
+    EmbedContext embedContext,
+  ) {
+    final imagePath = embedContext.node.value.data as String;
+    final altText = altTextForImage?.call(imagePath)?.trim() ?? '';
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : double.infinity;
+
+        Widget image({required bool preview}) => Image.file(
+              File(imagePath),
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) {
+                return preview
+                    ? const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text('ছবি পাওয়া যায়নি।'),
+                      )
+                    : const Icon(Icons.broken_image, size: 60);
+              },
+            );
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth),
+            child: Stack(
+              alignment: Alignment.topRight,
+              children: [
+                Semantics(
+                  image: true,
+                  label: altText,
+                  child: GestureDetector(
+                    onTap: () {
+                      showDialog(
+                        context: context,
+                        builder: (dialogContext) => Dialog(
+                          child: InteractiveViewer(
+                            child: image(preview: true),
+                          ),
+                        ),
+                      );
+                    },
+                    child: image(preview: false),
+                  ),
+                ),
+                if (onEditImage != null || onEditAltText != null)
+                  Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Material(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (onEditImage != null)
+                            IconButton(
+                              key: const ValueKey('writer-image-edit-button'),
+                              tooltip: 'Edit image',
+                              visualDensity: VisualDensity.compact,
+                              color: Colors.white,
+                              icon: const Icon(Icons.tune),
+                              onPressed: () => onEditImage!(
+                                imagePath,
+                                embedContext.node.documentOffset,
+                              ),
+                            ),
+                          if (onEditAltText != null)
+                            IconButton(
+                              key: const ValueKey('writer-image-alt-text-button'),
+                              tooltip: 'Edit image alt text',
+                              visualDensity: VisualDensity.compact,
+                              color: Colors.white,
+                              icon: const Icon(Icons.closed_caption_outlined),
+                              onPressed: () => onEditAltText!(imagePath),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+), '');
       await _saveImportedWriterDocument(
         WriterImportedDocument(
-          delta: conversion.writerDelta,
-          title: conversion.title,
+          delta: PdfToDocumentService.plainTextToDelta(recognized),
+          title: title.trim().isEmpty ? 'Image Document' : title.trim(),
           format: 'Image OCR',
         ),
       );
