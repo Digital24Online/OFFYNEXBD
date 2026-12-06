@@ -101,7 +101,7 @@ class PdfToDocumentService {
     }
     var ocrUsed = false;
     String? warning;
-    if (text.isEmpty && runOcr) {
+    if (text.isEmpty && banglaText.isEmpty && runOcr) {
       if (Platform.isWindows) {
         warning = 'এই Windows সংস্করণে OCR ইঞ্জিন এখনো যুক্ত হয়নি।';
       } else if (images.isEmpty) {
