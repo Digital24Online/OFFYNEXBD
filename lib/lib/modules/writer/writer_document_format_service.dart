@@ -677,8 +677,18 @@ class WriterDocumentFormatService {
         final listKind = _odtListKind(stylesFile, _attribute(child, 'style-name'));
         for (final item in _elementChildren(child).where((e) => e.name.local == 'list-item')) {
           for (final p in _elementChildren(item).where((e) => e.name.local == 'p' || e.name.local == 'h')) {
+            final block = <String, dynamic>{'list': listKind};
+            final paragraphStyle = styles[_attribute(p, 'style-name') ?? ''];
+            final indent = paragraphStyle?['_writerParagraphIndent'];
+            if (indent is int && indent > 0) block['indent'] = indent;
+            if (paragraphStyle != null) {
+              for (final key in ['spaceBefore', 'spaceAfter', 'lineHeight']) {
+                final value = paragraphStyle[key];
+                if (value is num && value.isFinite) block[key] = value;
+              }
+            }
             await _appendOdtParagraph(p, styles, delta, archive, imageDirectory, () => imageIndex++, imageAltTexts);
-            delta.add({'insert': '\n', 'attributes': {'list': listKind}});
+            delta.add({'insert': '\n', 'attributes': block});
           }
         }
       } else if (child.name.local == 'table') {
