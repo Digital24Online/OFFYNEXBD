@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_quill/flutter_quill.dart';
 import 'package:offynexbd/lib/modules/writer/writer_paragraph_metrics.dart';
 
 void main() {
@@ -33,6 +34,33 @@ void main() {
 
       expect(writerParagraphMetric(updated, 'spaceBefore'), 8.0);
       expect(writerParagraphMetric(updated, 'spaceAfter'), 24.0);
+    });
+
+    test('metadata survives a real Quill Document JSON round-trip', () {
+      final attributes = normalizeWriterParagraphAttributes({
+        'spaceBefore': 14.0,
+        'spaceAfter': 20.0,
+      });
+      final document = Document.fromJson([
+        {'insert': 'Preserved paragraph\\n', 'attributes': attributes},
+      ]);
+      final operations = document.toDelta().toJson();
+      final paragraph = operations.firstWhere(
+        (operation) =>
+            operation['insert'] is String &&
+            (operation['insert'] as String).contains('Preserved paragraph'),
+      );
+      final roundTrippedAttributes =
+          paragraph['attributes'] as Map<String, dynamic>;
+
+      expect(
+        writerParagraphMetric(roundTrippedAttributes, 'spaceBefore'),
+        14.0,
+      );
+      expect(
+        writerParagraphMetric(roundTrippedAttributes, 'spaceAfter'),
+        20.0,
+      );
     });
 
     test('reads legacy direct values during round-trip migration', () {
