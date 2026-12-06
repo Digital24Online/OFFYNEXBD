@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/writer/writer_docx_export_service.dart';
+import 'package:offynexbd/lib/modules/writer/writer_paragraph_metrics.dart';
 
 void main() {
   test('Writer DOCX export produces a valid Office document with formatted text', () async {
@@ -61,6 +62,23 @@ void main() {
     expect(document, contains('<w:spacing w:line="480" w:lineRule="auto"/>'));
     expect(document, contains('<w:jc w:val="center"/>'));
     expect(document, isNot(contains('OFFYNEXBD_WRITER_PARAGRAPH_')));
+  });
+
+  test('DOCX exports paragraph spacing preserved in Quill style metadata', () async {
+    final style = encodeWriterParagraphMetrics(
+      const {},
+      {'spaceBefore': 8.0, 'spaceAfter': 16.0},
+    );
+    final bytes = await WriterDocxExportService.build(
+      title: 'Preserved paragraph spacing',
+      delta: [
+        {'insert': 'Spaced paragraph\\n', 'attributes': {'style': style}},
+      ],
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final document = utf8.decode(archive.findFile('word/document.xml')!.readBytes()!);
+    expect(document, contains('w:before="160"'));
+    expect(document, contains('w:after="320"'));
   });
 
   test('Writer DOCX export preserves heading levels four through six', () async {
