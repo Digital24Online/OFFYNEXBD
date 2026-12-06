@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -152,6 +153,38 @@ void main() {
     final extracted = BanglaPdfExtractor.extract(bytes).text;
     expect(extracted, contains('বাংলা'));
     expect(extracted, contains('English'));
+  });
+
+  test('Writer PDF converts legacy GIF images to a PDF-safe PNG', () async {
+    final directory = await Directory.systemTemp.createTemp('writer-pdf-gif-');
+    try {
+      final imageFile = File('${directory.path}/legacy.gif');
+      await imageFile.writeAsBytes(
+        base64Decode('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='),
+      );
+      final sans = await rootBundle.load('assets/fonts/NotoSansBengali.ttf');
+      final serif = await rootBundle.load('assets/fonts/NotoSerifBengali.ttf');
+      final latin = await rootBundle.load('assets/fonts/NotoSans.ttf');
+      final bytes = await WriterPdfExportService.build(
+        title: 'Legacy GIF image',
+        delta: [
+          {'insert': {'image': imageFile.path}},
+          {'insert': '\\n'},
+        ],
+        sansFontData: sans,
+        serifFontData: serif,
+        latinFontData: latin,
+        pageFormat: PdfPageFormat.a4,
+        marginTop: 54,
+        marginBottom: 54,
+        marginLeft: 54,
+        marginRight: 54,
+      );
+      expect(bytes, isNotEmpty);
+      expect(BanglaPdfExtractor.extract(bytes).pages, hasLength(1));
+    } finally {
+      await directory.delete(recursive: true);
+    }
   });
 
   test('Writer PDF line-height formatting changes paragraph pagination', () async {
