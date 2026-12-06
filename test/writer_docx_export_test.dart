@@ -50,6 +50,7 @@ void main() {
       delta: [
         {'insert': 'Measured paragraph\n', 'attributes': {'spaceBefore': 12, 'spaceAfter': 18, 'lineHeight': 1.5, 'align': 'justify'}},
         {'insert': 'Second paragraph\n', 'attributes': {'spaceAfter': 6, 'align': 'center'}},
+        {'insert': 'Canonical line-height paragraph\n', 'attributes': {'line-height': 2.0}},
       ],
     );
     final archive = ZipDecoder().decodeBytes(bytes);
@@ -57,6 +58,7 @@ void main() {
     expect(document, contains('<w:spacing w:before="240" w:after="360" w:line="360" w:lineRule="auto"/>'));
     expect(document, contains('<w:jc w:val="both"/>'));
     expect(document, contains('<w:spacing w:after="120"/>'));
+    expect(document, contains('<w:spacing w:line="480" w:lineRule="auto"/>'));
     expect(document, contains('<w:jc w:val="center"/>'));
     expect(document, isNot(contains('OFFYNEXBD_WRITER_PARAGRAPH_')));
   });
