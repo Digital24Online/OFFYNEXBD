@@ -111,7 +111,7 @@ void main() {
         delta: List.generate(
           10,
           (index) => {
-            'insert': 'Paragraph ${index + 1}\\n',
+            'insert': 'Paragraph ${index + 1}\n',
             'attributes': {'lineHeight': lineHeight},
           },
         ),
