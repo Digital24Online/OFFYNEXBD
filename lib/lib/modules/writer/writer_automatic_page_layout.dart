@@ -417,7 +417,7 @@ class WriterAutomaticPageLayout {
               for (final key in const [
                 'header', 'indent', 'list', 'blockquote', 'code-block',
                 'align', 'direction', 'lineHeight', 'line-height',
-                'spaceBefore', 'spaceAfter',
+                'spaceBefore', 'spaceAfter', 'style',
               ])
                 if (attributes.containsKey(key)) key: attributes[key],
             };
