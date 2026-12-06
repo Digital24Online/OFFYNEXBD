@@ -3934,8 +3934,21 @@ Future<void> insertWriterImage() async {
     }
 
     var bytes = await pickedFile.readAsBytes();
-    var storedExtension = extension;
-    if (extension != 'png' && extension != 'jpg' && extension != 'jpeg') {
+    final isPng = bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47 &&
+        bytes[4] == 0x0D &&
+        bytes[5] == 0x0A &&
+        bytes[6] == 0x1A &&
+        bytes[7] == 0x0A;
+    final isJpeg = bytes.length >= 3 &&
+        bytes[0] == 0xFF &&
+        bytes[1] == 0xD8 &&
+        bytes[2] == 0xFF;
+    var storedExtension = isPng ? 'png' : isJpeg ? 'jpg' : 'png';
+    if (!isPng && !isJpeg) {
       final codec = await ui.instantiateImageCodec(bytes);
       try {
         final frame = await codec.getNextFrame();
