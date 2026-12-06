@@ -37,6 +37,44 @@ void main() {
       expect(large, greaterThan(normal));
     });
 
+    test('list indentation reduces paragraph width in the content estimate', () {
+      const text = 'A long paragraph that wraps across several lines when its width is reduced by list indentation.';
+      final plain = WriterContentMetrics.estimateHeight(
+        delta: [{'insert': '$text\\n'}],
+        maxWidth: 115,
+        pageContentHeight: pageHeight,
+      );
+      final listed = WriterContentMetrics.estimateHeight(
+        delta: [
+          {'insert': text},
+          {'insert': '\\n', 'attributes': {'list': 'bullet'}},
+        ],
+        maxWidth: 115,
+        pageContentHeight: pageHeight,
+      );
+      expect(listed, greaterThan(plain));
+    });
+
+    test('heading paragraph attributes increase the content estimate', () {
+      final normal = WriterContentMetrics.estimateHeight(
+        delta: [
+          {'insert': 'Heading text'},
+          {'insert': '\\n'},
+        ],
+        maxWidth: 300,
+        pageContentHeight: pageHeight,
+      );
+      final heading = WriterContentMetrics.estimateHeight(
+        delta: [
+          {'insert': 'Heading text'},
+          {'insert': '\\n', 'attributes': {'header': 1}},
+        ],
+        maxWidth: 300,
+        pageContentHeight: pageHeight,
+      );
+      expect(heading, greaterThan(normal));
+    });
+
     test('image and table embeds reserve space in the page estimate', () {
       final text = WriterContentMetrics.estimateHeight(
         delta: [{'insert': 'Text\n'}],
