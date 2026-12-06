@@ -42,7 +42,7 @@ void main() {
         'spaceAfter': 20.0,
       });
       final document = Document.fromJson([
-        {'insert': 'Preserved paragraph\\n', 'attributes': attributes},
+        {'insert': 'Preserved paragraph\n', 'attributes': attributes},
       ]);
       final operations = document.toDelta().toJson();
       final paragraph = operations.firstWhere(
