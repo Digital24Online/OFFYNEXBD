@@ -129,6 +129,31 @@ void main() {
     );
   });
 
+  test('Writer PDF falls back to Bengali glyphs when a custom font lacks them', () async {
+    final sans = await rootBundle.load('assets/fonts/NotoSansBengali.ttf');
+    final serif = await rootBundle.load('assets/fonts/NotoSerifBengali.ttf');
+    final latin = await rootBundle.load('assets/fonts/NotoSans.ttf');
+    final bytes = await WriterPdfExportService.build(
+      title: 'Mixed-script custom font fallback',
+      delta: [
+        {'insert': 'বাংলা এবং English', 'attributes': {'font': 'Latin Only'}},
+        {'insert': '\\n'},
+      ],
+      sansFontData: sans,
+      serifFontData: serif,
+      latinFontData: latin,
+      customFontData: {'Latin Only': latin},
+      pageFormat: PdfPageFormat.a4,
+      marginTop: 54,
+      marginBottom: 54,
+      marginLeft: 54,
+      marginRight: 54,
+    );
+    final extracted = BanglaPdfExtractor.extract(bytes).text;
+    expect(extracted, contains('বাংলা'));
+    expect(extracted, contains('English'));
+  });
+
   test('Writer PDF line-height formatting changes paragraph pagination', () async {
     final sans = await rootBundle.load('assets/fonts/NotoSansBengali.ttf');
     final serif = await rootBundle.load('assets/fonts/NotoSerifBengali.ttf');
