@@ -23,6 +23,7 @@ on:
   pull_request:
     branches:
       - main
+      - work/writer-sheets-pdf-scan-completion-20261120
     paths:
       - 'lib/**'
       - 'modules/**'
