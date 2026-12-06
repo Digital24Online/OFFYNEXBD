@@ -109,7 +109,8 @@ class WriterPdfExportService {
           ? rawHeading.toInt().clamp(1, 6).toInt()
           : int.tryParse(rawHeading?.toString() ?? '')?.clamp(1, 6).toInt();
       final listType = attributes['list']?.toString();
-      final rawLineHeight = attributes['lineHeight'];
+      final rawLineHeight =
+          attributes['line-height'] ?? attributes['lineHeight'];
       final parsedLineHeight = rawLineHeight is num
           ? rawLineHeight.toDouble()
           : double.tryParse(rawLineHeight?.toString() ?? '');
