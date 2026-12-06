@@ -970,7 +970,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     await Clipboard.setData(ClipboardData(
       text: quillController.document.toPlainText(),
     ));
-    _showMessage('ডকুমেন্টের লেখা কপি হয়েছে।');
+    _showMessage(_t('ডকুমেন্টের লেখা কপি হয়েছে।', 'Document text copied.'));
   }
 
   Future<void> showDocumentInfo() async {
@@ -1064,7 +1064,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
   void insertBibliography() {
     if (writerCitations.isEmpty) {
-      _showMessage('আগে Insert Citation থেকে উদ্ধৃতি যোগ করুন।');
+      _showMessage(_t('আগে Insert Citation থেকে উদ্ধৃতি যোগ করুন।', 'Add a citation using Insert Citation first.'));
       return;
     }
     final sortedSources = List<Map<String, dynamic>>.from(writerCitations)
@@ -1457,7 +1457,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     });
     scheduleSave();
     setState(() {});
-    _showMessage('মন্তব্য সংরক্ষিত হয়েছে।');
+    _showMessage(_t('মন্তব্য সংরক্ষিত হয়েছে।', 'Comment saved.'));
   }
 
   Future<void> showReviewComments() async {
@@ -1610,7 +1610,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     }
 
     if (matches.isEmpty) {
-      _showMessage('লেখাটি পাওয়া যায়নি।');
+      _showMessage(_t('লেখাটি পাওয়া যায়নি।', 'Text not found.'));
       return;
     }
 
@@ -1641,7 +1641,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         replacement,
         TextSelection.collapsed(offset: found + replacement.length),
       );
-      _showMessage('একটি জায়গায় পরিবর্তন হয়েছে।');
+      _showMessage(_t('একটি জায়গায় পরিবর্তন হয়েছে।', 'Replaced one occurrence.'));
       return;
     }
 
@@ -1653,7 +1653,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         TextSelection.collapsed(offset: found + replacement.length),
       );
     }
-    _showMessage('${matches.length}টি জায়গায় পরিবর্তন হয়েছে।');
+    _showMessage(_t('${matches.length}টি জায়গায় পরিবর্তন হয়েছে।', 'Replaced ${matches.length} occurrences.'));
   }
 
   Future<void> showRevisionHistory() async {
@@ -1748,7 +1748,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                               if (dialogContext.mounted) {
                                 Navigator.pop(dialogContext);
                               }
-                              _showMessage('পুরোনো সংস্করণ ফিরিয়ে আনা হয়েছে।');
+                              _showMessage(_t('পুরোনো সংস্করণ ফিরিয়ে আনা হয়েছে।', 'Previous version restored.'));
                             } catch (_) {
                               _showMessage(
                                 'এই Revision খোলা যায়নি; বর্তমান লেখা অপরিবর্তিত আছে।',
@@ -3142,7 +3142,7 @@ Future<void> showCustomFontSizeDialog() async {
         onLayout: _buildWriterPdf,
       );
     } catch (error) {
-      if (mounted) _showMessage('প্রিন্ট তৈরি করা যায়নি: $error');
+      if (mounted) _showMessage(_t('প্রিন্ট তৈরি করা যায়নি: $error', 'Could not create print output: $error'));
     }
   }
 
