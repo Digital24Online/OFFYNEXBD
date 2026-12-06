@@ -43,7 +43,19 @@ class WriterContentMetrics {
     final paragraph = <InlineSpan>[];
     var paragraphAttributes = <String, dynamic>{};
 
+    double paragraphMetric(String key, {double fallback = 0}) {
+      final raw = paragraphAttributes[key];
+      final value = raw is num ? raw.toDouble() : double.tryParse(raw?.toString() ?? '');
+      if (value == null || !value.isFinite) return fallback;
+      return value.clamp(0.0, 240.0).toDouble();
+    }
+
     void flushParagraph() {
+      final spaceBefore = paragraphMetric('spaceBefore');
+      final spaceAfter = paragraphMetric('spaceAfter');
+      final lineHeightFactor = paragraphMetric('lineHeight', fallback: 1.0)
+          .clamp(0.75, 3.0).toDouble();
+      totalHeight += spaceBefore;
       final indentValue = paragraphAttributes['indent'];
       final indent = indentValue is num
           ? indentValue.toDouble()
@@ -77,7 +89,10 @@ class WriterContentMetrics {
           ? <InlineSpan>[
               TextSpan(
                 text: ' ',
-                style: TextStyle(fontSize: defaultFontSize * headerScale),
+                style: TextStyle(
+                  fontSize: defaultFontSize * headerScale,
+                  height: lineHeightFactor,
+                ),
               ),
             ]
           : List<InlineSpan>.of(paragraph);
@@ -92,7 +107,7 @@ class WriterContentMetrics {
           defaultFontSize * headerScale * 1.35,
           painter.height,
         ).toDouble();
-        totalHeight += height + 4;
+        totalHeight += height + spaceAfter + 4;
       } finally {
         painter.dispose();
       }
@@ -116,6 +131,7 @@ class WriterContentMetrics {
         text: value,
         style: TextStyle(
           fontSize: fontSize,
+          height: lineHeightFactor,
           fontWeight: attributes['bold'] == true ? FontWeight.bold : FontWeight.normal,
           fontStyle: attributes['italic'] == true ? FontStyle.italic : FontStyle.normal,
           decoration: _decoration(attributes),
