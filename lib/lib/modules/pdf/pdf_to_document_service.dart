@@ -108,13 +108,22 @@ class PdfToDocumentService {
         RegExp(r'[\u0980-\u09FF]').hasMatch(text);
     final banglaExtractorHasLatin = RegExp(r'[A-Za-z]').hasMatch(banglaText);
     final genericTextHasLatin = RegExp(r'[A-Za-z]').hasMatch(text);
-    if (banglaText.isNotEmpty &&
+    final genericTextHasControlCharacters =
+        RegExp(r'[\u0000-\u0008\u000B\u000C\u000E-\u001F]').hasMatch(text);
+    final preferBanglaExtraction = banglaText.isNotEmpty &&
         (hasLegacyBanglaEncoding ||
             text.isEmpty ||
+            genericTextHasControlCharacters ||
             (banglaExtractorHasBangla &&
                 !genericTextHasBangla &&
-                (!genericTextHasLatin || banglaExtractorHasLatin)))) {
+                (!genericTextHasLatin || banglaExtractorHasLatin)));
+    if (preferBanglaExtraction) {
       delta = plainTextToDelta(banglaText);
+      // Keep the DOCX and editable Writer output in sync when the
+      // Bangla-aware extractor recovers better text than the generic parser.
+      if (includeDocx) {
+        docxBytes = await buildDocxFromPlainText(banglaText);
+      }
     }
     var ocrUsed = false;
     String? warning;
