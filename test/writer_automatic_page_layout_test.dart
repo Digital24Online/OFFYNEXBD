@@ -417,7 +417,7 @@ void main() {
     });
 
     test('keeps grapheme-safe page offsets after a preceding paragraph', () {
-      const prefix = 'আগের অনুচ্ছেদ\n';
+      const prefix = 'আগে\n';
       const firstRun = 'ক';
       const secondRun =
           '্ষ বাংলা যুক্তাক্ষরের দীর্ঘ অনুচ্ছেদ যা একাধিক পৃষ্ঠায় যাবে।\n';
@@ -429,7 +429,7 @@ void main() {
           {'insert': secondRun, 'attributes': {'italic': true}},
         ],
         maxWidth: 52,
-        pageContentHeight: 32,
+        pageContentHeight: 48,
       );
       final boundaries = <int>{0};
       var cursor = 0;
@@ -439,6 +439,13 @@ void main() {
       }
 
       expect(layout.pageCount, greaterThan(1));
+      expect(
+        layout.pages.skip(1).any((page) =>
+            page.startOffset > prefix.length &&
+            page.startOffset < completeText.length),
+        isTrue,
+        reason: 'Expected a page break inside the formatted second paragraph',
+      );
       for (final page in layout.pages) {
         expect(boundaries, contains(page.startOffset));
         expect(boundaries, contains(page.endOffset));
