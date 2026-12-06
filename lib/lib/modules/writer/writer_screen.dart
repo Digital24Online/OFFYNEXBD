@@ -24,6 +24,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
+import 'package:bangla_pdf/extract.dart';
+import 'package:tesseract_ocr/tesseract_ocr.dart';
+import 'package:tesseract_ocr/ocr_engine_config.dart';
 import '../../theme/offynex_theme.dart';
 
 const String documentsKey = 'offynex_writer_documents';
@@ -2749,51 +2752,59 @@ Future<void> showCustomFontSizeDialog() async {
         title: fileTitle,
       );
       if (!mounted) return;
-      final now = DateTime.now().toIso8601String();
-      final newDocument = <String, dynamic>{
-        'id': 'writer_import_${DateTime.now().microsecondsSinceEpoch}',
-        'title': imported.title,
-        'content': imported.delta,
-        'created': now,
-        'updated': now,
-        'pageLayout': {
-          ...?imported.pageLayout,
-          'pageBackgroundColor': 0xFFFFFFFF,
-        },
-        'writerMeta': {
-          'zoom': 1.0,
-          'fontFamily': 'sans-serif',
-          'viewFit': 'Page',
-          'viewFitVersion': 2,
-          'showRuler': true,
-          'showStatusBar': true,
-          'showPageBorder': true,
-          'captureRevisions': false,
-          'focusMode': false,
-          'comments': <Map<String, dynamic>>[],
-          'citations': <Map<String, dynamic>>[],
-          'revisions': <Map<String, dynamic>>[],
-          'imageAltTexts': imported.imageAltTexts,
-          'headerText': imported.headerText,
-          'footerText': imported.footerText,
-        },
-      };
-      final documents = await loadDocuments();
-      if (writerLibraryDataBlocked) {
-        throw StateError('Writer library is protected because its saved data could not be read.');
-      }
-      await storeDocuments([...documents, newDocument]);
-      if (!mounted) return;
-      _showMessage(_t(
-        '${imported.format} Import সম্পন্ন। নতুন ডকুমেন্ট তালিকায় যোগ হয়েছে.',
-        '${imported.format} import completed. The new document is in your library.',
-      ));
-      Navigator.of(context).pop(true);
+      await _saveImportedWriterDocument(imported);
     } catch (error) {
       if (mounted) {
         _showMessage(_t('ডকুমেন্ট Import করা যায়নি: $error', 'Could not import document: $error'));
       }
     }
+  }
+
+  Future<void> _saveImportedWriterDocument(
+    WriterImportedDocument imported,
+  ) async {
+    final now = DateTime.now().toIso8601String();
+    final newDocument = <String, dynamic>{
+      'id': 'writer_import_${DateTime.now().microsecondsSinceEpoch}',
+      'title': imported.title,
+      'content': imported.delta,
+      'created': now,
+      'updated': now,
+      'pageLayout': {
+        ...?imported.pageLayout,
+        'pageBackgroundColor': 0xFFFFFFFF,
+      },
+      'writerMeta': {
+        'zoom': 1.0,
+        'fontFamily': 'sans-serif',
+        'viewFit': 'Page',
+        'viewFitVersion': 2,
+        'showRuler': true,
+        'showStatusBar': true,
+        'showPageBorder': true,
+        'captureRevisions': false,
+        'focusMode': false,
+        'comments': <Map<String, dynamic>>[],
+        'citations': <Map<String, dynamic>>[],
+        'revisions': <Map<String, dynamic>>[],
+        'imageAltTexts': imported.imageAltTexts,
+        'headerText': imported.headerText,
+        'footerText': imported.footerText,
+      },
+    };
+    final library = await loadDocuments();
+    if (writerLibraryDataBlocked) {
+      throw StateError(
+        'Writer library is protected because its saved data could not be read.',
+      );
+    }
+    await storeDocuments([...library, newDocument]);
+    if (!mounted) return;
+    _showMessage(_t(
+      '${imported.format} Import সম্পন্ন। নতুন ডকুমেন্ট তালিকায় যোগ হয়েছে.',
+      '${imported.format} import completed. The new document is in your library.',
+    ));
+    Navigator.of(context).pop(true);
   }
 
   Future<void> exportOdt() async {
