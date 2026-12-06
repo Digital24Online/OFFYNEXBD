@@ -90,7 +90,7 @@ class WriterDocumentFormatService {
       if (data.isEmpty || data.length > maxImageBytes) return null;
       final ext = _safeImageExtension(target);
       if (ext.isEmpty) return null;
-      final normalized = await _normalizeOfficeImage(data, ext);
+      final normalized = await _normalizeOfficeImage(data);
       if (normalized.bytes.length > maxImageBytes) return null;
       final path = '${imageDirectory.path}/imported_${DateTime.now().microsecondsSinceEpoch}_${savedImages.length}.${normalized.extension}';
       await File(path).writeAsBytes(normalized.bytes, flush: true);
@@ -856,7 +856,7 @@ class WriterDocumentFormatService {
             if (data.isNotEmpty && data.length <= maxImageBytes) {
               final ext = _safeImageExtension(href);
               if (ext.isNotEmpty) {
-                final normalized = await _normalizeOfficeImage(data, ext);
+                final normalized = await _normalizeOfficeImage(data);
                 if (normalized.bytes.length <= maxImageBytes) {
                   final path = '${imageDirectory.path}/odt_${DateTime.now().microsecondsSinceEpoch}_${nextImage()}.${normalized.extension}';
                   await File(path).writeAsBytes(normalized.bytes, flush: true);
@@ -1486,11 +1486,22 @@ ${manifestImages.join('\n')}
 
   static Future<({Uint8List bytes, String extension})> _normalizeOfficeImage(
     Uint8List bytes,
-    String extension,
   ) async {
-    if (extension == 'png' || extension == 'jpg' || extension == 'jpeg') {
-      return (bytes: bytes, extension: extension);
-    }
+    final isPng = bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47 &&
+        bytes[4] == 0x0D &&
+        bytes[5] == 0x0A &&
+        bytes[6] == 0x1A &&
+        bytes[7] == 0x0A;
+    if (isPng) return (bytes: bytes, extension: 'png');
+    final isJpeg = bytes.length >= 3 &&
+        bytes[0] == 0xFF &&
+        bytes[1] == 0xD8 &&
+        bytes[2] == 0xFF;
+    if (isJpeg) return (bytes: bytes, extension: 'jpg');
     final codec = await ui.instantiateImageCodec(bytes);
     try {
       final frame = await codec.getNextFrame();
