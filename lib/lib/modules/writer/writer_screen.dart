@@ -2180,11 +2180,10 @@ Future<void> showCustomFontSizeDialog() async {
     quillController.formatSelection(attribute);
   }
 
-  void _applyParagraphMetric(String key, double value) {
-    final attribute = Attribute.fromKeyValue(key, value);
-    if (attribute != null) {
-      quillController.formatSelection(attribute);
-    }
+  void _applyLineHeight(double value) {
+    quillController.formatSelection(
+      LineHeightAttribute(lineHeight: value),
+    );
   }
 
   Widget buildHomeRibbon() {
@@ -2363,7 +2362,7 @@ Future<void> showCustomFontSizeDialog() async {
         PopupMenuButton<double>(
           key: const ValueKey('writer-home-line-spacing'),
           tooltip: _ribbonLabel('Line Spacing'),
-          onSelected: (value) => _applyParagraphMetric('lineHeight', value),
+          onSelected: _applyLineHeight,
           itemBuilder: (context) => [
             for (final value in const [0.75, 1.0, 1.15, 1.5, 2.0, 2.5, 3.0])
               PopupMenuItem(
@@ -2385,44 +2384,6 @@ Future<void> showCustomFontSizeDialog() async {
                 const Icon(Icons.format_line_spacing, size: 17),
                 const SizedBox(width: 4),
                 Text(_ribbonLabel('Line Spacing'), style: const TextStyle(fontSize: 11)),
-                const Icon(Icons.arrow_drop_down, size: 17),
-              ],
-            ),
-          ),
-        ),
-
-        PopupMenuButton<String>(
-          key: const ValueKey('writer-home-paragraph-spacing'),
-          tooltip: _ribbonLabel('Paragraph Spacing'),
-          onSelected: (value) {
-            final separator = value.indexOf(':');
-            if (separator <= 0) return;
-            final key = value.substring(0, separator);
-            final amount = double.tryParse(value.substring(separator + 1));
-            if (amount != null) _applyParagraphMetric(key, amount);
-          },
-          itemBuilder: (context) => [
-            PopupMenuItem(value: 'spaceBefore:0', child: Text(_t('আগের ফাঁকা: ০', 'Space Before: 0'))),
-            PopupMenuItem(value: 'spaceBefore:8', child: Text(_t('আগের ফাঁকা: ৮', 'Space Before: 8'))),
-            PopupMenuItem(value: 'spaceBefore:16', child: Text(_t('আগের ফাঁকা: ১৬', 'Space Before: 16'))),
-            PopupMenuItem(value: 'spaceAfter:0', child: Text(_t('পরের ফাঁকা: ০', 'Space After: 0'))),
-            PopupMenuItem(value: 'spaceAfter:8', child: Text(_t('পরের ফাঁকা: ৮', 'Space After: 8'))),
-            PopupMenuItem(value: 'spaceAfter:16', child: Text(_t('পরের ফাঁকা: ১৬', 'Space After: 16'))),
-          ],
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 32),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border.all(color: const Color(0xFFD5DDE7)),
-              borderRadius: BorderRadius.circular(5),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.space_bar, size: 17),
-                const SizedBox(width: 4),
-                Text(_ribbonLabel('Paragraph Spacing'), style: const TextStyle(fontSize: 11)),
                 const Icon(Icons.arrow_drop_down, size: 17),
               ],
             ),
