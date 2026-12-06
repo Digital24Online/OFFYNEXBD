@@ -2853,6 +2853,7 @@ Future<void> showCustomFontSizeDialog() async {
         bytes,
         sourceName: picked.name,
         runOcr: true,
+        includeDocx: false,
       );
       if (!mounted) return;
       await _saveImportedWriterDocument(
