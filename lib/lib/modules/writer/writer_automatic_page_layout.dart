@@ -154,7 +154,8 @@ class WriterAutomaticPageLayout {
     }
 
     double paragraphMetric(String key, {double fallback = 0}) {
-      final raw = paragraphAttributes[key];
+      final raw = paragraphAttributes[key] ??
+          (key == 'lineHeight' ? paragraphAttributes['line-height'] : null);
       final value = raw is num ? raw.toDouble() : double.tryParse(raw?.toString() ?? '');
       if (value == null || !value.isFinite) return fallback;
       return value.clamp(0.0, 240.0).toDouble();
@@ -410,7 +411,8 @@ class WriterAutomaticPageLayout {
             paragraphAttributes = {
               for (final key in const [
                 'header', 'indent', 'list', 'blockquote', 'code-block',
-                'align', 'direction', 'lineHeight', 'spaceBefore', 'spaceAfter',
+                'align', 'direction', 'lineHeight', 'line-height',
+                'spaceBefore', 'spaceAfter',
               ])
                 if (attributes.containsKey(key)) key: attributes[key],
             };
@@ -509,7 +511,8 @@ class WriterAutomaticPageLayout {
     final fontSize = parsedSize != null && parsedSize.isFinite
         ? (parsedSize * 0.75).clamp(6.0, 96.0).toDouble()
         : (defaultFontSize * headerScale).clamp(6.0, 96.0).toDouble();
-    final rawLineHeight = paragraphAttributes['lineHeight'];
+    final rawLineHeight =
+        paragraphAttributes['line-height'] ?? paragraphAttributes['lineHeight'];
     final parsedLineHeight = rawLineHeight is num
         ? rawLineHeight.toDouble()
         : double.tryParse(rawLineHeight?.toString() ?? '');
