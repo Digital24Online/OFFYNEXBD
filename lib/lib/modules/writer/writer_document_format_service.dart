@@ -581,7 +581,38 @@ class WriterDocumentFormatService {
             : _lengthInches(_attribute(paragraphProps, 'margin-left'));
         double? odtPoints(String? value) {
           if (value == null) return null;
-          final match = RegExp(r'^([0-9]+(?:\\.[0-9]+)?)(pt|px|in|cm|mm)
+          final match = RegExp(r'^([0-9]+(?:\.[0-9]+)?)(pt|px|in|cm|mm)$')
+              .firstMatch(value.trim());
+          if (match == null) return null;
+          final amount = double.tryParse(match.group(1)!);
+          if (amount == null || !amount.isFinite || amount < 0) return null;
+          return switch (match.group(2)) {
+            'pt' => amount.clamp(0.0, 240.0).toDouble(),
+            'px' => (amount * 0.75).clamp(0.0, 240.0).toDouble(),
+            'in' => (amount * 72).clamp(0.0, 240.0).toDouble(),
+            'cm' => (amount * 72 / 2.54).clamp(0.0, 240.0).toDouble(),
+            'mm' => (amount * 72 / 25.4).clamp(0.0, 240.0).toDouble(),
+            _ => null,
+          };
+        }
+        final spaceBefore = paragraphProps == null
+            ? null
+            : odtPoints(_attribute(paragraphProps, 'margin-top'));
+        final spaceAfter = paragraphProps == null
+            ? null
+            : odtPoints(_attribute(paragraphProps, 'margin-bottom'));
+        final rawLineHeight = paragraphProps == null
+            ? null
+            : _attribute(paragraphProps, 'line-height');
+        final parsedLineHeight = rawLineHeight == null
+            ? null
+            : double.tryParse(rawLineHeight.replaceAll('%', ''));
+        final lineHeightFactor = parsedLineHeight == null ||
+                !parsedLineHeight.isFinite
+            ? null
+            : rawLineHeight!.endsWith('%')
+                ? parsedLineHeight / 100
+                : parsedLineHeight;
         final indent = marginLeft == null
             ? null
             : (marginLeft / 0.1875).round().clamp(0, 8).toInt();
