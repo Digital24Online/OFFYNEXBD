@@ -122,7 +122,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Writer Home exposes line and paragraph spacing controls', (tester) async {
+  testWidgets('Writer Home exposes native line spacing controls', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
     await tester.pumpAndSettle();
@@ -133,11 +133,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final lineSpacing = find.byKey(const ValueKey('writer-home-line-spacing'));
-    final paragraphSpacing = find.byKey(
-      const ValueKey('writer-home-paragraph-spacing'),
-    );
     expect(lineSpacing, findsOneWidget);
-    expect(paragraphSpacing, findsOneWidget);
 
     await tester.ensureVisible(lineSpacing);
     await tester.tap(lineSpacing);
@@ -148,20 +144,12 @@ void main() {
     await tester.tap(find.text('1.5×'));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(paragraphSpacing);
-    await tester.tap(paragraphSpacing);
-    await tester.pumpAndSettle();
-    expect(find.text('Space Before: 8'), findsOneWidget);
-    expect(find.text('Space After: 16'), findsOneWidget);
-    await tester.tap(find.text('Space Before: 8'));
-    await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 1));
 
     final preferences = await SharedPreferences.getInstance();
     final saved = preferences.getString('offynex_writer_documents');
     expect(saved, isNotNull);
-    expect(saved, contains('"lineHeight":1.5'));
-    expect(saved, contains('"spaceBefore":8'));
+    expect(saved, contains('"line-height":1.5'));
     expect(tester.takeException(), isNull);
   });
 
