@@ -185,7 +185,7 @@ void main() {
       title: 'Legacy image format',
       delta: [
         {'insert': {'image': image.path}},
-        {'insert': '\\n'},
+        {'insert': '\n'},
       ],
       imageDirectory: directory,
       pageLayout: const {},
