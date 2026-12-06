@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:docx_creator/docx_creator.dart' as dc;
+import 'package:bangla_pdf/extract.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -75,6 +76,10 @@ class PdfToDocumentService {
     validatePdfBytes(bytes);
     final dynamic pdf = await dc.PdfReader.loadFromBytes(bytes);
     final text = (pdf.text as String? ?? '').trim();
+    // Prefer the Bangla-aware extractor for Bijoy/ANSI PDFs, where generic
+    // PDF readers often return legacy font glyph codes instead of Unicode.
+    final banglaExtraction = BanglaPdfExtractor.extract(bytes);
+    final banglaText = banglaExtraction.text.trim();
     final pageCount = (pdf.pageCount as int?) ?? 0;
     validatePageCount(pageCount);
     final images = ((pdf.images as Iterable?) ?? const []).toList();
@@ -88,6 +93,12 @@ class PdfToDocumentService {
     }
 
     var delta = await _toWriterDelta(pdf.elements);
+    final hasLegacyBanglaEncoding =
+        banglaExtraction.encodingDetected == BanglaTextEncoding.bijoy ||
+        banglaExtraction.encodingDetected == BanglaTextEncoding.mixed;
+    if (banglaText.isNotEmpty && (hasLegacyBanglaEncoding || text.isEmpty)) {
+      delta = plainTextToDelta(banglaText);
+    }
     var ocrUsed = false;
     String? warning;
     if (text.isEmpty && runOcr) {
