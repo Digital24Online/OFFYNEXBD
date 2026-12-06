@@ -856,7 +856,7 @@ class WriterDocumentFormatService {
             if (data.isNotEmpty && data.length <= maxImageBytes) {
               final ext = _safeImageExtension(href);
               if (ext.isNotEmpty) {
-                final normalized = await _normalizeOfficeImage(Uint8List.fromList(data));
+                final normalized = await _normalizeOfficeImage(Uint8List.fromList(data), ext);
                 if (normalized.bytes.length <= maxImageBytes) {
                   final path = '${imageDirectory.path}/odt_${DateTime.now().microsecondsSinceEpoch}_${nextImage()}.${normalized.extension}';
                   await File(path).writeAsBytes(normalized.bytes, flush: true);
