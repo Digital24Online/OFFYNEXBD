@@ -294,8 +294,9 @@ class _WriterShapeEditorDialogState extends State<_WriterShapeEditorDialog> {
 }
 
 class WriterShapeEmbedBuilder extends EmbedBuilder {
-  WriterShapeEmbedBuilder({this.onEdit});
+  WriterShapeEmbedBuilder({this.onEdit, this.isBangla = false});
   final Future<void> Function(String raw, int documentOffset)? onEdit;
+  final bool isBangla;
 
   @override
   String get key => WriterShapeEmbed.embedType;
@@ -358,7 +359,7 @@ class WriterShapeEmbedBuilder extends EmbedBuilder {
         final editButton = onEdit == null
             ? const SizedBox.shrink()
             : IconButton(
-                tooltip: 'Edit shape',
+                tooltip: isBangla ? 'আকৃতি সম্পাদনা' : 'Edit shape',
                 icon: const Icon(Icons.edit, size: 18),
                 onPressed: () => onEdit!(
                   raw,
