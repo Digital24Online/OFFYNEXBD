@@ -895,7 +895,7 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: screenHeight * 0.82),
+        constraints: BoxConstraints(maxHeight: screenHeight * 0.88),
         child: SizedBox(
           width: (screenSize.width * 0.88).clamp(280.0, 720.0),
           child: Column(
