@@ -9,8 +9,8 @@ Map<String, dynamic> normalizeWriterParagraphAttributes(
   Map<dynamic, dynamic> rawAttributes,
 ) {
   final attributes = Map<String, dynamic>.from(rawAttributes);
-  final spaceBefore = attributes.remove('spaceBefore');
-  final spaceAfter = attributes.remove('spaceAfter');
+  final spaceBefore = _asFiniteDouble(attributes.remove('spaceBefore'));
+  final spaceAfter = _asFiniteDouble(attributes.remove('spaceAfter'));
   if (spaceBefore != null || spaceAfter != null) {
     attributes['style'] = encodeWriterParagraphMetrics(
       attributes,
@@ -97,7 +97,10 @@ String encodeWriterParagraphMetrics(
     originalStyle = style;
   }
 
-  metrics.addAll(updates);
+  for (final entry in updates.entries) {
+    final value = _asFiniteDouble(entry.value);
+    if (value != null) metrics[entry.key] = value;
+  }
   return _writerParagraphMetricsPrefix +
       jsonEncode(<String, dynamic>{
         'metrics': metrics,
