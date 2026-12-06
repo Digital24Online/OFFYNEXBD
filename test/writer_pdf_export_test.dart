@@ -6,6 +6,7 @@ import 'package:pdf/pdf.dart';
 import 'package:bangla_pdf/extract.dart';
 import 'package:bangla_pdf/widgets.dart' as pw;
 import 'package:offynexbd/lib/modules/writer/writer_pdf_export_service.dart';
+import 'package:offynexbd/lib/modules/writer/writer_paragraph_metrics.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -131,6 +132,43 @@ void main() {
     final spaciousPages = await pageCountFor(3.0);
     expect(normalPages, 1);
     expect(spaciousPages, greaterThan(normalPages));
+  });
+
+  test('Writer PDF applies paragraph spacing preserved in Quill style metadata', () async {
+    final sans = await rootBundle.load('assets/fonts/NotoSansBengali.ttf');
+    final serif = await rootBundle.load('assets/fonts/NotoSerifBengali.ttf');
+    final latin = await rootBundle.load('assets/fonts/NotoSans.ttf');
+    final style = encodeWriterParagraphMetrics(
+      const {},
+      {'spaceBefore': 24.0, 'spaceAfter': 16.0},
+    );
+
+    Future<int> pageCountFor(bool withSpacing) async {
+      final bytes = await WriterPdfExportService.build(
+        title: '',
+        delta: List.generate(
+          10,
+          (index) => {
+            'insert': 'Paragraph ${index + 1}\\n',
+            if (withSpacing) 'attributes': {'style': style},
+          },
+        ),
+        sansFontData: sans,
+        serifFontData: serif,
+        latinFontData: latin,
+        pageFormat: const PdfPageFormat(220, 220),
+        marginTop: 10,
+        marginBottom: 10,
+        marginLeft: 10,
+        marginRight: 10,
+      );
+      return BanglaPdfExtractor.extract(bytes).pages.length;
+    }
+
+    final normalPages = await pageCountFor(false);
+    final spacedPages = await pageCountFor(true);
+    expect(normalPages, 1);
+    expect(spacedPages, greaterThan(normalPages));
   });
 
   test('Writer PDF preserves all six Word heading levels in exported content', () async {
