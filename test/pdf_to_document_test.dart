@@ -8,6 +8,7 @@ import 'package:offynexbd/lib/modules/writer/writer_pdf_export_service.dart';
 import 'package:offynexbd/lib/modules/pdf/pdf_to_document_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('PDF to Writer helpers', () {
     test('converts Bangla and English text to a Quill delta', () {
       final delta = PdfToDocumentService.plainTextToDelta('বাংলা লেখা\nEnglish text');
