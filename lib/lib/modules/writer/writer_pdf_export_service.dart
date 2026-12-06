@@ -181,6 +181,17 @@ class WriterPdfExportService {
 
       final spaceBefore = paragraphSpacing('spaceBefore');
       final spaceAfter = paragraphSpacing('spaceAfter');
+      final paragraphFontSize = spans
+          .map((segment) => double.tryParse(segment.attributes['size']?.toString() ?? ''))
+          .whereType<double>()
+          .where((size) => size.isFinite && size > 0)
+          .fold<double>(heading == null ? 12.0 : const {1: 24.0, 2: 20.0, 3: 18.0, 4: 16.0, 5: 14.0, 6: 12.0}[heading]!,
+              (largest, size) => math.max(largest, (size * 0.75).clamp(5.0, 144.0).toDouble()));
+      // Some PDF RichText implementations apply lineSpacing while painting
+      // but omit it from their pagination height. Reserve the equivalent
+      // leading in the paragraph box as well so page breaks remain correct.
+      final paginationLeading =
+          paragraphFontSize * (lineHeightFactor - 1.0).clamp(0.0, 2.0);
       if (spans.isEmpty && !isBullet && !isOrdered) {
         widgets.add(pw.SizedBox(
           height: (8.0 * lineHeightFactor + spaceBefore + spaceAfter).toDouble(),
@@ -221,7 +232,7 @@ class WriterPdfExportService {
           pw.Padding(
             padding: pw.EdgeInsets.only(
               top: spaceBefore,
-              bottom: 2 + spaceAfter,
+              bottom: 2 + spaceAfter + paginationLeading,
               left: indentLevel * 18.0,
             ),
             child: pw.RichText(
