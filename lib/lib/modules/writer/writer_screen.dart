@@ -5007,6 +5007,7 @@ class _WriterPrintPreviewScreenState
                             onEditImage: widget.onEditImage,
                             onEditAltText: widget.onEditImageAltText,
                             altTextForImage: (path) => widget.imageAltTexts[path],
+                            isBangla: widget.isBangla,
                           ),
                           WriterShapeEmbedBuilder(onEdit: widget.onEditShape, isBangla: widget.isBangla),
                           WriterPageBreakEmbedBuilder(),
