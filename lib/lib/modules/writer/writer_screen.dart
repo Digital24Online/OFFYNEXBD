@@ -2739,7 +2739,7 @@ Future<void> showCustomFontSizeDialog() async {
         ),
       );
       if (confirm != true || !mounted) return;
-      await saveDocument();
+      await saveDocument(rethrowOnError: true);
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
       final appDirectory = await getApplicationSupportDirectory();
