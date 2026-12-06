@@ -167,8 +167,10 @@ class WriterAutomaticPageLayout {
     }
 
     void flushParagraph() {
-      final spaceBefore = paragraphMetric('spaceBefore');
-      final spaceAfter = paragraphMetric('spaceAfter');
+      // Imported DOCX/ODT spacing values are points; page measurement uses
+      // logical pixels (96 DPI), so convert points to pixels.
+      final spaceBefore = paragraphMetric('spaceBefore') * (4.0 / 3.0);
+      final spaceAfter = paragraphMetric('spaceAfter') * (4.0 / 3.0);
       final lineHeightFactor = paragraphMetric('lineHeight', fallback: 1.0)
           .clamp(0.75, 3.0).toDouble();
       if (paragraphVisibleTextLength == 0) {
