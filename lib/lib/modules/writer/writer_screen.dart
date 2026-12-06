@@ -2368,7 +2368,7 @@ Future<void> showCustomFontSizeDialog() async {
             for (final value in const [0.75, 1.0, 1.15, 1.5, 2.0, 2.5, 3.0])
               PopupMenuItem(
                 value: value,
-                child: Text('${value.toStringAsFixed(value == 1.15 ? 2 : 1)}×'),
+                child: Text('${value}×'),
               ),
           ],
           child: Container(
