@@ -21,6 +21,7 @@ import 'writer_automatic_page_layout.dart';
 import 'writer_paragraph_metrics.dart';
 import '../fonts/offynex_font_service.dart';
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
@@ -3932,7 +3933,33 @@ Future<void> insertWriterImage() async {
       return;
     }
 
-    final bytes = await pickedFile.readAsBytes();
+    var bytes = await pickedFile.readAsBytes();
+    var storedExtension = extension;
+    if (extension != 'png' && extension != 'jpg' && extension != 'jpeg') {
+      final codec = await ui.instantiateImageCodec(bytes);
+      try {
+        final frame = await codec.getNextFrame();
+        try {
+          final pngData = await frame.image.toByteData(
+            format: ui.ImageByteFormat.png,
+          );
+          if (pngData == null) {
+            throw const FormatException('Image could not be converted to PNG.');
+          }
+          bytes = pngData.buffer.asUint8List();
+          storedExtension = 'png';
+        } finally {
+          frame.image.dispose();
+        }
+      } finally {
+        codec.dispose();
+      }
+    }
+    if (bytes.length > WriterDocumentBackupService.maxImageBytes) {
+      throw const FormatException(
+        'Converted image exceeds the 15 MB portable backup limit.',
+      );
+    }
 
     if (!mounted) return;
 
@@ -3950,7 +3977,7 @@ Future<void> insertWriterImage() async {
     final savedImage = File(
       '${imageDirectory.path}/'
       'offynex_${DateTime.now().microsecondsSinceEpoch}.'
-      '$extension',
+      '$storedExtension',
     );
 
     await savedImage.writeAsBytes(bytes, flush: true);
