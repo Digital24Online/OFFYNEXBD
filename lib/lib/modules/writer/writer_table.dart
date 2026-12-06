@@ -820,7 +820,7 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
       });
     } on ArgumentError catch (error) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message?.toString() ?? 'Invalid cell selection')),
+        SnackBar(content: Text(_t('সেলের নির্বাচনটি বৈধ নয়: ${error.message ?? ''}', 'Invalid cell selection: ${error.message ?? ''}'))),
       );
     }
   }
