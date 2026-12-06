@@ -417,10 +417,10 @@ void main() {
     });
 
     test('keeps grapheme-safe page offsets after a preceding paragraph', () {
-      const prefix = 'আগের অনুচ্ছেদ\\n';
+      const prefix = 'আগের অনুচ্ছেদ\n';
       const firstRun = 'ক';
       const secondRun =
-          '্ষ বাংলা যুক্তাক্ষরের দীর্ঘ অনুচ্ছেদ যা একাধিক পৃষ্ঠায় যাবে।\\n';
+          '্ষ বাংলা যুক্তাক্ষরের দীর্ঘ অনুচ্ছেদ যা একাধিক পৃষ্ঠায় যাবে।\n';
       final completeText = '$prefix$firstRun$secondRun';
       final layout = WriterAutomaticPageLayout.fromDelta(
         delta: [
