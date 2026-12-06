@@ -3840,7 +3840,7 @@ Future<void> showCustomFontSizeDialog() async {
           PopupMenuButton<String>(
             tooltip: _t('প্রতীক যোগ করুন', 'Insert Symbol'),
             onSelected: insertTextAtSelection,
-            itemBuilder: (context) => const [
+            itemBuilder: (context) => [
               PopupMenuItem(value: '©', child: Text('©  ${_t('কপিরাইট', 'Copyright')}')),
               PopupMenuItem(value: '®', child: Text('®  ${_t('নিবন্ধিত', 'Registered')}')),
               PopupMenuItem(value: '™', child: Text('™  ${_t('ট্রেডমার্ক', 'Trademark')}')),
