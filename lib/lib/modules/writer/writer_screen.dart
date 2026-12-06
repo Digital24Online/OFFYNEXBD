@@ -3501,12 +3501,12 @@ Future<void> showCustomFontSizeDialog() async {
   }
 
   Future<void> insertWriterShape() async {
-    final selection = quillController.selection;
     final data = await showWriterShapeEditor(
       context,
       isBangla: widget.isBangla,
     );
     if (data == null || !mounted) return;
+    final selection = quillController.selection;
     final start = selection.start;
     quillController.replaceText(
       start,
@@ -3563,8 +3563,6 @@ Future<void> showCustomFontSizeDialog() async {
   
   
 Future<void> insertWriterImage() async {
-  final selection = quillController.selection;
-
   try {
     final pickedFile = await FilePicker.pickFile(
       type: FileType.image,
