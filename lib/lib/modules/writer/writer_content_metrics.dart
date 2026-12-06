@@ -48,17 +48,50 @@ class WriterContentMetrics {
       final indent = indentValue is num
           ? indentValue.toDouble()
           : double.tryParse(indentValue?.toString() ?? '') ?? 0;
-      final width = math.max(24.0, maxWidth - indent.clamp(0, 8) * 24).toDouble();
+      final listIndent = paragraphAttributes['list'] == null ? 0.0 : 1.0;
+      final width = math.max(
+        24.0,
+        maxWidth - (indent.clamp(0, 8) + listIndent) * 24,
+      ).toDouble();
+      final paragraphDirection = paragraphAttributes['direction'] == 'rtl'
+          ? TextDirection.rtl
+          : paragraphAttributes['direction'] == 'ltr'
+              ? TextDirection.ltr
+              : textDirection;
+      final alignment = switch (paragraphAttributes['align']?.toString()) {
+        'center' => TextAlign.center,
+        'right' => TextAlign.right,
+        'justify' => TextAlign.justify,
+        _ => TextAlign.start,
+      };
+      final header = int.tryParse(
+        paragraphAttributes['header']?.toString() ?? '',
+      );
+      final headerScale = switch (header) {
+        1 => 2.0,
+        2 => 1.5,
+        3 => 1.17,
+        _ => 1.0,
+      };
       final spans = paragraph.isEmpty
-          ? <InlineSpan>[TextSpan(text: ' ', style: TextStyle(fontSize: defaultFontSize))]
+          ? <InlineSpan>[
+              TextSpan(
+                text: ' ',
+                style: TextStyle(fontSize: defaultFontSize * headerScale),
+              ),
+            ]
           : List<InlineSpan>.of(paragraph);
       final painter = TextPainter(
         text: TextSpan(children: spans),
-        textDirection: textDirection,
+        textDirection: paragraphDirection,
+        textAlign: alignment,
       );
       try {
         painter.layout(maxWidth: width);
-        final height = math.max(defaultFontSize * 1.35, painter.height).toDouble();
+        final height = math.max(
+          defaultFontSize * headerScale * 1.35,
+          painter.height,
+        ).toDouble();
         totalHeight += height + 4;
       } finally {
         painter.dispose();
