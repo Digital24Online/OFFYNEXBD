@@ -547,6 +547,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   List<Map<String, dynamic>> writerComments = [];
   List<Map<String, dynamic>> writerCitations = [];
   List<Map<String, dynamic>> writerRevisions = [];
+  List<Map<String, dynamic>> writerBookmarks = [];
   final Map<String, String> writerImageAltTexts = <String, String>{};
   String headerText = '';
   String footerText = '';
@@ -652,6 +653,14 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
             writerImageAltTexts[path] = altText;
           }
         }
+      }
+      final savedBookmarks = savedMeta['bookmarks'];
+      if (savedBookmarks is List) {
+        writerBookmarks = savedBookmarks
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .where((item) => (item['name']?.toString().trim().isNotEmpty ?? false))
+            .toList();
       }
       final savedRevisions = savedMeta['revisions'];
       if (savedRevisions is List) {
@@ -841,6 +850,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         'comments': writerComments,
         'citations': writerCitations,
         'revisions': writerRevisions,
+        'bookmarks': writerBookmarks,
         'imageAltTexts': writerImageAltTexts,
         'headerText': headerText,
         'footerText': footerText,
@@ -856,6 +866,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       'delta': delta,
       'pageLayout': pageLayout,
       'imageAltTexts': Map<String, String>.from(writerImageAltTexts),
+      'bookmarks': writerBookmarks.map((item) => Map<String, dynamic>.from(item)).toList(),
       'headerText': headerText,
       'footerText': footerText,
     };
@@ -935,6 +946,13 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         writerImageAltTexts
           ..clear()
           ..addAll(altTexts);
+      }
+      final rawBookmarks = revision['bookmarks'];
+      if (rawBookmarks is List) {
+        writerBookmarks = rawBookmarks
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
       }
       headerText = revision['headerText']?.toString() ?? headerText;
       footerText = revision['footerText']?.toString() ?? footerText;
