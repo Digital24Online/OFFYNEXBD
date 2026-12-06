@@ -295,7 +295,7 @@ class _WriterShapeEditorDialogState extends State<_WriterShapeEditorDialog> {
 
 class WriterShapeEmbedBuilder extends EmbedBuilder {
   WriterShapeEmbedBuilder({this.onEdit});
-  final Future<void> Function(String raw)? onEdit;
+  final Future<void> Function(String raw, int documentOffset)? onEdit;
 
   @override
   String get key => WriterShapeEmbed.embedType;
@@ -360,7 +360,10 @@ class WriterShapeEmbedBuilder extends EmbedBuilder {
             : IconButton(
                 tooltip: 'Edit shape',
                 icon: const Icon(Icons.edit, size: 18),
-                onPressed: () => onEdit!(raw),
+                onPressed: () => onEdit!(
+                  raw,
+                  embedContext.node.documentOffset,
+                ),
               );
         final needsCompactLayout =
             onEdit != null && displayWidth + 48 > availableWidth;
