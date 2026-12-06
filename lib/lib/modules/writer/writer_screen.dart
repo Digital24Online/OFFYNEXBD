@@ -4645,7 +4645,7 @@ Future<void> insertWriterImage() async {
                                             isBangla: widget.isBangla,
                                             ),
                                             WriterShapeEmbedBuilder(onEdit: editWriterShape, isBangla: widget.isBangla),
-                                            WriterPageBreakEmbedBuilder(),
+                                            WriterPageBreakEmbedBuilder(isBangla: widget.isBangla),
                                           ],
                                         ),
                                       ),
