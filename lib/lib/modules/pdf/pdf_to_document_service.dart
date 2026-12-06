@@ -106,10 +106,14 @@ class PdfToDocumentService {
         RegExp(r'[\u0980-\u09FF]').hasMatch(banglaText);
     final genericTextHasBangla =
         RegExp(r'[\u0980-\u09FF]').hasMatch(text);
+    final banglaExtractorHasLatin = RegExp(r'[A-Za-z]').hasMatch(banglaText);
+    final genericTextHasLatin = RegExp(r'[A-Za-z]').hasMatch(text);
     if (banglaText.isNotEmpty &&
         (hasLegacyBanglaEncoding ||
             text.isEmpty ||
-            (banglaExtractorHasBangla && !genericTextHasBangla))) {
+            (banglaExtractorHasBangla &&
+                !genericTextHasBangla &&
+                (!genericTextHasLatin || banglaExtractorHasLatin)))) {
       delta = plainTextToDelta(banglaText);
     }
     var ocrUsed = false;
