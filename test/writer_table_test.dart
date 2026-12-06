@@ -292,6 +292,42 @@ void main() {
     expect(heights[1], greaterThanOrEqualTo(36));
   });
 
+  test('horizontally merged cells measure text using the combined width', () {
+    const rows = <List<String>>[
+      <String>[
+        'A long merged cell paragraph that should wrap into fewer lines '
+            'when both columns are available to the text.',
+        '',
+      ],
+    ];
+    const widths = <double>[48, 48];
+    const style = TextStyle(fontSize: 14);
+    final unmerged = measureWriterTableRowHeights(
+      rows: rows,
+      columnWidths: widths,
+      minimumHeights: const <double>[36],
+      textStyle: style,
+      textDirection: TextDirection.ltr,
+    );
+    final merged = measureWriterTableRowHeights(
+      rows: rows,
+      columnWidths: widths,
+      minimumHeights: const <double>[36],
+      textStyle: style,
+      textDirection: TextDirection.ltr,
+      merges: const <Map<String, int>>[
+        <String, int>{
+          'row': 0,
+          'column': 0,
+          'rowSpan': 1,
+          'columnSpan': 2,
+        },
+      ],
+    );
+
+    expect(merged.single, lessThan(unmerged.single));
+  });
+
   testWidgets('Writer table cells grow to show wrapped multiline content', (tester) async {
     tester.view.physicalSize = const Size(900, 1200);
     tester.view.devicePixelRatio = 1;
