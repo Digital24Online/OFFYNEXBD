@@ -157,6 +157,22 @@ void main() {
     expect(styles, contains('fo:line-height="150%"'));
   });
 
+  test('ODT export accepts canonical Quill line-height attributes', () async {
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-line-height-');
+    addTearDown(() => directory.delete(recursive: true));
+    final exported = await WriterDocumentFormatService.exportOdt(
+      title: 'Canonical line height',
+      delta: [
+        {'insert': 'Double spaced paragraph\\n', 'attributes': {'line-height': 2.0}},
+      ],
+      imageDirectory: directory,
+      pageLayout: const {},
+    );
+    final archive = ZipDecoder().decodeBytes(exported);
+    final styles = utf8.decode(archive.findFile('styles.xml')!.readBytes()!);
+    expect(styles, contains('fo:line-height="200%"'));
+  });
+
   test('DOCX vMerge restart and continuation import as a vertical span', () async {
     final bytes = makeZip({
       'word/document.xml': '''
