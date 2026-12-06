@@ -3491,7 +3491,15 @@ Future<void> showCustomFontSizeDialog() async {
       imagePath: imagePath,
       isBangla: widget.isBangla,
     );
-    if (replacementPath == null || !mounted) return;
+    if (replacementPath == null) return;
+    if (!mounted) {
+      if (replacementPath != imagePath) {
+        try {
+          await File(replacementPath).delete();
+        } catch (_) {}
+      }
+      return;
+    }
     // The document may have changed while the image editor was open. Match
     // the original image nearest to its captured embed offset so repeated
     // uses of the same image path do not accidentally edit the first copy.
