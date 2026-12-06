@@ -355,11 +355,14 @@ class PdfToDocumentService {
         addText('\n');
       } else if (type.contains('DocxImage')) {
         final imageBytes = Uint8List.fromList(List<int>.from(element.bytes as List));
-        if (imageBytes.isNotEmpty) {
+        final extension = _imageExtensionFromSignature(imageBytes);
+        if (imageBytes.isNotEmpty &&
+            imageBytes.length <= maxImageBytes &&
+            extension != null) {
           final support = await getApplicationSupportDirectory();
           final imageDir = Directory('${support.path}/offynexbd_images');
           await imageDir.create(recursive: true);
-          final path = '${imageDir.path}/offynex_pdf_${DateTime.now().microsecondsSinceEpoch}.png';
+          final path = '${imageDir.path}/offynex_pdf_${DateTime.now().microsecondsSinceEpoch}.$extension';
           await File(path).writeAsBytes(imageBytes, flush: true);
           delta.add(<String, dynamic>{'insert': <String, dynamic>{'image': path}});
           addText('\n');
