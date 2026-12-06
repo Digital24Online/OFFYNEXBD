@@ -89,6 +89,74 @@ void main() {
     expect((normal['attributes'] as Map?)?.containsKey('indent') ?? false, isFalse);
   });
 
+  test('DOCX import restores paragraph spacing and proportional line height', () async {
+    final bytes = makeZip({
+      'word/document.xml': '''
+        <w:document xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:body>
+            <w:p><w:pPr><w:spacing w:before="240" w:after="360" w:line="360" w:lineRule="auto"/></w:pPr><w:r><w:t>Styled spacing</w:t></w:r></w:p>
+            <w:p><w:r><w:t>Plain paragraph</w:t></w:r></w:p>
+          </w:body>
+        </w:document>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-spacing-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes, extension: 'docx', imageDirectory: directory, title: 'Spacing.docx',
+    );
+    final attributes = paragraphBlock(imported, 'Styled spacing')['attributes'] as Map;
+    expect(attributes['spaceBefore'], 12.0);
+    expect(attributes['spaceAfter'], 18.0);
+    expect(attributes['lineHeight'], 1.5);
+    expect(
+      (paragraphBlock(imported, 'Plain paragraph')['attributes'] as Map?)?.containsKey('lineHeight') ?? false,
+      isFalse,
+    );
+  });
+
+  test('ODT paragraph spacing and line height round-trip through styles', () async {
+    final bytes = makeZip({
+      'content.xml': '''
+        <office:document-content
+          xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+          xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+          xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+          xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+          <office:automatic-styles>
+            <style:style style:name="P_Spacing" style:family="paragraph">
+              <style:paragraph-properties fo:margin-top="12pt" fo:margin-bottom="18pt" fo:line-height="150%"/>
+            </style:style>
+          </office:automatic-styles>
+          <office:body><office:text>
+            <text:p text:style-name="P_Spacing">Styled spacing</text:p>
+          </office:text></office:body>
+        </office:document-content>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-spacing-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes, extension: 'odt', imageDirectory: directory, title: 'Spacing.odt',
+    );
+    final attributes = paragraphBlock(imported, 'Styled spacing')['attributes'] as Map;
+    expect(attributes['spaceBefore'], 12.0);
+    expect(attributes['spaceAfter'], 18.0);
+    expect(attributes['lineHeight'], 1.5);
+
+    final exported = await WriterDocumentFormatService.exportOdt(
+      title: 'Spacing round trip',
+      delta: imported.delta,
+      imageDirectory: directory,
+      pageLayout: imported.pageLayout ?? const {},
+    );
+    final archive = ZipDecoder().decodeBytes(exported);
+    final styles = utf8.decode(archive.findFile('styles.xml')!.readBytes()!);
+    expect(styles, contains('fo:margin-top="0.4233cm"'));
+    expect(styles, contains('fo:margin-bottom="0.6350cm"'));
+    expect(styles, contains('fo:line-height="150%"'));
+  });
+
   test('DOCX vMerge restart and continuation import as a vertical span', () async {
     final bytes = makeZip({
       'word/document.xml': '''
