@@ -90,7 +90,7 @@ class WriterDocumentFormatService {
       if (data.isEmpty || data.length > maxImageBytes) return null;
       final ext = _safeImageExtension(target);
       if (ext.isEmpty) return null;
-      final normalized = await _normalizeOfficeImage(Uint8List.fromList(data));
+      final normalized = await _normalizeOfficeImage(Uint8List.fromList(data), ext);
       if (normalized.bytes.length > maxImageBytes) return null;
       final path = '${imageDirectory.path}/imported_${DateTime.now().microsecondsSinceEpoch}_${savedImages.length}.${normalized.extension}';
       await File(path).writeAsBytes(normalized.bytes, flush: true);
@@ -1049,6 +1049,12 @@ class WriterDocumentFormatService {
         properties.add('fo:text-align="$align"');
       }
       if (properties.isEmpty) return '';
+      if (indentLevel > 0 &&
+          block['list'] != 'bullet' &&
+          block['list'] != 'ordered' &&
+          properties.length == 1) {
+        return 'P_Indent_$indentLevel';
+      }
       final key = properties.join(' ');
       return paragraphStyleNames.putIfAbsent(key, () {
         final name = 'P_Format${paragraphStyleNames.length + 1}';
@@ -1156,12 +1162,12 @@ class WriterDocumentFormatService {
         if (sourceExtension.isEmpty) {
           throw FormatException('Unsupported ODT image format: ${source.path}');
         }
-        final normalized = await _normalizeOfficeImage(data);
+        final normalized = await _normalizeOfficeImage(data, sourceExtension);
         if (normalized.bytes.length > maxImageBytes) {
           throw const FormatException('Converted image exceeds 15 MB.');
         }
         final ext = normalized.extension;
-        final name = 'Pictures/image_${imageIndex++}.$ext';
+        final name = 'Pictures/image_${++imageIndex}.$ext';
         imageFiles.add(ArchiveFile(name, normalized.bytes.length, normalized.bytes));
         manifestImages.add('<manifest:file-entry manifest:full-path="$name" manifest:media-type="${_imageMime(ext)}"/>');
         final altText = imageAltTexts[source.path]?.trim() ?? '';
@@ -1485,8 +1491,9 @@ ${manifestImages.join('\n')}
   }
 
   static Future<({Uint8List bytes, String extension})> _normalizeOfficeImage(
-    Uint8List bytes,
-  ) async {
+    Uint8List bytes, [
+    String fallbackExtension = 'png',
+  ]) async {
     final isPng = bytes.length >= 8 &&
         bytes[0] == 0x89 &&
         bytes[1] == 0x50 &&
@@ -1502,7 +1509,19 @@ ${manifestImages.join('\n')}
         bytes[1] == 0xD8 &&
         bytes[2] == 0xFF;
     if (isJpeg) return (bytes: bytes, extension: 'jpg');
-    final codec = await ui.instantiateImageCodec(bytes);
+    final safeFallback = switch (fallbackExtension.toLowerCase()) {
+      'jpg' || 'jpeg' => 'jpg',
+      'png' || 'gif' || 'webp' || 'bmp' => fallbackExtension.toLowerCase(),
+      _ => 'png',
+    };
+    ui.Codec codec;
+    try {
+      codec = await ui.instantiateImageCodec(bytes);
+    } catch (_) {
+      // Keep legacy/corrupt image bytes and their original safe extension;
+      // dropping the embed would also discard its alternative text/anchor.
+      return (bytes: bytes, extension: safeFallback);
+    }
     try {
       final frame = await codec.getNextFrame();
       try {
