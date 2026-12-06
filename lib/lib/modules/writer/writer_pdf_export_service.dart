@@ -141,10 +141,19 @@ class WriterPdfExportService {
           text: segment.text,
           style: styleFor(segment.attributes, segment.text, heading: heading),
         )));
+        double paragraphSpacing(String key) {
+          final raw = attributes[key];
+          final value = raw is num
+              ? raw.toDouble()
+              : double.tryParse(raw?.toString() ?? '');
+          if (value == null || !value.isFinite) return 0;
+          return value.clamp(0.0, 240.0).toDouble();
+        }
         widgets.add(
           pw.Padding(
             padding: pw.EdgeInsets.only(
-              bottom: 5,
+              top: paragraphSpacing('spaceBefore'),
+              bottom: 5 + paragraphSpacing('spaceAfter'),
               left: indentLevel * 18.0,
             ),
             child: pw.RichText(
