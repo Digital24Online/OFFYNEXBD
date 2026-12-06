@@ -153,7 +153,19 @@ class WriterAutomaticPageLayout {
       ).toInt();
     }
 
+    double paragraphMetric(String key, {double fallback = 0}) {
+      final raw = paragraphAttributes[key];
+      final value = raw is num ? raw.toDouble() : double.tryParse(raw?.toString() ?? '');
+      if (value == null || !value.isFinite) return fallback;
+      return value.clamp(0.0, 240.0).toDouble();
+    }
+
     void flushParagraph() {
+      final spaceBefore = paragraphMetric('spaceBefore');
+      final spaceAfter = paragraphMetric('spaceAfter');
+      final lineHeightFactor = paragraphMetric('lineHeight', fallback: 1.0)
+          .clamp(0.75, 3.0).toDouble();
+      pageTop += spaceBefore;
       if (paragraphVisibleTextLength == 0) {
         // A newline with no preceding text is still a real paragraph. Keep a
         // one-character source mapping so blank lines consume vertical space
@@ -175,7 +187,7 @@ class WriterAutomaticPageLayout {
           };
           final lineHeight = math.max(
             defaultFontSize * 1.2,
-            defaultFontSize * headerScale * 1.2,
+            defaultFontSize * headerScale * 1.2 * lineHeightFactor,
           ).toDouble();
           ensureRoom(lineHeight, nextOffset: documentStart);
           addFragment(
@@ -186,7 +198,7 @@ class WriterAutomaticPageLayout {
             height: lineHeight,
             kind: 'text',
           );
-          pageTop += lineHeight + 4;
+          pageTop += lineHeight + spaceAfter + 4;
         }
         paragraphTextLength = 0;
         paragraphVisibleTextLength = 0;
@@ -336,7 +348,7 @@ class WriterAutomaticPageLayout {
         measuredSourceOffset = lineEnd;
         pageTop += lineHeight;
       }
-        pageTop += 4;
+        pageTop += spaceAfter + 4;
         mutablePages[pageIndex].endOffset = math.max(
           mutablePages[pageIndex].endOffset,
           paragraph.fold<int>(
@@ -392,7 +404,7 @@ class WriterAutomaticPageLayout {
             paragraphAttributes = {
               for (final key in const [
                 'header', 'indent', 'list', 'blockquote', 'code-block',
-                'align', 'direction',
+                'align', 'direction', 'lineHeight', 'spaceBefore', 'spaceAfter',
               ])
                 if (attributes.containsKey(key)) key: attributes[key],
             };
@@ -491,8 +503,16 @@ class WriterAutomaticPageLayout {
     final fontSize = parsedSize != null && parsedSize.isFinite
         ? (parsedSize * 0.75).clamp(6.0, 96.0).toDouble()
         : (defaultFontSize * headerScale).clamp(6.0, 96.0).toDouble();
+    final rawLineHeight = paragraphAttributes['lineHeight'];
+    final parsedLineHeight = rawLineHeight is num
+        ? rawLineHeight.toDouble()
+        : double.tryParse(rawLineHeight?.toString() ?? '');
+    final lineHeight = parsedLineHeight != null && parsedLineHeight.isFinite
+        ? parsedLineHeight.clamp(0.75, 3.0).toDouble()
+        : 1.0;
     return TextStyle(
       fontSize: fontSize,
+      height: lineHeight,
       fontFamily: paragraphAttributes.containsKey('code-block')
           ? 'monospace'
           : WriterContentMetrics.fontFamilyFromAttributes(attributes),
