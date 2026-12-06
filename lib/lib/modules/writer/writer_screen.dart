@@ -3631,6 +3631,14 @@ Future<void> insertWriterImage() async {
     await savedImage.writeAsBytes(bytes, flush: true);
     if (!mounted) return;
 
+    // The file picker and disk I/O are asynchronous. Read the current
+    // selection only after they finish so the image is inserted at the
+    // user's latest caret/selection rather than a stale pre-picker offset.
+    final selection = quillController.selection;
+    if (!selection.isValid) {
+      await savedImage.delete();
+      return;
+    }
     final start = selection.start;
     final length = selection.end - selection.start;
 
