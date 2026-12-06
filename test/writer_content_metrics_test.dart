@@ -89,13 +89,13 @@ void main() {
         {'spaceBefore': 12.0, 'spaceAfter': 18.0},
       );
       final normal = WriterContentMetrics.estimateHeight(
-        delta: [{'insert': 'Paragraph\\n'}],
+        delta: [{'insert': 'Paragraph\n'}],
         maxWidth: 300,
         pageContentHeight: pageHeight,
       );
       final spaced = WriterContentMetrics.estimateHeight(
         delta: [
-          {'insert': 'Paragraph\\n', 'attributes': {'style': style}},
+          {'insert': 'Paragraph\n', 'attributes': {'style': style}},
         ],
         maxWidth: 300,
         pageContentHeight: pageHeight,
