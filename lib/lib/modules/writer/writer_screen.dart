@@ -4551,6 +4551,7 @@ Future<void> insertWriterImage() async {
 
                 return SingleChildScrollView(
                   physics: const ClampingScrollPhysics(),
+                  padding: const EdgeInsets.only(bottom: 24),
                   child: SizedBox(
                     height: documentCanvasHeight + 24,
                     child: InteractiveViewer(
@@ -5016,7 +5017,7 @@ class _WriterPrintPreviewScreenState
                             isBangla: widget.isBangla,
                           ),
                           WriterShapeEmbedBuilder(onEdit: widget.onEditShape, isBangla: widget.isBangla),
-                          WriterPageBreakEmbedBuilder(),
+                          WriterPageBreakEmbedBuilder(isBangla: widget.isBangla),
                         ],
                       ),
                     ),
