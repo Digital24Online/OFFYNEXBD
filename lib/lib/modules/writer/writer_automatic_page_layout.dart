@@ -165,7 +165,6 @@ class WriterAutomaticPageLayout {
       final spaceAfter = paragraphMetric('spaceAfter');
       final lineHeightFactor = paragraphMetric('lineHeight', fallback: 1.0)
           .clamp(0.75, 3.0).toDouble();
-      pageTop += spaceBefore;
       if (paragraphVisibleTextLength == 0) {
         // A newline with no preceding text is still a real paragraph. Keep a
         // one-character source mapping so blank lines consume vertical space
@@ -189,7 +188,8 @@ class WriterAutomaticPageLayout {
             defaultFontSize * 1.2,
             defaultFontSize * headerScale * 1.2 * lineHeightFactor,
           ).toDouble();
-          ensureRoom(lineHeight, nextOffset: documentStart);
+          ensureRoom(lineHeight + spaceBefore, nextOffset: documentStart);
+          pageTop += spaceBefore;
           addFragment(
             operationIndex: operationIndex,
             documentStart: documentStart,
@@ -259,6 +259,7 @@ class WriterAutomaticPageLayout {
         graphemeOffset += grapheme.length;
         graphemeBoundaries.add(graphemeOffset);
       }
+      var isFirstVisualLine = true;
       for (final line in lines) {
         final lineHeight = math.max(line.height, defaultFontSize * 1.2).toDouble();
 
@@ -326,6 +327,11 @@ class WriterAutomaticPageLayout {
         final paragraphDocumentStart = firstRun.documentOffset +
             firstRun.localStart - firstRun.paragraphStart;
         final lineDocumentStart = paragraphDocumentStart + lineStart;
+        if (isFirstVisualLine) {
+          ensureRoom(lineHeight + spaceBefore, nextOffset: lineDocumentStart);
+          pageTop += spaceBefore;
+          isFirstVisualLine = false;
+        }
         ensureRoom(lineHeight, nextOffset: lineDocumentStart);
 
         for (final run in paragraph) {
