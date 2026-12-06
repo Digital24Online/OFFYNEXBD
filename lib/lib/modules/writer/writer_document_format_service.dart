@@ -991,6 +991,50 @@ class WriterDocumentFormatService {
     final inlineTextStyles = <String, String>{};
     final graphicStyles = <String>[];
     final paragraphIndentStyles = <String>[];
+    final paragraphFormatStyles = <String>[];
+    final paragraphStyleNames = <String, String>{};
+    String paragraphStyleName(Map<String, dynamic> block) {
+      final properties = <String>[];
+      double? metric(String key) {
+        final raw = block[key];
+        final value = raw is num ? raw.toDouble() : double.tryParse(raw?.toString() ?? '');
+        if (value == null || !value.isFinite) return null;
+        return value.clamp(0.0, 240.0).toDouble();
+      }
+      final indent = block['indent'];
+      final indentLevel = (indent is num
+          ? indent.toInt()
+          : int.tryParse(indent?.toString() ?? '') ?? 0).clamp(0, 8);
+      final before = metric('spaceBefore');
+      final after = metric('spaceAfter');
+      final lineHeight = metric('lineHeight');
+      if (indentLevel > 0 && block['list'] != 'bullet' && block['list'] != 'ordered') {
+        properties.add('fo:margin-left="${(indentLevel * 0.47625).toStringAsFixed(5)}cm"');
+      }
+      if (before != null && before > 0) {
+        properties.add('fo:margin-top="${(before / 72 * 2.54).toStringAsFixed(4)}cm"');
+      }
+      if (after != null && after > 0) {
+        properties.add('fo:margin-bottom="${(after / 72 * 2.54).toStringAsFixed(4)}cm"');
+      }
+      if (lineHeight != null) {
+        properties.add('fo:line-height="${(lineHeight.clamp(0.75, 3.0) * 100).toStringAsFixed(0)}%"');
+      }
+      final align = block['align']?.toString();
+      if (const {'left', 'right', 'center', 'justify'}.contains(align)) {
+        properties.add('fo:text-align="$align"');
+      }
+      if (properties.isEmpty) return '';
+      final key = properties.join(' ');
+      return paragraphStyleNames.putIfAbsent(key, () {
+        final name = 'P_Format${paragraphStyleNames.length + 1}';
+        paragraphFormatStyles.add(
+          '<style:style style:name="$name" style:family="paragraph">'
+          '<style:paragraph-properties $key/></style:style>',
+        );
+        return name;
+      });
+    }
     for (var level = 1; level <= 8; level++) {
       final marginCm = (0.47625 * level).toStringAsFixed(5);
       paragraphIndentStyles.add(
@@ -1039,12 +1083,11 @@ class WriterDocumentFormatService {
       final heading = block['header'];
       final tag = heading is int && heading >= 1 && heading <= 6 ? 'text:h' : 'text:p';
       final level = heading is int ? ' text:outline-level="$heading"' : '';
-      final indent = block['indent'];
+      final styleName = paragraphStyleName(block);
+      final paragraphStyle = styleName.isEmpty
+          ? ''
+          : ' text:style-name="$styleName"';
       final listKind = block['list'];
-      final isListParagraph = listKind == 'bullet' || listKind == 'ordered';
-      final paragraphStyle = !isListParagraph && indent is int && indent > 0
-          ? ' text:style-name="P_Indent_${indent.clamp(1, 8)}"'
-          : '';
       final element = '<$tag$level$paragraphStyle>$value</$tag>';
       if (listKind == 'bullet' || listKind == 'ordered') {
         if (openListKind != listKind) {
@@ -1225,7 +1268,7 @@ class WriterDocumentFormatService {
 <style:style style:name="T_Underline" style:family="text"><style:text-properties style:text-underline-style="solid"/></style:style>
 ${inlineTextStyles.entries.map((entry) => '<style:style style:name="${entry.value}" style:family="text"><style:text-properties ${entry.key}/></style:style>').join('\n')}
 </office:styles>
-<office:automatic-styles>${paragraphIndentStyles.join('\n')}${graphicStyles.join('\n')}<style:style style:name="OFFYNEXPageBreak" style:family="paragraph"><style:paragraph-properties fo:break-before="page"/></style:style><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="${page[0].toStringAsFixed(2)}cm" fo:page-height="${page[1].toStringAsFixed(2)}cm" style:print-orientation="${pageLayout['orientation'] == 'Landscape' ? 'landscape' : 'portrait'}" fo:margin-top="${margin('top')}" fo:margin-bottom="${margin('bottom')}" fo:margin-left="${margin('left')}" fo:margin-right="${margin('right')}"/></style:page-layout></office:automatic-styles>
+<office:automatic-styles>${paragraphIndentStyles.join('\n')}${paragraphFormatStyles.join('\n')}${graphicStyles.join('\n')}<style:style style:name="OFFYNEXPageBreak" style:family="paragraph"><style:paragraph-properties fo:break-before="page"/></style:style><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="${page[0].toStringAsFixed(2)}cm" fo:page-height="${page[1].toStringAsFixed(2)}cm" style:print-orientation="${pageLayout['orientation'] == 'Landscape' ? 'landscape' : 'portrait'}" fo:margin-top="${margin('top')}" fo:margin-bottom="${margin('bottom')}" fo:margin-left="${margin('left')}" fo:margin-right="${margin('right')}"/></style:page-layout></office:automatic-styles>
 <office:master-styles><style:master-page style:name="Default" style:page-layout-name="pm1"><style:header><text:p>${_odtTextWithPageFields(headerText)}</text:p></style:header><style:footer><text:p>${_odtTextWithPageFields(footerText)}</text:p></style:footer></style:master-page></office:master-styles>
 </office:document-styles>''';
     final manifest = '''<?xml version="1.0" encoding="UTF-8"?>
