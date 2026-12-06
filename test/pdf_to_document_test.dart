@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:bangla_pdf/widgets.dart' as bpw;
@@ -36,11 +37,16 @@ void main() {
     });
 
     test('recovers Bangla text from a Bangla-shaped PDF', () async {
+      final fontData = await rootBundle.load('assets/fonts/NotoSansBengali.ttf');
+      final banglaFont = pw.Font.ttf(fontData);
       final source = bpw.Document();
       source.addPage(
         bpw.Page(
           build: (_) => bpw.Center(
-            child: bpw.Text('বাংলা ভাষার PDF পরীক্ষা'),
+            child: bpw.Text(
+              'বাংলা ভাষার PDF পরীক্ষা',
+              style: pw.TextStyle(font: banglaFont),
+            ),
           ),
         ),
       );
