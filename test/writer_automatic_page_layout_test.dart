@@ -1,3 +1,4 @@
+import 'package:characters/characters.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/writer/writer_automatic_page_layout.dart';
 
@@ -346,6 +347,38 @@ void main() {
         expectedOffset = range.end;
       }
       expect(expectedOffset, layout.documentLength);
+    });
+
+
+    test('keeps Bangla conjuncts and joined emoji intact at page fragment boundaries', () {
+      const text = 'বাংলা ক্ষ ত্র জ্ঞ শ্র কার-ফলা-রেফ 👩🏽‍💻 👨‍👩‍👧‍👦 😀‍❤️‍💋‍😀 লেখা চলবে একাধিক পাতায়।\\n';
+      final layout = WriterAutomaticPageLayout.fromDelta(
+        delta: [{'insert': text}],
+        maxWidth: 46,
+        pageContentHeight: 32,
+      );
+      final boundaries = <int>{0};
+      var cursor = 0;
+      for (final grapheme in text.characters) {
+        cursor += grapheme.length;
+        boundaries.add(cursor);
+      }
+      final fragments = layout.pages
+          .expand((page) => page.fragments)
+          .where((fragment) => fragment.kind == 'text')
+          .toList()
+        ..sort((a, b) => a.documentOffset.compareTo(b.documentOffset));
+      expect(layout.pageCount, greaterThan(1));
+      expect(fragments, isNotEmpty);
+      for (final fragment in fragments) {
+        expect(boundaries, contains(fragment.sourceTextStart));
+        expect(boundaries, contains(fragment.sourceTextEnd));
+      }
+      expect(
+        fragments.map((fragment) =>
+          text.substring(fragment.sourceTextStart, fragment.sourceTextEnd)).join(),
+        text,
+      );
     });
 
   });
