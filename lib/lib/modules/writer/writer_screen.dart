@@ -1292,7 +1292,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       final leaderCount = math.max(
         3,
         36 - indent.length - heading.text.length,
-      );
+      ).toInt();
       final leader = List.filled(leaderCount, '.').join();
       return '$indent${heading.text} $leader $pageNumber';
     }).join('\n');
