@@ -40,14 +40,14 @@ void main() {
     test('list indentation reduces paragraph width in the content estimate', () {
       const text = 'A long paragraph that wraps across several lines when its width is reduced by list indentation.';
       final plain = WriterContentMetrics.estimateHeight(
-        delta: [{'insert': '$text\\n'}],
+        delta: [{'insert': '$text\n'}],
         maxWidth: 115,
         pageContentHeight: pageHeight,
       );
       final listed = WriterContentMetrics.estimateHeight(
         delta: [
           {'insert': text},
-          {'insert': '\\n', 'attributes': {'list': 'bullet'}},
+          {'insert': '\n', 'attributes': {'list': 'bullet'}},
         ],
         maxWidth: 115,
         pageContentHeight: pageHeight,
@@ -59,7 +59,7 @@ void main() {
       final normal = WriterContentMetrics.estimateHeight(
         delta: [
           {'insert': 'Heading text'},
-          {'insert': '\\n'},
+          {'insert': '\n'},
         ],
         maxWidth: 300,
         pageContentHeight: pageHeight,
@@ -67,7 +67,7 @@ void main() {
       final heading = WriterContentMetrics.estimateHeight(
         delta: [
           {'insert': 'Heading text'},
-          {'insert': '\\n', 'attributes': {'header': 1}},
+          {'insert': '\n', 'attributes': {'header': 1}},
         ],
         maxWidth: 300,
         pageContentHeight: pageHeight,
