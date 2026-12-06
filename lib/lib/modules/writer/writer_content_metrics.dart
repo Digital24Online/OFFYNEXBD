@@ -111,8 +111,17 @@ class WriterContentMetrics {
             ]
           : paragraph.map((span) {
               if (span is! TextSpan) return span;
-              return span.copyWith(
+              return TextSpan(
+                text: span.text,
+                children: span.children,
                 style: span.style?.copyWith(height: lineHeightFactor),
+                recognizer: span.recognizer,
+                mouseCursor: span.mouseCursor,
+                onEnter: span.onEnter,
+                onExit: span.onExit,
+                semanticsLabel: span.semanticsLabel,
+                locale: span.locale,
+                spellOut: span.spellOut,
               );
             }).toList(growable: false);
       final painter = TextPainter(
