@@ -32,11 +32,11 @@ class WriterDocxExportService {
         bytes[2] == 0xFF) {
       return 'jpg';
     }
-    if (bytes.length >= 6 &&
-        String.fromCharCodes(bytes.take(6)) == 'GIF87a' ||
-        bytes.length >= 6 &&
-            String.fromCharCodes(bytes.take(6)) == 'GIF89a') {
-      return 'gif';
+    if (bytes.length >= 6) {
+      final gifSignature = String.fromCharCodes(bytes.take(6));
+      if (gifSignature == 'GIF87a' || gifSignature == 'GIF89a') {
+        return 'gif';
+      }
     }
     if (bytes.length >= 2 && bytes[0] == 0x42 && bytes[1] == 0x4D) {
       return 'bmp';
