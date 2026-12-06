@@ -263,6 +263,32 @@ void main() {
     expect(heights[1], greaterThan(56));
   });
 
+  test('no-wrap table cells do not inflate measured row height', () {
+    const rows = <List<String>>[
+      <String>[
+        'A very long cell value that would otherwise wrap across many lines.',
+      ],
+    ];
+    final wrapped = measureWriterTableRowHeights(
+      rows: rows,
+      columnWidths: const <double>[70],
+      minimumHeights: const <double>[36],
+      textStyle: const TextStyle(fontSize: 14),
+      textDirection: TextDirection.ltr,
+    );
+    final clipped = measureWriterTableRowHeights(
+      rows: rows,
+      columnWidths: const <double>[70],
+      minimumHeights: const <double>[36],
+      textStyle: const TextStyle(fontSize: 14),
+      textDirection: TextDirection.ltr,
+      wrapText: false,
+    );
+
+    expect(wrapped.single, greaterThan(clipped.single));
+    expect(clipped.single, 36);
+  });
+
   test('vertically merged table cells expand their combined row height', () {
     final heights = measureWriterTableRowHeights(
       rows: <List<String>>[
