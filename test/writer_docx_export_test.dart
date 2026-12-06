@@ -7,6 +7,7 @@ import 'package:offynexbd/lib/modules/writer/writer_docx_export_service.dart';
 import 'package:offynexbd/lib/modules/writer/writer_paragraph_metrics.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('Writer DOCX export produces a valid Office document with formatted text', () async {
     final bytes = await WriterDocxExportService.build(
       title: 'বাংলা Report',
