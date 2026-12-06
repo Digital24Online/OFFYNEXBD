@@ -7,6 +7,7 @@ import 'package:docx_creator/docx_creator.dart';
 import 'writer_page_break.dart';
 import 'writer_table.dart';
 import 'writer_shapes.dart';
+import 'writer_paragraph_metrics.dart';
 
 /// Converts supported OFFYNEX Writer Quill content into a real DOCX file.
 /// Images are embedded as bytes; device-local file paths are never exported.
@@ -90,7 +91,11 @@ class WriterDocxExportService {
     String paragraphCss(Map<String, dynamic> attributes) {
       double? metric(String key) {
         final raw = attributes[key];
-        final value = raw is num ? raw.toDouble() : double.tryParse(raw?.toString() ?? '');
+        final value = key == 'spaceBefore' || key == 'spaceAfter'
+            ? writerParagraphMetric(attributes, key)
+            : raw is num
+                ? raw.toDouble()
+                : double.tryParse(raw?.toString() ?? '');
         if (value == null || !value.isFinite) return null;
         return value.clamp(0.0, 240.0).toDouble();
       }
@@ -303,7 +308,11 @@ class WriterDocxExportService {
       final attributes = segment.attributes;
       double? metric(String key) {
         final raw = attributes[key];
-        final value = raw is num ? raw.toDouble() : double.tryParse(raw?.toString() ?? '');
+        final value = key == 'spaceBefore' || key == 'spaceAfter'
+            ? writerParagraphMetric(attributes, key)
+            : raw is num
+                ? raw.toDouble()
+                : double.tryParse(raw?.toString() ?? '');
         if (value == null || !value.isFinite) return null;
         return value.clamp(0.0, 240.0).toDouble();
       }
