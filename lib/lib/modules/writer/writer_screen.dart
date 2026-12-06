@@ -3443,11 +3443,6 @@ Future<void> showCustomFontSizeDialog() async {
       isBangla: widget.isBangla,
     );
     if (replacementPath == null || !mounted) return;
-    final existingAltText = writerImageAltTexts[imagePath];
-    if (existingAltText != null && existingAltText.isNotEmpty) {
-      writerImageAltTexts[replacementPath] = existingAltText;
-    }
-
     // The document may have changed while the image editor was open. Match
     // the original image nearest to its captured embed offset so repeated
     // uses of the same image path do not accidentally edit the first copy.
@@ -3467,6 +3462,10 @@ Future<void> showCustomFontSizeDialog() async {
     }
 
     if (matchingOffset != null) {
+      final existingAltText = writerImageAltTexts[imagePath];
+      if (existingAltText != null && existingAltText.isNotEmpty) {
+        writerImageAltTexts[replacementPath] = existingAltText;
+      }
       quillController.replaceText(
         matchingOffset,
         1,
@@ -4512,9 +4511,9 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
                               color: Colors.white,
                               icon: const Icon(Icons.tune),
                               onPressed: () => onEditImage!(
-                imagePath,
-                embedContext.node.documentOffset,
-              ),
+                                imagePath,
+                                embedContext.node.documentOffset,
+                              ),
                             ),
                           if (onEditAltText != null)
                             IconButton(
