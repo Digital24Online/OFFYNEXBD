@@ -74,9 +74,9 @@ void main() {
         'id': 'page-break-doc',
         'title': 'Page break document',
         'content': [
-          {'insert': 'প্রথম পৃষ্ঠা\\n'},
+          {'insert': 'প্রথম পৃষ্ঠা\n'},
           {'insert': {WriterPageBreakEmbed.embedType: 'page'}},
-          {'insert': 'দ্বিতীয় পৃষ্ঠা\\n'},
+          {'insert': 'দ্বিতীয় পৃষ্ঠা\n'},
         ],
       },
     ];
