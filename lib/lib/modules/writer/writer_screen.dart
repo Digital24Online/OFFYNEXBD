@@ -535,7 +535,6 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   // not JSON-encode and remeasure the entire document.
   int _documentRevision = 0;
   List<Map<String, dynamic>> _documentDeltaCache = [];
-  String _cachedPlainText = '';
   StreamSubscription<dynamic>? _documentChangeSubscription;
   String? _measuredPageLayoutCacheKey;
   WriterAutomaticPageLayout? _measuredPageLayoutCache;
@@ -745,15 +744,13 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     final previous = _documentChangeSubscription;
     if (previous != null) unawaited(previous.cancel());
     _documentDeltaCache = quillController.document.toDelta().toJson();
-    _cachedPlainText = quillController.document.toPlainText();
-    updateWordCount(_cachedPlainText);
+    updateWordCount(quillController.document.toPlainText());
     _documentRevision++;
     _measuredPageLayoutCacheKey = null;
     _measuredPageLayoutCache = null;
     _documentChangeSubscription = quillController.changes.listen((_) {
       _documentDeltaCache = quillController.document.toDelta().toJson();
-      _cachedPlainText = quillController.document.toPlainText();
-      updateWordCount(_cachedPlainText);
+      updateWordCount(quillController.document.toPlainText());
       _documentRevision++;
       _measuredPageLayoutCacheKey = null;
       _measuredPageLayoutCache = null;
