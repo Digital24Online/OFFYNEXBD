@@ -102,7 +102,14 @@ class PdfToDocumentService {
     final hasLegacyBanglaEncoding =
         banglaExtraction.encodingDetected == BanglaTextEncoding.bijoy ||
         banglaExtraction.encodingDetected == BanglaTextEncoding.mixed;
-    if (banglaText.isNotEmpty && (hasLegacyBanglaEncoding || text.isEmpty)) {
+    final banglaExtractorHasBangla =
+        RegExp(r'[\\u0980-\\u09FF]').hasMatch(banglaText);
+    final genericTextHasBangla =
+        RegExp(r'[\\u0980-\\u09FF]').hasMatch(text);
+    if (banglaText.isNotEmpty &&
+        (hasLegacyBanglaEncoding ||
+            text.isEmpty ||
+            (banglaExtractorHasBangla && !genericTextHasBangla))) {
       delta = plainTextToDelta(banglaText);
     }
     var ocrUsed = false;
