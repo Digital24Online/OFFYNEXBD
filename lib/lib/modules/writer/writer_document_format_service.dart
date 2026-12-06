@@ -1149,10 +1149,20 @@ class WriterDocumentFormatService {
         final source = File(insert['image'] as String);
         if (!await source.exists()) throw StateError('Writer image is missing: ${source.path}');
         final data = await source.readAsBytes();
-        if (data.isEmpty || data.length > maxImageBytes) throw const FormatException('Image exceeds 15 MB.');
-        final ext = _safeImageExtension(source.path);
+        if (data.isEmpty || data.length > maxImageBytes) {
+          throw const FormatException('Image exceeds 15 MB.');
+        }
+        final sourceExtension = _safeImageExtension(source.path);
+        if (sourceExtension.isEmpty) {
+          throw FormatException('Unsupported ODT image format: ${source.path}');
+        }
+        final normalized = await _normalizeOfficeImage(data, sourceExtension);
+        if (normalized.bytes.length > maxImageBytes) {
+          throw const FormatException('Converted image exceeds 15 MB.');
+        }
+        final ext = normalized.extension;
         final name = 'Pictures/image_${imageIndex++}.$ext';
-        imageFiles.add(ArchiveFile(name, data.length, data));
+        imageFiles.add(ArchiveFile(name, normalized.bytes.length, normalized.bytes));
         manifestImages.add('<manifest:file-entry manifest:full-path="$name" manifest:media-type="${_imageMime(ext)}"/>');
         final altText = imageAltTexts[source.path]?.trim() ?? '';
         content.write('<text:p><draw:frame draw:name="Image$imageIndex" text:anchor-type="as-char"${altText.isEmpty ? '' : ' draw:desc="${_xmlEscape(altText)}"'}><draw:image xlink:href="$name" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame></text:p>');
