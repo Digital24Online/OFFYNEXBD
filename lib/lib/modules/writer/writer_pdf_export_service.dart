@@ -52,11 +52,15 @@ class WriterPdfExportService {
     var orderedListNumber = 0;
 
     pw.Font fontFor(Map<String, dynamic> attributes, String text) {
-      if (!_containsBangla(text)) return latinFont;
       final family = attributes['font']?.toString();
       final custom = family == null ? null : customFonts[family];
+      // A selected/imported family applies to Latin and Bengali runs alike.
+      // Previously English-only runs always fell back to Noto Sans, silently
+      // losing the chosen font in PDF/print output.
       if (custom != null) return custom;
-      return family == 'serif' ? serifFont : sansFont;
+      if (family == 'serif') return serifFont;
+      if (!_containsBangla(text)) return latinFont;
+      return sansFont;
     }
 
     pw.TextStyle styleFor(
