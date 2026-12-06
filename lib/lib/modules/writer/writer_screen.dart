@@ -2833,23 +2833,6 @@ Future<void> showCustomFontSizeDialog() async {
     return confirm == true && mounted;
   }
 
-  List<Map<String, dynamic>> _plainTextToWriterDelta(String rawText) {
-    final text = rawText
-        .replaceAll('\r\n', '\n')
-        .replaceAll('\r', '\n')
-        .trim();
-    if (text.isEmpty) return [{'insert': '\n'}];
-    return [
-      {'insert': text.endsWith('\n') ? text : '$text\n'},
-    ];
-  }
-
-  String _importedFileTitle(String fileName) {
-    final separator = fileName.lastIndexOf('.');
-    final title = separator > 0 ? fileName.substring(0, separator) : fileName;
-    return title.trim().isEmpty ? 'Imported Document' : title.trim();
-  }
-
   Future<void> importWriterPdf() async {
     try {
       final picked = await FilePicker.pickFile(
