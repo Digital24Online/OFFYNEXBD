@@ -62,6 +62,7 @@ void main() {
     );
     final focusNode = FocusNode();
     var editCalled = false;
+    int? editedOffset;
     await tester.pumpWidget(MaterialApp(
       localizationsDelegates: [
         GlobalMaterialLocalizations.delegate,
@@ -77,7 +78,10 @@ void main() {
           config: QuillEditorConfig(
             embedBuilders: [
               WriterShapeEmbedBuilder(
-                onEdit: (_) async { editCalled = true; },
+                onEdit: (raw, offset) async {
+                  editCalled = raw.isNotEmpty;
+                  editedOffset = offset;
+                },
               ),
             ],
           ),
@@ -91,6 +95,7 @@ void main() {
     await tester.tap(editButton);
     await tester.pumpAndSettle();
     expect(editCalled, isTrue);
+    expect(editedOffset, 0);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
