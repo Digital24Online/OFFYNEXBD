@@ -1,3 +1,4 @@
+import 'package:characters/characters.dart';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -266,6 +267,9 @@ class WriterAutomaticPageLayout {
           lineStart,
           endPosition.offset,
         ).clamp(lineStart, paragraphTextLength).toInt();
+        // A visual line boundary must never split a Bengali conjunct, vowel
+        // sign, combining sequence, emoji modifier or joined emoji cluster.
+        lineEnd = _nextGraphemeBoundary(paragraphText, lineEnd);
 
         // Glyph-edge hit testing may snap to the adjacent Bengali conjunct.
         // The next visual line still starts exactly where this one ended;
@@ -282,7 +286,7 @@ class WriterAutomaticPageLayout {
               .toInt();
         }
         if (lineEnd <= lineStart && lineStart < paragraphTextLength) {
-          lineEnd = lineStart + 1;
+          lineEnd = _nextGraphemeBoundary(paragraphText, lineStart);
         }
         // TextPainter may report a final zero-length visual line after a
         // paragraph-ending newline. The newline is already mapped to the
@@ -514,6 +518,21 @@ class WriterAutomaticPageLayout {
                   : null,
     );
   }
+}
+
+/// Advances a UTF-16 offset to the next extended-grapheme boundary.
+/// Quill still stores UTF-16 offsets, but page fragments must keep visible
+/// grapheme clusters intact when a line wraps at a complex-script boundary.
+int _nextGraphemeBoundary(String text, int offset) {
+  final safeOffset = offset.clamp(0, text.length).toInt();
+  var cursor = 0;
+  for (final grapheme in text.characters) {
+    final end = cursor + grapheme.length;
+    if (safeOffset <= cursor) return cursor;
+    if (safeOffset < end) return end;
+    cursor = end;
+  }
+  return text.length;
 }
 
 class _WriterTextRun {
