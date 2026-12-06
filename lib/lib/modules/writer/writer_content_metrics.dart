@@ -120,7 +120,6 @@ class WriterContentMetrics {
           flushParagraph();
           totalHeight += _estimateTableHeight(
             insert['offynexbd-writer-table'],
-            maxWidth,
             textDirection,
             defaultFontSize,
           );
@@ -182,7 +181,6 @@ class WriterContentMetrics {
 
   static double _estimateTableHeight(
     Object? raw,
-    double maxWidth,
     TextDirection direction,
     double defaultFontSize,
   ) {
