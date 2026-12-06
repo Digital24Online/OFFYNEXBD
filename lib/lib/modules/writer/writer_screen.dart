@@ -1291,13 +1291,19 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
     final contents = headings.map((heading) {
       final pageNumber = measuredLayout.pageIndexForOffset(heading.offset) + 1;
+      final pageNumberText = isBangla
+          ? pageNumber.toString().replaceAllMapped(
+              RegExp(r'\\d'),
+              (match) => '০১২৩৪৫৬৭৮৯'[int.parse(match.group(0)!)],
+            )
+          : pageNumber.toString();
       final indent = List.filled((heading.level - 1) * 2, ' ').join();
       final leaderCount = math.max(
         3,
         36 - indent.length - heading.text.length,
       ).toInt();
       final leader = List.filled(leaderCount, '.').join();
-      return '$indent${heading.text} $leader $pageNumber';
+      return '$indent${heading.text} $leader $pageNumberText';
     }).join('\n');
 
     final tocTitle = _t('সূচিপত্র', 'Table of Contents');
