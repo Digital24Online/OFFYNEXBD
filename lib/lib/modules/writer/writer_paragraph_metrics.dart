@@ -15,8 +15,8 @@ Map<String, dynamic> normalizeWriterParagraphAttributes(
     attributes['style'] = encodeWriterParagraphMetrics(
       attributes,
       <String, dynamic>{
-        if (spaceBefore != null) 'spaceBefore': spaceBefore,
-        if (spaceAfter != null) 'spaceAfter': spaceAfter,
+        'spaceBefore': ?spaceBefore,
+        'spaceAfter': ?spaceAfter,
       },
     );
   }
@@ -104,7 +104,7 @@ String encodeWriterParagraphMetrics(
   return _writerParagraphMetricsPrefix +
       jsonEncode(<String, dynamic>{
         'metrics': metrics,
-        if (originalStyle != null) 'originalStyle': originalStyle,
+        'originalStyle': ?originalStyle,
       });
 }
 
