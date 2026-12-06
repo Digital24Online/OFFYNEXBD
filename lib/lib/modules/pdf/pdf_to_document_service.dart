@@ -279,7 +279,7 @@ class PdfToDocumentService {
   /// Detects the actual image container before passing embedded PDF images
   /// to OCR. PDF parsers may return JPEG, PNG, WEBP, BMP or TIFF bytes.
   static String? _imageExtensionFromSignature(Uint8List bytes) {
-    for (final extension in const ['jpg', 'png', 'webp', 'bmp', 'tif']) {
+    for (final extension in const ['jpg', 'png', 'webp', 'bmp', 'tif', 'tiff']) {
       if (hasValidImageSignature(bytes, 'image.$extension')) return extension;
     }
     return null;
