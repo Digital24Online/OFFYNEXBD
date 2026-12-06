@@ -90,7 +90,7 @@ class WriterDocumentFormatService {
       if (data.isEmpty || data.length > maxImageBytes) return null;
       final ext = _safeImageExtension(target);
       if (ext.isEmpty) return null;
-      final normalized = await _normalizeOfficeImage(data);
+      final normalized = await _normalizeOfficeImage(Uint8List.fromList(data));
       if (normalized.bytes.length > maxImageBytes) return null;
       final path = '${imageDirectory.path}/imported_${DateTime.now().microsecondsSinceEpoch}_${savedImages.length}.${normalized.extension}';
       await File(path).writeAsBytes(normalized.bytes, flush: true);
@@ -856,7 +856,7 @@ class WriterDocumentFormatService {
             if (data.isNotEmpty && data.length <= maxImageBytes) {
               final ext = _safeImageExtension(href);
               if (ext.isNotEmpty) {
-                final normalized = await _normalizeOfficeImage(data);
+                final normalized = await _normalizeOfficeImage(Uint8List.fromList(data));
                 if (normalized.bytes.length <= maxImageBytes) {
                   final path = '${imageDirectory.path}/odt_${DateTime.now().microsecondsSinceEpoch}_${nextImage()}.${normalized.extension}';
                   await File(path).writeAsBytes(normalized.bytes, flush: true);
@@ -1156,7 +1156,7 @@ class WriterDocumentFormatService {
         if (sourceExtension.isEmpty) {
           throw FormatException('Unsupported ODT image format: ${source.path}');
         }
-        final normalized = await _normalizeOfficeImage(data, sourceExtension);
+        final normalized = await _normalizeOfficeImage(data);
         if (normalized.bytes.length > maxImageBytes) {
           throw const FormatException('Converted image exceeds 15 MB.');
         }
