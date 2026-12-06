@@ -578,6 +578,23 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     }
   }
 
+  List<Map<String, dynamic>> _normalizeWriterDelta(List rawDelta) {
+    return rawDelta.map((rawOperation) {
+      final operation = Map<String, dynamic>.from(rawOperation as Map);
+      final rawAttributes = operation['attributes'];
+      if (rawAttributes is Map) {
+        final attributes = Map<String, dynamic>.from(rawAttributes);
+        final legacyLineHeight = attributes.remove('lineHeight');
+        if (!attributes.containsKey('line-height') &&
+            legacyLineHeight != null) {
+          attributes['line-height'] = legacyLineHeight;
+        }
+        operation['attributes'] = attributes;
+      }
+      return operation;
+    }).toList(growable: false);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -691,9 +708,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     if (rawContent is List) {
       try {
         initialDocument = Document.fromJson(
-          rawContent
-              .map((item) => Map<String, dynamic>.from(item as Map))
-              .toList(),
+          _normalizeWriterDelta(rawContent),
         );
       } catch (_) {
         initialDocument = Document();
@@ -1584,10 +1599,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                               final savedDelta = item['delta'];
                               if (savedDelta is List) {
                                 final restoredDocument = Document.fromJson(
-                                  savedDelta
-                                      .map((op) =>
-                                          Map<String, dynamic>.from(op as Map))
-                                      .toList(),
+                                  _normalizeWriterDelta(savedDelta),
                                 );
                                 quillController.document = restoredDocument;
                                 quillController.updateSelection(
