@@ -3959,6 +3959,7 @@ Future<void> insertWriterImage() async {
                         showListNumbers: true,
                         showListBullets: true,
                         showIndent: true,
+                        showLineHeightButton: true,
                         showUndo: true,
                         showRedo: true,
                       ),
