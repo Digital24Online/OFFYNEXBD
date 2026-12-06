@@ -289,6 +289,7 @@ class WriterAutomaticPageLayout {
           lineEnd = boundary.end
               .clamp(lineStart, paragraphTextLength)
               .toInt();
+          lineEnd = _nextGraphemeBoundary(graphemeBoundaries, lineEnd);
         }
         if (lineEnd <= lineStart && lineStart < paragraphTextLength) {
           lineEnd = _nextGraphemeBoundary(graphemeBoundaries, lineStart);
@@ -305,28 +306,15 @@ class WriterAutomaticPageLayout {
           lineEnd++;
         }
 
-        int? lineDocumentStart;
-        for (final run in paragraph) {
-          final intersectionStart = math.max(lineStart, run.paragraphStart).toInt();
-          final intersectionEnd = math.min(lineEnd, run.paragraphEnd).toInt();
-          if (intersectionEnd <= intersectionStart) continue;
-          final localStart = run.localStart +
-              intersectionStart - run.paragraphStart;
-          final runDocumentStart = run.documentOffset + localStart;
-          if (lineDocumentStart == null ||
-              runDocumentStart < lineDocumentStart) {
-            lineDocumentStart = runDocumentStart;
-          }
-        }
-        ensureRoom(
-          lineHeight,
-          nextOffset: lineDocumentStart ??
-              (paragraph.isNotEmpty
-                  ? paragraph.first.documentOffset +
-                      paragraph.first.localStart + lineStart -
-                      paragraph.first.paragraphStart
-                  : documentOffset),
-        );
+        // Delta formatting may split a single grapheme across adjacent
+        // operations. Derive the visual line's canonical offset from the
+        // paragraph's first source position, not from the first intersecting
+        // run: a later run can begin in the middle of that grapheme.
+        final firstRun = paragraph.first;
+        final paragraphDocumentStart = firstRun.documentOffset +
+            firstRun.localStart - firstRun.paragraphStart;
+        final lineDocumentStart = paragraphDocumentStart + lineStart;
+        ensureRoom(lineHeight, nextOffset: lineDocumentStart);
 
         for (final run in paragraph) {
           final intersectionStart = math.max(lineStart, run.paragraphStart).toInt();
