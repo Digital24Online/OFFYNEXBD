@@ -1267,7 +1267,10 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     }
 
     if (headings.isEmpty) {
-      _showMessage('সূচিপত্র তৈরির আগে Heading 1/2/3 ব্যবহার করুন।');
+      _showMessage(_t(
+        'সূচিপত্র তৈরির আগে Heading 1/2/3 ব্যবহার করুন।',
+        'Apply Heading 1/2/3 before generating a table of contents.',
+      ));
       return;
     }
 
@@ -1297,7 +1300,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       return '$indent${heading.text} $leader $pageNumber';
     }).join('\n');
 
-    insertTextAtSelection('\n\nTable of Contents\n$contents\n');
+    final tocTitle = _t('সূচিপত্র', 'Table of Contents');
+    insertTextAtSelection('\n\n$tocTitle\n$contents\n');
     scheduleSave();
   }
 
