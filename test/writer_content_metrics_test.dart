@@ -83,6 +83,81 @@ void main() {
       expect(height, greaterThanOrEqualTo(25 * 56));
     });
 
+    test('table page estimate accounts for text in vertically merged cells', () {
+      final height = WriterContentMetrics.estimateHeight(
+        delta: [
+          {
+            'insert': {
+              'offynexbd-writer-table': {
+                'rows': [
+                  [
+                    'A long merged cell paragraph that must wrap over many lines '
+                        'without clipping at the bottom of the merged cell.',
+                    '',
+                  ],
+                  ['', ''],
+                ],
+                'columnWidths': [70, 70],
+                'rowHeights': [36, 36],
+                'merges': [
+                  {
+                    'row': 0,
+                    'column': 0,
+                    'rowSpan': 2,
+                    'columnSpan': 2,
+                  },
+                ],
+              },
+            },
+          },
+        ],
+        maxWidth: 300,
+        pageContentHeight: pageHeight,
+      );
+
+      expect(height, greaterThan(80));
+    });
+
+    test('table page estimate measures horizontal merges at their combined width', () {
+      final rows = [
+        [
+          'A long merged cell paragraph that wraps across several lines '
+              'when only one narrow column is available.',
+          '',
+        ],
+      ];
+      double estimate(List<Map<String, dynamic>> merges) {
+        return WriterContentMetrics.estimateHeight(
+          delta: [
+            {
+              'insert': {
+                'offynexbd-writer-table': {
+                  'rows': rows,
+                  'columnWidths': [70, 70],
+                  'rowHeights': [36],
+                  'merges': merges,
+                },
+              },
+            },
+          ],
+          maxWidth: 300,
+          pageContentHeight: pageHeight,
+        );
+      }
+
+      final unmerged = estimate(const <Map<String, dynamic>>[]);
+      final merged = estimate(const <Map<String, dynamic>>[
+        {
+          'row': 0,
+          'column': 0,
+          'rowSpan': 1,
+          'columnSpan': 2,
+        },
+      ]);
+
+      expect(merged, lessThan(unmerged));
+    });
+
     test('explicit page break advances the estimate to the next page', () {
       final height = WriterContentMetrics.estimateHeight(
         delta: [
