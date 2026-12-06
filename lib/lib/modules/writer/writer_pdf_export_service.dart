@@ -136,8 +136,8 @@ class WriterPdfExportService {
       double paragraphSpacing(String key) {
         final value = writerParagraphMetric(attributes, key);
         if (value == null || !value.isFinite) return 0;
-        // Writer stores paragraph spacing in logical pixels; PDF uses points.
-        return value.clamp(0.0, 240.0).toDouble() * 0.75;
+        // Imported DOCX/ODT paragraph spacing is stored in points.
+        return value.clamp(0.0, 240.0).toDouble();
       }
 
       final spaceBefore = paragraphSpacing('spaceBefore');
