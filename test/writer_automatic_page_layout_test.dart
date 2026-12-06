@@ -351,7 +351,7 @@ void main() {
 
 
     test('keeps Bangla conjuncts and joined emoji intact at page fragment boundaries', () {
-      const text = 'বাংলা ক্ষ ত্র জ্ঞ শ্র কার-ফলা-রেফ 👩🏽‍💻 👨‍👩‍👧‍👦 😀‍❤️‍💋‍😀 লেখা চলবে একাধিক পাতায়।\\n';
+      const text = 'বাংলা ক্ষ ত্র জ্ঞ শ্র কার-ফলা-রেফ 👩🏽‍💻 👨‍👩‍👧‍👦 😀‍❤️‍💋‍😀 লেখা চলবে একাধিক পাতায়।\n';
       final layout = WriterAutomaticPageLayout.fromDelta(
         delta: [{'insert': text}],
         maxWidth: 46,
