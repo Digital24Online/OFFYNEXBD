@@ -384,7 +384,7 @@ void main() {
 
     test('does not paginate inside a grapheme split across formatted Delta runs', () {
       const firstRun = 'ক';
-      const secondRun = '্ষ বাংলা যুক্তাক্ষরের দীর্ঘ অনুচ্ছেদ যা একাধিক পৃষ্ঠায় যাবে।\\n';
+      const secondRun = '্ষ বাংলা যুক্তাক্ষরের দীর্ঘ অনুচ্ছেদ যা একাধিক পৃষ্ঠায় যাবে।\n';
       final completeText = '$firstRun$secondRun';
       final layout = WriterAutomaticPageLayout.fromDelta(
         delta: [
