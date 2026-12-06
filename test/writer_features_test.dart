@@ -649,6 +649,7 @@ void main() {
           config: QuillEditorConfig(
             embedBuilders: [
               WriterImageEmbedBuilder(
+                isBangla: false,
                 onEditImage: (path, offset) async {
                   imageEditCalled = path.isNotEmpty;
                   imageEditOffset = offset;
