@@ -4549,8 +4549,10 @@ Future<void> insertWriterImage() async {
                 final documentCanvasHeight =
                     displayHeight * estimatedPageCount;
 
-                return InteractiveViewer(
-                  transformationController: _pageTransformController,
+                return SingleChildScrollView(
+                  physics: const ClampingScrollPhysics(),
+                  child: InteractiveViewer(
+                    transformationController: _pageTransformController,
                   minScale: 0.5,
                   maxScale: 4.0,
                   constrained: false,
@@ -4654,6 +4656,7 @@ Future<void> insertWriterImage() async {
                         ),
                       ),
                     ),
+                  ),
                   ),
                 );
               },
