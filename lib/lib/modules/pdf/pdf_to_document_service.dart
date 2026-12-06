@@ -103,9 +103,9 @@ class PdfToDocumentService {
         banglaExtraction.encodingDetected == BanglaTextEncoding.bijoy ||
         banglaExtraction.encodingDetected == BanglaTextEncoding.mixed;
     final banglaExtractorHasBangla =
-        RegExp(r'[\\u0980-\\u09FF]').hasMatch(banglaText);
+        RegExp(r'[\u0980-\u09FF]').hasMatch(banglaText);
     final genericTextHasBangla =
-        RegExp(r'[\\u0980-\\u09FF]').hasMatch(text);
+        RegExp(r'[\u0980-\u09FF]').hasMatch(text);
     if (banglaText.isNotEmpty &&
         (hasLegacyBanglaEncoding ||
             text.isEmpty ||
