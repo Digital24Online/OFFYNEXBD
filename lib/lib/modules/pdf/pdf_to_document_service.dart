@@ -35,6 +35,8 @@ class PdfToDocumentService {
   static const int maxPdfBytes = 50 * 1024 * 1024;
   static const int maxPdfPages = 1000;
   static const int maxImageBytes = 30 * 1024 * 1024;
+  // Keep embedded Writer images within the portable backup service's limit.
+  static const int maxWriterImageBytes = 15 * 1024 * 1024;
 
   static void validatePdfBytes(Uint8List bytes) {
     final header = bytes.length >= 8
@@ -374,7 +376,7 @@ class PdfToDocumentService {
         final imageBytes = Uint8List.fromList(List<int>.from(element.bytes as List));
         final extension = _imageExtensionFromSignature(imageBytes);
         if (imageBytes.isNotEmpty &&
-            imageBytes.length <= maxImageBytes &&
+            imageBytes.length <= maxWriterImageBytes &&
             extension != null &&
             extension != 'tif' &&
             extension != 'tiff') {
