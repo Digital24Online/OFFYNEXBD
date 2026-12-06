@@ -67,6 +67,7 @@ class WriterPdfExportService {
       Map<String, dynamic> attributes,
       String text, {
       int? heading,
+      double lineHeightFactor = 1.0,
     }) {
       final rawSize = double.tryParse(attributes['size']?.toString() ?? '');
       const headingSizes = <int, double>{
@@ -77,10 +78,15 @@ class WriterPdfExportService {
           : headingSizes[heading] ?? 12.0;
       final decoration = textDecorationForAttributes(attributes);
       final highlightColor = highlightColorForAttributes(attributes);
+      // Quill stores line height as a multiplier. package:pdf/bangla_pdf
+      // expresses it as extra leading in points, so convert against this run's
+      // actual font size rather than treating the multiplier as points.
+      final extraLeading = size * (lineHeightFactor.clamp(0.75, 3.0) - 1.0);
       return pw.TextStyle(
         font: fontFor(attributes, text),
         fontFallback: _containsBangla(text) ? [latinFont] : const [],
         fontSize: size,
+        lineSpacing: extraLeading,
         fontWeight: attributes['bold'] == true || heading != null
             ? pw.FontWeight.bold
             : pw.FontWeight.normal,
@@ -102,6 +108,14 @@ class WriterPdfExportService {
           ? rawHeading.toInt().clamp(1, 6).toInt()
           : int.tryParse(rawHeading?.toString() ?? '')?.clamp(1, 6).toInt();
       final listType = attributes['list']?.toString();
+      final rawLineHeight = attributes['lineHeight'];
+      final parsedLineHeight = rawLineHeight is num
+          ? rawLineHeight.toDouble()
+          : double.tryParse(rawLineHeight?.toString() ?? '');
+      final lineHeightFactor = parsedLineHeight != null &&
+              parsedLineHeight.isFinite
+          ? parsedLineHeight.clamp(0.75, 3.0).toDouble()
+          : 1.0;
       final isBullet = listType == 'bullet';
       final isOrdered = listType == 'ordered';
       final rawIndent = attributes['indent'];
@@ -143,7 +157,12 @@ class WriterPdfExportService {
         }
         paragraphSpans.addAll(spans.map((segment) => pw.TextSpan(
           text: segment.text,
-          style: styleFor(segment.attributes, segment.text, heading: heading),
+          style: styleFor(
+            segment.attributes,
+            segment.text,
+            heading: heading,
+            lineHeightFactor: lineHeightFactor,
+          ),
         )));
         double paragraphSpacing(String key) {
           final raw = attributes[key];
