@@ -314,7 +314,7 @@ void main() {
 
     test('maps every UTF-16 text unit exactly once across page fragments', () {
       const first = 'বাংলা যুক্তাক্ষর ক্ষ ত্র জ্ঞ এবং emoji 😀 ';
-      const second = 'formatted দ্বিতীয় অংশ with wrapping across multiple pages.\\n';
+      const second = 'formatted দ্বিতীয় অংশ with wrapping across multiple pages.\n';
       final layout = WriterAutomaticPageLayout.fromDelta(
         delta: [
           {'insert': first, 'attributes': {'bold': true}},
