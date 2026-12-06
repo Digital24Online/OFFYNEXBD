@@ -626,6 +626,7 @@ void main() {
   testWidgets('Writer image embed exposes working edit and alt-text actions', (tester) async {
     final controller = QuillController(
       document: Document.fromJson([
+        {'insert': 'prefix'},
         {'insert': {'image': '/missing/writer-preview-test.png'}},
         {'insert': '\n'},
       ]),
@@ -665,7 +666,7 @@ void main() {
     await tester.tap(altEdit);
     await tester.pumpAndSettle();
     expect(imageEditCalled, isTrue);
-    expect(imageEditOffset, 0);
+    expect(imageEditOffset, 6);
     expect(altTextEditCalled, isTrue);
     expect(tester.takeException(), isNull);
 
