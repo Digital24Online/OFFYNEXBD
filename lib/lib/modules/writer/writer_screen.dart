@@ -4553,110 +4553,110 @@ Future<void> insertWriterImage() async {
                   physics: const ClampingScrollPhysics(),
                   child: InteractiveViewer(
                     transformationController: _pageTransformController,
-                  minScale: 0.5,
-                  maxScale: 4.0,
-                  constrained: false,
-                  panEnabled: true,
-                  scaleEnabled: true,
-                  boundaryMargin: const EdgeInsets.all(120),
-                  alignment: Alignment.topCenter,
-                  clipBehavior: Clip.hardEdge,
-                  onInteractionEnd: _handlePageInteractionEnd,
-                  child: SizedBox(
-                    width: math.max(availableWidth, displayWidth),
-                    height: documentCanvasHeight + 24,
-                    child: Center(
-                      child: Container(
-                        key: const ValueKey('writer-page-canvas'),
-                        width: displayWidth,
-                        height: documentCanvasHeight,
-                        // Keep the first document controls inside the
-                        // visible phone viewport; the page shadow remains
-                        // painted by the canvas painter.
-                        margin: EdgeInsets.zero,
-                        child: Stack(
-                          children: [
-                              Positioned.fill(
-                                child: CustomPaint(
-                                  painter: _WriterPagesPainter(
-                                    pageWidth: displayWidth,
-                                    pageHeight: displayHeight,
-                                    pageCount: estimatedPageCount,
-                                    pageColor: Color(pageBackgroundColorValue),
-                                    showBorder: showPageBorder,
+                    minScale: 0.5,
+                    maxScale: 4.0,
+                    constrained: false,
+                    panEnabled: true,
+                    scaleEnabled: true,
+                    boundaryMargin: const EdgeInsets.all(120),
+                    alignment: Alignment.topCenter,
+                    clipBehavior: Clip.hardEdge,
+                    onInteractionEnd: _handlePageInteractionEnd,
+                    child: SizedBox(
+                      width: math.max(availableWidth, displayWidth),
+                      height: documentCanvasHeight + 24,
+                      child: Center(
+                        child: Container(
+                          key: const ValueKey('writer-page-canvas'),
+                          width: displayWidth,
+                          height: documentCanvasHeight,
+                          // Keep the first document controls inside the
+                          // visible phone viewport; the page shadow remains
+                          // painted by the canvas painter.
+                          margin: EdgeInsets.zero,
+                          child: Stack(
+                            children: [
+                                Positioned.fill(
+                                  child: CustomPaint(
+                                    painter: _WriterPagesPainter(
+                                      pageWidth: displayWidth,
+                                      pageHeight: displayHeight,
+                                      pageCount: estimatedPageCount,
+                                      pageColor: Color(pageBackgroundColorValue),
+                                      showBorder: showPageBorder,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              Positioned.fill(
-                                child: Padding(
-                                  padding: EdgeInsets.fromLTRB(
-                                    marginLeft * 96 * scale,
-                                    marginTop * 96 * scale,
-                                    marginRight * 96 * scale,
-                                    marginBottom * 96 * scale,
-                                  ),
-                                  child: Listener(
-                                    // Quill handles caret placement and selection;
-                                    // this non-gesture listener catches taps on
-                                    // blank page space as well as the placeholder.
-                                    behavior: HitTestBehavior.translucent,
-                                    onPointerDown: (event) {
-                                      _pagePointerDownPosition = event.position;
-                                      _pagePointerMoved = false;
-                                    },
-                                    onPointerMove: (event) {
-                                      final start = _pagePointerDownPosition;
-                                      if (start != null &&
-                                          (event.position - start).distance > 8) {
-                                        _pagePointerMoved = true;
-                                      }
-                                    },
-                                    onPointerUp: (_) {
-                                      final shouldFocusEditor = !_pagePointerMoved;
-                                      _pagePointerDownPosition = null;
-                                      _pagePointerMoved = false;
-                                      if (shouldFocusEditor) {
-                                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                                          _focusEditorAndShowKeyboard();
-                                        });
-                                      }
-                                    },
-                                    onPointerCancel: (_) {
-                                      _pagePointerDownPosition = null;
-                                      _pagePointerMoved = false;
-                                    },
-                                    child: QuillEditor.basic(
-                                      controller: quillController,
-                                      focusNode: editorFocusNode,
-                                      config: QuillEditorConfig(
-                                        editorKey: _writerEditorKey,
-                                        expands: true,
-                                        padding: EdgeInsets.zero,
-                                        placeholder: _t('এখানে আপনার লেখা শুরু করুন...', 'Start writing here...'),
-                                        embedBuilders: [
-                                          WriterTableEmbedBuilder(
-                                            onEdit: editWriterTable,
+                                Positioned.fill(
+                                  child: Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      marginLeft * 96 * scale,
+                                      marginTop * 96 * scale,
+                                      marginRight * 96 * scale,
+                                      marginBottom * 96 * scale,
+                                    ),
+                                    child: Listener(
+                                      // Quill handles caret placement and selection;
+                                      // this non-gesture listener catches taps on
+                                      // blank page space as well as the placeholder.
+                                      behavior: HitTestBehavior.translucent,
+                                      onPointerDown: (event) {
+                                        _pagePointerDownPosition = event.position;
+                                        _pagePointerMoved = false;
+                                      },
+                                      onPointerMove: (event) {
+                                        final start = _pagePointerDownPosition;
+                                        if (start != null &&
+                                            (event.position - start).distance > 8) {
+                                          _pagePointerMoved = true;
+                                        }
+                                      },
+                                      onPointerUp: (_) {
+                                        final shouldFocusEditor = !_pagePointerMoved;
+                                        _pagePointerDownPosition = null;
+                                        _pagePointerMoved = false;
+                                        if (shouldFocusEditor) {
+                                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                                            _focusEditorAndShowKeyboard();
+                                          });
+                                        }
+                                      },
+                                      onPointerCancel: (_) {
+                                        _pagePointerDownPosition = null;
+                                        _pagePointerMoved = false;
+                                      },
+                                      child: QuillEditor.basic(
+                                        controller: quillController,
+                                        focusNode: editorFocusNode,
+                                        config: QuillEditorConfig(
+                                          editorKey: _writerEditorKey,
+                                          expands: true,
+                                          padding: EdgeInsets.zero,
+                                          placeholder: _t('এখানে আপনার লেখা শুরু করুন...', 'Start writing here...'),
+                                          embedBuilders: [
+                                            WriterTableEmbedBuilder(
+                                              onEdit: editWriterTable,
+                                              isBangla: widget.isBangla,
+                                            ),
+                                            WriterImageEmbedBuilder(
+                                              onEditImage: editWriterImage,
+                                              onEditAltText: editWriterImageAltText,
+                                              altTextForImage: (path) => writerImageAltTexts[path],
                                             isBangla: widget.isBangla,
-                                          ),
-                                          WriterImageEmbedBuilder(
-                                            onEditImage: editWriterImage,
-                                            onEditAltText: editWriterImageAltText,
-                                            altTextForImage: (path) => writerImageAltTexts[path],
-                            isBangla: widget.isBangla,
-                                          ),
-                                          WriterShapeEmbedBuilder(onEdit: editWriterShape, isBangla: widget.isBangla),
-                                          WriterPageBreakEmbedBuilder(),
-                                        ],
+                                            ),
+                                            WriterShapeEmbedBuilder(onEdit: editWriterShape, isBangla: widget.isBangla),
+                                            WriterPageBreakEmbedBuilder(),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
                   ),
                 );
               },
