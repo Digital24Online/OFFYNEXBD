@@ -163,7 +163,7 @@ void main() {
     final exported = await WriterDocumentFormatService.exportOdt(
       title: 'Canonical line height',
       delta: [
-        {'insert': 'Double spaced paragraph\\n', 'attributes': {'line-height': 2.0}},
+        {'insert': 'Double spaced paragraph\n', 'attributes': {'line-height': 2.0}},
       ],
       imageDirectory: directory,
       pageLayout: const {},
