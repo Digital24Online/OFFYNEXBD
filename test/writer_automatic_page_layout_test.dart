@@ -151,14 +151,14 @@ void main() {
 
     test('canonical Quill line-height changes page geometry', () {
       final normal = WriterAutomaticPageLayout.fromDelta(
-        delta: [{'insert': 'A paragraph with normal line spacing.\\n'}],
+        delta: [{'insert': 'A paragraph with normal line spacing.\n'}],
         maxWidth: 300,
         pageContentHeight: 500,
       );
       final spacious = WriterAutomaticPageLayout.fromDelta(
         delta: [
           {
-            'insert': 'A paragraph with normal line spacing.\\n',
+            'insert': 'A paragraph with normal line spacing.\n',
             'attributes': {'line-height': 2.0},
           },
         ],
