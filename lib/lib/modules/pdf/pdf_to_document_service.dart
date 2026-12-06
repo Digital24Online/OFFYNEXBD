@@ -375,7 +375,9 @@ class PdfToDocumentService {
         final extension = _imageExtensionFromSignature(imageBytes);
         if (imageBytes.isNotEmpty &&
             imageBytes.length <= maxImageBytes &&
-            extension != null) {
+            extension != null &&
+            extension != 'tif' &&
+            extension != 'tiff') {
           final support = await getApplicationSupportDirectory();
           final imageDir = Directory('${support.path}/offynexbd_images');
           await imageDir.create(recursive: true);
