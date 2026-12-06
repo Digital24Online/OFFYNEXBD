@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'writer_table.dart';
+import 'writer_paragraph_metrics.dart';
 
 /// Estimates Writer's continuous editing canvas height from the actual Quill
 /// operations, including inline formatting, block spacing, images, tables and
@@ -45,9 +46,16 @@ class WriterContentMetrics {
 
     double paragraphMetric(String key, {double fallback = 0}) {
       final raw = paragraphAttributes[key];
-      final value = raw is num ? raw.toDouble() : double.tryParse(raw?.toString() ?? '');
+      final value = key == 'spaceBefore' || key == 'spaceAfter'
+          ? writerParagraphMetric(paragraphAttributes, key)
+          : raw is num
+              ? raw.toDouble()
+              : double.tryParse(raw?.toString() ?? '');
       if (value == null || !value.isFinite) return fallback;
-      return value.clamp(0.0, 240.0).toDouble();
+      final bounded = value.clamp(0.0, 240.0).toDouble();
+      return key == 'spaceBefore' || key == 'spaceAfter'
+          ? bounded * (4.0 / 3.0)
+          : bounded;
     }
 
     void flushParagraph() {
