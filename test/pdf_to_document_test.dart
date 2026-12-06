@@ -57,6 +57,29 @@ void main() {
       expect(writerText, contains('বাংলা ভাষার PDF পরীক্ষা'));
     });
 
+    test('Writer-only PDF conversion skips unused DOCX packaging', () async {
+      final source = pw.Document();
+      source.addPage(
+        pw.Page(
+          build: (_) => pw.Center(
+            child: pw.Text('Writer-only PDF conversion'),
+          ),
+        ),
+      );
+      final bytes = Uint8List.fromList(await source.save());
+      final converted = await PdfToDocumentService.convert(
+        bytes,
+        sourceName: 'writer-only.pdf',
+        runOcr: false,
+        includeDocx: false,
+      );
+      expect(converted.docxBytes, isEmpty);
+      expect(
+        converted.writerDelta.map((op) => op['insert']).whereType<String>().join(),
+        contains('Writer-only PDF conversion'),
+      );
+    });
+
     test('builds a real editable DOCX from Bangla and English OCR text', () async {
       final bytes = await PdfToDocumentService.buildDocxFromPlainText(
         'বাংলা OCR লেখা\nEnglish OCR text',
