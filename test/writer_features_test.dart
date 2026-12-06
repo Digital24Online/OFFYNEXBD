@@ -122,6 +122,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Writer File ribbon exposes PDF and image OCR imports', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Document'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('File'));
+    await tester.tap(find.text('File'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('PDF to Document'), findsOneWidget);
+    expect(find.text('Image to Text'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Writer Home exposes native line spacing controls', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
