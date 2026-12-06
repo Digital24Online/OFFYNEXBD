@@ -66,7 +66,7 @@ void main() {
     test('migrates legacy line-height and paragraph spacing keys', () {
       final migrated = normalizeWriterDelta([
         {
-          'insert': 'Legacy paragraph\\n',
+          'insert': 'Legacy paragraph\n',
           'attributes': {
             'lineHeight': 1.5,
             'spaceBefore': 12.0,
