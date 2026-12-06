@@ -55,6 +55,33 @@ void main() {
       expect(listed, greaterThan(plain));
     });
 
+    test('paragraph line height and before/after spacing increase the content estimate', () {
+      final normal = WriterContentMetrics.estimateHeight(
+        delta: [
+          {'insert': 'A paragraph with measured line spacing.'},
+          {'insert': '\n'},
+        ],
+        maxWidth: 180,
+        pageContentHeight: pageHeight,
+      );
+      final spaced = WriterContentMetrics.estimateHeight(
+        delta: [
+          {'insert': 'A paragraph with measured line spacing.'},
+          {
+            'insert': '\n',
+            'attributes': {
+              'lineHeight': 2.0,
+              'spaceBefore': 12.0,
+              'spaceAfter': 18.0,
+            },
+          },
+        ],
+        maxWidth: 180,
+        pageContentHeight: pageHeight,
+      );
+      expect(spaced, greaterThan(normal + 25));
+    });
+
     test('heading paragraph attributes increase the content estimate', () {
       final normal = WriterContentMetrics.estimateHeight(
         delta: [
