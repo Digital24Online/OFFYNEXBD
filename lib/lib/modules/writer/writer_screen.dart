@@ -586,23 +586,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     }
   }
 
-  List<Map<String, dynamic>> _normalizeWriterDelta(List rawDelta) {
-    return rawDelta.map((rawOperation) {
-      final operation = Map<String, dynamic>.from(rawOperation as Map);
-      final rawAttributes = operation['attributes'];
-      if (rawAttributes is Map) {
-        final attributes = Map<String, dynamic>.from(rawAttributes);
-        final legacyLineHeight = attributes.remove('lineHeight');
-        if (!attributes.containsKey('line-height') &&
-            legacyLineHeight != null) {
-          attributes['line-height'] = legacyLineHeight;
-        }
-        operation['attributes'] =
-            normalizeWriterParagraphAttributes(attributes);
-      }
-      return operation;
-    }).toList(growable: false);
-  }
+  List<Map<String, dynamic>> _normalizeWriterDelta(List rawDelta) =>
+      normalizeWriterDelta(rawDelta);
 
   @override
   void initState() {
