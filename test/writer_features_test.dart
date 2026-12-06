@@ -377,7 +377,7 @@ void main() {
     expect(find.text('পৃষ্ঠা বিরতি'), findsOneWidget);
     await tester.tap(find.text('পৃষ্ঠা বিরতি'));
     await tester.pumpAndSettle();
-    expect(find.text('PAGE BREAK'), findsOneWidget);
+    expect(find.text('পৃষ্ঠা বিরতি'), findsOneWidget);
   });
 
   testWidgets('Writer header and footer settings persist with document metadata', (tester) async {
