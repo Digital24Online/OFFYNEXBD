@@ -199,7 +199,7 @@ class _WriterImageEditDialogState extends State<WriterImageEditDialog> {
       if (!mounted) return;
       setState(() {
         _working = false;
-        _error = error.toString();
+        _error = _t('ছবি সম্পাদনা করা যায়নি: $error', 'Could not edit image: $error');
       });
     }
   }
