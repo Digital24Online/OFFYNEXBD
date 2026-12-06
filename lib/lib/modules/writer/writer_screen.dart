@@ -2883,6 +2883,9 @@ Future<void> showCustomFontSizeDialog() async {
         sourceName: picked.name,
       );
       if (!mounted) return;
+      if (recognized.trim().isEmpty) {
+        throw const FormatException('No readable text was found in this image.');
+      }
       final title = picked.name.replaceFirst(RegExp(r'\.[^.]+
     } catch (error) {
       if (mounted) {
