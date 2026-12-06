@@ -1213,40 +1213,57 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   void insertTableOfContents() {
-    final headings = <String>[];
-
-    // Quill-এর আসল Heading 1/2/3 ফরম্যাট থেকে শিরোনাম সংগ্রহ।
+    final headings = <({String text, int level, int offset})>[];
     var currentLine = '';
-    for (final operation in quillController.document.toDelta().toJson()) {
+    var currentLineStart = 0;
+    var documentOffset = 0;
+
+    for (final operation in _documentDeltaCache) {
       final inserted = operation['insert'];
       final attributes = operation['attributes'];
-      if (inserted is! String) continue;
-
-      final parts = inserted.split('\n');
-      for (var index = 0; index < parts.length; index++) {
-        currentLine += parts[index];
-        if (index < parts.length - 1) {
-          if (attributes is Map &&
-              attributes['header'] != null &&
-              currentLine.trim().isNotEmpty) {
-            headings.add(currentLine.trim());
+      if (inserted is String) {
+        final parts = inserted.split('\n');
+        var localOffset = 0;
+        for (var index = 0; index < parts.length; index++) {
+          final part = parts[index];
+          currentLine += part;
+          if (index < parts.length - 1) {
+            final rawLevel = attributes is Map ? attributes['header'] : null;
+            final level = rawLevel is num
+                ? rawLevel.toInt()
+                : int.tryParse(rawLevel?.toString() ?? '');
+            if (level != null && currentLine.trim().isNotEmpty) {
+              headings.add((
+                text: currentLine.trim(),
+                level: level.clamp(1, 6).toInt(),
+                offset: currentLineStart,
+              ));
+            }
+            currentLine = '';
+            currentLineStart = documentOffset + localOffset + part.length + 1;
           }
-          currentLine = '';
+          localOffset += part.length + (index < parts.length - 1 ? 1 : 0);
         }
+        documentOffset += inserted.length;
+      } else {
+        documentOffset++;
       }
     }
 
     // পুরোনো Markdown-ধাঁচের # Heading-ও সমর্থন থাকবে।
     if (headings.isEmpty) {
-      headings.addAll(
-        quillController.document
-            .toPlainText()
-            .split('\n')
-            .where((line) => line.trimLeft().startsWith('#'))
-            .map((line) =>
-                line.replaceFirst(RegExp(r'^\s*#+\s*'), '').trim())
-            .where((line) => line.isNotEmpty),
-      );
+      var offset = 0;
+      for (final line in quillController.document.toPlainText().split('\n')) {
+        final match = RegExp(r'^\s*(#{1,6})\s+(.+)$').firstMatch(line);
+        if (match != null) {
+          headings.add((
+            text: match.group(2)!.trim(),
+            level: match.group(1)!.length,
+            offset: offset,
+          ));
+        }
+        offset += line.length + 1;
+      }
     }
 
     if (headings.isEmpty) {
@@ -1254,11 +1271,32 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       return;
     }
 
-    final contents = headings
-        .asMap()
-        .entries
-        .map((entry) => '${entry.key + 1}. ${entry.value}')
-        .join('\n');
+    final page = _pageDimensions;
+    final pageContentWidth = math.max(
+      1,
+      page.width - (marginLeft + marginRight) * 96,
+    ).toDouble();
+    final pageContentHeight = math.max(
+      1,
+      page.height - (marginTop + marginBottom) * 96,
+    ).toDouble();
+    final measuredLayout = _measuredPageLayoutFor(
+      maxWidth: pageContentWidth,
+      pageContentHeight: pageContentHeight,
+      textDirection: Directionality.of(context),
+    );
+
+    final contents = headings.map((heading) {
+      final pageNumber = measuredLayout.pageIndexForOffset(heading.offset) + 1;
+      final indent = List.filled((heading.level - 1) * 2, ' ').join();
+      final leaderCount = math.max(
+        3,
+        36 - indent.length - heading.text.length,
+      );
+      final leader = List.filled(leaderCount, '.').join();
+      return '$indent${heading.text} $leader $pageNumber';
+    }).join('\n');
+
     insertTextAtSelection('\n\nTable of Contents\n$contents\n');
     scheduleSave();
   }
