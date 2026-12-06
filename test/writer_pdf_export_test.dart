@@ -131,7 +131,7 @@ void main() {
       title: 'Serif font selection',
       delta: [
         {'insert': 'Office typography', 'attributes': {'font': 'serif'}},
-        {'insert': '\\n'},
+        {'insert': '\n'},
       ],
       sansFontData: sans,
       serifFontData: serif,
