@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'writer_table.dart';
+
 /// Estimates Writer's continuous editing canvas height from the actual Quill
 /// operations, including inline formatting, block spacing, images, tables and
 /// explicit page breaks. This is a layout estimate, not a replacement for the
@@ -187,42 +189,58 @@ class WriterContentMetrics {
     try {
       final decoded = raw is String ? jsonDecode(raw) : raw;
       if (decoded is! Map || decoded['rows'] is! List) return 48;
-      // Keep estimates bounded for unusually large embeds without ignoring
-      // ordinary tables that contain more than 20 rows or 10 columns.
-      final rows = (decoded['rows'] as List).take(1000).toList();
-      final rawHeights = decoded['rowHeights'];
-      var height = 0.0;
-      for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
-        final rawRow = rows[rowIndex];
-        final cells = rawRow is List ? rawRow.take(100) : <Object?>[rawRow];
-        final storedHeight = rawHeights is List && rowIndex < rawHeights.length
-            ? (rawHeights[rowIndex] as num?)?.toDouble()
+      // Bound malformed/oversized embeds while keeping the table preview and
+      // page-flow estimator on the same merged-cell measurement algorithm.
+      final rows = (decoded['rows'] as List)
+          .take(1000)
+          .map<List<String>>((row) => row is List
+              ? row.take(100).map((cell) => cell?.toString() ?? '').toList()
+              : <String>[row?.toString() ?? ''])
+          .toList(growable: false);
+      if (rows.isEmpty) return 48;
+
+      final columnCount = rows.fold<int>(
+        1,
+        (maximum, row) => math.max(maximum, row.length).toInt(),
+      );
+      final rawWidths = decoded['columnWidths'];
+      final widths = List<double>.generate(columnCount, (column) {
+        final value = rawWidths is List && column < rawWidths.length
+            ? (rawWidths[column] as num?)?.toDouble()
             : null;
-        if (storedHeight != null && storedHeight.isFinite && storedHeight > 0) {
-          height += storedHeight;
-          continue;
-        }
-        final cellCount = math.max(1, cells.length);
-        final cellWidth = math.max(24.0, maxWidth / cellCount - 12).toDouble();
-        var rowHeight = 36.0;
-        for (final cell in cells) {
-          final painter = TextPainter(
-            text: TextSpan(
-              text: cell?.toString() ?? '',
-              style: TextStyle(fontSize: defaultFontSize),
-            ),
-            textDirection: direction,
-          );
-          try {
-            painter.layout(maxWidth: cellWidth);
-            rowHeight = math.max(rowHeight, painter.height + 16).toDouble();
-          } finally {
-            painter.dispose();
-          }
-        }
-        height += rowHeight;
-      }
-      return height + 8;
+        return value != null && value.isFinite && value > 0
+            ? value.clamp(70.0, 480.0).toDouble()
+            : 150.0;
+      });
+      final rawHeights = decoded['rowHeights'];
+      final minimumHeights = List<double>.generate(rows.length, (row) {
+        final value = rawHeights is List && row < rawHeights.length
+            ? (rawHeights[row] as num?)?.toDouble()
+            : null;
+        return value != null && value.isFinite && value > 0
+            ? value.clamp(36.0, 240.0).toDouble()
+            : 56.0;
+      });
+      final rawMerges = decoded['merges'];
+      final merges = rawMerges is List
+          ? rawMerges.whereType<Map>().map((merge) {
+              return <String, int>{
+                for (final key in const [
+                  'row', 'column', 'rowSpan', 'columnSpan',
+                ])
+                  if (merge[key] is int) key: merge[key] as int,
+              };
+            }).toList(growable: false)
+          : const <Map<String, int>>[];
+      final heights = measureWriterTableRowHeights(
+        rows: rows,
+        columnWidths: widths,
+        minimumHeights: minimumHeights,
+        textStyle: TextStyle(fontSize: defaultFontSize),
+        textDirection: direction,
+        merges: merges,
+      );
+      return heights.fold<double>(0, (sum, height) => sum + height) + 8;
     } catch (_) {
       return 48;
     }
