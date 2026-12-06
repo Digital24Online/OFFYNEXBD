@@ -3720,6 +3720,33 @@ Future<void> showCustomFontSizeDialog() async {
       }
       return;
     }
+    try {
+      final replacementSize = await File(replacementPath).length();
+      if (replacementSize <= 0 ||
+          replacementSize > WriterDocumentBackupService.maxImageBytes) {
+        if (replacementPath != imagePath) {
+          try {
+            await File(replacementPath).delete();
+          } catch (_) {}
+        }
+        _showMessage(_t(
+          'সম্পাদিত ছবির ফাইল ১৫ MB সীমা অতিক্রম করেছে।',
+          'Edited image exceeds the 15 MB portable backup limit.',
+        ));
+        return;
+      }
+    } catch (error) {
+      if (replacementPath != imagePath) {
+        try {
+          await File(replacementPath).delete();
+        } catch (_) {}
+      }
+      _showMessage(_t(
+        'সম্পাদিত ছবির ফাইল পড়া যায়নি: $error',
+        'Could not read edited image: $error',
+      ));
+      return;
+    }
     // The document may have changed while the image editor was open. Match
     // the original image nearest to its captured embed offset so repeated
     // uses of the same image path do not accidentally edit the first copy.
