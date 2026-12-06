@@ -4551,8 +4551,10 @@ Future<void> insertWriterImage() async {
 
                 return SingleChildScrollView(
                   physics: const ClampingScrollPhysics(),
-                  child: InteractiveViewer(
-                    transformationController: _pageTransformController,
+                  child: SizedBox(
+                    height: documentCanvasHeight + 24,
+                    child: InteractiveViewer(
+                      transformationController: _pageTransformController,
                     minScale: 0.5,
                     maxScale: 4.0,
                     constrained: false,
@@ -4656,6 +4658,7 @@ Future<void> insertWriterImage() async {
                           ),
                         ),
                       ),
+                    ),
                     ),
                   ),
                 );
