@@ -109,7 +109,7 @@ void main() {
       title: 'Custom font selection',
       delta: [
         {'insert': 'Custom Latin typography', 'attributes': {'font': 'OFFYNEX Test Font'}},
-        {'insert': '\\n'},
+        {'insert': '\n'},
       ],
       sansFontData: sans,
       serifFontData: serif,
