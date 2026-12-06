@@ -5068,8 +5068,8 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
               fit: BoxFit.contain,
               errorBuilder: (context, error, stackTrace) {
                 return preview
-                    ? const Padding(
-                        padding: EdgeInsets.all(24),
+                    ? Padding(
+                        padding: const EdgeInsets.all(24),
                         child: Text(isBangla ? 'ছবি পাওয়া যায়নি।' : 'Image not found.'),
                       )
                     : const Icon(Icons.broken_image, size: 60);
