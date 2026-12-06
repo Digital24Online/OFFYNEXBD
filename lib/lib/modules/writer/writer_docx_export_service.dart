@@ -85,6 +85,30 @@ class WriterDocxExportService {
       }
     }
 
+    String paragraphCss(Map<String, dynamic> attributes) {
+      double? metric(String key) {
+        final raw = attributes[key];
+        final value = raw is num ? raw.toDouble() : double.tryParse(raw?.toString() ?? '');
+        if (value == null || !value.isFinite) return null;
+        return value.clamp(0.0, 240.0).toDouble();
+      }
+
+      final styles = <String>[];
+      final before = metric('spaceBefore');
+      final after = metric('spaceAfter');
+      final lineHeight = metric('lineHeight');
+      if (before != null && before > 0) styles.add('margin-top:${before.toStringAsFixed(2)}px');
+      if (after != null && after > 0) styles.add('margin-bottom:${after.toStringAsFixed(2)}px');
+      if (lineHeight != null) {
+        styles.add('line-height:${lineHeight.clamp(0.75, 3.0).toStringAsFixed(2)}');
+      }
+      final align = attributes['align']?.toString();
+      if (const {'left', 'right', 'center', 'justify'}.contains(align)) {
+        styles.add('text-align:$align');
+      }
+      return styles.isEmpty ? '' : ' style="${styles.join(';')}"';
+    }
+
     void flushLine(Map<String, dynamic> attributes) {
       final content = line.toString();
       line.clear();
@@ -122,15 +146,23 @@ class WriterDocxExportService {
           listTags.add(tag);
           listItemOpen.add(false);
         }
-        html.write('<li>$content');
+        html.write('<li${paragraphCss(attributes)}>$content');
         listItemOpen[listItemOpen.length - 1] = true;
       } else {
         closeAllLists();
         final tag = heading is num && heading >= 1 && heading <= 6 ? 'h${heading.toInt()}' : 'p';
-        final indentStyle = paragraphIndent > 0
-            ? ' style="margin-left:${paragraphIndent * 18}px"'
-            : '';
-        html.write('<$tag$indentStyle>$content</$tag>');
+        final paragraphStyles = <String>[];
+        if (paragraphIndent > 0) {
+          paragraphStyles.add('margin-left:${paragraphIndent * 18}px');
+        }
+        final paragraphCssStyle = paragraphCss(attributes);
+        final paragraphStyle = paragraphCssStyle.isEmpty
+            ? (paragraphStyles.isEmpty ? '' : ' style="${paragraphStyles.join(';')}"')
+            : paragraphCssStyle.replaceFirst(
+                ' style="',
+                ' style="${paragraphStyles.isEmpty ? '' : '${paragraphStyles.join(';')};'}',
+              );
+        html.write('<$tag$paragraphStyle>$content</$tag>');
       }
     }
 
