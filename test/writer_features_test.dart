@@ -590,6 +590,7 @@ void main() {
     );
     final focusNode = FocusNode();
     var imageEditCalled = false;
+    int? imageEditOffset;
     var altTextEditCalled = false;
     await tester.pumpWidget(_writerTestApp(
       Scaffold(
@@ -599,7 +600,10 @@ void main() {
           config: QuillEditorConfig(
             embedBuilders: [
               WriterImageEmbedBuilder(
-                onEditImage: (_) async { imageEditCalled = true; },
+                onEditImage: (path, offset) async {
+                  imageEditCalled = path.isNotEmpty;
+                  imageEditOffset = offset;
+                },
                 onEditAltText: (_) async { altTextEditCalled = true; },
               ),
             ],
@@ -618,6 +622,7 @@ void main() {
     await tester.tap(altEdit);
     await tester.pumpAndSettle();
     expect(imageEditCalled, isTrue);
+    expect(imageEditOffset, 0);
     expect(altTextEditCalled, isTrue);
     expect(tester.takeException(), isNull);
 
