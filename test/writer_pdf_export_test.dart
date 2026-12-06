@@ -137,7 +137,7 @@ void main() {
       title: 'Mixed-script custom font fallback',
       delta: [
         {'insert': 'বাংলা এবং English', 'attributes': {'font': 'Latin Only'}},
-        {'insert': '\\n'},
+        {'insert': '\n'},
       ],
       sansFontData: sans,
       serifFontData: serif,
