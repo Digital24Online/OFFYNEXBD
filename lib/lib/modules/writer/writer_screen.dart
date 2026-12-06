@@ -1298,7 +1298,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         final pageNumber = layout.pageIndexForOffset(adjustedOffset) + 1;
         final pageNumberText = widget.isBangla
             ? pageNumber.toString().replaceAllMapped(
-                RegExp(r'\\d'),
+                RegExp(r'\d'),
                 (match) => '০১২৩৪৫৬৭৮৯'[int.parse(match.group(0)!)],
               )
             : pageNumber.toString();
