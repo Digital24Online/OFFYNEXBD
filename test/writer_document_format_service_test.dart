@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/writer/writer_document_format_service.dart';
+import 'package:offynexbd/lib/modules/writer/writer_paragraph_metrics.dart';
 import 'package:offynexbd/lib/modules/writer/writer_shapes.dart';
 
 Uint8List makeZip(Map<String, String> files) {
@@ -171,6 +172,27 @@ void main() {
     final archive = ZipDecoder().decodeBytes(exported);
     final styles = utf8.decode(archive.findFile('styles.xml')!.readBytes()!);
     expect(styles, contains('fo:line-height="200%"'));
+  });
+
+  test('ODT export keeps paragraph spacing stored in Quill style metadata', () async {
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-style-spacing-');
+    addTearDown(() => directory.delete(recursive: true));
+    final style = encodeWriterParagraphMetrics(
+      const {},
+      {'spaceBefore': 8.0, 'spaceAfter': 16.0},
+    );
+    final exported = await WriterDocumentFormatService.exportOdt(
+      title: 'Preserved paragraph spacing',
+      delta: [
+        {'insert': 'Spaced paragraph\\n', 'attributes': {'style': style}},
+      ],
+      imageDirectory: directory,
+      pageLayout: const {},
+    );
+    final archive = ZipDecoder().decodeBytes(exported);
+    final styles = utf8.decode(archive.findFile('styles.xml')!.readBytes()!);
+    expect(styles, contains('fo:margin-top="0.2822cm"'));
+    expect(styles, contains('fo:margin-bottom="0.5644cm"'));
   });
 
   test('DOCX vMerge restart and continuation import as a vertical span', () async {
