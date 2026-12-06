@@ -88,6 +88,7 @@ class WriterDocumentFormatService {
       final data = _fileBytes(image);
       if (data.isEmpty || data.length > maxImageBytes) return null;
       final ext = _safeImageExtension(target);
+      if (ext.isEmpty) return null;
       final path = '${imageDirectory.path}/imported_${DateTime.now().microsecondsSinceEpoch}_${savedImages.length}.$ext';
       await File(path).writeAsBytes(data, flush: true);
       savedImages[id] = path;
@@ -851,11 +852,13 @@ class WriterDocumentFormatService {
             final data = _fileBytes(image);
             if (data.isNotEmpty && data.length <= maxImageBytes) {
               final ext = _safeImageExtension(href);
-              final path = '${imageDirectory.path}/odt_${DateTime.now().microsecondsSinceEpoch}_${nextImage()}.$ext';
-              await File(path).writeAsBytes(data, flush: true);
-              delta.add({'insert': {'image': path}});
-              final description = attrs['_writerImageAltText']?.toString().trim();
-              if (description != null && description.isNotEmpty) imageAltTexts[path] = description;
+              if (ext.isNotEmpty) {
+                final path = '${imageDirectory.path}/odt_${DateTime.now().microsecondsSinceEpoch}_${nextImage()}.$ext';
+                await File(path).writeAsBytes(data, flush: true);
+                delta.add({'insert': {'image': path}});
+                final description = attrs['_writerImageAltText']?.toString().trim();
+                if (description != null && description.isNotEmpty) imageAltTexts[path] = description;
+              }
             }
           }
         }
@@ -1467,7 +1470,7 @@ ${manifestImages.join('\n')}
 
   static String _safeImageExtension(String path) {
     final ext = path.split('.').last.toLowerCase().split('?').first;
-    return const {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'}.contains(ext) ? ext : 'png';
+    return const {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'}.contains(ext) ? ext : '';
   }
 
   static String _imageMime(String ext) => switch (ext) {
