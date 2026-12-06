@@ -344,7 +344,7 @@ class _WriterScreenState extends State<WriterScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(_t('বাতিল', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
@@ -1042,9 +1042,9 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         title: Text(_ribbonLabel('Insert Citation')),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(onChanged: (value) => authorValue = value, decoration: const InputDecoration(labelText: 'Author / লেখক')),
-            TextField(onChanged: (value) => titleValue = value, decoration: const InputDecoration(labelText: 'Title / শিরোনাম')),
-            TextFormField(initialValue: yearValue, onChanged: (value) => yearValue = value, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Year / সাল')),
+            TextField(onChanged: (value) => authorValue = value, decoration: InputDecoration(labelText: _t('লেখক', 'Author'))),
+            TextField(onChanged: (value) => titleValue = value, decoration: InputDecoration(labelText: _t('শিরোনাম', 'Title'))),
+            TextFormField(initialValue: yearValue, onChanged: (value) => yearValue = value, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _t('সাল', 'Year'))),
           ]),
         ),
         actions: [
@@ -1095,7 +1095,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           content: SizedBox(
             width: 460,
             child: writerCitations.isEmpty
-                ? const Text('এখনো কোনো Citation Source যোগ করা হয়নি।')
+                ? Text(_t('এখনো কোনো Citation Source যোগ করা হয়নি।', 'No citation sources have been added yet.'))
                 : ListView.separated(
                     shrinkWrap: true,
                     itemCount: writerCitations.length,
@@ -1165,7 +1165,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           minLines: 2,
           maxLines: 5,
           decoration: InputDecoration(
-            hintText: 'নোট লিখুন',
+            hintText: _t('নোট লিখুন', 'Write a note'),
             labelText: _t('নোট', 'Note'),
           ),
         ),
@@ -1468,7 +1468,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         content: SizedBox(
           width: 420,
           child: writerComments.isEmpty
-              ? const Text('এখনো কোনো মন্তব্য নেই।')
+              ? Text(_t('এখনো কোনো মন্তব্য নেই।', 'No comments yet.'))
               : ListView.builder(
                   shrinkWrap: true,
                   itemCount: writerComments.length,
@@ -2162,7 +2162,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_ribbonLabel('Clear document?')),
-        content: const Text('সব লেখা মুছে ফেলতে চান?'),
+        content: Text(_t('সব লেখা মুছে ফেলতে চান?', 'Clear all text?')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -2247,7 +2247,7 @@ Future<void> showCustomFontSizeDialog() async {
           initialValue: fontSizeValue,
           onChanged: (value) => fontSizeValue = value,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'Size in points (8–72)'),
+          decoration: InputDecoration(labelText: _t('পয়েন্টে আকার (৮–৭২)', 'Size in points (8–72)')),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(_ribbonLabel('Cancel'))),
@@ -2475,7 +2475,7 @@ Future<void> showCustomFontSizeDialog() async {
             for (var level = 1; level <= 8; level++)
               PopupMenuItem(
                 value: level,
-                child: Text('Indent $level'),
+                child: Text(_t('ইনডেন্ট $level', 'Indent $level')),
               ),
           ],
           child: Container(
@@ -2655,15 +2655,15 @@ Future<void> showCustomFontSizeDialog() async {
           key: const ValueKey('writer-home-font-color'),
           tooltip: _ribbonLabel('Font Color'),
           onSelected: (color) => _applyWriterColor('color', color),
-          itemBuilder: (context) => const [
-            PopupMenuItem(value: '#000000', child: Text('Black')),
-            PopupMenuItem(value: '#C00000', child: Text('Dark Red')),
-            PopupMenuItem(value: '#FF0000', child: Text('Red')),
-            PopupMenuItem(value: '#0070C0', child: Text('Blue')),
-            PopupMenuItem(value: '#008000', child: Text('Green')),
-            PopupMenuItem(value: '#7030A0', child: Text('Purple')),
-            PopupMenuItem(value: '#ED7D31', child: Text('Orange')),
-            PopupMenuItem(value: '#808080', child: Text('Gray')),
+          itemBuilder: (context) => [
+            PopupMenuItem(value: '#000000', child: Text(_t('কালো', 'Black'))),
+            PopupMenuItem(value: '#C00000', child: Text(_t('গাঢ় লাল', 'Dark Red'))),
+            PopupMenuItem(value: '#FF0000', child: Text(_t('লাল', 'Red'))),
+            PopupMenuItem(value: '#0070C0', child: Text(_t('নীল', 'Blue'))),
+            PopupMenuItem(value: '#008000', child: Text(_t('সবুজ', 'Green'))),
+            PopupMenuItem(value: '#7030A0', child: Text(_t('বেগুনি', 'Purple'))),
+            PopupMenuItem(value: '#ED7D31', child: Text(_t('কমলা', 'Orange'))),
+            PopupMenuItem(value: '#808080', child: Text(_t('ধূসর', 'Gray'))),
           ],
           child: const Padding(padding: EdgeInsets.all(7), child: Icon(Icons.format_color_text, color: Colors.red, size: 21)),
         ),
@@ -2671,13 +2671,13 @@ Future<void> showCustomFontSizeDialog() async {
           key: const ValueKey('writer-home-text-highlight'),
           tooltip: _ribbonLabel('Text Highlight Color'),
           onSelected: (color) => _applyWriterColor('background', color),
-          itemBuilder: (context) => const [
-            PopupMenuItem(value: '#FFFF00', child: Text('Yellow')),
-            PopupMenuItem(value: '#00FF00', child: Text('Bright Green')),
-            PopupMenuItem(value: '#00B0F0', child: Text('Cyan')),
-            PopupMenuItem(value: '#FF00FF', child: Text('Pink')),
-            PopupMenuItem(value: '#FFC000', child: Text('Gold')),
-            PopupMenuItem(value: '#D9EAD3', child: Text('Light Green')),
+          itemBuilder: (context) => [
+            PopupMenuItem(value: '#FFFF00', child: Text(_t('হলুদ', 'Yellow'))),
+            PopupMenuItem(value: '#00FF00', child: Text(_t('উজ্জ্বল সবুজ', 'Bright Green'))),
+            PopupMenuItem(value: '#00B0F0', child: Text(_t('সায়ান', 'Cyan'))),
+            PopupMenuItem(value: '#FF00FF', child: Text(_t('গোলাপি', 'Pink'))),
+            PopupMenuItem(value: '#FFC000', child: Text(_t('সোনালি', 'Gold'))),
+            PopupMenuItem(value: '#D9EAD3', child: Text(_t('হালকা সবুজ', 'Light Green'))),
           ],
           child: const Padding(padding: EdgeInsets.all(7), child: Icon(Icons.format_color_fill, color: Colors.orange, size: 21)),
         ),
@@ -3841,15 +3841,15 @@ Future<void> showCustomFontSizeDialog() async {
             tooltip: _t('প্রতীক যোগ করুন', 'Insert Symbol'),
             onSelected: insertTextAtSelection,
             itemBuilder: (context) => const [
-              PopupMenuItem(value: '©', child: Text('©  Copyright')),
-              PopupMenuItem(value: '®', child: Text('®  Registered')),
-              PopupMenuItem(value: '™', child: Text('™  Trademark')),
-              PopupMenuItem(value: '₹', child: Text('₹  Rupee')),
-              PopupMenuItem(value: '৳', child: Text('৳  Taka')),
-              PopupMenuItem(value: '°', child: Text('°  Degree')),
-              PopupMenuItem(value: '±', child: Text('±  Plus Minus')),
-              PopupMenuItem(value: '∞', child: Text('∞  Infinity')),
-              PopupMenuItem(value: '✓', child: Text('✓  Check')),
+              PopupMenuItem(value: '©', child: Text('©  ${_t('কপিরাইট', 'Copyright')}')),
+              PopupMenuItem(value: '®', child: Text('®  ${_t('নিবন্ধিত', 'Registered')}')),
+              PopupMenuItem(value: '™', child: Text('™  ${_t('ট্রেডমার্ক', 'Trademark')}')),
+              PopupMenuItem(value: '₹', child: Text('₹  ${_t('রুপি', 'Rupee')}')),
+              PopupMenuItem(value: '৳', child: Text('৳  ${_t('টাকা', 'Taka')}')),
+              PopupMenuItem(value: '°', child: Text('°  ${_t('ডিগ্রি', 'Degree')}')),
+              PopupMenuItem(value: '±', child: Text('±  ${_t('যোগ-বিয়োগ', 'Plus Minus')}')),
+              PopupMenuItem(value: '∞', child: Text('∞  ${_t('অসীম', 'Infinity')}')),
+              PopupMenuItem(value: '✓', child: Text('✓  ${_t('টিকচিহ্ন', 'Check')}')),
             ],
             child: Chip(
               avatar: const Icon(Icons.functions),
@@ -4608,6 +4608,7 @@ Future<void> insertWriterImage() async {
                                             onEditImage: editWriterImage,
                                             onEditAltText: editWriterImageAltText,
                                             altTextForImage: (path) => writerImageAltTexts[path],
+                            isBangla: widget.isBangla,
                                           ),
                                           WriterShapeEmbedBuilder(onEdit: editWriterShape),
                                           WriterPageBreakEmbedBuilder(),
@@ -5004,11 +5005,13 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
     this.onEditImage,
     this.onEditAltText,
     this.altTextForImage,
+    required this.isBangla,
   });
 
   final Future<void> Function(String imagePath, int documentOffset)? onEditImage;
   final Future<void> Function(String imagePath)? onEditAltText;
   final String? Function(String imagePath)? altTextForImage;
+  final bool isBangla;
 
   @override
   String get key => BlockEmbed.imageType;
@@ -5034,7 +5037,7 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
                 return preview
                     ? const Padding(
                         padding: EdgeInsets.all(24),
-                        child: Text('ছবি পাওয়া যায়নি।'),
+                        child: Text(isBangla ? 'ছবি পাওয়া যায়নি।' : 'Image not found.'),
                       )
                     : const Icon(Icons.broken_image, size: 60);
               },
@@ -5076,7 +5079,7 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
                           if (onEditImage != null)
                             IconButton(
                               key: const ValueKey('writer-image-edit-button'),
-                              tooltip: 'Edit image',
+                              tooltip: isBangla ? 'ছবি সম্পাদনা' : 'Edit image',
                               visualDensity: VisualDensity.compact,
                               color: Colors.white,
                               icon: const Icon(Icons.tune),
@@ -5088,7 +5091,7 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
                           if (onEditAltText != null)
                             IconButton(
                               key: const ValueKey('writer-image-alt-text-button'),
-                              tooltip: 'Edit image alt text',
+                              tooltip: isBangla ? 'ছবির বিকল্প লেখা সম্পাদনা' : 'Edit image alt text',
                               visualDensity: VisualDensity.compact,
                               color: Colors.white,
                               icon: const Icon(Icons.closed_caption_outlined),
