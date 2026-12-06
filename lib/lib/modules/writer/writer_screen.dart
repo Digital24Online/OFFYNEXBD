@@ -3731,12 +3731,13 @@ Future<void> showCustomFontSizeDialog() async {
       return;
     }
 
-    var urlValue = '';
+    final currentLink = quillController.getSelectionStyle().attributes[Attribute.link.key]?.value?.toString() ?? '';
+    var urlValue = currentLink;
 
     final url = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(_ribbonLabel('Insert Hyperlink')),
+        title: Text(_ribbonLabel(currentLink.isEmpty ? 'Insert Hyperlink' : 'Edit Hyperlink')),
         content: TextField(
           autofocus: true,
           onChanged: (value) => urlValue = value,
@@ -3747,6 +3748,11 @@ Future<void> showCustomFontSizeDialog() async {
           ),
         ),
         actions: [
+          if (currentLink.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, '__REMOVE_LINK__'),
+              child: Text(_t('লিংক সরান', 'Remove link')),
+            ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: Text(_ribbonLabel('Cancel')),
@@ -3756,12 +3762,20 @@ Future<void> showCustomFontSizeDialog() async {
               dialogContext,
               urlValue.trim(),
             ),
-            child: Text(_ribbonLabel('Insert')),
+            child: Text(_ribbonLabel(currentLink.isEmpty ? 'Insert' : 'Save')),
           ),
         ],
       ),
     );
 
+    if (url == '__REMOVE_LINK__') {
+      quillController.formatText(
+        selection.start,
+        selection.end - selection.start,
+        Attribute.clone(Attribute.link, null),
+      );
+      return;
+    }
     if (url == null || url.isEmpty) return;
 
     final parsedUrl = Uri.tryParse(url);
@@ -3786,6 +3800,19 @@ Future<void> showCustomFontSizeDialog() async {
     );
   }
   
+  void removeHyperlink() {
+    final selection = quillController.selection;
+    if (selection.isCollapsed) {
+      _showMessage(_t('লিংক সরাতে লিংকের লেখা নির্বাচন করুন।', 'Select linked text to remove its hyperlink.'));
+      return;
+    }
+    quillController.formatText(
+      selection.start,
+      selection.end - selection.start,
+      Attribute.clone(Attribute.link, null),
+    );
+    _showMessage(_t('হাইপারলিংক সরানো হয়েছে।', 'Hyperlink removed.'));
+  }
   Widget buildInsertRibbon() {
     final now = DateTime.now();
     final currentDate =
@@ -3836,6 +3863,11 @@ Future<void> showCustomFontSizeDialog() async {
             onPressed: insertHyperlink,
             icon: const Icon(Icons.link),
             label: Text(_t('হাইপারলিংক', 'Hyperlink')),
+          ),
+          ElevatedButton.icon(
+            onPressed: removeHyperlink,
+            icon: const Icon(Icons.link_off),
+            label: Text(_t('লিংক সরান', 'Remove Link')),
           ),
           PopupMenuButton<String>(
             tooltip: _t('প্রতীক যোগ করুন', 'Insert Symbol'),
