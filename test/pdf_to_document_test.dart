@@ -3,7 +3,8 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:bangla_pdf/widgets.dart' as bpw;
+import 'package:pdf/pdf.dart';
+import 'package:offynexbd/lib/modules/writer/writer_pdf_export_service.dart';
 import 'package:offynexbd/lib/modules/pdf/pdf_to_document_service.dart';
 
 void main() {
@@ -36,21 +37,24 @@ void main() {
       expect(converted.docxBytes, isNotEmpty);
     });
 
-    test('recovers Bangla text from a Bangla-shaped PDF', () async {
-      final fontData = await rootBundle.load('assets/fonts/NotoSansBengali.ttf');
-      final banglaFont = pw.Font.ttf(fontData);
-      final source = bpw.Document();
-      source.addPage(
-        bpw.Page(
-          build: (_) => bpw.Center(
-            child: bpw.Text(
-              'বাংলা ভাষার PDF পরীক্ষা',
-              style: pw.TextStyle(font: banglaFont),
-            ),
-          ),
-        ),
+    test('recovers Bangla text from a Writer-generated Bengali PDF', () async {
+      final sans = await rootBundle.load('assets/fonts/NotoSansBengali.ttf');
+      final serif = await rootBundle.load('assets/fonts/NotoSerifBengali.ttf');
+      final latin = await rootBundle.load('assets/fonts/NotoSans.ttf');
+      final bytes = await WriterPdfExportService.build(
+        title: 'Bangla Writer document',
+        delta: <Map<String, dynamic>>[
+          {'insert': 'বাংলা ভাষার PDF পরীক্ষা\n'},
+        ],
+        sansFontData: sans,
+        serifFontData: serif,
+        latinFontData: latin,
+        pageFormat: PdfPageFormat.a4,
+        marginTop: 54,
+        marginBottom: 54,
+        marginLeft: 54,
+        marginRight: 54,
       );
-      final bytes = Uint8List.fromList(await source.save());
       final converted = await PdfToDocumentService.convert(
         bytes,
         sourceName: 'bangla-document.pdf',
