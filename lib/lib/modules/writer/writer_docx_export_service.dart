@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
 import 'package:docx_creator/docx_creator.dart';
@@ -12,6 +14,26 @@ import 'writer_paragraph_metrics.dart';
 /// Converts supported OFFYNEX Writer Quill content into a real DOCX file.
 /// Images are embedded as bytes; device-local file paths are never exported.
 class WriterDocxExportService {
+  static Future<Uint8List> _convertImageToPng(List<int> bytes) async {
+    final codec = await ui.instantiateImageCodec(Uint8List.fromList(bytes));
+    try {
+      final frame = await codec.getNextFrame();
+      try {
+        final pngData = await frame.image.toByteData(
+          format: ui.ImageByteFormat.png,
+        );
+        if (pngData == null) {
+          throw const FormatException('Image could not be converted for DOCX export.');
+        }
+        return pngData.buffer.asUint8List();
+      } finally {
+        frame.image.dispose();
+      }
+    } finally {
+      codec.dispose();
+    }
+  }
+
   /// Makes Word-compatible editors refresh live PAGE/NUMPAGES fields.
   /// Handles both self-closing and paired XML elements without leaving an
   /// orphan closing tag when an existing setting uses the paired form.
@@ -199,11 +221,12 @@ class WriterDocxExportService {
           final path = insert['image']?.toString() ?? '';
           final file = File(path);
           if (!await file.exists()) throw StateError('Writer image file is missing: $path');
-          final bytes = await file.readAsBytes();
+          var bytes = await file.readAsBytes();
           if (bytes.isEmpty) throw StateError('Writer image is empty: $path');
-          final extension = path.split('.').last.toLowerCase();
+          var extension = path.split('.').last.toLowerCase();
           if (!const {'png', 'jpg', 'jpeg', 'gif', 'bmp'}.contains(extension)) {
-            throw FormatException('Unsupported DOCX image format: $extension');
+            bytes = await _convertImageToPng(bytes);
+            extension = 'png';
           }
           final imageIndex = embeddedImages.length;
           embeddedImages.add(_WriterEmbeddedImage(
