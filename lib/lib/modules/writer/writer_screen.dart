@@ -529,9 +529,10 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   final TransformationController _pageTransformController = TransformationController();
   Offset? _pagePointerDownPosition;
   bool _pagePointerMoved = false;
-  // Cache the expensive TextPainter pagination projection between UI rebuilds.
-  // The key includes the canonical Delta and every layout input, so edits,
-  // formatting, page-size/margin and direction changes invalidate it safely.
+  // Cache pagination by document revision so caret/selection rebuilds do
+  // not JSON-encode and remeasure the entire document.
+  int _documentRevision = 0;
+  StreamSubscription<dynamic>? _documentChangeSubscription;
   String? _measuredPageLayoutCacheKey;
   WriterAutomaticPageLayout? _measuredPageLayoutCache;
   bool showRuler = true;
@@ -727,7 +728,18 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
     updateWordCount(quillController.document.toPlainText());
     quillController.addListener(onEditorChanged);
+    _bindDocumentChangeStream();
     _loadImportedFonts();
+  }
+
+  void _bindDocumentChangeStream() {
+    final previous = _documentChangeSubscription;
+    if (previous != null) unawaited(previous.cancel());
+    _documentChangeSubscription = quillController.changes.listen((_) {
+      _documentRevision++;
+      _measuredPageLayoutCacheKey = null;
+      _measuredPageLayoutCache = null;
+    });
   }
 
   void updateWordCount(String text) {
@@ -1602,6 +1614,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                                   _normalizeWriterDelta(savedDelta),
                                 );
                                 quillController.document = restoredDocument;
+                                _bindDocumentChangeStream();
                                 quillController.updateSelection(
                                   TextSelection.collapsed(
                                     offset: restoredDocument.length - 1,
@@ -2935,9 +2948,10 @@ Future<void> showCustomFontSizeDialog() async {
     required double pageContentHeight,
     required TextDirection textDirection,
   }) {
-    final key = '${maxWidth.toStringAsPrecision(10)}|'
+    final key = '$_documentRevision|'
+        '${maxWidth.toStringAsPrecision(10)}|'
         '${pageContentHeight.toStringAsPrecision(10)}|'
-        '${textDirection.name}|${jsonEncode(delta)}';
+        '${textDirection.name}';
     if (_measuredPageLayoutCacheKey == key &&
         _measuredPageLayoutCache != null) {
       return _measuredPageLayoutCache!;
@@ -3785,6 +3799,10 @@ Future<void> insertWriterImage() async {
     final id = widget.document['id'];
 
     quillController.removeListener(onEditorChanged);
+    final documentSubscription = _documentChangeSubscription;
+    if (documentSubscription != null) {
+      unawaited(documentSubscription.cancel());
+    }
 
     // আগের Save শেষ হওয়ার পর সর্বশেষ লেখা সংরক্ষণ হবে।
     saveQueue = saveQueue
