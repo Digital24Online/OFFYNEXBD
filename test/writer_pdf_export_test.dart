@@ -112,7 +112,7 @@ void main() {
           10,
           (index) => {
             'insert': 'Paragraph ${index + 1}\n',
-            'attributes': {'lineHeight': lineHeight},
+            'attributes': {'line-height': lineHeight},
           },
         ),
         sansFontData: sans,
