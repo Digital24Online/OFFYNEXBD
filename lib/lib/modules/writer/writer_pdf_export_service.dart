@@ -84,9 +84,14 @@ class WriterPdfExportService {
       // actual font size rather than treating the multiplier as points.
       final extraLeading =
           (size * (lineHeightFactor.clamp(0.75, 3.0) - 1.0)).toDouble();
+      final selectedFont = fontFor(attributes, text);
+      final fontFallback = <pw.Font>[
+        if (selectedFont != sansFont) sansFont,
+        if (selectedFont != latinFont) latinFont,
+      ];
       return pw.TextStyle(
-        font: fontFor(attributes, text),
-        fontFallback: _containsBangla(text) ? [latinFont] : const [],
+        font: selectedFont,
+        fontFallback: fontFallback,
         fontSize: size,
         lineSpacing: extraLeading,
         fontWeight: attributes['bold'] == true || heading != null
