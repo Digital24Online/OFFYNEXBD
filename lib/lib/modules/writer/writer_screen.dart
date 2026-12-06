@@ -1283,31 +1283,71 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       1,
       page.height - (marginTop + marginBottom) * 96,
     ).toDouble();
-    final measuredLayout = _measuredPageLayoutFor(
+    final textDirection = Directionality.of(context);
+    final tocTitle = _t('সূচিপত্র', 'Table of Contents');
+    final insertionOffset = quillController.selection.end;
+
+    String buildContents(
+      WriterAutomaticPageLayout layout,
+      int insertedLength,
+    ) {
+      return headings.map((heading) {
+        final adjustedOffset = heading.offset >= insertionOffset
+            ? heading.offset + insertedLength
+            : heading.offset;
+        final pageNumber = layout.pageIndexForOffset(adjustedOffset) + 1;
+        final pageNumberText = widget.isBangla
+            ? pageNumber.toString().replaceAllMapped(
+                RegExp(r'\\d'),
+                (match) => '০১২৩৪৫৬৭৮৯'[int.parse(match.group(0)!)],
+              )
+            : pageNumber.toString();
+        final indent = List.filled((heading.level - 1) * 2, ' ').join();
+        final leaderCount = math.max(
+          3,
+          40 - indent.length - heading.text.length - pageNumberText.length,
+        ).toInt();
+        final leader = List.filled(leaderCount, '.').join();
+        return '$indent${heading.text} $leader $pageNumberText';
+      }).join('\n');
+    }
+
+    final initialLayout = WriterAutomaticPageLayout.fromDelta(
+      delta: quillController.document.toDelta().toJson(),
       maxWidth: pageContentWidth,
       pageContentHeight: pageContentHeight,
-      textDirection: Directionality.of(context),
+      textDirection: textDirection,
+    );
+    var tocText = '\n\n$tocTitle\n${buildContents(initialLayout, 0)}\n';
+    quillController.replaceText(
+      insertionOffset,
+      0,
+      tocText,
+      TextSelection.collapsed(offset: insertionOffset + tocText.length),
     );
 
-    final contents = headings.map((heading) {
-      final pageNumber = measuredLayout.pageIndexForOffset(heading.offset) + 1;
-      final pageNumberText = widget.isBangla
-          ? pageNumber.toString().replaceAllMapped(
-              RegExp(r'\d'),
-              (match) => '০১২৩৪৫৬৭৮৯'[int.parse(match.group(0)!)],
-            )
-          : pageNumber.toString();
-      final indent = List.filled((heading.level - 1) * 2, ' ').join();
-      final leaderCount = math.max(
-        3,
-        36 - indent.length - heading.text.length,
-      ).toInt();
-      final leader = List.filled(leaderCount, '.').join();
-      return '$indent${heading.text} $leader $pageNumberText';
-    }).join('\n');
-
-    final tocTitle = _t('সূচিপত্র', 'Table of Contents');
-    insertTextAtSelection('\n\n$tocTitle\n$contents\n');
+    // Recalculate after inserting the TOC so its own height is included in
+    // every heading's page number. Repeat until the page labels stabilize.
+    for (var pass = 0; pass < 4; pass++) {
+      final updatedLayout = WriterAutomaticPageLayout.fromDelta(
+        delta: quillController.document.toDelta().toJson(),
+        maxWidth: pageContentWidth,
+        pageContentHeight: pageContentHeight,
+        textDirection: textDirection,
+      );
+      final updatedText =
+          '\n\n$tocTitle\n${buildContents(updatedLayout, tocText.length)}\n';
+      if (updatedText == tocText) break;
+      quillController.replaceText(
+        insertionOffset,
+        tocText.length,
+        updatedText,
+        TextSelection.collapsed(
+          offset: insertionOffset + updatedText.length,
+        ),
+      );
+      tocText = updatedText;
+    }
     scheduleSave();
   }
 
