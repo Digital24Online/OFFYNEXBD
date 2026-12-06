@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/writer/writer_content_metrics.dart';
+import 'package:offynexbd/lib/modules/writer/writer_paragraph_metrics.dart';
 
 void main() {
   group('WriterContentMetrics', () {
@@ -77,6 +78,26 @@ void main() {
           },
         ],
         maxWidth: 180,
+        pageContentHeight: pageHeight,
+      );
+      expect(spaced, greaterThan(normal + 25));
+    });
+
+    test('persisted paragraph spacing metadata increases canvas height', () {
+      final style = encodeWriterParagraphMetrics(
+        const {},
+        {'spaceBefore': 12.0, 'spaceAfter': 18.0},
+      );
+      final normal = WriterContentMetrics.estimateHeight(
+        delta: [{'insert': 'Paragraph\\n'}],
+        maxWidth: 300,
+        pageContentHeight: pageHeight,
+      );
+      final spaced = WriterContentMetrics.estimateHeight(
+        delta: [
+          {'insert': 'Paragraph\\n', 'attributes': {'style': style}},
+        ],
+        maxWidth: 300,
         pageContentHeight: pageHeight,
       );
       expect(spaced, greaterThan(normal + 25));
