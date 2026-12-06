@@ -263,6 +263,35 @@ void main() {
     expect(heights[1], greaterThan(56));
   });
 
+  test('vertically merged table cells expand their combined row height', () {
+    final heights = measureWriterTableRowHeights(
+      rows: <List<String>>[
+        <String>[
+          'A long merged cell paragraph that must wrap over many lines '
+              'without clipping at the bottom of the merged cell.',
+          '',
+        ],
+        <String>['', ''],
+      ],
+      columnWidths: <double>[60, 60],
+      minimumHeights: <double>[36, 36],
+      textStyle: const TextStyle(fontSize: 14),
+      textDirection: TextDirection.ltr,
+      merges: const <Map<String, int>>[
+        <String, int>{
+          'row': 0,
+          'column': 0,
+          'rowSpan': 2,
+          'columnSpan': 2,
+        },
+      ],
+    );
+
+    expect(heights[0] + heights[1], greaterThan(72));
+    expect(heights[0], greaterThanOrEqualTo(36));
+    expect(heights[1], greaterThanOrEqualTo(36));
+  });
+
   testWidgets('Writer table cells grow to show wrapped multiline content', (tester) async {
     tester.view.physicalSize = const Size(900, 1200);
     tester.view.devicePixelRatio = 1;
