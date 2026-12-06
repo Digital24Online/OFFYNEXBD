@@ -123,6 +123,33 @@ void main() {
     expect(extracted, contains('Heading six'));
   });
 
+  test('Writer PDF applies the selected serif family to English-only text', () async {
+    final sans = await rootBundle.load('assets/fonts/NotoSansBengali.ttf');
+    final serif = await rootBundle.load('assets/fonts/NotoSerifBengali.ttf');
+    final latin = await rootBundle.load('assets/fonts/NotoSans.ttf');
+    final bytes = await WriterPdfExportService.build(
+      title: 'Serif font selection',
+      delta: [
+        {'insert': 'Office typography', 'attributes': {'font': 'serif'}},
+        {'insert': '\\n'},
+      ],
+      sansFontData: sans,
+      serifFontData: serif,
+      latinFontData: latin,
+      pageFormat: PdfPageFormat.a4,
+      marginTop: 54,
+      marginBottom: 54,
+      marginLeft: 54,
+      marginRight: 54,
+    );
+
+    expect(
+      String.fromCharCodes(bytes),
+      contains('NotoSerifBengali'),
+      reason: 'The selected serif font must be embedded for Latin-only runs.',
+    );
+  });
+
   test('Writer PDF accepts imported Bengali font families from the document font library', () async {
     final sans = await rootBundle.load('assets/fonts/NotoSansBengali.ttf');
     final serif = await rootBundle.load('assets/fonts/NotoSerifBengali.ttf');
