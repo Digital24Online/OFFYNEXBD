@@ -24,9 +24,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
-import 'package:bangla_pdf/extract.dart';
-import 'package:tesseract_ocr/tesseract_ocr.dart';
-import 'package:tesseract_ocr/ocr_engine_config.dart';
+import '../pdf/pdf_to_document_service.dart';
 import '../../theme/offynex_theme.dart';
 
 const String documentsKey = 'offynex_writer_documents';
@@ -2861,100 +2859,27 @@ Future<void> showCustomFontSizeDialog() async {
       if (picked == null || !mounted) return;
       final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
       if (!mounted) return;
-      if (fileSize <= 0 || fileSize > WriterDocumentFormatService.maxInputBytes) {
-        _showMessage(_t('PDF খালি অথবা ২৫ MB-এর বেশি।', 'PDF is empty or exceeds 25 MB.'));
+      if (fileSize <= 0 || fileSize > PdfToDocumentService.maxPdfBytes) {
+        _showMessage(_t('PDF খালি অথবা ৫০ MB-এর বেশি।', 'PDF is empty or exceeds 50 MB.'));
         return;
       }
       if (!await _confirmWriterImport('PDF')) return;
       await saveDocument(rethrowOnError: true);
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
-
-      final extraction = BanglaPdfExtractor.extract(bytes);
-      if (extraction.isLocked) {
-        throw const FormatException('PDF is password-protected and could not be opened.');
-      }
-      if (extraction.pages.isEmpty || extraction.pages.length > 300) {
-        throw const FormatException('PDF must contain between 1 and 300 pages.');
-      }
-
-      final scannedPages = extraction.pages
-          .where((page) => page.text.trim().isEmpty && page.hasImages)
-          .toList(growable: false);
-      if (scannedPages.length > 100) {
-        throw const FormatException('OCR import is limited to 100 scanned pages per PDF.');
-      }
-
-      final ocrByPage = <int, String>{};
-      if (scannedPages.isNotEmpty) {
-        final temporaryDirectory = await getTemporaryDirectory();
-        for (final page in scannedPages) {
-          if (!mounted) return;
-          await for (final raster in Printing.raster(
-            bytes,
-            pages: [page.number - 1],
-            dpi: 200,
-          )) {
-            final imageBytes = await raster.toPng();
-            final imageFile = File(
-              '${temporaryDirectory.path}/offynex_pdf_ocr_${page.number}_${DateTime.now().microsecondsSinceEpoch}.png',
-            );
-            try {
-              await imageFile.writeAsBytes(imageBytes, flush: true);
-              final recognized = await TesseractOcr.extractText(
-                imageFile.path,
-                config: OCRConfig(
-                  language: 'ben+eng',
-                  engine: OCREngine.tesseract,
-                ),
-              );
-              ocrByPage[page.number] = recognized.trim();
-            } finally {
-              try {
-                if (await imageFile.exists()) await imageFile.delete();
-              } catch (_) {}
-            }
-          }
-        }
-      }
-
-      final delta = <Map<String, dynamic>>[];
-      for (var index = 0; index < extraction.pages.length; index++) {
-        final page = extraction.pages[index];
-        final pageText = page.text.trim().isNotEmpty
-            ? page.text
-            : (ocrByPage[page.number] ?? '');
-        final normalized = pageText
-            .replaceAll('\r\n', '\n')
-            .replaceAll('\r', '\n')
-            .trim();
-        if (normalized.isNotEmpty) {
-          delta.add({'insert': '$normalized\n'});
-        } else {
-          delta.add({'insert': '\n'});
-        }
-        if (index < extraction.pages.length - 1) {
-          delta.add({
-            'insert': {WriterPageBreakEmbed.embedType: 'page'},
-          });
-          delta.add({'insert': '\n'});
-        }
-      }
-      final extractedText = extraction.pages.asMap().entries.map((entry) {
-        final page = entry.value;
-        return page.text.trim().isNotEmpty
-            ? page.text
-            : (ocrByPage[page.number] ?? '');
-      }).join('\n');
-      if (extractedText.trim().isEmpty) {
-        throw const FormatException('No readable text was found in this PDF.');
-      }
-
+      final conversion = await PdfToDocumentService.convert(
+        bytes,
+        sourceName: picked.name,
+        runOcr: true,
+      );
+      if (!mounted) return;
       await _saveImportedWriterDocument(
         WriterImportedDocument(
-          delta: delta,
-          title: _importedFileTitle(picked.name),
-          format: scannedPages.isEmpty ? 'PDF' : 'PDF + OCR',
+          delta: conversion.writerDelta,
+          title: conversion.title,
+          format: conversion.ocrWarning == null
+              ? (conversion.ocrUsed ? 'PDF + OCR' : 'PDF')
+              : 'PDF (partial OCR)',
         ),
       );
     } catch (error) {
@@ -2965,54 +2890,45 @@ Future<void> showCustomFontSizeDialog() async {
   }
 
   Future<void> importWriterImageAsText() async {
-    File? temporaryImage;
     try {
       final picked = await FilePicker.pickFile(type: FileType.image);
       if (picked == null || !mounted) return;
       final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
       if (!mounted) return;
-      if (fileSize <= 0 || fileSize > WriterDocumentFormatService.maxImageBytes) {
-        _showMessage(_t('ছবির ফাইল খালি অথবা ১৫ MB-এর বেশি।', 'Image is empty or exceeds 15 MB.'));
+      if (fileSize <= 0 || fileSize > PdfToDocumentService.maxImageBytes) {
+        _showMessage(_t('ছবির ফাইল খালি অথবা ৩০ MB-এর বেশি।', 'Image is empty or exceeds 30 MB.'));
+        return;
+      }
+      if (!PdfToDocumentService.isSupportedImageName(picked.name)) {
+        _showMessage(_t(
+          'JPG, PNG, WEBP, BMP বা TIFF ছবি নির্বাচন করুন।',
+          'Choose a JPG, PNG, WEBP, BMP or TIFF image.',
+        ));
         return;
       }
       if (!await _confirmWriterImport('Image OCR')) return;
       await saveDocument(rethrowOnError: true);
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
-      final temporaryDirectory = await getTemporaryDirectory();
-      final extension = (picked.extension ?? 'png').toLowerCase();
-      temporaryImage = File(
-        '${temporaryDirectory.path}/offynex_image_ocr_${DateTime.now().microsecondsSinceEpoch}.$extension',
-      );
-      await temporaryImage.writeAsBytes(bytes, flush: true);
-      final recognized = await TesseractOcr.extractText(
-        temporaryImage.path,
-        config: OCRConfig(
-          language: 'ben+eng',
-          engine: OCREngine.tesseract,
-        ),
+      final conversion = await PdfToDocumentService.convertImage(
+        bytes,
+        sourceName: picked.name,
       );
       if (!mounted) return;
-      if (recognized.trim().isEmpty) {
-        throw const FormatException('No readable text was found in this image.');
-      }
       await _saveImportedWriterDocument(
         WriterImportedDocument(
-          delta: _plainTextToWriterDelta(recognized),
-          title: _importedFileTitle(picked.name),
+          delta: conversion.writerDelta,
+          title: conversion.title,
           format: 'Image OCR',
         ),
       );
     } catch (error) {
       if (mounted) {
-        _showMessage(_t('ছবি থেকে লেখা উদ্ধার করা যায়নি: $error', 'Could not extract text from image: $error'));
+        _showMessage(_t(
+          'ছবি থেকে লেখা উদ্ধার করা যায়নি: $error',
+          'Could not extract text from image: $error',
+        ));
       }
-    } finally {
-      try {
-        if (temporaryImage != null && await temporaryImage.exists()) {
-          await temporaryImage.delete();
-        }
-      } catch (_) {}
     }
   }
 
