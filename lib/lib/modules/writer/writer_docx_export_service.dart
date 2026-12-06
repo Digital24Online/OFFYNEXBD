@@ -25,7 +25,11 @@ class WriterDocxExportService {
         if (pngData == null) {
           throw const FormatException('Image could not be converted for DOCX export.');
         }
-        return pngData.buffer.asUint8List();
+        final pngBytes = pngData.buffer.asUint8List();
+        if (pngBytes.length > 15 * 1024 * 1024) {
+          throw const FormatException('Converted DOCX image exceeds 15 MB.');
+        }
+        return pngBytes;
       } finally {
         frame.image.dispose();
       }
