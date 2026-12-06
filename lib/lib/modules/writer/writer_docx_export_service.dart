@@ -98,7 +98,7 @@ class WriterDocxExportService {
       final styles = <String>[];
       final before = metric('spaceBefore');
       final after = metric('spaceAfter');
-      final lineHeight = metric('lineHeight');
+      final lineHeight = metric('line-height') ?? metric('lineHeight');
       if (before != null && before > 0) styles.add('margin-top:${before.toStringAsFixed(2)}px');
       if (after != null && after > 0) styles.add('margin-bottom:${after.toStringAsFixed(2)}px');
       if (lineHeight != null) {
@@ -311,7 +311,7 @@ class WriterDocxExportService {
       final spacing = <String>[];
       final before = metric('spaceBefore');
       final after = metric('spaceAfter');
-      final lineHeight = metric('lineHeight');
+      final lineHeight = metric('line-height') ?? metric('lineHeight');
       if (before != null && before > 0) spacing.add('w:before="${(before * 20).round()}"');
       if (after != null && after > 0) spacing.add('w:after="${(after * 20).round()}"');
       if (lineHeight != null) {
