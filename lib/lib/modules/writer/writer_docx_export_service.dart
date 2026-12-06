@@ -227,10 +227,16 @@ class WriterDocxExportService {
           if (!await file.exists()) throw StateError('Writer image file is missing: $path');
           var bytes = await file.readAsBytes();
           if (bytes.isEmpty) throw StateError('Writer image is empty: $path');
+          if (bytes.length > 15 * 1024 * 1024) {
+            throw const FormatException('Writer image exceeds 15 MB.');
+          }
           var extension = path.split('.').last.toLowerCase();
           if (!const {'png', 'jpg', 'jpeg', 'gif', 'bmp'}.contains(extension)) {
             bytes = await _convertImageToPng(bytes);
             extension = 'png';
+          }
+          if (bytes.length > 15 * 1024 * 1024) {
+            throw const FormatException('Converted DOCX image exceeds 15 MB.');
           }
           final imageIndex = embeddedImages.length;
           embeddedImages.add(_WriterEmbeddedImage(
