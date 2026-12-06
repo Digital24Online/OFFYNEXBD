@@ -14,6 +14,7 @@ List<double> measureWriterTableRowHeights({
   required TextStyle textStyle,
   required TextDirection textDirection,
   List<Map<String, int>> merges = const <Map<String, int>>[],
+  bool wrapText = true,
 }) {
   final heights = List<double>.generate(
     rows.length,
@@ -63,6 +64,7 @@ List<double> measureWriterTableRowHeights({
       final painter = TextPainter(
         text: TextSpan(text: row[columnIndex], style: textStyle),
         textDirection: textDirection,
+        maxLines: wrapText ? null : 1,
       );
       try {
         painter.layout(maxWidth: availableWidth);
@@ -1223,6 +1225,7 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
           const TextStyle(fontSize: 14),
       textDirection: Directionality.of(context),
       merges: merges,
+      wrapText: data['wrapText'] != false,
     );
 
     return Container(
