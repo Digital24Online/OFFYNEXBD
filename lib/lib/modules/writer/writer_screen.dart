@@ -18,6 +18,7 @@ import 'writer_docx_export_service.dart';
 import 'writer_document_format_service.dart';
 import 'writer_viewport.dart';
 import 'writer_automatic_page_layout.dart';
+import 'writer_paragraph_metrics.dart';
 import '../fonts/offynex_font_service.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
@@ -597,7 +598,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
             legacyLineHeight != null) {
           attributes['line-height'] = legacyLineHeight;
         }
-        operation['attributes'] = attributes;
+        operation['attributes'] =
+            normalizeWriterParagraphAttributes(attributes);
       }
       return operation;
     }).toList(growable: false);
