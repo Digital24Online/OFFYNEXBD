@@ -6,6 +6,7 @@ import 'package:pdf/pdf.dart';
 import 'package:bangla_pdf/widgets.dart' as pw;
 import 'writer_page_break.dart';
 import 'writer_table.dart';
+import 'writer_paragraph_metrics.dart';
 import 'writer_shapes.dart';
 
 /// Builds Writer print/PDF output with HarfBuzz-compatible OpenType Bengali shaping.
@@ -133,10 +134,7 @@ class WriterPdfExportService {
       }
 
       double paragraphSpacing(String key) {
-        final raw = attributes[key];
-        final value = raw is num
-            ? raw.toDouble()
-            : double.tryParse(raw?.toString() ?? '');
+        final value = writerParagraphMetric(attributes, key);
         if (value == null || !value.isFinite) return 0;
         // Writer stores paragraph spacing in logical pixels; PDF uses points.
         return value.clamp(0.0, 240.0).toDouble() * 0.75;
