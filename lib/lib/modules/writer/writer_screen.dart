@@ -532,6 +532,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   // Cache pagination by document revision so caret/selection rebuilds do
   // not JSON-encode and remeasure the entire document.
   int _documentRevision = 0;
+  List<Map<String, dynamic>> _documentDeltaCache = [];
   StreamSubscription<dynamic>? _documentChangeSubscription;
   String? _measuredPageLayoutCacheKey;
   WriterAutomaticPageLayout? _measuredPageLayoutCache;
@@ -735,7 +736,12 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   void _bindDocumentChangeStream() {
     final previous = _documentChangeSubscription;
     if (previous != null) unawaited(previous.cancel());
+    _documentDeltaCache = quillController.document.toDelta().toJson();
+    _documentRevision++;
+    _measuredPageLayoutCacheKey = null;
+    _measuredPageLayoutCache = null;
     _documentChangeSubscription = quillController.changes.listen((_) {
+      _documentDeltaCache = quillController.document.toDelta().toJson();
       _documentRevision++;
       _measuredPageLayoutCacheKey = null;
       _measuredPageLayoutCache = null;
@@ -2943,7 +2949,6 @@ Future<void> showCustomFontSizeDialog() async {
   }
 
   WriterAutomaticPageLayout _measuredPageLayoutFor({
-    required List<Map<String, dynamic>> delta,
     required double maxWidth,
     required double pageContentHeight,
     required TextDirection textDirection,
@@ -2957,7 +2962,7 @@ Future<void> showCustomFontSizeDialog() async {
       return _measuredPageLayoutCache!;
     }
     final layout = WriterAutomaticPageLayout.fromDelta(
-      delta: delta,
+      delta: _documentDeltaCache,
       maxWidth: maxWidth,
       pageContentHeight: pageContentHeight,
       textDirection: textDirection,
@@ -4025,7 +4030,6 @@ Future<void> insertWriterImage() async {
                 // The canonical Quill Delta remains untouched; this projection
                 // does not yet replace Quill's continuous editing surface.
                 final measuredPageLayout = _measuredPageLayoutFor(
-                  delta: quillController.document.toDelta().toJson(),
                   maxWidth: pageContentWidth,
                   pageContentHeight: pageContentHeight,
                   textDirection: Directionality.of(context),
