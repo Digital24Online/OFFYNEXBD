@@ -169,7 +169,7 @@ void main() {
         title: 'Legacy GIF image',
         delta: [
           {'insert': {'image': imageFile.path}},
-          {'insert': '\\n'},
+          {'insert': '\n'},
         ],
         sansFontData: sans,
         serifFontData: serif,
