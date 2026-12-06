@@ -3436,7 +3436,7 @@ Future<void> showCustomFontSizeDialog() async {
     scheduleSave();
   }
 
-  Future<void> editWriterImage(String imagePath) async {
+  Future<void> editWriterImage(String imagePath, int originalOffset) async {
     final replacementPath = await WriterImageEditDialog.show(
       context,
       imagePath: imagePath,
@@ -3448,29 +3448,44 @@ Future<void> showCustomFontSizeDialog() async {
       writerImageAltTexts[replacementPath] = existingAltText;
     }
 
+    // The document may have changed while the image editor was open. Match
+    // the original image nearest to its captured embed offset so repeated
+    // uses of the same image path do not accidentally edit the first copy.
     var documentOffset = 0;
+    int? matchingOffset;
+    var nearestDistance = 0x7fffffff;
     for (final operation in quillController.document.toDelta().toJson()) {
       final insert = operation['insert'];
       if (insert is Map && insert['image'] == imagePath) {
-        quillController.replaceText(
-          documentOffset,
-          1,
-          BlockEmbed.image(replacementPath),
-          TextSelection.collapsed(offset: documentOffset + 1),
-        );
-        scheduleSave();
-        _showMessage(_t(
-          'ছবির Crop ও Resize প্রয়োগ হয়েছে।',
-          'Image crop and resize applied.',
-        ));
-        return;
+        final distance = (documentOffset - originalOffset).abs();
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          matchingOffset = documentOffset;
+        }
       }
       documentOffset += insert is String ? insert.length : 1;
     }
 
-    try {
-      await File(replacementPath).delete();
-    } catch (_) {}
+    if (matchingOffset != null) {
+      quillController.replaceText(
+        matchingOffset,
+        1,
+        BlockEmbed.image(replacementPath),
+        TextSelection.collapsed(offset: matchingOffset + 1),
+      );
+      scheduleSave();
+      _showMessage(_t(
+        'ছবির Crop ও Resize প্রয়োগ হয়েছে।',
+        'Image crop and resize applied.',
+      ));
+      return;
+    }
+
+    if (replacementPath != imagePath) {
+      try {
+        await File(replacementPath).delete();
+      } catch (_) {}
+    }
   }
 
   Future<void> insertWriterPageNumber() async {
@@ -4234,7 +4249,7 @@ class _WriterPrintPreviewScreen extends StatefulWidget {
     Map<String, dynamic>,
     int,
   ) onEditTable;
-  final Future<void> Function(String imagePath) onEditImage;
+  final Future<void> Function(String imagePath, int documentOffset) onEditImage;
   final Future<void> Function(String imagePath) onEditImageAltText;
   final Future<void> Function(String raw) onEditShape;
   final Map<String, String> imageAltTexts;
@@ -4422,7 +4437,7 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
     this.altTextForImage,
   });
 
-  final Future<void> Function(String imagePath)? onEditImage;
+  final Future<void> Function(String imagePath, int documentOffset)? onEditImage;
   final Future<void> Function(String imagePath)? onEditAltText;
   final String? Function(String imagePath)? altTextForImage;
 
@@ -4496,7 +4511,10 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
                               visualDensity: VisualDensity.compact,
                               color: Colors.white,
                               icon: const Icon(Icons.tune),
-                              onPressed: () => onEditImage!(imagePath),
+                              onPressed: () => onEditImage!(
+                imagePath,
+                embedContext.node.documentOffset,
+              ),
                             ),
                           if (onEditAltText != null)
                             IconButton(
