@@ -381,5 +381,40 @@ void main() {
       );
     });
 
+
+    test('does not paginate inside a grapheme split across formatted Delta runs', () {
+      const firstRun = 'ক';
+      const secondRun = '্ষ বাংলা যুক্তাক্ষরের দীর্ঘ অনুচ্ছেদ যা একাধিক পৃষ্ঠায় যাবে।\\n';
+      final completeText = '$firstRun$secondRun';
+      final layout = WriterAutomaticPageLayout.fromDelta(
+        delta: [
+          {'insert': firstRun, 'attributes': {'bold': true}},
+          {'insert': secondRun, 'attributes': {'italic': true}},
+        ],
+        maxWidth: 52,
+        pageContentHeight: 32,
+      );
+      final boundaries = <int>{0};
+      var cursor = 0;
+      for (final grapheme in completeText.characters) {
+        cursor += grapheme.length;
+        boundaries.add(cursor);
+      }
+      expect(layout.pageCount, greaterThan(1));
+      for (final page in layout.pages) {
+        expect(boundaries, contains(page.startOffset));
+        expect(boundaries, contains(page.endOffset));
+      }
+      final splitConjunct = layout.pages
+          .expand((page) => page.fragments)
+          .where((fragment) => fragment.sourceOperationIndex == 0 ||
+              fragment.sourceOperationIndex == 1)
+          .toList();
+      expect(splitConjunct.any((fragment) => fragment.pageIndex == 0 &&
+          fragment.sourceOperationIndex == 0), isTrue);
+      expect(splitConjunct.any((fragment) => fragment.pageIndex == 0 &&
+          fragment.sourceOperationIndex == 1), isTrue);
+    });
+
   });
 }
