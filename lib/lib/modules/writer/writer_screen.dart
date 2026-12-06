@@ -750,7 +750,10 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       _documentRevision++;
       _measuredPageLayoutCacheKey = null;
       _measuredPageLayoutCache = null;
-      if (mounted) scheduleSave();
+      if (mounted) {
+        setState(() {});
+        scheduleSave();
+      }
     });
   }
 
