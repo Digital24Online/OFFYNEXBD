@@ -280,6 +280,105 @@ class WriterDocxExportService {
 
 
 
+  /// Applies paragraph-level properties directly to WordprocessingML after
+  /// HTML conversion. This avoids relying on the HTML parser to preserve CSS
+  /// margins and line-height values.
+  static List<int> _applyParagraphFormatting(
+    List<int> source,
+    List<_WriterParagraphSegment> segments,
+  ) {
+    if (segments.isEmpty) return source;
+    final archive = ZipDecoder().decodeBytes(source);
+    final files = <String, List<int>>{
+      for (final file in archive.files.where((entry) => entry.isFile))
+        file.name: file.readBytes() ?? <int>[],
+    };
+    const documentPath = 'word/document.xml';
+    var documentXml = utf8.decode(files[documentPath] ?? <int>[]);
+    if (documentXml.isEmpty) {
+      throw const FormatException('DOCX document.xml is missing during paragraph formatting.');
+    }
+
+    for (final segment in segments) {
+      final attributes = segment.attributes;
+      double? metric(String key) {
+        final raw = attributes[key];
+        final value = raw is num ? raw.toDouble() : double.tryParse(raw?.toString() ?? '');
+        if (value == null || !value.isFinite) return null;
+        return value.clamp(0.0, 240.0).toDouble();
+      }
+
+      final spacing = <String>[];
+      final before = metric('spaceBefore');
+      final after = metric('spaceAfter');
+      final lineHeight = metric('lineHeight');
+      if (before != null && before > 0) spacing.add('w:before="${(before * 20).round()}"');
+      if (after != null && after > 0) spacing.add('w:after="${(after * 20).round()}"');
+      if (lineHeight != null) {
+        spacing
+          ..add('w:line="${(lineHeight.clamp(0.75, 3.0) * 240).round()}"')
+          ..add('w:lineRule="auto"');
+      }
+      final align = switch (attributes['align']?.toString()) {
+        'left' => 'left',
+        'center' => 'center',
+        'right' => 'right',
+        'justify' => 'both',
+        _ => null,
+      };
+      final properties = StringBuffer();
+      if (spacing.isNotEmpty) {
+        properties.write('<w:spacing ${spacing.join(' ')}/>');
+      }
+      if (align != null) properties.write('<w:jc w:val="$align"/>');
+      final marker = segment.marker;
+      var found = false;
+      documentXml = documentXml.replaceAllMapped(
+        RegExp(r'<w:p\\b[^>]*>[\\s\\S]*?</w:p>'),
+        (match) {
+          final paragraph = match.group(0)!;
+          if (!paragraph.contains(marker)) return paragraph;
+          found = true;
+          var updated = paragraph.replaceAll(marker, '');
+          if (properties.isEmpty) return updated;
+          final pairedProperties = RegExp(r'<w:pPr\\b[^>]*>');
+          final existing = pairedProperties.firstMatch(updated);
+          if (existing != null) {
+            return updated.replaceRange(
+              existing.end,
+              existing.end,
+              properties.toString(),
+            );
+          }
+          final selfClosing = RegExp(r'<w:pPr\\b[^>]*/>');
+          if (selfClosing.hasMatch(updated)) {
+            return updated.replaceFirstMapped(
+              selfClosing,
+              (_) => '<w:pPr>${properties.toString()}</w:pPr>',
+            );
+          }
+          final paragraphStart = RegExp(r'<w:p\\b[^>]*>').firstMatch(updated);
+          if (paragraphStart == null) return updated;
+          return updated.replaceRange(
+            paragraphStart.end,
+            paragraphStart.end,
+            '<w:pPr>${properties.toString()}</w:pPr>',
+          );
+        },
+      );
+      if (!found) {
+        throw StateError('DOCX paragraph marker ${segment.marker} was not found.');
+      }
+    }
+
+    files[documentPath] = utf8.encode(documentXml);
+    final output = Archive();
+    for (final entry in files.entries) {
+      output.addFile(ArchiveFile(entry.key, entry.value.length, entry.value));
+    }
+    return ZipEncoder().encodeBytes(output);
+  }
+
   /// Inserts image parts after HTML conversion. The HTML parser used by the
   /// DOCX builder drops data-URI images, so placeholders preserve document
   /// order while this pass writes native DrawingML and package relationships.
@@ -945,4 +1044,13 @@ class _WriterFontSegment {
   const _WriterFontSegment(this.text, this.font);
   final String text;
   final String font;
+}
+
+class _WriterParagraphSegment {
+  const _WriterParagraphSegment({
+    required this.marker,
+    required this.attributes,
+  });
+  final String marker;
+  final Map<String, dynamic> attributes;
 }
