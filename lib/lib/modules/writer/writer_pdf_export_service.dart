@@ -170,7 +170,8 @@ class WriterPdfExportService {
               ? raw.toDouble()
               : double.tryParse(raw?.toString() ?? '');
           if (value == null || !value.isFinite) return 0;
-          return value.clamp(0.0, 240.0).toDouble();
+          // Writer stores paragraph spacing in logical pixels; PDF uses points.
+          return value.clamp(0.0, 240.0).toDouble() * 0.75;
         }
         widgets.add(
           pw.Padding(
