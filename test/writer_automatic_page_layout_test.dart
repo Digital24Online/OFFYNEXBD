@@ -1,6 +1,7 @@
 import 'package:characters/characters.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/writer/writer_automatic_page_layout.dart';
+import 'package:offynexbd/lib/modules/writer/writer_paragraph_metrics.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -168,6 +169,32 @@ void main() {
 
       expect(
         spacious.pages.single.usedHeight,
+        greaterThan(normal.pages.single.usedHeight),
+      );
+    });
+
+    test('persisted paragraph spacing metadata affects page geometry', () {
+      final style = encodeWriterParagraphMetrics(
+        const {},
+        {'spaceBefore': 24.0, 'spaceAfter': 16.0},
+      );
+      final normal = WriterAutomaticPageLayout.fromDelta(
+        delta: [{'insert': 'A paragraph.\\n'}],
+        maxWidth: 300,
+        pageContentHeight: 500,
+      );
+      final spaced = WriterAutomaticPageLayout.fromDelta(
+        delta: [
+          {
+            'insert': 'A paragraph.\\n',
+            'attributes': {'style': style},
+          },
+        ],
+        maxWidth: 300,
+        pageContentHeight: 500,
+      );
+      expect(
+        spaced.pages.single.usedHeight,
         greaterThan(normal.pages.single.usedHeight),
       );
     });
