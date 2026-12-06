@@ -289,6 +289,7 @@ class WriterAutomaticPageLayout {
           lineEnd = boundary.end
               .clamp(lineStart, paragraphTextLength)
               .toInt();
+          lineEnd = _nextGraphemeBoundary(graphemeBoundaries, lineEnd);
         }
         if (lineEnd <= lineStart && lineStart < paragraphTextLength) {
           lineEnd = _nextGraphemeBoundary(graphemeBoundaries, lineStart);
