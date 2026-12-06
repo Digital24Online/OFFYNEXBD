@@ -313,15 +313,7 @@ class WriterAutomaticPageLayout {
         final paragraphDocumentStart = firstRun.documentOffset +
             firstRun.localStart - firstRun.paragraphStart;
         final lineDocumentStart = paragraphDocumentStart + lineStart;
-        ensureRoom(
-          lineHeight,
-          nextOffset: lineDocumentStart ??
-              (paragraph.isNotEmpty
-                  ? paragraph.first.documentOffset +
-                      paragraph.first.localStart + lineStart -
-                      paragraph.first.paragraphStart
-                  : documentOffset),
-        );
+        ensureRoom(lineHeight, nextOffset: lineDocumentStart);
 
         for (final run in paragraph) {
           final intersectionStart = math.max(lineStart, run.paragraphStart).toInt();
