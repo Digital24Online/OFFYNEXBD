@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
 import 'package:xml/xml.dart';
@@ -89,8 +90,10 @@ class WriterDocumentFormatService {
       if (data.isEmpty || data.length > maxImageBytes) return null;
       final ext = _safeImageExtension(target);
       if (ext.isEmpty) return null;
-      final path = '${imageDirectory.path}/imported_${DateTime.now().microsecondsSinceEpoch}_${savedImages.length}.$ext';
-      await File(path).writeAsBytes(data, flush: true);
+      final normalized = await _normalizeOfficeImage(data, ext);
+      if (normalized.bytes.length > maxImageBytes) return null;
+      final path = '${imageDirectory.path}/imported_${DateTime.now().microsecondsSinceEpoch}_${savedImages.length}.${normalized.extension}';
+      await File(path).writeAsBytes(normalized.bytes, flush: true);
       savedImages[id] = path;
       return path;
     }
@@ -853,11 +856,14 @@ class WriterDocumentFormatService {
             if (data.isNotEmpty && data.length <= maxImageBytes) {
               final ext = _safeImageExtension(href);
               if (ext.isNotEmpty) {
-                final path = '${imageDirectory.path}/odt_${DateTime.now().microsecondsSinceEpoch}_${nextImage()}.$ext';
-                await File(path).writeAsBytes(data, flush: true);
-                delta.add({'insert': {'image': path}});
-                final description = attrs['_writerImageAltText']?.toString().trim();
-                if (description != null && description.isNotEmpty) imageAltTexts[path] = description;
+                final normalized = await _normalizeOfficeImage(data, ext);
+                if (normalized.bytes.length <= maxImageBytes) {
+                  final path = '${imageDirectory.path}/odt_${DateTime.now().microsecondsSinceEpoch}_${nextImage()}.${normalized.extension}';
+                  await File(path).writeAsBytes(normalized.bytes, flush: true);
+                  delta.add({'insert': {'image': path}});
+                  final description = attrs['_writerImageAltText']?.toString().trim();
+                  if (description != null && description.isNotEmpty) imageAltTexts[path] = description;
+                }
               }
             }
           }
@@ -1466,6 +1472,35 @@ ${manifestImages.join('\n')}
       throw const FormatException('Document archive contains an empty relationship path.');
     }
     return parts.join('/');
+  }
+
+  static Future<({Uint8List bytes, String extension})> _normalizeOfficeImage(
+    Uint8List bytes,
+    String extension,
+  ) async {
+    if (extension == 'png' || extension == 'jpg' || extension == 'jpeg') {
+      return (bytes: bytes, extension: extension);
+    }
+    final codec = await ui.instantiateImageCodec(bytes);
+    try {
+      final frame = await codec.getNextFrame();
+      try {
+        final pngData = await frame.image.toByteData(
+          format: ui.ImageByteFormat.png,
+        );
+        if (pngData == null) {
+          throw const FormatException('Imported image could not be converted to PNG.');
+        }
+        return (
+          bytes: pngData.buffer.asUint8List(),
+          extension: 'png',
+        );
+      } finally {
+        frame.image.dispose();
+      }
+    } finally {
+      codec.dispose();
+    }
   }
 
   static String _safeImageExtension(String path) {
