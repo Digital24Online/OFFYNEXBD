@@ -3737,7 +3737,7 @@ Future<void> showCustomFontSizeDialog() async {
     final url = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(_ribbonLabel(currentLink.isEmpty ? 'Insert Hyperlink' : 'Edit Hyperlink')),
+        title: Text(_t(currentLink.isEmpty ? 'হাইপারলিংক যোগ করুন' : 'হাইপারলিংক সম্পাদনা', currentLink.isEmpty ? 'Insert Hyperlink' : 'Edit Hyperlink')),
         content: TextField(
           autofocus: true,
           onChanged: (value) => urlValue = value,
