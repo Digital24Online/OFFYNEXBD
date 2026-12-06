@@ -118,12 +118,9 @@ class PdfToDocumentService {
                 !genericTextHasBangla &&
                 (!genericTextHasLatin || banglaExtractorHasLatin)));
     if (preferBanglaExtraction) {
+      // Correct the editable Writer text without replacing the PDF parser's
+      // layout-preserving DOCX conversion or dropping its embedded objects.
       delta = plainTextToDelta(banglaText);
-      // Keep the DOCX and editable Writer output in sync when the
-      // Bangla-aware extractor recovers better text than the generic parser.
-      if (includeDocx) {
-        docxBytes = await buildDocxFromPlainText(banglaText);
-      }
     }
     var ocrUsed = false;
     String? warning;
