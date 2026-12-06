@@ -93,6 +93,27 @@ void main() {
     });
 
 
+    test('validates WEBP, BMP and both TIFF byte-order signatures', () {
+      final webp = Uint8List.fromList([
+        0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00,
+        0x57, 0x45, 0x42, 0x50,
+      ]);
+      final bmp = Uint8List.fromList([0x42, 0x4D, 0x00, 0x00]);
+      final littleEndianTiff =
+          Uint8List.fromList([0x49, 0x49, 0x2A, 0x00]);
+      final bigEndianTiff =
+          Uint8List.fromList([0x4D, 0x4D, 0x00, 0x2A]);
+
+      expect(PdfToDocumentService.hasValidImageSignature(webp, 'scan.webp'), isTrue);
+      expect(PdfToDocumentService.hasValidImageSignature(bmp, 'scan.bmp'), isTrue);
+      expect(PdfToDocumentService.hasValidImageSignature(
+        littleEndianTiff, 'scan.tif'), isTrue);
+      expect(PdfToDocumentService.hasValidImageSignature(
+        bigEndianTiff, 'scan.tiff'), isTrue);
+      expect(PdfToDocumentService.hasValidImageSignature(webp, 'scan.bmp'), isFalse);
+      expect(PdfToDocumentService.hasValidImageSignature(bmp, 'scan.webp'), isFalse);
+    });
+
     test('validates PDF page bounds and DOCX ZIP signatures', () {
       expect(() => PdfToDocumentService.validatePageCount(1), returnsNormally);
       expect(() => PdfToDocumentService.validatePageCount(1000), returnsNormally);
