@@ -1792,6 +1792,8 @@ class _FormResponseDialogState extends State<_FormResponseDialog> {
         return widget.isBangla ? 'সীমার মধ্যে সঠিক সংখ্যা দিন' : 'Enter a finite valid number';
       case FormsAnswerValidator.dateError:
         return widget.isBangla ? 'সঠিক তারিখ নির্বাচন করুন' : 'Enter a real date in YYYY-MM-DD format';
+      case FormsAnswerValidator.lengthError:
+        return widget.isBangla ? 'উত্তর ১,০০,০০০ অক্ষরের মধ্যে রাখুন' : 'Keep the answer within 100,000 characters';
       default:
         return widget.isBangla ? 'সঠিক তথ্য দিন' : 'Enter a valid value';
     }
