@@ -1745,6 +1745,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       'Red Text': 'লাল লেখা', 'Yellow Highlight': 'হলুদ হাইলাইট',
       'Save': 'সংরক্ষণ',
       'Print Preview': 'প্রিন্ট প্রিভিউ',
+      'Export PDF': 'PDF Export',
+      'Import PDF Text': 'PDF থেকে লেখা',
       'Print': 'প্রিন্ট',
       'Rename': 'নাম পরিবর্তন',
       'Copy Text': 'লেখা কপি',
