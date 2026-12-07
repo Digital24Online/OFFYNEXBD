@@ -2835,3 +2835,14 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 
 
 - Compatibility/repair follow-up: DOCX/ODT image normalization now separates the 40 MP rejection path from legacy undecodable-image fallback, preserving backward compatibility for older malformed payloads without allowing valid oversized images through. Writer backup archive validation was repaired and source re-fetched to confirm one complete class/export/import implementation with no duplicated trailing source fragment. Commits: `75be06d3061c0c7c92b9e4f4940b91bdc49589dd`, `6c37f4f4e2aaae22ee2d4c7d0c3a4cb1c2ef5346`, and `ddbd72f3deb8d68143af9a7fe1c6072a1f3351e8`.
+
+
+## Integrated Workspace and Sheets Data-Integrity Hardening — 2026-12-07
+
+- Hardened Database typed-field validation: finite numbers only, strict real YYYY-MM-DD dates, bounded values, explicit rejection of unknown field types, and case-insensitive unique choice options with no empty/oversized entries.
+- Hardened Forms definition parsing with a 100 KB UTF-8 source ceiling and the same 200-character label ceiling for legacy and typed questions; added regression coverage.
+- Hardened Sheets workbook persistence by requiring whole-number worksheet dimensions and running the serialized workbook through the strict import decoder before returning it. Invalid cell bounds, chart/pivot metadata, references, or other non-round-trippable state can no longer be silently saved as a workbook that fails on reopen.
+- Hardened Database CSV parsing to reject quote characters embedded in unquoted fields; added regression coverage.
+- Added regression cases for non-finite numbers, impossible/non-canonical dates, duplicate/empty choice options, oversized Forms definitions, fractional worksheet dimensions, invalid workbook cells, and malformed CSV quoting.
+- Tests were authored/updated but deliberately not run, as instructed. Analyze, Tests, Signing Key verification, CI, Android Release Build, APK Signature verification and APK Package verification remain excluded and were not run.
+- These changes improve source-level validation and data integrity; they do not complete the unimplemented production AI backend, authenticated cloud synchronization, full Slides/PPTX parity, or end-to-end platform/print acceptance.
