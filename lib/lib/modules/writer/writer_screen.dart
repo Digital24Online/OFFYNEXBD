@@ -515,6 +515,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   bool isSaved = true;
   bool _documentContentBlocked = false;
   Future<void> saveQueue = Future.value();
+  int _saveRequestRevision = 0;
   Timer? saveTimer;
 
   // প্রতি ডকুমেন্টের Page Layout সেটিংস।
@@ -777,6 +778,9 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
   void scheduleSave() {
     if (_documentContentBlocked) return;
+    // Invalidate the completion indicator of any older queued snapshot now,
+    // not only when the debounce timer eventually starts the next save.
+    _saveRequestRevision++;
     saveTimer?.cancel();
 
     if (mounted && isSaved) {
@@ -799,6 +803,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       ));
       return Future.value();
     }
+    final requestRevision = ++_saveRequestRevision;
     final title = titleController.text;
     final content = quillController.document.toDelta().toJson();
     final pageLayout = _pageLayoutToJson();
@@ -834,12 +839,12 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
           await storeDocuments(documents);
 
-          if (mounted) {
+          if (mounted && requestRevision == _saveRequestRevision) {
             setState(() => isSaved = true);
           }
         })
         .catchError((Object error) {
-          if (mounted) {
+          if (mounted && requestRevision == _saveRequestRevision) {
             setState(() => isSaved = false);
           }
           if (rethrowOnError) throw error;
