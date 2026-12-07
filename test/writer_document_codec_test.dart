@@ -149,19 +149,19 @@ void main() {
   test('Writer document codec bounds IDs, titles and the stored library', () {
     expect(
       () => WriterDocumentCodec.validateLibraryRecords([
-        {'id': List.filled(129, 'x').join(), 'title': 'Title', 'content': ''},
+        {'id': ''.padRight(129, 'x'), 'title': 'Title', 'content': ''},
       ]),
       throwsFormatException,
     );
     expect(
       () => WriterDocumentCodec.validateLibraryRecords([
-        {'id': 'title-limit', 'title': List.filled(501, 'x').join(), 'content': ''},
+        {'id': 'title-limit', 'title': ''.padRight(501, 'x'), 'content': ''},
       ]),
       throwsFormatException,
     );
     expect(
       () => WriterDocumentCodec.validateLibraryRecords([
-        {'id': 'library-limit', 'title': 'Large', 'content': List.filled(26214400, 'x').join()},
+        {'id': 'library-limit', 'title': 'Large', 'content': ''.padRight(WriterDocumentCodec.maxArchiveBytes + 1, 'x')},
       ]),
       throwsFormatException,
     );
