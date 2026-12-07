@@ -1597,6 +1597,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           }
         }),
         _ribbonButton(Icons.preview_outlined, 'Print Preview', openPrintPreview),
+        _ribbonButton(Icons.picture_as_pdf, 'Export PDF', exportPdf),
         _ribbonButton(Icons.print_outlined, 'Print', printDocument),
         _ribbonButton(Icons.drive_file_rename_outline, 'Rename', renameCurrentDocument),
         _ribbonButton(Icons.copy, 'Copy Text', copyDocumentText),
@@ -2516,6 +2517,31 @@ Future<void> showCustomFontSizeDialog() async {
       );
     } catch (error) {
       if (mounted) _showMessage(_t('সংরক্ষণ ব্যর্থ হওয়ায় প্রিন্ট প্রিভিউ খোলা যায়নি: $error', 'Print Preview could not open because saving failed: $error'));
+    }
+  }
+
+  Future<void> exportPdf() async {
+    try {
+      await saveDocument(rethrowOnError: true);
+      final bytes = await _buildWriterPdf(_selectedPdfFormat);
+      if (!mounted) return;
+      final rawName = titleController.text.trim().isEmpty
+          ? 'OFFYNEXBD-Document'
+          : titleController.text.trim();
+      final safeName = rawName.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+      final saved = await FilePicker.saveFile(
+        fileName: '$safeName.pdf',
+        bytes: bytes,
+        mimeType: 'application/pdf',
+        dialogTitle: _t('PDF ফাইল সংরক্ষণ', 'Export PDF document'),
+      );
+      if (saved != null && mounted) {
+        _showMessage(_t('PDF Export সম্পন্ন হয়েছে।', 'PDF exported successfully.'));
+      }
+    } catch (error) {
+      if (mounted) {
+        _showMessage(_t('PDF তৈরি করা যায়নি: $error', 'Could not export PDF: $error'));
+      }
     }
   }
 
