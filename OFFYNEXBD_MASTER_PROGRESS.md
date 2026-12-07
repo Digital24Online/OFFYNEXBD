@@ -2762,3 +2762,9 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 ## Writer stale formatting-layout regression — 2026-12-07
 
 - Added a second stale-layout regression where the visible text and total document length are unchanged but only font size differs, ensuring the source fingerprint covers layout-affecting formatting as well as text and embeds.
+
+
+## Writer ODT complex-script font-face export — 2026-12-07
+
+- ODT export now emits package-level `office:font-face-decls` for each used font and references the generated face from both `style:font-name` and `style:font-name-complex`, while retaining the Unicode `fo:font-family` value.
+- This closes the ODT round-trip gap for Bengali complex-script font-face names; the regression checks the declaration, complex-script reference and Unicode family.
