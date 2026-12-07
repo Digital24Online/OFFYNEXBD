@@ -724,7 +724,7 @@ void main() {
           </office:font-face-decls>
           <office:styles>
             <style:style style:name="BaseText" style:family="text">
-              <style:text-properties style:font-name="BanglaSerif" fo:font-weight="600" fo:font-size="12pt" fo:color="#123456"/>
+              <style:text-properties style:font-name-complex="BanglaSerif" fo:font-weight="600" fo:font-size-complex="12pt" fo:color="#123456"/>
             </style:style>
             <style:style style:name="BaseParagraph" style:family="paragraph">
               <style:paragraph-properties fo:margin-left="0.95cm"/>
@@ -1017,7 +1017,7 @@ void main() {
         <w:styles xmlns:w="urn:schemas-microsoft-com:office:word">
           <w:style w:type="paragraph" w:styleId="BaseParagraph">
             <w:pPr><w:spacing w:after="240"/><w:ind w:left="540"/></w:pPr>
-            <w:rPr><w:b/><w:color w:val="123456"/><w:rFonts w:cs="Noto Sans Bengali"/><w:sz w:val="32"/></w:rPr>
+            <w:rPr><w:b/><w:color w:val="123456"/><w:rFonts w:cs="Noto Sans Bengali"/><w:szCs w:val="32"/></w:rPr>
           </w:style>
           <w:style w:type="paragraph" w:styleId="ChildParagraph">
             <w:basedOn w:val="BaseParagraph"/>
