@@ -1766,3 +1766,9 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - Writer backup images are extracted only after the user confirms and there are new document IDs to add.
 - If validation/storage fails or the editor is disposed after extraction, newly imported backup images are rolled back. Assets used only by duplicate document IDs are cleaned up while assets shared with newly added documents are retained.
 - Added regression coverage that backup inspection does not extract images before confirmation. Tests remain unexecuted.
+
+### Image and backup asset lifecycle refinement — 2026-12-08
+- Writer image insertion now removes a newly copied image if insertion fails or the editor closes before the image is attached to the document; successfully inserted images are never removed by the failure cleanup path.
+- Inserted image embeds are constrained to the available editing viewport to avoid unbounded natural image dimensions.
+- Backup import preview validates manifests and image assets without extraction. Duplicate-only image assets are removed after confirmation, while assets referenced by newly added documents are retained; a failed save rolls back the imported archive assets.
+- Writer table cells now enforce the 20,000-character input bound during editing, matching codec and export safety checks.
