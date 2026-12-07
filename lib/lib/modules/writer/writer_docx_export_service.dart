@@ -329,16 +329,18 @@ class WriterDocxExportService {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! Map || decoded['rows'] is! List) return '';
-      final rows = decoded['rows'] as List;
+      final rows = (decoded['rows'] as List).take(20).toList(growable: false);
       if (rows.isEmpty) return '';
       final html = StringBuffer('<table border="1">');
       for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
         final row = rows[rowIndex];
         if (row is! List) continue;
         html.write('<tr>');
-        for (final cell in row) {
+        for (final cell in row.take(10)) {
           final tag = rowIndex == 0 && decoded['headerRow'] == true ? 'th' : 'td';
-          html.write('<$tag>${_escape(cell?.toString() ?? '')}</$tag>');
+          final value = cell?.toString() ?? '';
+          final bounded = value.length > 20000 ? value.substring(0, 20000) : value;
+          html.write('<$tag>${_escape(bounded)}</$tag>');
         }
         html.write('</tr>');
       }
