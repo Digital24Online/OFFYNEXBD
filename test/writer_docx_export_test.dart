@@ -48,6 +48,21 @@ void main() {
     expect(footerXml, contains('w:instr=" NUMPAGES "'));
   });
 
+  test('DOCX export converts Writer pixel size back to the original point size', () async {
+    final bytes = await WriterDocxExportService.build(
+      title: 'Font size fidelity',
+      delta: [
+        {'insert': 'Sixteen point text', 'attributes': {'size': '21.33'}},
+        {'insert': '\n'},
+      ],
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final documentXml = utf8.decode(
+      archive.findFile('word/document.xml')!.readBytes()!,
+    );
+    expect(documentXml, contains('w:sz w:val="32"'));
+  });
+
   test('DOCX export writes paragraph spacing, line height and alignment to Word XML', () async {
     final bytes = await WriterDocxExportService.build(
       title: 'Paragraph metrics',
