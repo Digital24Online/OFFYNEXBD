@@ -1109,7 +1109,12 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     final a = result == null ? '' : result[0];
     final t = result == null ? '' : result[1];
     final y = result == null ? '' : result[2];
-    final year = int.tryParse(y);
+    const banglaYearDigits = '০১২৩৪৫৬৭৮৯';
+    final asciiYear = y.replaceAllMapped(
+      RegExp('[০-৯]'),
+      (match) => banglaYearDigits.indexOf(match.group(0)!).toString(),
+    );
+    final year = int.tryParse(asciiYear);
     if (result == null || a.isEmpty || t.isEmpty || year == null || year < 1 || year > 9999 || !mounted) {
       if (result != null && mounted) {
         _showMessage(_t('লেখক, শিরোনাম এবং ১–৯৯৯৯ সালের সঠিক মান দিন।', 'Enter an author, title and a year from 1 to 9999.'));
