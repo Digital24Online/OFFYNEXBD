@@ -3227,11 +3227,15 @@ Future<void> importImageAsText() async {
       return;
     }
     final image = File('${ocrDirectory.path}/ocr_${DateTime.now().microsecondsSinceEpoch}.$extension');
-    await image.writeAsBytes(bytes, flush: true);
-    if (!mounted) return;
-    final text = await _recognizeWriterImage(image.path);
-    if (!mounted) return;
-    _insertRecognizedText(text, sourceLabel: _t('ছবি', 'image'));
+    try {
+      await image.writeAsBytes(bytes, flush: true);
+      if (!mounted) return;
+      final text = await _recognizeWriterImage(image.path);
+      if (!mounted) return;
+      _insertRecognizedText(text, sourceLabel: _t('ছবি', 'image'));
+    } finally {
+      if (await image.exists()) await image.delete();
+    }
   } catch (error) {
     if (mounted) _showMessage(_t('ছবি থেকে লেখা শনাক্ত করা যায়নি: $error', 'Could not recognize text from image: $error'));
   }
