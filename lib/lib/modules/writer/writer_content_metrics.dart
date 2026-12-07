@@ -127,17 +127,21 @@ class WriterContentMetrics {
     try {
       final decoded = raw is String ? jsonDecode(raw) : raw;
       if (decoded is! Map || decoded['rows'] is! List) return 48;
-      final rows = (decoded['rows'] as List).take(20);
+      final sourceRows = decoded['rows'] as List;
+      if (sourceRows.length > 20) return 72;
       var height = 0.0;
-      for (final rawRow in rows) {
-        final cells = rawRow is List ? rawRow.take(10) : <Object?>[rawRow];
+      for (final rawRow in sourceRows) {
+        if (rawRow is List && rawRow.length > 10) return 72;
+        final cells = rawRow is List ? rawRow : <Object?>[rawRow];
         final cellCount = math.max(1, cells.length);
         final cellWidth = math.max(24.0, maxWidth / cellCount - 12).toDouble();
         var rowHeight = 36.0;
         for (final cell in cells) {
+          final value = cell?.toString() ?? '';
+          if (value.length > 20000) return 72;
           final painter = TextPainter(
             text: TextSpan(
-              text: cell?.toString() ?? '',
+              text: value,
               style: TextStyle(fontSize: defaultFontSize),
             ),
             textDirection: direction,
