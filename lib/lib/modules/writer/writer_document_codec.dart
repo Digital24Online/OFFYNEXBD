@@ -49,9 +49,35 @@ class WriterDocumentCodec {
     return _validate(documents);
   }
 
+  static String encodeLibraryRecords(
+    List<Map<String, dynamic>> documents,
+  ) {
+    final safe = _validate(documents);
+    final encoded = _encodeLibraryJson(safe);
+    if (utf8.encode(encoded).length > maxArchiveBytes) {
+      throw const FormatException('Writer library exceeds the 25 MB storage limit.');
+    }
+    return encoded;
+  }
+
   static List<Map<String, dynamic>> validateLibraryRecords(
     List<Map<String, dynamic>> documents,
-  ) => _validate(documents);
+  ) {
+    final safe = _validate(documents);
+    final encoded = _encodeLibraryJson(safe);
+    if (utf8.encode(encoded).length > maxArchiveBytes) {
+      throw const FormatException('Writer library exceeds the 25 MB storage limit.');
+    }
+    return safe;
+  }
+
+  static String _encodeLibraryJson(List<Map<String, dynamic>> documents) {
+    try {
+      return jsonEncode(documents);
+    } on JsonUnsupportedObjectError {
+      throw const FormatException('Writer document contains unsupported data.');
+    }
+  }
 
   static List<Map<String, dynamic>> _validate(
     List<Map<String, dynamic>> documents,
@@ -100,15 +126,6 @@ class WriterDocumentCodec {
           }
         }
       }
-    }
-    late final String encodedLibrary;
-    try {
-      encodedLibrary = jsonEncode(documents);
-    } on JsonUnsupportedObjectError {
-      throw const FormatException('Writer document contains unsupported data.');
-    }
-    if (utf8.encode(encodedLibrary).length > maxArchiveBytes) {
-      throw const FormatException('Writer library exceeds the 25 MB storage limit.');
     }
     return documents;
   }
