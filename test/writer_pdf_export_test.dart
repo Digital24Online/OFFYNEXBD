@@ -12,6 +12,22 @@ import 'package:offynexbd/lib/modules/writer/writer_paragraph_metrics.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('Writer PDF export rejects invalid and over-limit decoded image dimensions', () {
+    expect(
+      () => WriterPdfExportService.validateImageDimensions(8000, 5000),
+      returnsNormally,
+    );
+    for (final dimensions in [(0, 1), (1, 0), (-1, 10), (8001, 5000)]) {
+      expect(
+        () => WriterPdfExportService.validateImageDimensions(
+          dimensions.$1,
+          dimensions.$2,
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    }
+  });
+
   test('Writer PDF maps text highlight and combined underline/strikethrough attributes', () {
     final highlight = WriterPdfExportService.highlightColorForAttributes({
       'background': '#FFF200',
