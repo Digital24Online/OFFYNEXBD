@@ -124,12 +124,12 @@ class PortableWorkspaceBackupService {
         throw FormatException('An OFFYNEXBD $kind asset is empty or exceeds its size limit.');
       }
       expandedBytes += assetLength;
+      if (expandedBytes > maxExpandedBytes) {
+        throw const FormatException('Portable backup expands beyond 100 MB.');
+      }
       final bytes = await canonicalFile.readAsBytes();
       if (bytes.length != assetLength) {
         throw FileSystemException('An OFFYNEXBD asset changed while being read: $rawPath');
-      }
-      if (expandedBytes > maxExpandedBytes) {
-        throw const FormatException('Portable backup expands beyond 100 MB.');
       }
       final extension = canonical.split('.').last.toLowerCase();
       final allowed = kind == 'writer-images'
