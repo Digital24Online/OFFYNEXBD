@@ -1776,3 +1776,7 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 ### Source integrity correction — 2026-12-08
 - A source-only structural audit found duplicated trailing declarations and a malformed duplicate fragment in the Writer DOCX/ODT interchange service. The canonical first complete class implementation was retained; duplicated trailing code was removed.
 - Rechecked delimiter/string structure for all touched Writer source and regression-test files; all inspected files are structurally balanced. This is not a substitute for Flutter Analyze or executing tests, which remain intentionally unrun.
+
+### Table data preservation refinement — 2026-12-08
+- Writer table editor and renderer no longer silently clip saved tables to 20 rows, 10 columns or 20,000 characters per cell. Unsupported/oversized legacy table payloads display a clear non-destructive warning and disable editing rather than rewriting the data as a truncated table.
+- New table cell inputs enforce the 20,000-character limit, aligned with import/export validation.
