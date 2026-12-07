@@ -2557,6 +2557,6 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 
 - Audited the Writer editor's saved-Delta loading path and found that a failed `Document.fromJson` parse silently substituted an empty Quill document. A later manual save or autosave could therefore overwrite the user's original content with an empty document.
 - Updated the editor to enter a recovery-only view when a saved Delta cannot be parsed. Editing, clear, select-all, manual save and autosave are blocked for that document; the original Writer library record is left unchanged. The user is directed back to the Writer library to export a backup.
-- Commit: `8c3274618ea1ca1f5105842ffca0e5b2069d225f`.
+- Commits: `8c3274618ea1ca1f5105842ffca0e5b2069d225f` (recovery guard) and `8a86de0e826082a46d131807eaf4572d885e7f73` (lock title/focus controls in recovery mode).
 - This is a source-level data-preservation correction only. Analyze, automated tests, CI, signing, release build, APK signature and package checks are intentionally outside this work tranche and are not claimed as verified.
 - The main Writer completion blockers remain: true page-by-page editing, image wrap/anchoring, advanced paragraph/section/column layout, dynamic references/native notes, durable review workflows, spellcheck/navigation, and physical-device plus DOCX/ODT/PDF interoperability acceptance.
