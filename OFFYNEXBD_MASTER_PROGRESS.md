@@ -2717,3 +2717,9 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 
 - ODT list-style detection now checks both package-level `styles.xml` and `content.xml` automatic styles, so ordered lists declared in the document's automatic-style section are not silently imported as bullets.
 - Added an ODT import regression for an automatic ordered list style.
+
+
+## Writer quoted ODT font-family normalization — 2026-12-07
+
+- ODT import now normalizes quoted/comma-separated `fo:font-family` values before resolving the named family, preventing quote characters or fallback lists from defeating Bengali font matching.
+- Added a quoted Noto Sans Bengali font-family import regression.
