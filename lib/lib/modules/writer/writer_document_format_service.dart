@@ -1347,8 +1347,14 @@ class WriterDocumentFormatService {
       } else if (font == 'sans-serif') {
         properties.add('fo:font-family="Noto Sans Bengali"');
       } else if (font != null) {
-        final safeFont = font.replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '').trim();
-        if (safeFont.isNotEmpty) properties.add('fo:font-family="${_xmlEscape(safeFont)}"');
+        final safeFont = font.trim();
+        final hasControlCharacter = safeFont.codeUnits.any(
+          (unit) => unit < 0x20 || unit == 0x7f,
+        );
+        if (safeFont.isNotEmpty && safeFont.length <= 128 &&
+            !hasControlCharacter) {
+          properties.add('fo:font-family="${_xmlEscape(safeFont)}"');
+        }
       }
       if (properties.isEmpty) return '';
       final key = properties.join(' ');
