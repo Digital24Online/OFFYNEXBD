@@ -11,6 +11,7 @@ import 'writer_image_edit_dialog.dart';
 import 'writer_shapes.dart';
 import 'writer_page_break.dart';
 import 'writer_note_position.dart';
+import 'writer_text_anchor.dart';
 import 'writer_pdf_export_service.dart';
 import 'writer_document_codec.dart';
 import 'writer_document_backup_service.dart';
@@ -1570,10 +1571,14 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   Future<void> addReviewComment() async {
     final selection = quillController.selection;
     final plainText = quillController.document.toPlainText();
-    final start = selection.start.clamp(0, plainText.length).toInt();
-    final end = selection.end.clamp(start, plainText.length).toInt();
-    final selectedText =
-        selection.isCollapsed ? '' : plainText.substring(start, end);
+    final anchor = WriterTextAnchor.capture(
+      plainText,
+      start: selection.start,
+      end: selection.end,
+    );
+    final start = anchor['startOffset'] as int;
+    final end = anchor['endOffset'] as int;
+    final selectedText = anchor['selectedText'] as String;
 
     var commentValue = '';
     final comment = await showDialog<String>(
@@ -1613,10 +1618,9 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     if (comment == null || comment.isEmpty || !mounted) return;
 
     writerComments.add({
+      ...anchor,
+      'id': DateTime.now().microsecondsSinceEpoch.toString(),
       'text': comment,
-      'selectedText': selectedText,
-      'startOffset': start,
-      'endOffset': end,
       'createdAt': DateTime.now().toIso8601String(),
     });
     scheduleSave();
@@ -1675,23 +1679,21 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
                         // লেখা সম্পাদনার পর পুরোনো offset সরে গেলে
                         // নির্বাচিত বাক্য খুঁজে নতুন অবস্থান নির্ণয় করা হয়।
-                        if (selectedText.isNotEmpty) {
-                          final occurrences = <int>[];
-                          var searchFrom = 0;
-                          while (searchFrom <=
-                              plainText.length - selectedText.length) {
-                            final found =
-                                plainText.indexOf(selectedText, searchFrom);
-                            if (found < 0) break;
-                            occurrences.add(found);
-                            searchFrom = found + selectedText.length;
-                          }
-                          if (occurrences.isNotEmpty) {
-                            occurrences.sort((a, b) =>
-                                (a - start).abs().compareTo((b - start).abs()));
-                            start = occurrences.first;
-                            end = start + selectedText.length;
-                          }
+                        final resolved = WriterTextAnchor.resolve(
+                          plainText,
+                          storedOffset: start,
+                          selectedText: selectedText,
+                          prefix: item['anchorPrefix']?.toString() ?? '',
+                          suffix: item['anchorSuffix']?.toString() ?? '',
+                        );
+                        if (selectedText.isNotEmpty &&
+                            plainText.length >= selectedText.length &&
+                            resolved <= plainText.length - selectedText.length) {
+                          start = resolved;
+                          end = start + selectedText.length;
+                        } else {
+                          start = resolved;
+                          end = resolved;
                         }
 
                         final maxOffset = plainText.length;
@@ -4177,6 +4179,12 @@ Future<void> showCustomFontSizeDialog() async {
     final offset = quillController.selection.isValid
         ? quillController.selection.start.clamp(0, maximumOffset).toInt()
         : 0;
+    final textAnchor = WriterTextAnchor.capture(
+      plainText,
+      start: offset,
+      end: offset,
+      contextLength: 24,
+    );
     final anchorStart = math.max(0, offset - 24).toInt();
     final anchorEnd = math.min(plainText.length, offset + 24).toInt();
     final anchorText = plainText.substring(anchorStart, anchorEnd);
@@ -4194,6 +4202,8 @@ Future<void> showCustomFontSizeDialog() async {
       'offset': offset,
       'anchorText': anchorText,
       'anchorOffset': offset - anchorStart,
+      'anchorPrefix': textAnchor['anchorPrefix'],
+      'anchorSuffix': textAnchor['anchorSuffix'],
     };
 
     setState(() {
@@ -4216,6 +4226,16 @@ Future<void> showCustomFontSizeDialog() async {
     final rawAnchorOffset = bookmark['anchorOffset'];
     final anchorOffset =
         rawAnchorOffset is num ? rawAnchorOffset.toInt() : 0;
+    final anchorPrefix = bookmark['anchorPrefix']?.toString() ?? '';
+    final anchorSuffix = bookmark['anchorSuffix']?.toString() ?? '';
+    if (anchorPrefix.isNotEmpty || anchorSuffix.isNotEmpty) {
+      return WriterTextAnchor.resolve(
+        plainText,
+        storedOffset: storedOffset,
+        prefix: anchorPrefix,
+        suffix: anchorSuffix,
+      ).clamp(0, maximumOffset).toInt();
+    }
 
     if (anchorText.isNotEmpty) {
       var searchFrom = 0;
