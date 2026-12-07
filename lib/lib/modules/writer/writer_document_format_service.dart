@@ -826,6 +826,12 @@ class WriterDocumentFormatService {
         final props = _firstDescendant(style, 'text-properties');
         final graphicProps = _firstDescendant(style, 'graphic-properties');
         final paragraphProps = _firstDescendant(style, 'paragraph-properties');
+        final breakBefore = paragraphProps == null
+            ? null
+            : _attribute(paragraphProps, 'break-before');
+        final breakAfter = paragraphProps == null
+            ? null
+            : _attribute(paragraphProps, 'break-after');
         final marginLeft = paragraphProps == null
             ? null
             : _lengthInches(_attribute(paragraphProps, 'margin-left'));
@@ -868,6 +874,10 @@ class WriterDocumentFormatService {
           if (props != null) ..._odtTextAttributes(props, fontFaces: odtFontFaces),
           if (spaceBefore != null) 'spaceBefore': spaceBefore,
           if (spaceAfter != null) 'spaceAfter': spaceAfter,
+          if (breakBefore != null)
+            '_writerBreakBeforePage': breakBefore == 'page',
+          if (breakAfter != null)
+            '_writerBreakAfterPage': breakAfter == 'page',
           if (lineHeightFactor != null && lineHeightFactor > 0)
             'lineHeight': lineHeightFactor.clamp(0.75, 3.0),
           if (graphicProps != null) ...{
@@ -917,6 +927,10 @@ class WriterDocumentFormatService {
     final delta = <Map<String, dynamic>>[];
     final imageAltTexts = <String, String>{};
     var imageIndex = 0;
+    void appendOdtPageBreak() {
+      delta.add({'insert': {WriterPageBreakEmbed.embedType: 'page'}});
+      delta.add({'insert': '\n'});
+    }
     for (final child in _elementChildren(body)) {
       if (child.name.local == 'p' || child.name.local == 'h') {
         if (_attribute(child, 'style-name') == 'OFFYNEXPageBreak') {
@@ -933,6 +947,10 @@ class WriterDocumentFormatService {
           ...?styles['__writer_default_paragraph__'],
           ...?styles[_attribute(child, 'style-name') ?? ''],
         };
+        if (paragraphStyle['_writerBreakBeforePage'] == true &&
+            delta.isNotEmpty) {
+          appendOdtPageBreak();
+        }
         final paragraphIndent = paragraphStyle['_writerParagraphIndent'];
         if (paragraphIndent is int && paragraphIndent > 0) {
           block['indent'] = paragraphIndent;
@@ -943,6 +961,9 @@ class WriterDocumentFormatService {
         }
         await _appendOdtParagraph(child, styles, delta, archive, imageDirectory, () => imageIndex++, imageAltTexts);
         delta.add({'insert': '\n', if (block.isNotEmpty) 'attributes': block});
+        if (paragraphStyle['_writerBreakAfterPage'] == true) {
+          appendOdtPageBreak();
+        }
       } else if (child.name.local == 'list') {
         final listKind = _odtListKind(stylesFile, _attribute(child, 'style-name'));
         for (final item in _elementChildren(child).where((e) => e.name.local == 'list-item')) {
@@ -952,6 +973,10 @@ class WriterDocumentFormatService {
               ...?styles['__writer_default_paragraph__'],
               ...?styles[_attribute(p, 'style-name') ?? ''],
             };
+            if (paragraphStyle['_writerBreakBeforePage'] == true &&
+                delta.isNotEmpty) {
+              appendOdtPageBreak();
+            }
             final indent = paragraphStyle['_writerParagraphIndent'];
             if (indent is int && indent > 0) block['indent'] = indent;
             for (final key in ['spaceBefore', 'spaceAfter', 'lineHeight']) {
@@ -960,6 +985,9 @@ class WriterDocumentFormatService {
             }
             await _appendOdtParagraph(p, styles, delta, archive, imageDirectory, () => imageIndex++, imageAltTexts);
             delta.add({'insert': '\n', 'attributes': block});
+            if (paragraphStyle['_writerBreakAfterPage'] == true) {
+              appendOdtPageBreak();
+            }
           }
         }
       } else if (child.name.local == 'table') {
