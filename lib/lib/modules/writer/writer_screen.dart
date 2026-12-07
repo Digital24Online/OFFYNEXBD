@@ -3153,7 +3153,12 @@ Future<void> importPdfAsText() async {
     await saveDocument(rethrowOnError: true);
     final bytes = await picked.readAsBytes();
     if (!mounted) return;
-    var extracted = BanglaPdfExtractor.extract(bytes).text;
+    var extracted = '';
+    try {
+      extracted = BanglaPdfExtractor.extract(bytes).text;
+    } catch (_) {
+      // Fall back to page rasterization for PDFs the text parser cannot read.
+    }
     if (extracted.trim().isEmpty) {
       if (Platform.isWindows) {
         _showMessage(_t('এই Windows সংস্করণে স্ক্যান করা PDF-এর OCR উপলব্ধ নয়।',
