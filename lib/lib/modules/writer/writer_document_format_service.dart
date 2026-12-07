@@ -119,10 +119,14 @@ class WriterDocumentFormatService {
             ...Map<String, dynamic>.from(inheritedParagraph),
           ..._docxParagraphAttributes(child, numberingFormats),
         };
+        final documentDefaultRun = styleDefinitions['__doc_default_run__']?['run'];
         final inheritedRun = resolvedParagraphStyle?['run'];
-        final baseRunAttributes = inheritedRun is Map
-            ? Map<String, dynamic>.from(inheritedRun)
-            : <String, dynamic>{};
+        final baseRunAttributes = <String, dynamic>{
+          if (documentDefaultRun is Map)
+            ...Map<String, dynamic>.from(documentDefaultRun),
+          if (inheritedRun is Map)
+            ...Map<String, dynamic>.from(inheritedRun),
+        };
         await _appendDocxParagraph(
           child,
           paragraphAttributes,
@@ -248,6 +252,16 @@ class WriterDocumentFormatService {
     final document = XmlDocument.parse(utf8.decode(_fileBytes(file)));
     final raw = <String, Map<String, dynamic>>{};
     String? defaultParagraphId;
+    final documentDefaults = _firstDescendant(document, 'docDefaults');
+    final runDefaults = documentDefaults == null
+        ? null
+        : _firstDescendant(documentDefaults, 'rPrDefault');
+    final defaultRunProperties = runDefaults == null
+        ? null
+        : _firstChild(runDefaults, 'rPr');
+    final defaultRunAttributes = defaultRunProperties == null
+        ? <String, dynamic>{}
+        : _docxRunAttributes(defaultRunProperties);
     for (final style in _descendants(document, 'style')) {
       final id = _attribute(style, 'styleId');
       if (id == null || id.isEmpty) continue;
@@ -308,6 +322,7 @@ class WriterDocumentFormatService {
     if (defaultParagraphId != null) {
       resolved['__default_paragraph__'] = resolved[defaultParagraphId]!;
     }
+    resolved['__doc_default_run__'] = {'run': defaultRunAttributes};
     return resolved;
   }
 
