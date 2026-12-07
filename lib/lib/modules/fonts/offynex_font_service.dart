@@ -11,6 +11,7 @@ class OffynexFontService {
 
   static const int maxFontBytes = 25 * 1024 * 1024;
   static const int maxTables = 256;
+  static const int maxFamilyNameLength = 128;
 
   static String validateAndReadFamily(Uint8List bytes) {
     if (bytes.length < 12 || bytes.length > maxFontBytes) {
@@ -18,7 +19,7 @@ class OffynexFontService {
     }
     final data = ByteData.sublistView(bytes);
     final signature = data.getUint32(0, Endian.big);
-    const supported = {0x00010000, 0x4F54544F, 0x74727565, 0x74797031};
+    const supported = {0x00010000, 0x4F54544F, 0x74727565};
     if (!supported.contains(signature)) {
       throw const FormatException('Only valid TTF and OTF font files are supported.');
     }
@@ -91,8 +92,10 @@ class OffynexFontService {
         if (platform == 3 || platform == 0) break;
       }
     }
-    if (family == null) {
-      throw const FormatException('Font family name could not be read.');
+    if (family == null ||
+        family.length > maxFamilyNameLength ||
+        RegExp(r'[\u0000-\u001F\u007F]').hasMatch(family)) {
+      throw const FormatException('Font family name is missing, unsafe or too long.');
     }
     return family;
   }
