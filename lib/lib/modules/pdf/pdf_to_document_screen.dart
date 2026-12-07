@@ -1,13 +1,13 @@
-import 'dart:typed_data';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../writer/writer_screen.dart';
-import 'pdf_to_document_service.dart';
-import 'pdf_reader_screen.dart';
 import '../../theme/offynex_theme.dart';
+import '../writer/writer_screen.dart';
+import 'pdf_reader_screen.dart';
+import 'pdf_to_document_service.dart';
 
 class PdfToDocumentScreen extends StatefulWidget {
   const PdfToDocumentScreen({super.key, required this.isBangla});
@@ -64,7 +64,6 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
       setState(() { error = e.toString().replaceFirst('Exception: ', ''); busy = false; });
     }
   }
-
 
   Future<void> _openPdfFile() async {
     if (busy) return;
