@@ -1613,8 +1613,6 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       start: selection.start,
       end: selection.end,
     );
-    final start = anchor['startOffset'] as int;
-    final end = anchor['endOffset'] as int;
     final selectedText = anchor['selectedText'] as String;
 
     var commentValue = '';
