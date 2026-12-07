@@ -259,5 +259,33 @@ void main() {
       expect(operation, {'insert': 'keep me'});
       expect(delta, [operation]);
     });
+    test('requires each measured page to be completely covered by ordered fragments', () {
+      final delta = <Map<String, dynamic>>[
+        {'insert': 'বাংলা text that wraps across multiple visual lines.\n'},
+        {'insert': {'image': 'sample.png'}},
+        {'insert': 'Final paragraph.\n'},
+      ];
+      final layout = WriterAutomaticPageLayout.fromDelta(
+        delta: delta,
+        maxWidth: 72,
+        pageContentHeight: 42,
+      );
+      final projection = WriterPageProjection.fromMeasuredLayout(
+        delta: delta,
+        layout: layout,
+      );
+
+      expect(projection.pageCount, layout.pageCount);
+      for (final page in projection.pages) {
+        var expectedOffset = page.startOffset;
+        for (final fragment in page.operations) {
+          expect(fragment.documentOffset, expectedOffset);
+          expect(fragment.length, greaterThan(0));
+          expectedOffset += fragment.length;
+        }
+        expect(expectedOffset, page.endOffset);
+      }
+    });
+
   });
 }
