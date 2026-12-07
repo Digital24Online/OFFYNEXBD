@@ -305,17 +305,30 @@ class WriterDocumentFormatService {
     final section = _firstDescendant(body, 'sectPr');
     if (section == null) return ('', '');
     String readPart(String referenceName) {
-      final reference = _firstChild(section, referenceName);
-      if (reference == null) return '';
-      final id = _attribute(reference, 'id');
+      final references = _elementChildren(section)
+          .where((element) => element.name.local == referenceName)
+          .toList(growable: false);
+      if (references.length > 1) {
+        throw FormatException('DOCX contains multiple $referenceName entries that Writer cannot represent.');
+      }
+      if (references.isEmpty) return '';
+      final id = _attribute(references.single, 'id');
       final path = id == null ? null : relationships[id];
-      if (path == null || path.startsWith('http:') || path.startsWith('https:')) return '';
+      if (path == null) {
+        throw FormatException('DOCX $referenceName relationship is missing.');
+      }
+      if (Uri.tryParse(path)?.hasScheme == true) {
+        throw FormatException('DOCX $referenceName points to an external resource.');
+      }
       final file = archive.findFile(path);
-      if (file == null || file.size > 2 * 1024 * 1024) return '';
-      try {
-        final xml = XmlDocument.parse(utf8.decode(_fileBytes(file)));
-        return _descendants(xml, 'p').map(_plainText).where((line) => line.isNotEmpty).join('\n');
-      } catch (_) { return ''; }
+      if (file == null || file.size <= 0 || file.size > 2 * 1024 * 1024) {
+        throw FormatException('DOCX $referenceName part is missing, empty or exceeds 2 MB.');
+      }
+      final xml = XmlDocument.parse(utf8.decode(_fileBytes(file)));
+      return _descendants(xml, 'p')
+          .map(_plainText)
+          .where((line) => line.isNotEmpty)
+          .join('\\n');
     }
     return (readPart('headerReference'), readPart('footerReference'));
   }
