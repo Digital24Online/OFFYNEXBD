@@ -2723,3 +2723,12 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 
 - ODT import now normalizes quoted/comma-separated `fo:font-family` values before resolving the named family, preventing quote characters or fallback lists from defeating Bengali font matching.
 - Added a quoted Noto Sans Bengali font-family import regression.
+
+
+## Writer Android automatic multi-page document scanner — 2026-12-07
+
+- Wired the already-declared Google ML Kit document-scanner dependency into the Writer File ribbon. Android scan mode requests JPEG pages and a consolidated PDF, full editing mode, gallery import and up to 100 pages.
+- Each returned page image is validated and passed through the existing Bangla+English Tesseract OCR pipeline; partial page failures are retained as a partial scan rather than discarding all recognized pages. If page images are unavailable, the returned PDF is passed through the existing PDF/OCR conversion path.
+- Scanner resource cleanup is guarded so a native cleanup error does not overwrite the import result. Scanner image/PDF paths accept both raw paths and file URIs.
+- Added a widget regression for the ribbon entry and the unsupported-platform fallback. The test is authored only.
+- Platform limitation: the installed `google_mlkit_document_scanner 0.4.1` dependency is Android-only. iOS/macOS/Windows scanner capture is not claimed complete; those platforms retain the existing Image-to-Text/PDF-to-Document import paths until a cross-platform scanner integration and its iOS permission setup are implemented.
