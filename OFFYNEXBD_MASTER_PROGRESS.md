@@ -2783,3 +2783,10 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - This hardens image editing resource safety; it does not implement persisted image dimensions, floating anchors or text wrapping.
 
 - Follow-up hardening: dispose the native image codec if frame decoding throws, and remove obsolete image alt-text metadata only after the last embed referencing the original image path has been replaced. Repeated embeds keep their shared alt text until none remain.
+
+## Writer image insertion decompression and dimension safety — 2026-12-07
+
+- Image insertion now rejects empty source files before decoding.
+- PNG/JPEG and converted image formats all pass the same decoded-dimension guard before being persisted; compressed files up to the existing 15 MB limit cannot bypass the 40-megapixel source ceiling.
+- Shared the dimension validator with the non-destructive image editor so insertion and editing use one consistent boundary rule.
+- Added boundary regression coverage for exactly 40 megapixels and invalid/over-limit dimensions. Tests have not been run, per the requested exclusion of Analyze/Tests/build verification.
