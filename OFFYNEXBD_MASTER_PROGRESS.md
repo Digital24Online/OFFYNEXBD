@@ -2693,3 +2693,10 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 
 - Normalized Writer font-size storage as CSS pixels (points × 4/3): DOCX `w:sz` and ODT `fo:font-size` imports now convert points back to pixels; DOCX HTML export emits the stored CSS pixel size; ODT export converts pixels back to points. PDF already converts stored pixels to points.
 - Added DOCX and ODT import/export size-conversion regressions to prevent 25% size drift across round-trips.
+
+
+## Writer complex-script Bengali font metrics — 2026-12-07
+
+- DOCX import now reads `w:szCs` before `w:sz` for complex-script run sizing, and continues to prioritize `w:rFonts/@w:cs` for Bengali typefaces.
+- ODT import now recognizes `fo:font-size-complex`, `style:font-name-complex`, and `fo:font-family-complex` before Latin-only font properties.
+- Updated DOCX/ODT import fixtures to exercise the complex-script properties directly; tests remain unexecuted.
