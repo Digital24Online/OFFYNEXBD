@@ -3151,10 +3151,6 @@ Future<void> scanWriterDocument() async {
     final result = await scanner.scanDocument();
     if (!mounted) return;
     final images = result.images ?? const <String>[];
-    if (images.isEmpty) {
-      _showMessage(_t('স্ক্যান করা ছবি পাওয়া যায়নি।', 'No scanned page images were returned.'));
-      return;
-    }
     final pdfUri = result.pdf?.uri;
     if (pdfUri != null && pdfUri.isNotEmpty) {
       final source = File.fromUri(Uri.parse(pdfUri));
@@ -3174,6 +3170,10 @@ Future<void> scanWriterDocument() async {
           _showMessage(_t('স্ক্যান PDF ১০০ MB সীমা অতিক্রম করেছে।', 'Scanned PDF exceeds the 100 MB export limit.'));
         }
       }
+    }
+    if (images.isEmpty) {
+      _showMessage(_t('স্ক্যান PDF সংরক্ষণ হয়েছে, তবে OCR-এর জন্য কোনো পৃষ্ঠা ছবি পাওয়া যায়নি।', 'Scanned PDF was saved, but no page images were returned for OCR.'));
+      return;
     }
     await saveDocument(rethrowOnError: true);
     final recognized = <String>[];
