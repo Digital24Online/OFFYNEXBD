@@ -513,6 +513,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   String selectedFontSize = '16';
   List<String> importedFontFamilies = const [];
   bool isSaved = true;
+  bool _documentContentBlocked = false;
   Future<void> saveQueue = Future.value();
   Timer? saveTimer;
 
@@ -715,6 +716,9 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           _normalizeWriterDelta(rawContent),
         );
       } catch (_) {
+        // Never replace an unreadable saved Delta with an empty document.
+        // Keep the original record untouched and open a recovery-only view.
+        _documentContentBlocked = true;
         initialDocument = Document();
       }
     } else {
@@ -772,6 +776,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   void scheduleSave() {
+    if (_documentContentBlocked) return;
     saveTimer?.cancel();
 
     if (mounted && isSaved) {
@@ -787,6 +792,13 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> saveDocument({bool rethrowOnError = false}) {
+    if (_documentContentBlocked) {
+      _showMessage(_t(
+        'এই ডকুমেন্টের মূল লেখা পড়া যায়নি। মূল ডেটা অক্ষত রাখতে সম্পাদনা ও সংরক্ষণ বন্ধ রাখা হয়েছে। Writer তালিকা থেকে ব্যাকআপ Export করুন।',
+        'The saved document content could not be read. Editing and saving are blocked to protect the original data. Export a backup from the Writer library.',
+      ));
+      return Future.value();
+    }
     final title = titleController.text;
     final content = quillController.document.toDelta().toJson();
     final pageLayout = _pageLayoutToJson();
@@ -4354,6 +4366,41 @@ Future<void> insertWriterImage() async {
   }
     
 
+  Widget _buildDocumentRecoveryView() {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.lock_outline, size: 48, color: OFFYNEXTheme.blue),
+              const SizedBox(height: 16),
+              Text(
+                _t('ডকুমেন্টের মূল ডেটা সুরক্ষিত রাখা হয়েছে', 'Original document data has been protected'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: OFFYNEXTheme.ink),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                _t('সংরক্ষিত লেখার ফরম্যাট পড়া যায়নি। ভুল করে খালি ডকুমেন্ট সংরক্ষণ করে মূল লেখা মুছে যাওয়া ঠেকাতে এই ডকুমেন্টে সম্পাদনা ও AutoSave বন্ধ আছে। Writer তালিকায় ফিরে Backup Export করুন।', 'The saved content format could not be read. Editing and autosave are disabled so an empty document cannot overwrite your original writing. Return to the Writer library and export a backup.'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13, height: 1.55, color: OFFYNEXTheme.muted),
+              ),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.arrow_back),
+                label: Text(_t('Writer তালিকায় ফিরুন', 'Return to Writer library')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // কিবোর্ড খোলা থাকলে লেখার জায়গা সর্বোচ্চ রাখতে উপরের ও নিচের
@@ -4386,9 +4433,9 @@ Future<void> insertWriterImage() async {
           ),
         ),
         actions: [
-          IconButton(tooltip: _t('সব নির্বাচন', 'Select all'), onPressed: selectAllText, icon: const Icon(Icons.select_all)),
-          IconButton(tooltip: _t('সংরক্ষণ', 'Save'), onPressed: () => saveDocument(), icon: const Icon(Icons.save_outlined)),
-          IconButton(tooltip: _t('ডকুমেন্ট খালি করুন', 'Clear document'), onPressed: clearDocument, icon: const Icon(Icons.delete_outline)),
+          IconButton(tooltip: _t('সব নির্বাচন', 'Select all'), onPressed: _documentContentBlocked ? null : selectAllText, icon: const Icon(Icons.select_all)),
+          IconButton(tooltip: _t('সংরক্ষণ', 'Save'), onPressed: _documentContentBlocked ? null : () => saveDocument(), icon: const Icon(Icons.save_outlined)),
+          IconButton(tooltip: _t('ডকুমেন্ট খালি করুন', 'Clear document'), onPressed: _documentContentBlocked ? null : clearDocument, icon: const Icon(Icons.delete_outline)),
           IconButton(
              tooltip: _t('ফোকাস মোড', 'Focus mode'),
              onPressed: () {
@@ -4399,7 +4446,9 @@ Future<void> insertWriterImage() async {
            ),
         ],
       ),
-      body: Column(
+      body: _documentContentBlocked
+          ? _buildDocumentRecoveryView()
+          : Column(
         children: [
           if (!focusMode) Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
