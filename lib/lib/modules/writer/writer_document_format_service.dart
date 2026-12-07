@@ -75,11 +75,23 @@ class WriterDocumentFormatService {
     Future<String?> saveImage(String id) async {
       if (savedImages.containsKey(id)) return savedImages[id];
       final target = relationships[id];
-      if (target == null) return null;
+      if (target == null) {
+        throw FormatException('DOCX image relationship $id is missing.');
+      }
+      if (Uri.tryParse(target)?.hasScheme == true) {
+        throw FormatException('DOCX image relationship $id is external and cannot be imported safely.');
+      }
       final image = archive.findFile(target);
-      if (image == null) return null;
+      if (image == null) {
+        throw FormatException('DOCX image asset is missing: $target');
+      }
+      if (image.size <= 0 || image.size > maxImageBytes) {
+        throw FormatException('DOCX image exceeds the supported 15 MB limit: $target');
+      }
       final data = _fileBytes(image);
-      if (data.isEmpty || data.length > maxImageBytes) return null;
+      if (data.isEmpty || data.length != image.size) {
+        throw FormatException('DOCX image asset is unreadable: $target');
+      }
       final ext = _safeImageExtension(target);
       final path = '${imageDirectory.path}/imported_${DateTime.now().microsecondsSinceEpoch}_${savedImages.length}.$ext';
       await File(path).writeAsBytes(data, flush: true);
@@ -142,10 +154,14 @@ class WriterDocumentFormatService {
       if (name == 'br' || name == 'cr') { _addText(delta, '\n', attrs); return; }
       if (name == 'blip') {
         final id = _attribute(node, 'embed');
-        if (id != null) {
-          final path = await saveImage(id);
-          if (path != null) delta.add({'insert': {'image': path}});
+        if (id == null) {
+          throw const FormatException('DOCX image has no embedded relationship identifier.');
         }
+        final path = await saveImage(id);
+        if (path == null) {
+          throw FormatException('DOCX image relationship $id could not be imported.');
+        }
+        delta.add({'insert': {'image': path}});
         return;
       }
       for (final child in node.children) { await walk(child, attrs); }
