@@ -33,6 +33,7 @@ class DatabaseFieldCodec {
   static const maxOptionLength = 100;
 
   static bool isValueValid(DatabaseField field, String raw) {
+    if (!supportedTypes.contains(field.type)) return false;
     final value = raw.trim();
     if (value.isEmpty) return !field.required;
     if (value.length > maxValueLength) return false;
