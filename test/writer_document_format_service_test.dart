@@ -1268,4 +1268,36 @@ void main() {
     expect(pageBreaks, hasLength(1));
   });
 
+  test('ODT import resolves automatic ordered-list styles from content.xml', () async {
+    final bytes = makeZip({
+      'content.xml': '''
+        <office:document-content
+          xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+          xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+          xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0">
+          <office:automatic-styles>
+            <text:list-style style:name="AutoOrdered">
+              <text:list-level-style-number text:level="1" style:num-format="A"/>
+            </text:list-style>
+          </office:automatic-styles>
+          <office:body><office:text>
+            <text:list text:style-name="AutoOrdered">
+              <text:list-item><text:p>Automatic ordered item</text:p></text:list-item>
+            </text:list>
+          </office:text></office:body>
+        </office:document-content>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-auto-list-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'odt',
+      imageDirectory: directory,
+      title: 'Automatic list.odt',
+    );
+    final paragraph = paragraphBlock(imported, 'Automatic ordered item');
+    expect((paragraph['attributes'] as Map)['list'], 'ordered');
+  });
+
 }
