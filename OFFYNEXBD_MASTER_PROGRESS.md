@@ -2781,3 +2781,5 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Capped edited output to 24 megapixels in addition to the existing maximum width/height and scale limits.
 - Added regression tests for empty and over-15 MB source files. Tests are authored only and were not run, per the current instruction.
 - This hardens image editing resource safety; it does not implement persisted image dimensions, floating anchors or text wrapping.
+
+- Follow-up hardening: dispose the native image codec if frame decoding throws, and remove obsolete image alt-text metadata only after the last embed referencing the original image path has been replaced. Repeated embeds keep their shared alt text until none remain.
