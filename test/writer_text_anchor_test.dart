@@ -7,8 +7,8 @@ void main() {
       const original = 'first target end | second target end';
       final second = WriterTextAnchor.capture(
         original,
-        start: 25,
-        end: 31,
+        start: 26,
+        end: 32,
       );
       const edited = 'new prefix | first target end | second target end';
       final resolved = WriterTextAnchor.resolve(
