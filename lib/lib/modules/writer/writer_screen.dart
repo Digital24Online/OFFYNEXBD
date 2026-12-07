@@ -257,6 +257,13 @@ class _WriterScreenState extends State<WriterScreen> {
       final additions = imported
           .where((item) => !existingIds.contains(item['id']))
           .toList(growable: false);
+      if (!isJson) {
+        await WriterDocumentBackupService.cleanupImportedAssets(
+          imported,
+          imageDirectory: imageDirectory,
+          preserveDocuments: additions,
+        );
+      }
       final updated = [...documents, ...additions];
       await storeDocuments(updated);
       extractedArchiveDocuments = null;
