@@ -270,6 +270,9 @@ class WriterDocxExportService {
             throw const FormatException('Writer image exceeds 15 MB.');
           }
           var bytes = await file.readAsBytes();
+          if (bytes.length != imageLength) {
+            throw const FileSystemException('Writer image changed while being exported.');
+          }
           // Backups and older documents can contain images that did not
           // pass through the current Writer insertion guard. Re-check decoded
           // dimensions before DOCX embeds their compressed bytes.
