@@ -1923,34 +1923,39 @@ ${manifestImages.join('\n')}
       'png' || 'gif' || 'webp' || 'bmp' => fallbackExtension.toLowerCase(),
       _ => 'png',
     };
-    ui.Codec? codec;
+    final ui.Codec codec;
     try {
       // Decode image headers before trusting PNG/JPEG signatures: compressed
       // image dimensions can be far larger than their on-disk byte size.
       codec = await ui.instantiateImageCodec(bytes);
+    } catch (_) {
+      // Preserve legacy undecodable image payloads for backward compatibility.
+      return (bytes: bytes, extension: safeFallback);
+    }
+    try {
+      // Keep this guard outside the legacy-decoding fallback: a valid but
+      // oversized image must never be accepted as raw bytes.
       validateImageDimensions(codec.width, codec.height);
       if (isPng) return (bytes: bytes, extension: 'png');
       if (isJpeg) return (bytes: bytes, extension: 'jpg');
-      final frame = await codec.getNextFrame();
       try {
-        final pngData = await frame.image.toByteData(
-          format: ui.ImageByteFormat.png,
-        );
-        if (pngData == null) {
-          return (bytes: bytes, extension: safeFallback);
+        final frame = await codec.getNextFrame();
+        try {
+          final pngData = await frame.image.toByteData(
+            format: ui.ImageByteFormat.png,
+          );
+          if (pngData == null) {
+            return (bytes: bytes, extension: safeFallback);
+          }
+          return (bytes: pngData.buffer.asUint8List(), extension: 'png');
+        } finally {
+          frame.image.dispose();
         }
-        return (bytes: pngData.buffer.asUint8List(), extension: 'png');
-      } finally {
-        frame.image.dispose();
+      } catch (_) {
+        return (bytes: bytes, extension: safeFallback);
       }
-    } on FormatException {
-      rethrow;
-    } catch (_) {
-      // Preserve legacy undecodable image payloads for backward compatibility;
-      // valid oversized images are rejected by the explicit dimension guard.
-      return (bytes: bytes, extension: safeFallback);
     } finally {
-      codec?.dispose();
+      codec.dispose();
     }
   }
 
