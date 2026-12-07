@@ -489,12 +489,25 @@ class WriterDocumentFormatService {
       }
     }
     final rows = <List<String>>[];
-    for (final row in _elementChildren(table).where((e) => e.name.local == 'tr')) {
-      if (rows.length >= 20) break;
+    final sourceRows = _elementChildren(table)
+        .where((element) => element.name.local == 'tr')
+        .toList(growable: false);
+    if (sourceRows.length > 20) {
+      throw const FormatException('DOCX table exceeds Writer’s 20-row limit.');
+    }
+    for (final row in sourceRows) {
+      final sourceCells = _elementChildren(row)
+          .where((element) => element.name.local == 'tc')
+          .toList(growable: false);
+      if (sourceCells.length > 10) {
+        throw const FormatException('DOCX table exceeds Writer’s 10-column limit.');
+      }
       final cells = <String>[];
-      for (final cell in _elementChildren(row).where((e) => e.name.local == 'tc')) {
-        if (cells.length >= 10) break;
+      for (final cell in sourceCells) {
         final value = _descendants(cell, 'p').map(_plainText).join('\n');
+        if (value.length > 20000) {
+          throw const FormatException('DOCX table cell exceeds Writer’s 20,000-character limit.');
+        }
         cells.add(value);
       }
       if (cells.isNotEmpty) rows.add(cells);
@@ -700,10 +713,19 @@ class WriterDocumentFormatService {
 
   static List<List<String>> _odtTable(XmlElement table) {
     final rows = <List<String>>[];
-    for (final row in _descendants(table, 'table-row')) {
-      if (rows.length >= 20) break;
+    final sourceRows = _descendants(table, 'table-row').toList(growable: false);
+    if (sourceRows.length > 20) {
+      throw const FormatException('ODT table exceeds Writer’s 20-row limit.');
+    }
+    for (final row in sourceRows) {
+      final sourceCells = _elementChildren(row)
+          .where((element) => element.name.local == 'table-cell' || element.name.local == 'covered-table-cell')
+          .toList(growable: false);
+      if (sourceCells.length > 10) {
+        throw const FormatException('ODT table exceeds Writer’s 10-column limit.');
+      }
       final cells = <String>[];
-      for (final cell in _elementChildren(row).where((e) => e.name.local == 'table-cell' || e.name.local == 'covered-table-cell')) {
+      for (final cell in sourceCells) {
         if (cell.name.local == 'covered-table-cell' ||
             _attribute(cell, 'number-columns-spanned') != null ||
             _attribute(cell, 'number-rows-spanned') != null) {
@@ -713,15 +735,22 @@ class WriterDocumentFormatService {
         }
         if (cells.length >= 10) break;
         final value = _descendants(cell, 'p').map(_plainText).join('\n');
-        final repeated = (int.tryParse(_attribute(cell, 'number-columns-repeated') ?? '1') ?? 1)
-            .clamp(1, 10 - cells.length).toInt();
-        for (var index = 0; index < repeated; index++) {
+        if (value.length > 20000) {
+          throw const FormatException('ODT table cell exceeds Writer’s 20,000-character limit.');
+        }
+        final requestedRepeat = int.tryParse(_attribute(cell, 'number-columns-repeated') ?? '1') ?? 1;
+        if (requestedRepeat < 1 || requestedRepeat > 10 - cells.length) {
+          throw const FormatException('ODT repeated table cells exceed Writer’s 10-column limit.');
+        }
+        for (var index = 0; index < requestedRepeat; index++) {
           cells.add(value);
         }
       }
       if (cells.isEmpty) continue;
-      final repeatedRows = (int.tryParse(_attribute(row, 'number-rows-repeated') ?? '1') ?? 1)
-          .clamp(1, 20 - rows.length).toInt();
+      final repeatedRows = int.tryParse(_attribute(row, 'number-rows-repeated') ?? '1') ?? 1;
+      if (repeatedRows < 1 || repeatedRows > 20 - rows.length) {
+        throw const FormatException('ODT repeated table rows exceed Writer’s 20-row limit.');
+      }
       for (var index = 0; index < repeatedRows; index++) {
         rows.add(List<String>.from(cells));
       }
