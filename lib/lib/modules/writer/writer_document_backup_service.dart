@@ -13,6 +13,25 @@ class WriterDocumentBackupService {
   static const int maxExpandedBytes = 60 * 1024 * 1024;
   static const String _assetPrefix = 'offynexbd-asset://';
 
+  static Future<void> _writeImageAtomically(File target, List<int> bytes) async {
+    final pending = File('${target.path}.pending');
+    try {
+      await pending.writeAsBytes(bytes, flush: true);
+      if (await pending.length() != bytes.length) {
+        throw const FileSystemException('Writer backup image was not fully written.');
+      }
+      await pending.rename(target.path);
+    } catch (_) {
+      try {
+        if (await pending.exists()) await pending.delete();
+      } catch (_) {}
+      try {
+        if (await target.exists()) await target.delete();
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
   static Future<Uint8List> exportArchive(
     List<Map<String, dynamic>> documents, {
     required Directory imageDirectory,
@@ -44,11 +63,15 @@ class WriterDocumentBackupService {
               if (!resolvedImage.startsWith(allowedPrefix)) {
                 throw StateError('Writer image resolves outside the app image folder; backup was blocked.');
               }
-              final bytes = await image.readAsBytes();
-              if (bytes.isEmpty || bytes.length > maxImageBytes) {
+              final imageLength = await image.length();
+              if (imageLength <= 0 || imageLength > maxImageBytes) {
                 throw const FormatException('Writer image is empty or exceeds the 15 MB limit.');
               }
-              expandedBytes += bytes.length;
+              final bytes = await image.readAsBytes();
+              if (bytes.length != imageLength) {
+                throw FileSystemException('Writer image changed while being backed up: $path');
+              }
+              expandedBytes += imageLength;
               if (expandedBytes > maxExpandedBytes) {
                 throw const FormatException('Writer backup expands beyond the 60 MB safety limit.');
               }
@@ -132,6 +155,7 @@ class WriterDocumentBackupService {
             final archivePath = source.substring(_assetPrefix.length);
             if (archivePath.startsWith('/') ||
                 archivePath.contains('..') ||
+                archivePath.contains(String.fromCharCode(92)) ||
                 !archivePath.startsWith('images/')) {
               throw const FormatException(
                 'Writer backup contains an unsafe image path.',
@@ -152,7 +176,7 @@ class WriterDocumentBackupService {
               // Register before writing so a partial file from a failed
               // write is included in the import rollback cleanup.
               createdFiles.add(target);
-              await target.writeAsBytes(data, flush: true);
+              await _writeImageAtomically(target, data);
               extracted[archivePath] = target.path;
             }
             insert['image'] = extracted[archivePath]!;
