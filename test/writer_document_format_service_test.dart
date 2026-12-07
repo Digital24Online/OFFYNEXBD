@@ -1099,7 +1099,7 @@ void main() {
     );
     expect(defaultRun['attributes'], containsPair('bold', true));
     expect(defaultRun['attributes'], containsPair('color', '#2468AC'));
-    expect(overriddenRun['attributes'], isNot(containsPair('bold', true)));
+    expect(overriddenRun['attributes'], containsPair('bold', false));
     expect(overriddenRun['attributes'], containsPair('color', '#2468AC'));
   });
 
