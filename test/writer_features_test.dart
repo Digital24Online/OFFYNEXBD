@@ -974,6 +974,7 @@ void main() {
     var imageEditCalled = false;
     int? imageEditOffset;
     var altTextEditCalled = false;
+    String? imageAlignment;
     await tester.pumpWidget(_writerTestApp(
       Scaffold(
         body: QuillEditor.basic(
@@ -988,6 +989,11 @@ void main() {
                   imageEditOffset = offset;
                 },
                 onEditAltText: (_) async { altTextEditCalled = true; },
+                onAlignImage: (offset, alignment) {
+                  imageAlignment = alignment;
+                  final attribute = Attribute.fromKeyValue('align', alignment)!;
+                  controller.formatText(offset + 1, 1, attribute);
+                },
               ),
             ],
           ),
@@ -998,8 +1004,21 @@ void main() {
 
     final imageEdit = find.byKey(const ValueKey('writer-image-edit-button'));
     final altEdit = find.byKey(const ValueKey('writer-image-alt-text-button'));
+    final alignmentMenu = find.byKey(const ValueKey('writer-image-alignment-menu'));
     expect(imageEdit, findsOneWidget);
     expect(altEdit, findsOneWidget);
+    expect(alignmentMenu, findsOneWidget);
+    await tester.tap(alignmentMenu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Align center'));
+    await tester.pumpAndSettle();
+    expect(imageAlignment, 'center');
+    expect(
+      controller.document.toDelta().toJson().any(
+        (operation) => (operation['attributes'] as Map?)?['align'] == 'center',
+      ),
+      isTrue,
+    );
     await tester.tap(imageEdit);
     await tester.pumpAndSettle();
     await tester.tap(altEdit);
