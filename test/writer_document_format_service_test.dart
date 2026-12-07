@@ -747,6 +747,9 @@ void main() {
               style:parent-style-name="BaseText">
               <style:text-properties fo:font-weight="normal" fo:font-style="normal"/>
             </style:style>
+            <style:style style:name="QuotedFont" style:family="text">
+              <style:text-properties fo:font-family="'Noto Sans Bengali', sans-serif"/>
+            </style:style>
             <style:style style:name="ChildParagraph" style:family="paragraph"
               style:parent-style-name="BaseParagraph">
               <style:paragraph-properties fo:margin-bottom="12pt"/>
@@ -760,6 +763,7 @@ void main() {
             <text:p text:style-name="ChildParagraph">
               <text:span text:style-name="ChildText">Inherited formatting</text:span>
               <text:span text:style-name="ResetText">Reset formatting</text:span>
+              <text:span text:style-name="QuotedFont">Quoted font</text:span>
             </text:p>
             <text:p text:style-name="ResetParagraph">Reset paragraph metrics</text:p>
           </office:text></office:body>
@@ -788,6 +792,10 @@ void main() {
     );
     expect(resetRun['attributes'], containsPair('bold', false));
     expect(resetRun['attributes'], containsPair('italic', false));
+    final quotedFontRun = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Quoted font',
+    );
+    expect(quotedFontRun['attributes'], containsPair('font', 'Noto Sans Bengali'));
     final paragraph = paragraphBlock(imported, 'Inherited formatting');
     expect((paragraph['attributes'] as Map)['indent'], 2);
     expect((paragraph['attributes'] as Map)['spaceAfter'], 12.0);
