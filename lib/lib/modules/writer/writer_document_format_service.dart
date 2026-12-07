@@ -53,6 +53,27 @@ class WriterDocumentFormatService {
     final body = _firstDescendant(document, 'body');
     if (body == null) throw const FormatException('DOCX body is missing.');
 
+    final sections = _descendants(body, 'sectPr').toList(growable: false);
+    if (sections.length > 1) {
+      throw const FormatException(
+        'This DOCX contains multiple sections with different page settings. Import is stopped rather than silently flattening section-specific layout.',
+      );
+    }
+    if (sections.isNotEmpty) {
+      final section = sections.single;
+      final specialHeaderFooter = _elementChildren(section).where((element) {
+        if (element.name.local != 'headerReference' &&
+            element.name.local != 'footerReference') return false;
+        return _attribute(element, 'type') != null &&
+            _attribute(element, 'type') != 'default';
+      });
+      if (specialHeaderFooter.isNotEmpty) {
+        throw const FormatException(
+          'This DOCX uses first-page or even-page headers/footers that Writer cannot yet preserve. Import is stopped to prevent silent content loss.',
+        );
+      }
+    }
+
     final relationships = <String, String>{};
     final relFile = archive.findFile('word/_rels/document.xml.rels');
     if (relFile != null) {
