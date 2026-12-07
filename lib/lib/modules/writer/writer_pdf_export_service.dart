@@ -236,9 +236,15 @@ class WriterPdfExportService {
     if (rawRows is! List || rawRows.isEmpty) {
       return pw.Text('Table data unavailable', style: pw.TextStyle(font: latinFont));
     }
-    final rows = rawRows.map<List<String>>((row) {
-      if (row is List) return row.map((cell) => cell?.toString() ?? '').toList();
-      return <String>[row?.toString() ?? ''];
+    final rows = rawRows.take(20).map<List<String>>((row) {
+      if (row is List) {
+        return row.take(10).map((cell) {
+          final value = cell?.toString() ?? '';
+          return value.length > 20000 ? value.substring(0, 20000) : value;
+        }).toList();
+      }
+      final value = row?.toString() ?? '';
+      return <String>[value.length > 20000 ? value.substring(0, 20000) : value];
     }).toList();
     final columns = rows.fold<int>(
       1, (maximum, row) => row.length > maximum ? row.length : maximum,
