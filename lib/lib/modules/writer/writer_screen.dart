@@ -3100,6 +3100,10 @@ Future<void> importPdfAsText() async {
 }
 
 Future<void> importImageAsText() async {
+  if (Platform.isWindows) {
+    _showMessage(_t('এই Windows সংস্করণে OCR ইঞ্জিন উপলব্ধ নয়।', 'The OCR engine is not available in this Windows build.'));
+    return;
+  }
   try {
     final picked = await FilePicker.pickFile(type: FileType.image);
     if (picked == null || !mounted) return;
