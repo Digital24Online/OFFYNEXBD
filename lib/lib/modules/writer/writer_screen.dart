@@ -479,6 +479,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   String selectedFontFamily = 'sans-serif';
   String selectedFontSize = '16';
   bool isSaved = true;
+  bool hasSaveError = false;
   Future<void> saveQueue = Future.value();
   Timer? saveTimer;
 
@@ -700,12 +701,18 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           await storeDocuments(documents);
 
           if (mounted) {
-            setState(() => isSaved = true);
+            setState(() {
+              isSaved = true;
+              hasSaveError = false;
+            });
           }
         })
         .catchError((Object error) {
           if (mounted) {
-            setState(() => isSaved = false);
+            setState(() {
+              isSaved = false;
+              hasSaveError = true;
+            });
           }
           if (rethrowOnError) throw error;
         });
@@ -3649,14 +3656,29 @@ Future<void> insertWriterImage() async {
                 ),
                 const Spacer(),
                 Icon(
-                  isSaved ? Icons.save : Icons.sync,
+                  hasSaveError
+                      ? Icons.error_outline
+                      : isSaved
+                          ? Icons.save
+                          : Icons.sync,
                   size: 15,
-                  color: isSaved ? OFFYNEXTheme.teal : const Color(0xFFE59A32),
+                  color: hasSaveError
+                      ? Colors.red
+                      : isSaved
+                          ? OFFYNEXTheme.teal
+                          : const Color(0xFFE59A32),
                 ),
                 const SizedBox(width: 5),
                 Text(
-                  isSaved ? _t('ডিভাইসে সংরক্ষিত', 'Saved on device') : _t('সংরক্ষণ হচ্ছে...', 'Saving...'),
-                  style: const TextStyle(fontSize: 11),
+                  hasSaveError
+                      ? _t('সংরক্ষণ ব্যর্থ', 'Save failed')
+                      : isSaved
+                          ? _t('ডিভাইসে সংরক্ষিত', 'Saved on device')
+                          : _t('সংরক্ষণ হচ্ছে...', 'Saving...'),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: hasSaveError ? Colors.red : null,
+                  ),
                 ),
               ],
             ),
