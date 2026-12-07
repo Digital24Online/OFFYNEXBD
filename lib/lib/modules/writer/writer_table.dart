@@ -3,6 +3,11 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 
+String _writerTableCellText(Object? value) {
+  final text = value?.toString() ?? '';
+  return text.length > 20000 ? text.substring(0, 20000) : text;
+}
+
 /// Custom Quill block for Writer tables.
 /// Keep this type unchanged so previously saved table blocks remain readable.
 class WriterTableBlockEmbed extends CustomBlockEmbed {
@@ -78,11 +83,11 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
 
     final rawRows = data?['rows'];
     if (rawRows is List && rawRows.isNotEmpty) {
-      final values = rawRows.map<List<String>>((row) {
+      final values = rawRows.take(20).map<List<String>>((row) {
         if (row is List) {
-          return row.map((value) => value?.toString() ?? '').toList();
+          return row.take(10).map(_writerTableCellText).toList();
         }
-        return <String>[row?.toString() ?? ''];
+        return <String>[_writerTableCellText(row)];
       }).toList();
 
       final columnCount = values.fold<int>(
@@ -350,11 +355,11 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
 
     final rawRows = data['rows'];
     final rows = rawRows is List
-        ? rawRows.map<List<String>>((row) {
+        ? rawRows.take(20).map<List<String>>((row) {
             if (row is List) {
-              return row.map((value) => value?.toString() ?? '').toList();
+              return row.take(10).map(_writerTableCellText).toList();
             }
-            return <String>[row?.toString() ?? ''];
+            return <String>[_writerTableCellText(row)];
           }).toList()
         : <List<String>>[];
     final columnCount = rows.fold<int>(
