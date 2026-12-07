@@ -293,7 +293,7 @@ class WriterPageProjection {
         safeOffset >= pages[preferredPageIndex].startOffset &&
         safeOffset <= pages[preferredPageIndex].endOffset;
     final pageIndex = preferredPageIsValid
-        ? preferredPageIndex
+        ? preferredPageIndex!
         : pageIndexForOffset(safeOffset);
     final page = pages[pageIndex];
     final pageOffset = (safeOffset - page.startOffset)
