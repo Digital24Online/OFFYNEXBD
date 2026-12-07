@@ -7,8 +7,8 @@ void main() {
       const original = 'first target end | second target end';
       final second = WriterTextAnchor.capture(
         original,
-        start: 24,
-        end: 30,
+        start: 25,
+        end: 31,
       );
       const edited = 'new prefix | first target end | second target end';
       final resolved = WriterTextAnchor.resolve(
@@ -46,8 +46,8 @@ void main() {
       const original = 'chapter one | unique bookmark | chapter two';
       final anchor = WriterTextAnchor.capture(
         original,
-        start: 15,
-        end: 15,
+        start: 14,
+        end: 14,
         contextLength: 12,
       );
       const edited = 'added preface | chapter one | unique bookmark | chapter two';
