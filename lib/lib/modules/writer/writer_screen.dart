@@ -917,7 +917,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       });
     final lines = sortedSources.map((item) =>
       '${item['author']} (${item['year']}). ${item['title']}.').join('\n');
-    insertTextAtSelection('\n\n\${_t('তথ্যসূত্র', 'References')}\n$lines\n');
+    insertTextAtSelection('\n\n${_t('তথ্যসূত্র', 'References')}\n$lines\n');
     scheduleSave();
   }
 
@@ -1092,7 +1092,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         .entries
         .map((entry) => '${entry.key + 1}. ${entry.value}')
         .join('\n');
-    insertTextAtSelection('\n\n\${_t('সূচিপত্র', 'Table of Contents')}\n$contents\n');
+    insertTextAtSelection('\n\n${_t('সূচিপত্র', 'Table of Contents')}\n$contents\n');
     scheduleSave();
   }
 
