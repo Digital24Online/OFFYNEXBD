@@ -178,10 +178,9 @@ class WriterPageProjection {
       final operations = <WriterPageProjectionOperation>[];
       for (final fragment in page.fragments) {
         final fragmentEnd = fragment.documentOffset + fragment.documentLength;
-        if (fragment.documentOffset < previousFragmentEnd ||
-            fragment.documentOffset < page.startOffset ||
+        if (fragment.documentOffset != previousFragmentEnd ||
             fragmentEnd > page.endOffset) {
-          throw StateError('Writer page fragments overlap or escape their page range.');
+          throw StateError('Writer page fragments contain a gap, overlap, or escape their page range.');
         }
         previousFragmentEnd = fragmentEnd;
         if (fragment.sourceOperationIndex < 0 ||
@@ -201,6 +200,8 @@ class WriterPageProjection {
               fragment.sourceTextStart < 0 ||
               fragment.sourceTextEnd > insert.length ||
               fragment.sourceTextEnd <= fragment.sourceTextStart ||
+              fragment.documentLength !=
+                  fragment.sourceTextEnd - fragment.sourceTextStart ||
               fragment.documentOffset !=
                   sourceOperationOffset + fragment.sourceTextStart) {
             throw StateError('Writer text fragment has an invalid source range.');
@@ -253,6 +254,9 @@ class WriterPageProjection {
         endsWithExplicitBreak: page.fragments.isNotEmpty &&
             page.fragments.last.kind == 'pageBreak',
       ));
+      if (previousFragmentEnd != page.endOffset) {
+        throw StateError('Writer page fragments do not cover the complete page range.');
+      }
       previousPageEnd = page.endOffset;
     }
 
