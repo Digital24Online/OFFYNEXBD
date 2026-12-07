@@ -3048,7 +3048,7 @@ Future<String> _recognizeWriterImage(String imagePath) async {
     imagePath,
     config: OCRConfig(
       language: 'ben+eng',
-      engine: OCREngine.defaultEngine,
+      engine: OCREngine.tesseract,
       options: const {'preserve_interword_spaces': '1'},
     ),
   );
