@@ -3117,7 +3117,7 @@ Future<String> _recognizePdfPages(Uint8List pdfBytes) async {
       await image.writeAsBytes(imageBytes, flush: true);
       final text = await _recognizeWriterImage(image.path);
       if (text.trim().isNotEmpty) {
-        recognized.add('--- ${_t('পৃষ্ঠা', 'Page')} ${pageIndex + 1} ---\\n$text');
+        recognized.add('--- ${_t('পৃষ্ঠা', 'Page')} ${pageIndex + 1} ---\n$text');
       }
     } finally {
       if (await image.exists()) await image.delete();
@@ -3125,7 +3125,7 @@ Future<String> _recognizePdfPages(Uint8List pdfBytes) async {
     pageIndex++;
     if (!mounted) break;
   }
-  return recognized.join('\\n\\n');
+  return recognized.join('\n\n');
 }
 
 Future<void> importPdfAsText() async {
