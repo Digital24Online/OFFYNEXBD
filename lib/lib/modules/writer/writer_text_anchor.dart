@@ -22,9 +22,11 @@ class WriterTextAnchor {
     int contextLength = 32,
     int maxSelectedLength = 2048,
   }) {
-    if (contextLength < 0 || contextLength > 256 ||
-        maxSelectedLength < 0 || maxSelectedLength > 10000) {
+    if (contextLength < 0 || contextLength > 256) {
       throw ArgumentError.value(contextLength, 'contextLength');
+    }
+    if (maxSelectedLength < 0 || maxSelectedLength > 10000) {
+      throw ArgumentError.value(maxSelectedLength, 'maxSelectedLength');
     }
     var safeStart = _safeBoundary(text, start, forward: false);
     var safeEnd = _safeBoundary(text, end, forward: true);
