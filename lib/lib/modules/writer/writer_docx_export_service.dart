@@ -118,8 +118,13 @@ class WriterDocxExportService {
           final path = insert['image']?.toString() ?? '';
           final file = File(path);
           if (!await file.exists()) throw StateError('Writer image file is missing: $path');
+          if (file.lengthSync() <= 0 || file.lengthSync() > 15 * 1024 * 1024) {
+            throw FormatException('Writer image is empty or exceeds the 15 MB export limit: $path');
+          }
           final bytes = await file.readAsBytes();
-          if (bytes.isEmpty) throw StateError('Writer image is empty: $path');
+          if (bytes.isEmpty || bytes.length > 15 * 1024 * 1024) {
+            throw FormatException('Writer image is empty or exceeds the 15 MB export limit: $path');
+          }
           final extension = path.split('.').last.toLowerCase();
           final mime = switch (extension) {
             'jpg' || 'jpeg' => 'image/jpeg',
