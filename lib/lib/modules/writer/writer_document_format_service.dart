@@ -187,6 +187,13 @@ class WriterDocumentFormatService {
     final delta = <Map<String, dynamic>>[];
     for (final child in _elementChildren(body)) {
       if (child.name.local == 'p') {
+        final paragraphProperties = _firstChild(child, 'pPr');
+        final pageBreakBefore = paragraphProperties == null
+            ? null
+            : _firstChild(paragraphProperties, 'pageBreakBefore');
+        if (_isOn(pageBreakBefore)) {
+          delta.add({'insert': {WriterPageBreakEmbed.embedType: 'page'}});
+        }
         await _appendDocxParagraph(child, _docxParagraphAttributes(child, numberingFormats), delta, saveImage, relationships);
       } else if (child.name.local == 'tbl') {
         final rows = _docxTable(child);
@@ -633,6 +640,9 @@ class WriterDocumentFormatService {
         if (paragraphStyleName != null) {
           block.addAll(paragraphStyles[paragraphStyleName] ?? const {});
         }
+        if (block.remove('pageBreakBefore') == true) {
+          delta.add({'insert': {WriterPageBreakEmbed.embedType: 'page'}});
+        }
         if (child.name.local == 'h') {
           final level = int.tryParse(_attribute(child, 'outline-level') ?? '1') ?? 1;
           block['header'] = level.clamp(1, 3).toInt();
@@ -648,6 +658,9 @@ class WriterDocumentFormatService {
             final styleName = _attribute(p, 'style-name');
             if (styleName != null) {
               block.addAll(paragraphStyles[styleName] ?? const {});
+            }
+            if (block.remove('pageBreakBefore') == true) {
+              delta.add({'insert': {WriterPageBreakEmbed.embedType: 'page'}});
             }
             block['list'] = listKind;
             delta.add({'insert': '\n', 'attributes': block});
@@ -761,6 +774,9 @@ class WriterDocumentFormatService {
     final margin = _lengthInches(_attribute(props, 'margin-left'));
     if (margin != null && margin > 0) {
       result['indent'] = (margin / 0.25).round().clamp(0, 8);
+    }
+    if (_attribute(props, 'break-before') == 'page') {
+      result['pageBreakBefore'] = true;
     }
     return result;
   }
