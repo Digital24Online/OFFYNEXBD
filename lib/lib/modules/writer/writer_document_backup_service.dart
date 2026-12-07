@@ -149,8 +149,10 @@ class WriterDocumentBackupService {
               final target = File(
                 '${imageDirectory.path}/backup_${DateTime.now().microsecondsSinceEpoch}_${extracted.length}.$extension',
               );
-              await target.writeAsBytes(data, flush: true);
+              // Register before writing so a partial file from a failed
+              // write is included in the import rollback cleanup.
               createdFiles.add(target);
+              await target.writeAsBytes(data, flush: true);
               extracted[archivePath] = target.path;
             }
             insert['image'] = extracted[archivePath]!;
