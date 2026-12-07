@@ -167,8 +167,15 @@ class _WriterScreenState extends State<WriterScreen> {
       );
       if (picked == null) return;
       if (!mounted) return;
+      final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
+      if (fileSize <= 0 || fileSize > WriterDocumentBackupService.maxArchiveBytes) {
+        throw const FormatException('Writer archive must be between 1 byte and 25 MB.');
+      }
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
+      if (bytes.length != fileSize) {
+        throw const FileSystemException('The Writer backup changed while being read.');
+      }
       if (bytes.isEmpty || bytes.length > WriterDocumentBackupService.maxArchiveBytes) {
         throw const FormatException('Writer archive must be between 1 byte and 25 MB.');
       }
@@ -573,7 +580,10 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         try {
           final file = File(path);
           if (!await file.exists()) continue;
+          final length = await file.length();
+          if (length <= 0 || length > OffynexFontService.maxFontBytes) continue;
           final bytes = await file.readAsBytes();
+          if (bytes.length != length) continue;
           await OffynexFontService.activate(bytes, family);
           if (!families.contains(family)) families.add(family);
         } catch (_) {
@@ -3129,8 +3139,12 @@ Future<void> showCustomFontSizeDialog() async {
             if (!await file.exists()) {
               continue;
             }
+            final length = await file.length();
+            if (length <= 0 || length > OffynexFontService.maxFontBytes) {
+              continue;
+            }
             final bytes = await file.readAsBytes();
-            if (bytes.isNotEmpty) {
+            if (bytes.length == length && bytes.isNotEmpty) {
               customFontData[family] = ByteData.sublistView(bytes);
             }
           } catch (_) {
@@ -3200,6 +3214,9 @@ Future<void> showCustomFontSizeDialog() async {
       await saveDocument(rethrowOnError: true);
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
+      if (bytes.length != fileSize) {
+        throw const FileSystemException('The DOCX/ODT file changed while being read.');
+      }
       final appDirectory = await getApplicationSupportDirectory();
       final name = picked.name;
       final dot = name.lastIndexOf('.');
@@ -3307,6 +3324,10 @@ Future<void> showCustomFontSizeDialog() async {
       await saveDocument(rethrowOnError: true);
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
+      if (bytes.length != fileSize) {
+        throw const FileSystemException('The PDF file changed while being read.');
+      }
+      PdfToDocumentService.validatePdfBytes(bytes);
       final conversion = await PdfToDocumentService.convert(
         bytes,
         sourceName: picked.name,
@@ -3360,6 +3381,9 @@ Future<void> showCustomFontSizeDialog() async {
         }
         try {
           final bytes = await picked.readAsBytes();
+          if (bytes.length != fileSize) {
+            throw const FileSystemException('A selected image changed while being read.');
+          }
           final recognized = await PdfToDocumentService.recognizeImageBytes(
             bytes,
             sourceName: picked.name,
@@ -3451,6 +3475,9 @@ Future<void> showCustomFontSizeDialog() async {
         }
         try {
           final imageBytes = await imageFile.readAsBytes();
+          if (imageBytes.length != imageLength) {
+            throw const FileSystemException('A scanned image changed while being read.');
+          }
           final fileName = imagePath.split(Platform.pathSeparator).last;
           final sourceName = fileName.contains('.')
               ? fileName
@@ -3483,8 +3510,13 @@ Future<void> showCustomFontSizeDialog() async {
           final pdfLength = await scannedPdfFile.length();
           if (pdfLength > 0 &&
               pdfLength <= PdfToDocumentService.maxPdfBytes) {
+            final scannedBytes = await scannedPdfFile.readAsBytes();
+            if (scannedBytes.length != pdfLength) {
+              throw const FileSystemException('The scanned PDF changed while being read.');
+            }
+            PdfToDocumentService.validatePdfBytes(scannedBytes);
             final conversion = await PdfToDocumentService.convert(
-              await scannedPdfFile.readAsBytes(),
+              scannedBytes,
               sourceName: 'Scanned Document.pdf',
               runOcr: true,
               includeDocx: false,
@@ -3534,8 +3566,12 @@ Future<void> showCustomFontSizeDialog() async {
         );
         if (sharePdf == true && mounted) {
           try {
+            final shareBytes = await scannedPdfFile.readAsBytes();
+            if (shareBytes.length != await scannedPdfFile.length()) {
+              throw const FileSystemException('The scanned PDF changed while being shared.');
+            }
             await Printing.sharePdf(
-              bytes: await scannedPdfFile.readAsBytes(),
+              bytes: shareBytes,
               filename: 'OFFYNEXBD-Scanned-Document.pdf',
             );
           } catch (error) {
@@ -4776,6 +4812,9 @@ Future<void> insertWriterImage() async {
     }
 
     var bytes = await pickedFile.readAsBytes();
+    if (bytes.length != fileSize) {
+      throw const FileSystemException('The selected image changed while being read.');
+    }
     final isPng = bytes.length >= 8 &&
         bytes[0] == 0x89 &&
         bytes[1] == 0x50 &&
@@ -4846,7 +4885,22 @@ Future<void> insertWriterImage() async {
       '$storedExtension',
     );
 
-    await savedImage.writeAsBytes(bytes, flush: true);
+    final pendingImage = File('${savedImage.path}.pending');
+    try {
+      await pendingImage.writeAsBytes(bytes, flush: true);
+      if (await pendingImage.length() != bytes.length) {
+        throw const FileSystemException('Writer image was not fully written.');
+      }
+      await pendingImage.rename(savedImage.path);
+    } catch (_) {
+      try {
+        if (await pendingImage.exists()) await pendingImage.delete();
+      } catch (_) {}
+      try {
+        if (await savedImage.exists()) await savedImage.delete();
+      } catch (_) {}
+      rethrow;
+    }
     if (!mounted) {
       try {
         await savedImage.delete();
