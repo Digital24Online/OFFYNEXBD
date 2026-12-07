@@ -12,7 +12,28 @@ class PortableWorkspaceBackupService {
   static const int maxArchiveBytes = 25 * 1024 * 1024;
   static const int maxExpandedBytes = 100 * 1024 * 1024;
   static const int maxFiles = 2000;
+  static const int maxWriterImageBytes = 15 * 1024 * 1024;
+  static const int maxScanPdfBytes = 50 * 1024 * 1024;
   static const String _assetPrefix = 'offynex-asset://';
+
+  static Future<void> _writeAtomically(File target, List<int> bytes) async {
+    final pending = File('${target.path}.pending');
+    try {
+      await pending.writeAsBytes(bytes, flush: true);
+      if (await pending.length() != bytes.length) {
+        throw const FileSystemException('Portable backup asset was not fully written.');
+      }
+      await pending.rename(target.path);
+    } catch (_) {
+      try {
+        if (await pending.exists()) await pending.delete();
+      } catch (_) {}
+      try {
+        if (await target.exists()) await target.delete();
+      } catch (_) {}
+      rethrow;
+    }
+  }
 
   static void _validateArchiveEntries(Archive archive) {
     final names = <String>{};
@@ -54,6 +75,12 @@ class PortableWorkspaceBackupService {
       if (file.size <= 0) {
         throw const FormatException('Portable backup contains an empty asset.');
       }
+      if (isImage && file.size > maxWriterImageBytes) {
+        throw const FormatException('Portable backup image exceeds 15 MB.');
+      }
+      if (isPdf && file.size > maxScanPdfBytes) {
+        throw const FormatException('Portable backup scan PDF exceeds 50 MB.');
+      }
     }
     if (manifestCount != 1) {
       throw const FormatException('Portable backup must contain exactly one manifest.');
@@ -88,9 +115,19 @@ class PortableWorkspaceBackupService {
         throw StateError('A local OFFYNEXBD asset is outside its managed folder.');
       }
       if (packaged.containsKey(canonical)) return packaged[canonical]!;
-      final bytes = await File(canonical).readAsBytes();
-      if (bytes.isEmpty) throw StateError('An OFFYNEXBD asset is empty: $rawPath');
-      expandedBytes += bytes.length;
+      final canonicalFile = File(canonical);
+      final assetLength = await canonicalFile.length();
+      final maximumAssetBytes = kind == 'writer-images'
+          ? maxWriterImageBytes
+          : maxScanPdfBytes;
+      if (assetLength <= 0 || assetLength > maximumAssetBytes) {
+        throw FormatException('An OFFYNEXBD $kind asset is empty or exceeds its size limit.');
+      }
+      expandedBytes += assetLength;
+      final bytes = await canonicalFile.readAsBytes();
+      if (bytes.length != assetLength) {
+        throw FileSystemException('An OFFYNEXBD asset changed while being read: $rawPath');
+      }
       if (expandedBytes > maxExpandedBytes) {
         throw const FormatException('Portable backup expands beyond 100 MB.');
       }
@@ -227,11 +264,15 @@ class PortableWorkspaceBackupService {
       if (restored.containsKey(archivePath)) return restored[archivePath]!;
       final entry = archive.findFile(archivePath);
       final content = entry?.readBytes();
-      if (content == null || content.isEmpty) throw const FormatException('A backup asset is missing.');
+      final maximumAssetBytes = isImage ? maxWriterImageBytes : maxScanPdfBytes;
+      if (content == null || content.isEmpty || content.length > maximumAssetBytes) {
+        throw const FormatException('A backup asset is missing, empty or exceeds its size limit.');
+      }
       final directory = isImage ? writerImageDirectory : scanDirectory;
       final target = File('${directory.path}/offynex_restore_${stamp}_${restored.length}.$extension');
-      await target.writeAsBytes(content, flush: true);
+      // Track before writing so rollback also removes partially written files.
       createdFiles.add(target);
+      await _writeAtomically(target, content);
       restored[archivePath] = target.path;
       return target.path;
     }
