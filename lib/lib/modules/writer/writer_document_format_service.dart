@@ -576,8 +576,11 @@ class WriterDocumentFormatService {
     final styles = <String, Map<String, dynamic>>{};
     final stylesFile = archive.findFile('styles.xml');
     void readStyles(XmlDocument source) {
+      final localStyles = <String, Map<String, dynamic>>{};
+      final parentNames = <String, String>{};
       for (final style in _descendants(source, 'style')) {
         final name = _attribute(style, 'name');
+        if (name == null || name.isEmpty) continue;
         final props = _firstDescendant(style, 'text-properties');
         final graphicProps = _firstDescendant(style, 'graphic-properties');
         final paragraphProps = _firstDescendant(style, 'paragraph-properties');
@@ -586,7 +589,7 @@ class WriterDocumentFormatService {
             : _lengthInches(_attribute(paragraphProps, 'margin-left'));
         double? odtPoints(String? value) {
           if (value == null) return null;
-          final match = RegExp(r'^([0-9]+(?:\.[0-9]+)?)(pt|px|in|cm|mm)$')
+          final match = RegExp(r'^([0-9]+(?:\\.[0-9]+)?)(pt|px|in|cm|mm)$')
               .firstMatch(value.trim());
           if (match == null) return null;
           final amount = double.tryParse(match.group(1)!);
@@ -621,24 +624,47 @@ class WriterDocumentFormatService {
         final indent = marginLeft == null
             ? null
             : (marginLeft / 0.1875).round().clamp(0, 8).toInt();
-        if (name != null &&
-            (props != null || graphicProps != null || indent != null ||
-                spaceBefore != null || spaceAfter != null ||
-                lineHeightFactor != null)) {
-          styles[name] = {
-            if (props != null) ..._odtTextAttributes(props),
-            if (spaceBefore != null && spaceBefore > 0) 'spaceBefore': spaceBefore,
-            if (spaceAfter != null && spaceAfter > 0) 'spaceAfter': spaceAfter,
-            if (lineHeightFactor != null && lineHeightFactor > 0)
-              'lineHeight': lineHeightFactor.clamp(0.75, 3.0),
-            if (graphicProps != null) ...{
-              '_writerFillColor': _attribute(graphicProps, 'fill-color'),
-              '_writerStrokeColor': _attribute(graphicProps, 'stroke-color'),
-              '_writerStrokeWidth': _attribute(graphicProps, 'stroke-width'),
-            },
-            if (indent != null && indent > 0) '_writerParagraphIndent': indent,
-          };
+        localStyles[name] = {
+          if (props != null) ..._odtTextAttributes(props),
+          if (spaceBefore != null && spaceBefore > 0) 'spaceBefore': spaceBefore,
+          if (spaceAfter != null && spaceAfter > 0) 'spaceAfter': spaceAfter,
+          if (lineHeightFactor != null && lineHeightFactor > 0)
+            'lineHeight': lineHeightFactor.clamp(0.75, 3.0),
+          if (graphicProps != null) ...{
+            '_writerFillColor': _attribute(graphicProps, 'fill-color'),
+            '_writerStrokeColor': _attribute(graphicProps, 'stroke-color'),
+            '_writerStrokeWidth': _attribute(graphicProps, 'stroke-width'),
+          },
+          if (indent != null && indent > 0) '_writerParagraphIndent': indent,
+        };
+        final parentName = _attribute(style, 'parent-style-name');
+        if (parentName != null && parentName.isNotEmpty) {
+          parentNames[name] = parentName;
         }
+      }
+
+      final resolved = <String, Map<String, dynamic>>{};
+      final resolving = <String>{};
+      Map<String, dynamic> resolve(String name) {
+        final cached = resolved[name];
+        if (cached != null) return cached;
+        final own = localStyles[name];
+        if (own == null) return styles[name] ?? const <String, dynamic>{};
+        if (!resolving.add(name)) return Map<String, dynamic>.from(own);
+        final parentName = parentNames[name];
+        final parent = parentName == null
+            ? const <String, dynamic>{}
+            : localStyles.containsKey(parentName)
+                ? resolve(parentName)
+                : styles[parentName] ?? const <String, dynamic>{};
+        final merged = <String, dynamic>{...parent, ...own};
+        resolving.remove(name);
+        resolved[name] = merged;
+        return merged;
+      }
+
+      for (final name in localStyles.keys) {
+        styles[name] = Map<String, dynamic>.from(resolve(name));
       }
     }
     if (stylesFile != null) {
