@@ -160,8 +160,14 @@ class WriterPdfExportService {
           if (!await file.exists()) {
             throw StateError('Writer image file is missing: $path');
           }
+          if (file.lengthSync() <= 0 || file.lengthSync() > 15 * 1024 * 1024) {
+            throw const FormatException('Writer image is empty or exceeds the 15 MB PDF export limit.');
+          }
           final imageBytes = await file.readAsBytes();
-          if (imageBytes.isNotEmpty) {
+          if (imageBytes.isEmpty || imageBytes.length > 15 * 1024 * 1024) {
+            throw const FormatException('Writer image is empty or exceeds the 15 MB PDF export limit.');
+          }
+          {
             widgets.add(
               pw.Padding(
                 padding: const pw.EdgeInsets.symmetric(vertical: 8),
@@ -230,29 +236,29 @@ class WriterPdfExportService {
   }
 
   static pw.Widget _tableWidget(String raw, pw.Font font, pw.Font latinFont) {
-    Map<String, dynamic> data;
-    try {
-      final decoded = jsonDecode(raw);
-      data = decoded is Map
-          ? Map<String, dynamic>.from(decoded)
-          : <String, dynamic>{};
-    } catch (_) {
-      data = <String, dynamic>{};
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map || decoded['rows'] is! List) {
+      throw const FormatException('Writer table data is malformed.');
     }
-    final rawRows = data['rows'];
-    if (rawRows is! List || rawRows.isEmpty) {
+    final rawRows = decoded['rows'] as List;
+    if (rawRows.isEmpty) {
       return pw.Text('Table data unavailable', style: pw.TextStyle(font: latinFont));
     }
-    final rows = rawRows.take(20).map<List<String>>((row) {
-      if (row is List) {
-        return row.take(10).map((cell) {
-          final value = cell?.toString() ?? '';
-          return value.length > 20000 ? value.substring(0, 20000) : value;
-        }).toList();
+    if (rawRows.length > 20) {
+      throw const FormatException('Writer table exceeds the 20-row PDF export limit.');
+    }
+    final rows = rawRows.map<List<String>>((row) {
+      if (row is! List || row.length > 10) {
+        throw const FormatException('Writer table exceeds the 10-column PDF export limit or has an invalid row.');
       }
-      final value = row?.toString() ?? '';
-      return <String>[value.length > 20000 ? value.substring(0, 20000) : value];
-    }).toList();
+      return row.map<String>((cell) {
+        final value = cell?.toString() ?? '';
+        if (value.length > 20000) {
+          throw const FormatException('Writer table cell exceeds the 20,000-character PDF export limit.');
+        }
+        return value;
+      }).toList(growable: false);
+    }).toList(growable: false);
     final columns = rows.fold<int>(
       1, (maximum, row) => row.length > maximum ? row.length : maximum,
     );
