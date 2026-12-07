@@ -186,7 +186,8 @@ class WriterDocumentFormatService {
       }
       for (final child in node.children) { await walk(child, attrs); }
     }
-    for (final child in paragraph.children) { await walk(child, const <String, dynamic>{}); }
+    final defaultTextStyle = styles['__writer_default_text__'] ?? const <String, dynamic>{};
+    for (final child in paragraph.children) { await walk(child, defaultTextStyle); }
     delta.add({'insert': '\n', if (block.isNotEmpty) 'attributes': block});
   }
 
@@ -600,8 +601,20 @@ class WriterDocumentFormatService {
     void readStyles(XmlDocument source) {
       final localStyles = <String, Map<String, dynamic>>{};
       final parentNames = <String, String>{};
-      for (final style in _descendants(source, 'style')) {
-        final name = _attribute(style, 'name');
+      final styleElements = <XmlElement>[
+        ..._descendants(source, 'style'),
+        ..._descendants(source, 'default-style'),
+      ];
+      for (final style in styleElements) {
+        final isDefault = style.name.local == 'default-style';
+        final family = _attribute(style, 'family');
+        final name = isDefault
+            ? family == 'text'
+                ? '__writer_default_text__'
+                : family == 'paragraph'
+                    ? '__writer_default_paragraph__'
+                    : null
+            : _attribute(style, 'name');
         if (name == null || name.isEmpty) continue;
         final props = _firstDescendant(style, 'text-properties');
         final graphicProps = _firstDescendant(style, 'graphic-properties');
@@ -713,16 +726,17 @@ class WriterDocumentFormatService {
           final level = int.tryParse(_attribute(child, 'outline-level') ?? '1') ?? 1;
           block['header'] = level.clamp(1, 6).toInt();
         }
-        final paragraphStyle = styles[_attribute(child, 'style-name') ?? ''];
-        final paragraphIndent = paragraphStyle?['_writerParagraphIndent'];
+        final paragraphStyle = <String, dynamic>{
+          ...?styles['__writer_default_paragraph__'],
+          ...?styles[_attribute(child, 'style-name') ?? ''],
+        };
+        final paragraphIndent = paragraphStyle['_writerParagraphIndent'];
         if (paragraphIndent is int && paragraphIndent > 0) {
           block['indent'] = paragraphIndent;
         }
-        if (paragraphStyle != null) {
-          for (final key in ['spaceBefore', 'spaceAfter', 'lineHeight']) {
-            final value = paragraphStyle[key];
-            if (value is num && value.isFinite) block[key] = value;
-          }
+        for (final key in ['spaceBefore', 'spaceAfter', 'lineHeight']) {
+          final value = paragraphStyle[key];
+          if (value is num && value.isFinite) block[key] = value;
         }
         await _appendOdtParagraph(child, styles, delta, archive, imageDirectory, () => imageIndex++, imageAltTexts);
         delta.add({'insert': '\n', if (block.isNotEmpty) 'attributes': block});
@@ -731,14 +745,15 @@ class WriterDocumentFormatService {
         for (final item in _elementChildren(child).where((e) => e.name.local == 'list-item')) {
           for (final p in _elementChildren(item).where((e) => e.name.local == 'p' || e.name.local == 'h')) {
             final block = <String, dynamic>{'list': listKind};
-            final paragraphStyle = styles[_attribute(p, 'style-name') ?? ''];
-            final indent = paragraphStyle?['_writerParagraphIndent'];
+            final paragraphStyle = <String, dynamic>{
+              ...?styles['__writer_default_paragraph__'],
+              ...?styles[_attribute(p, 'style-name') ?? ''],
+            };
+            final indent = paragraphStyle['_writerParagraphIndent'];
             if (indent is int && indent > 0) block['indent'] = indent;
-            if (paragraphStyle != null) {
-              for (final key in ['spaceBefore', 'spaceAfter', 'lineHeight']) {
-                final value = paragraphStyle[key];
-                if (value is num && value.isFinite) block[key] = value;
-              }
+            for (final key in ['spaceBefore', 'spaceAfter', 'lineHeight']) {
+              final value = paragraphStyle[key];
+              if (value is num && value.isFinite) block[key] = value;
             }
             await _appendOdtParagraph(p, styles, delta, archive, imageDirectory, () => imageIndex++, imageAltTexts);
             delta.add({'insert': '\n', 'attributes': block});
