@@ -2066,6 +2066,96 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         ),
       ]);
 
+  Future<void> showDocumentNavigationPane() async {
+    final headings = <({String text, int level, int offset})>[];
+    var currentLine = '';
+    var currentLineStart = 0;
+    var documentOffset = 0;
+    for (final operation in quillController.document.toDelta().toJson()) {
+      final inserted = operation['insert'];
+      final attributes = operation['attributes'];
+      if (inserted is String) {
+        final parts = inserted.split('\n');
+        var localOffset = 0;
+        for (var index = 0; index < parts.length; index++) {
+          final part = parts[index];
+          currentLine += part;
+          if (index < parts.length - 1) {
+            final rawLevel = attributes is Map ? attributes['header'] : null;
+            final level = rawLevel is num
+                ? rawLevel.toInt()
+                : int.tryParse(rawLevel?.toString() ?? '');
+            if (level != null && currentLine.trim().isNotEmpty) {
+              headings.add((
+                text: currentLine.trim(),
+                level: level.clamp(1, 6).toInt(),
+                offset: currentLineStart,
+              ));
+            }
+            currentLine = '';
+            currentLineStart = documentOffset + localOffset + part.length + 1;
+          }
+          localOffset += part.length + (index < parts.length - 1 ? 1 : 0);
+        }
+        documentOffset += inserted.length;
+      } else {
+        documentOffset++;
+      }
+    }
+
+    final selectedOffset = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_ribbonLabel('Navigation Pane')),
+        content: SizedBox(
+          width: 420,
+          height: 420,
+          child: headings.isEmpty
+              ? Center(
+                  child: Text(_t(
+                    'নেভিগেশনের জন্য Heading 1–6 ব্যবহার করুন।',
+                    'Apply Heading 1–6 to create document navigation.',
+                  )),
+                )
+              : ListView.builder(
+                  itemCount: headings.length,
+                  itemBuilder: (context, index) {
+                    final heading = headings[index];
+                    return Padding(
+                      padding: EdgeInsets.only(left: (heading.level - 1) * 14.0),
+                      child: ListTile(
+                        dense: true,
+                        leading: Text('H${heading.level}'),
+                        title: Text(
+                          heading.text,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onTap: () => Navigator.pop(dialogContext, heading.offset),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(_ribbonLabel('Close')),
+          ),
+        ],
+      ),
+    );
+    if (selectedOffset == null || !mounted) return;
+    final safeOffset = selectedOffset.clamp(
+      0,
+      math.max(0, quillController.document.length - 1),
+    );
+    quillController.updateSelection(
+      TextSelection.collapsed(offset: safeOffset),
+      ChangeSource.local,
+    );
+    editorFocusNode.requestFocus();
+  }
   Widget buildViewRibbon() => _ribbonPanel([
         Wrap(spacing: 6, children: [
           ChoiceChip(label: Text(_t('সম্পূর্ণ পৃষ্ঠা', 'Full Page')), selected: viewFit == 'Page', onSelected: (_) => _setViewFit('Page')),
@@ -2105,6 +2195,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
             ),
           ]),
         ),
+        _ribbonButton(Icons.subject, 'Navigation Pane', showDocumentNavigationPane),
+        _ribbonButton(Icons.bookmark_outline, 'Bookmarks', showWriterBookmarks),
         FilterChip(label: Text(_t('রুলার', 'Ruler')), selected: showRuler, onSelected: (v) { setState(() => showRuler = v); scheduleSave(); }),
         FilterChip(label: Text(_t('পৃষ্ঠার বর্ডার', 'Page Border')), selected: showPageBorder, onSelected: (v) { setState(() => showPageBorder = v); scheduleSave(); }),
         FilterChip(label: Text(_t('স্ট্যাটাস বার', 'Status Bar')), selected: showStatusBar, onSelected: (v) { setState(() => showStatusBar = v); scheduleSave(); }),
@@ -2135,6 +2227,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
   String _ribbonLabel(String english) {
     const translations = <String, String>{
+      'Navigation Pane': 'নেভিগেশন প্যান',
+      'Bookmarks': 'বুকমার্ক',
       'Page Color': 'পৃষ্ঠার রং', 'White': 'সাদা', 'Ivory': 'আইভরি',
       'Light Blue': 'হালকা নীল', 'Light Gray': 'হালকা ধূসর',
       'Light Green': 'হালকা সবুজ', 'Light Yellow': 'হালকা হলুদ',
