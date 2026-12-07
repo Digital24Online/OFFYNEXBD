@@ -1017,7 +1017,7 @@ void main() {
         <w:styles xmlns:w="urn:schemas-microsoft-com:office:word">
           <w:style w:type="paragraph" w:styleId="BaseParagraph">
             <w:pPr><w:spacing w:after="240"/><w:ind w:left="540"/></w:pPr>
-            <w:rPr><w:b/><w:color w:val="123456"/><w:rFonts w:cs="Noto Sans Bengali"/></w:rPr>
+            <w:rPr><w:b/><w:color w:val="123456"/><w:rFonts w:cs="Noto Sans Bengali"/><w:sz w:val="32"/></w:rPr>
           </w:style>
           <w:style w:type="paragraph" w:styleId="ChildParagraph">
             <w:basedOn w:val="BaseParagraph"/>
@@ -1072,6 +1072,7 @@ void main() {
     expect(run['attributes'], containsPair('underline', true));
     expect(run['attributes'], containsPair('color', '#123456'));
     expect(run['attributes'], containsPair('font', 'Noto Sans Bengali'));
+    expect(run['attributes'], containsPair('size', '21.33'));
     final paragraph = paragraphBlock(imported, 'Inherited DOCX style');
     expect((paragraph['attributes'] as Map)['align'], 'center');
     expect((paragraph['attributes'] as Map)['spaceAfter'], 12.0);
