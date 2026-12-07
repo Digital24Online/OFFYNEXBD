@@ -51,10 +51,17 @@ class WriterDocumentFormatService {
         return Map<String, dynamic>.from(operation);
       }).toList(growable: false);
       var imageIndex = 0;
+      final movedImages = <String, String>{};
       for (final operation in delta) {
         final insert = operation['insert'];
         if (insert is! Map || insert['image'] is! String) continue;
-        final source = File(insert['image'] as String);
+        final sourcePath = insert['image'] as String;
+        final existingTarget = movedImages[sourcePath];
+        if (existingTarget != null) {
+          operation['insert'] = {'image': existingTarget};
+          continue;
+        }
+        final source = File(sourcePath);
         if (!await source.exists()) {
           throw const FormatException('Imported document image disappeared before commit.');
         }
@@ -64,6 +71,7 @@ class WriterDocumentFormatService {
         );
         await source.rename(target.path);
         committedImages.add(target);
+        movedImages[sourcePath] = target.path;
         operation['insert'] = {'image': target.path};
       }
       return WriterImportedDocument(
