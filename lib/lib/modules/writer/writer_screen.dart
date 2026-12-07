@@ -1197,18 +1197,37 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     if (note == null || note.isEmpty || !mounted) return;
 
     final plainText = quillController.document.toPlainText();
-    final kind = endnote ? 'Endnote' : 'Footnote';
-    final notePattern = RegExp(r'(Footnote|Endnote)\s+(\d+):');
+    final kind = endnote
+        ? (widget.isBangla ? 'শেষটীকা' : 'Endnote')
+        : (widget.isBangla ? 'পাদটীকা' : 'Footnote');
+    const banglaDigits = '০১২৩৪৫৬৭৮৯';
+    final notePattern = RegExp(
+      r'(Footnote|Endnote|পাদটীকা|শেষটীকা)\s+([0-9০-৯]+):',
+    );
     var number = 1;
     for (final match in notePattern.allMatches(plainText)) {
-      if (match.group(1) != kind) continue;
-      final existing = int.tryParse(match.group(2) ?? '');
+      final existingKind = match.group(1);
+      final isExistingEndnote =
+          existingKind == 'Endnote' || existingKind == 'শেষটীকা';
+      if (isExistingEndnote != endnote) continue;
+      final rawNumber = match.group(2) ?? '';
+      final asciiNumber = rawNumber.replaceAllMapped(
+        RegExp('[০-৯]'),
+        (digit) => banglaDigits.indexOf(digit.group(0)!).toString(),
+      );
+      final existing = int.tryParse(asciiNumber);
       if (existing != null && existing >= number) {
         number = existing + 1;
       }
     }
+    final displayNumber = widget.isBangla
+        ? number.toString().replaceAllMapped(
+            RegExp(r'\d'),
+            (digit) => banglaDigits[int.parse(digit.group(0)!)],
+          )
+        : number.toString();
 
-    final marker = '[$number]';
+    final marker = '[$displayNumber]';
     // Keep selected body text intact and place the reference immediately after
     // the selection, as a word processor does when inserting a note reference.
     final markerOffset = quillController.selection.end;
@@ -1225,8 +1244,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       Attribute.fromKeyValue('script', 'super'),
     );
     final noteText = endnote
-        ? '\n\n$kind $number: $note'
-        : '\n$kind $number: $note';
+        ? '\n\n$kind $displayNumber: $note'
+        : '\n$kind $displayNumber: $note';
     final noteOffset = endnote
         ? quillController.document.length - 1
         : writerFootnoteInsertionOffset(
