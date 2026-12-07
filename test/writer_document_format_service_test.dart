@@ -1159,4 +1159,40 @@ void main() {
     expect(overriddenRun['attributes'], containsPair('color', '#2468AC'));
   });
 
+  test('DOCX import applies document-default paragraph properties', () async {
+    final bytes = makeZip({
+      'word/styles.xml': '''
+        <w:styles xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:docDefaults>
+            <w:pPrDefault>
+              <w:pPr>
+                <w:spacing w:after="180"/>
+                <w:jc w:val="center"/>
+              </w:pPr>
+            </w:pPrDefault>
+          </w:docDefaults>
+        </w:styles>
+      ''',
+      'word/document.xml': '''
+        <w:document xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:body>
+            <w:p><w:r><w:t>Document default paragraph</w:t></w:r></w:p>
+            <w:sectPr/>
+          </w:body>
+        </w:document>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-ppr-defaults-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'docx',
+      imageDirectory: directory,
+      title: 'Paragraph defaults.docx',
+    );
+    final paragraph = paragraphBlock(imported, 'Document default paragraph');
+    expect((paragraph['attributes'] as Map)['spaceAfter'], 9.0);
+    expect((paragraph['attributes'] as Map)['align'], 'center');
+  });
+
 }
