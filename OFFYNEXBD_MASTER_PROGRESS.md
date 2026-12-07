@@ -2675,3 +2675,9 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - PDF/print font selection now recognizes imported `Noto Serif Bengali` and `Noto Sans Bengali` names and maps them to the corresponding bundled Bengali OpenType fonts when no user-imported exact font is registered.
 - Generic `serif` and `sans-serif` choices now apply consistently to Latin-only and Bengali runs; registered user fonts still take precedence by exact family name.
 - Added PDF export/extraction coverage for both named Noto Bengali families. The test source has not been run.
+
+
+## Writer page-local selection reverse mapping — 2026-12-07
+
+- Added the reverse mapping from a page-local UTF-16 selection offset to the canonical Quill document offset, plus a page-aware location lookup that preserves the requested page at shared boundaries and on empty explicit-break pages.
+- Added a regression for multi-page selection mapping and out-of-range page indexes. This supports the future independent page-editor architecture; the current Quill editing surface remains continuous.
