@@ -312,8 +312,8 @@ class WriterDocxExportService {
           ? 'Noto Serif Bengali'
           : rawFont == 'sans-serif'
               ? 'Noto Sans Bengali'
-              : rawFont.replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '').trim();
-      if (font.isEmpty) continue;
+              : _safeFontFamily(rawFont);
+      if (font == null || font.isEmpty) continue;
       for (final part in insert.split('\n').where((part) => part.isNotEmpty)) {
         fontSegments.add(_WriterFontSegment(part, font));
       }
@@ -894,8 +894,8 @@ class WriterDocxExportService {
     } else if (font == 'sans-serif') {
       styles.add('font-family:Noto Sans Bengali,sans-serif');
     } else if (font != null) {
-      final safeFont = font.replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '').trim();
-      if (safeFont.isNotEmpty) styles.add('font-family:"$safeFont"');
+      final safeFont = _safeFontFamily(font);
+      if (safeFont != null) styles.add('font-family:"${_escape(safeFont)}"');
     }
     final link = attributes['link']?.toString();
     if (link != null) {
@@ -997,6 +997,21 @@ class WriterDocxExportService {
     } catch (_) {
       return '<p>[Table data unavailable]</p>';
     }
+  }
+
+  /// Keeps Unicode typeface names (especially Bengali fonts) intact while
+  /// rejecting characters that could escape the generated CSS/Word XML.
+  static String? _safeFontFamily(String raw) {
+    final value = raw.trim();
+    if (value.isEmpty || value.length > 128) return null;
+    const forbidden = <String>{';', '"', "'", r'\', '<', '>', '{', '}', ':', '(', ')'};
+    for (final unit in value.codeUnits) {
+      if (unit < 0x20 || unit == 0x7f ||
+          forbidden.contains(String.fromCharCode(unit))) {
+        return null;
+      }
+    }
+    return value;
   }
 
   static String _escape(String value) => value
