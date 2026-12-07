@@ -973,6 +973,12 @@ class WriterDocumentFormatService {
     if (color != null && RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(color)) result['color'] = color;
     final strike = _attribute(props, 'text-line-through-style');
     if (strike != null && strike != 'none') result['strike'] = true;
+    final textPosition = _attribute(props, 'text-position')?.trim().toLowerCase();
+    if (textPosition != null && textPosition.startsWith('super')) {
+      result['script'] = 'super';
+    } else if (textPosition != null && textPosition.startsWith('sub')) {
+      result['script'] = 'sub';
+    }
     final background = _attribute(props, 'background-color');
     if (background != null && RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(background)) result['background'] = background;
     final size = _attribute(props, 'font-size');
@@ -1151,6 +1157,8 @@ class WriterDocumentFormatService {
       if (attrs['italic'] == true) properties.add('fo:font-style="italic"');
       if (attrs['underline'] == true) properties.add('style:text-underline-style="solid"');
       if (attrs['strike'] == true) properties.add('style:text-line-through-style="solid"');
+      if (attrs['script'] == 'super') properties.add('style:text-position="super 58%"');
+      if (attrs['script'] == 'sub') properties.add('style:text-position="sub 58%"');
       final color = attrs['color']?.toString();
       if (color != null && RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(color)) properties.add('fo:color="$color"');
       final background = attrs['background']?.toString();
