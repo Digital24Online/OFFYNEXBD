@@ -1133,6 +1133,10 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
                                 });
                               },
                               controller: cells[rowIndex][columnIndex],
+                              maxLength: math.max(
+                                WriterTableBlockEmbed.maxCellCharacters,
+                                cells[rowIndex][columnIndex].text.length,
+                              ).toInt(),
                               maxLines: wrapText ? null : 1,
                               minLines: 1,
                               decoration: InputDecoration(
