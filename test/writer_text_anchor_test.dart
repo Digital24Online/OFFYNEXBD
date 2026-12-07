@@ -42,6 +42,24 @@ void main() {
       );
     });
 
+    test('uses right context when a selected range originally starts the document', () {
+      const original = 'target follows the first line';
+      final anchor = WriterTextAnchor.capture(
+        original,
+        start: 0,
+        end: 6,
+      );
+      const edited = 'new preface target follows the first line';
+      final resolved = WriterTextAnchor.resolve(
+        edited,
+        storedOffset: 0,
+        selectedText: anchor['selectedText'] as String,
+        selectedLength: anchor['selectedLength'] as int,
+        suffix: anchor['anchorSuffix'] as String,
+      );
+      expect(resolved, edited.indexOf('target'));
+    });
+
     test('bounds stored excerpts while retaining the full selected range', () {
       const original = 'before important phrase after';
       final anchor = WriterTextAnchor.capture(
