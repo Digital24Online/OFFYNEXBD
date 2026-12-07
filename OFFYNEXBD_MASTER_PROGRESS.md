@@ -2611,9 +2611,9 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 
 ## Writer navigation pane and bookmark access — 2026-12-07 (source and regression test authored; execution pending)
 
-- Added a View → Navigation Pane command that lists Heading 1–6 entries with indentation and jumps the editor caret to the selected heading.
+- Added a View → Navigation Pane command that lists Heading 1–6 entries with indentation and jumps the editor caret to the selected heading. If a document has no formatted heading attributes, it falls back to Markdown-style `#` headings.
 - Wired the existing bookmark workflow end-to-end in the View ribbon: add/update a named bookmark at the current selection, open the bookmark list, navigate to a bookmark, or delete one. Bookmark anchors continue to use nearby text recovery after edits.
-- Source commits: `0cc79dba32f32d7b35e0be5eae95b623faa5f8a6`, `022ce11d303f5877fc445d2d8b712c3672184d69` (safe integer selection offset), and `1b5fc378c88427211e5888598b27556e4b6eef2f` (wire Add Bookmark). Widget regression-test commits: `7f3a07eb748a5650b69d9033cd17fb66ac27bbd8` and `82fc5e36a4f3f25f19206eddf866e42e135e7585` (bookmark create/navigate flow).
+- Source commits: `0cc79dba32f32d7b35e0be5eae95b623faa5f8a6`, `022ce11d303f5877fc445d2d8b712c3672184d69` (safe integer selection offset), `1b5fc378c88427211e5888598b27556e4b6eef2f` (wire Add Bookmark), and `5622b7caae912fa108943bfce4303012a8a06ea1` (Markdown heading fallback). Widget regression-test commits: `7f3a07eb748a5650b69d9033cd17fb66ac27bbd8` and `82fc5e36a4f3f25f19206eddf866e42e135e7585` (bookmark create/navigate flow) and `c07c3779593c3ab6accdedfc3270bd7941f7d152` (Markdown heading fallback).
 - Test source is authored but not run. This is heading/bookmark navigation only; it does not provide spelling/grammar proofing or cross-reference field updates.
 
 
