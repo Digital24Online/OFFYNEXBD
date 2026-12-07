@@ -2681,3 +2681,9 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 
 - Added the reverse mapping from a page-local UTF-16 selection offset to the canonical Quill document offset, plus a page-aware location lookup that preserves the requested page at shared boundaries and on empty explicit-break pages.
 - Added a regression for multi-page selection mapping and out-of-range page indexes. This supports the future independent page-editor architecture; the current Quill editing surface remains continuous.
+
+
+## Writer ODT paragraph page-break preservation — 2026-12-07
+
+- ODT paragraph styles now preserve `fo:break-before="page"` and `fo:break-after="page"` as canonical Writer page-break embeds, including inherited named/automatic paragraph styles and list paragraphs. A leading break is suppressed at document start to avoid an accidental blank first page.
+- Added an ODT import regression covering both break-before and break-after.
