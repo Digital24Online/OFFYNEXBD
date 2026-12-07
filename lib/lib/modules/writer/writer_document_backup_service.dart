@@ -127,6 +127,7 @@ class WriterDocumentBackupService {
       bytes,
       maxEntries: 2000,
       maxExpandedBytes: maxExpandedBytes,
+      maxEntryBytes: maxArchiveBytes,
     );
     final archive = ZipDecoder().decodeBytes(bytes);
     if (archive.files.length > 2000) {
