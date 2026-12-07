@@ -44,6 +44,9 @@ Future<List<Map<String, dynamic>>> loadDocuments() async {
   if (raw == null) return [];
 
   try {
+    if (utf8.encode(raw).length > WriterDocumentCodec.maxArchiveBytes) {
+      throw const FormatException('Writer library exceeds the 25 MB storage limit.');
+    }
     final decoded = jsonDecode(raw);
     if (decoded is! List) {
       throw const FormatException('Writer library root must be a list.');
@@ -61,7 +64,12 @@ Future<List<Map<String, dynamic>>> loadDocuments() async {
     writerLibraryDataBlocked = true;
     final recoveryKey =
         'offynex_writer_documents_recovery_${DateTime.now().microsecondsSinceEpoch}';
-    final preserved = await prefs.setString(recoveryKey, raw);
+    var preserved = false;
+    try {
+      preserved = await prefs.setString(recoveryKey, raw);
+    } catch (_) {
+      preserved = false;
+    }
     writerDataRecoveryNotice = preserved
         ? 'Writer library could not be read. Original data recovery copy saved: $recoveryKey'
         : 'Writer library could not be read and recovery copy failed: $error';
