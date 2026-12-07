@@ -724,7 +724,7 @@ void main() {
           </office:font-face-decls>
           <office:styles>
             <style:style style:name="BaseText" style:family="text">
-              <style:text-properties style:font-name="BanglaSerif" fo:font-weight="600" fo:color="#123456"/>
+              <style:text-properties style:font-name="BanglaSerif" fo:font-weight="600" fo:font-size="12pt" fo:color="#123456"/>
             </style:style>
             <style:style style:name="BaseParagraph" style:family="paragraph">
               <style:paragraph-properties fo:margin-left="0.95cm"/>
@@ -782,6 +782,7 @@ void main() {
     expect(run['attributes'], containsPair('italic', true));
     expect(run['attributes'], containsPair('color', '#123456'));
     expect(run['attributes'], containsPair('font', 'Noto Serif Bengali'));
+    expect(run['attributes'], containsPair('size', '16.00'));
     final resetRun = imported.delta.firstWhere(
       (operation) => operation['insert'] == 'Reset formatting',
     );
@@ -998,7 +999,7 @@ void main() {
     final exported = await WriterDocumentFormatService.exportOdt(
       title: 'Bengali font',
       delta: [
-        {'insert': 'বাংলা টাইপফেস', 'attributes': {'font': 'সোলাইমানলিপি'}},
+        {'insert': 'বাংলা টাইপফেস', 'attributes': {'font': 'সোলাইমানলিপি', 'size': '21.33'}},
         {'insert': '\n'},
       ],
       imageDirectory: directory,
@@ -1007,6 +1008,7 @@ void main() {
     final archive = ZipDecoder().decodeBytes(exported);
     final styles = utf8.decode(archive.findFile('styles.xml')!.readBytes()!);
     expect(styles, contains('fo:font-family="সোলাইমানলিপি"'));
+    expect(styles, contains('fo:font-size="16.00pt"'));
   });
 
   test('DOCX import resolves inherited paragraph and character styles', () async {
