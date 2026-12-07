@@ -4318,6 +4318,18 @@ Future<void> insertWriterImage() async {
   void dispose() {
     saveTimer?.cancel();
 
+    // The recovery-only view must never persist its temporary empty editor,
+    // including through the final save normally performed during disposal.
+    if (_documentContentBlocked) {
+      _pageTransformController.dispose();
+      editorFocusNode.dispose();
+      titleFocusNode.dispose();
+      titleController.dispose();
+      quillController.dispose();
+      super.dispose();
+      return;
+    }
+
     final title = titleController.text;
     final content = quillController.document.toDelta().toJson();
     final pageLayout = _pageLayoutToJson();
