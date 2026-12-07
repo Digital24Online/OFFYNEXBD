@@ -1708,3 +1708,15 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] PR #10 marked Ready and squash-merged; merge commit `9eb527fbca74426fb9f9ea4bcb83f5aabb67158f`.
 - [ ] This is a workspace navigation/UX correction only. It does not complete Slides, Fonts, AI, Forms, Database or any other module.
 - Continue with real editor workflows and module capabilities; keep implementation and CI acceptance distinct.
+
+## Writer integrated source continuation — 2026-12-07
+
+- Added explicit save-failure reporting to the File ribbon and quick-access save action. Autosave status now distinguishes saved, saving and failed states; a new edit clears a stale failure indicator before retrying.
+- Protected Clear Document: if persistence fails after clearing, the editor attempts to restore the prior Quill Delta instead of leaving an unsaved empty document.
+- Added PDF-to-Writer text extraction for selectable PDFs and a scanned-PDF fallback that rasterizes up to 20 pages and performs Bengali+English Tesseract OCR.
+- Added image-to-text OCR, temporary-image cleanup, and an Android multi-page document scanner workflow. The scanner requests JPEG+PDF output, OCRs returned pages and offers the generated PDF through a user-selected save destination.
+- Added direct PDF export with current Writer page settings, a 100 MB output guard, and File-ribbon access. PDF export now retains selected serif font choice, Latin fallback, text highlight backgrounds, bounded image width and bounded table dimensions.
+- Added bounded rendering/editing/export for imported table payloads (20 rows, 10 columns, 20,000 characters per cell) and validation that imported Writer image references resolve only inside the app-owned image directory.
+- Added Home-ribbon paragraph indent controls and localized additional Writer reference, review, revision, save, print, import and export feedback.
+- Source commits are on `main`; this is implementation progress only. Analyze, tests, signing-key checks, CI, Android release build and APK signature/package verification were intentionally not run in this batch, as directed.
+- Still open under the Writer contract: true content-aware multi-page editing (the current editor remains one continuous Quill document with painted page backgrounds), full DOCX/ODT merged-cell and section/header/footer fidelity, user font import/management, genuine Bangla spellcheck, richer table-cell formatting, image sizing/alignment controls, large-document stress/recovery acceptance, and physical-device/Word/LibreOffice/printer visual checks. Do not claim Writer complete until these implementation gaps and the required acceptance gates have evidence.
