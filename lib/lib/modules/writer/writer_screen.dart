@@ -1095,9 +1095,9 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         title: Text(_ribbonLabel('Insert Citation')),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(onChanged: (value) => authorValue = value, decoration: InputDecoration(labelText: _t('লেখক', 'Author'))),
-            TextField(onChanged: (value) => titleValue = value, decoration: InputDecoration(labelText: _t('শিরোনাম', 'Title'))),
-            TextFormField(initialValue: yearValue, onChanged: (value) => yearValue = value, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _t('সাল', 'Year'))),
+            TextField(maxLength: 500, onChanged: (value) => authorValue = value, decoration: InputDecoration(labelText: _t('লেখক', 'Author'))),
+            TextField(maxLength: 1000, onChanged: (value) => titleValue = value, decoration: InputDecoration(labelText: _t('শিরোনাম', 'Title'))),
+            TextFormField(initialValue: yearValue, maxLength: 4, onChanged: (value) => yearValue = value, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _t('সাল', 'Year'))),
           ]),
         ),
         actions: [
@@ -1109,8 +1109,14 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     final a = result == null ? '' : result[0];
     final t = result == null ? '' : result[1];
     final y = result == null ? '' : result[2];
-    if (result == null || a.isEmpty || t.isEmpty || y.isEmpty || !mounted) return;
-    writerCitations.add({'author': a, 'title': t, 'year': y});
+    final year = int.tryParse(y);
+    if (result == null || a.isEmpty || t.isEmpty || year == null || year < 1 || year > 9999 || !mounted) {
+      if (result != null && mounted) {
+        _showMessage(_t('লেখক, শিরোনাম এবং ১–৯৯৯৯ সালের সঠিক মান দিন।', 'Enter an author, title and a year from 1 to 9999.'));
+      }
+      return;
+    }
+    writerCitations.add({'author': a, 'title': t, 'year': year.toString()});
     insertTextAtSelection('($a, $y)');
     scheduleSave();
   }
@@ -1265,6 +1271,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       builder: (dialogContext) => AlertDialog(
         title: Text(endnote ? _ribbonLabel('Insert Endnote') : _ribbonLabel('Insert Footnote')),
         content: TextField(
+          maxLength: 10000,
           onChanged: (value) => noteValue = value,
           minLines: 2,
           maxLines: 5,
@@ -1558,6 +1565,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         title: Text(_ribbonLabel('Insert Caption')),
         content: TextField(
           autofocus: true,
+          maxLength: 500,
           onChanged: (value) => captionValue = value,
           decoration: InputDecoration(labelText: _t('ক্যাপশন', 'Caption')),
         ),
@@ -1619,6 +1627,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
             TextField(
+              maxLength: 5000,
               onChanged: (value) => commentValue = value,
               minLines: 2,
               maxLines: 5,
@@ -4180,6 +4189,7 @@ Future<void> showCustomFontSizeDialog() async {
         title: Text(_t('বুকমার্ক যোগ করুন', 'Add Bookmark')),
         content: TextField(
           controller: nameController,
+          maxLength: 120,
           autofocus: true,
           textCapitalization: TextCapitalization.sentences,
           decoration: InputDecoration(
