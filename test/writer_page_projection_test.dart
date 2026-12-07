@@ -228,6 +228,28 @@ void main() {
       );
     });
 
+    test('rejects an embed replaced by a different embed at the same offset', () {
+      final layout = WriterAutomaticPageLayout.fromDelta(
+        delta: [
+          {'insert': {'offynexbd-writer-page-break': 'page'}},
+          {'insert': 'Next page'},
+        ],
+        maxWidth: 300,
+        pageContentHeight: 300,
+      );
+
+      expect(
+        () => WriterPageProjection.fromMeasuredLayout(
+          delta: [
+            {'insert': {'offynexbd-writer-shape': '{"type":"rectangle"}'}},
+            {'insert': 'Next page'},
+          ],
+          layout: layout,
+        ),
+        throwsStateError,
+      );
+    });
+
     test('does not mutate source Delta operations', () {
       final operation = <String, dynamic>{'insert': 'keep me'};
       final delta = [operation];
