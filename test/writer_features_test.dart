@@ -380,10 +380,21 @@ void main() {
     await tester.ensureVisible(find.text('View'));
     await tester.tap(find.text('View'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Add Bookmark'));
+    await tester.tap(find.text('Add Bookmark'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Heading Two Bookmark');
+    await tester.tap(find.text('Save').last);
+    await tester.pumpAndSettle();
+
     await tester.ensureVisible(find.text('Bookmarks'));
     await tester.tap(find.text('Bookmarks'));
     await tester.pumpAndSettle();
-    expect(find.text('No bookmarks yet.'), findsOneWidget);
+    expect(find.text('Heading Two Bookmark'), findsOneWidget);
+    await tester.tap(find.text('Heading Two Bookmark'));
+    await tester.pumpAndSettle();
+    final bookmarkedEditor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    expect(bookmarkedEditor.controller.selection.extentOffset, 12);
     expect(tester.takeException(), isNull);
   });
   testWidgets('Writer table editor follows Bangla and English language settings', (tester) async {
