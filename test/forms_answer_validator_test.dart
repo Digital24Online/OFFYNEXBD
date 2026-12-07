@@ -64,6 +64,17 @@ void main() {
       );
     });
 
+    test('rejects answers above the safe per-answer limit', () {
+      expect(
+        FormsAnswerValidator.validate(
+          type: 'text',
+          value: List.filled(FormsAnswerValidator.maxAnswerLength + 1, 'x').join(),
+          required: false,
+        ),
+        FormsAnswerValidator.lengthError,
+      );
+    });
+
     test('rejects unsupported field types', () {
       expect(
         FormsAnswerValidator.validate(
