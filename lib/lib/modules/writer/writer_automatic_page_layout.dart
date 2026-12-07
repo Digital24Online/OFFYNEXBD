@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -55,10 +56,28 @@ class WriterAutomaticPageLayout {
   const WriterAutomaticPageLayout._({
     required this.pages,
     required this.documentLength,
+    required this.sourceFingerprint,
   });
 
   final List<WriterPageLayoutPage> pages;
   final int documentLength;
+  final String sourceFingerprint;
+
+  /// Rejects stale measured layouts even when an edited Delta has the same
+  /// total length and operation boundaries but different glyphs or styling.
+  bool matchesDelta(List<Map<String, dynamic>> delta) =>
+      sourceFingerprint == _fingerprintDelta(delta);
+
+  static String _fingerprintDelta(List<Map<String, dynamic>> delta) {
+    final encoded = jsonEncode(delta);
+    var first = 0x811c9dc5;
+    var second = 0x9e3779b9;
+    for (final unit in encoded.codeUnits) {
+      first = ((first ^ unit) * 0x01000193) & 0xffffffff;
+      second = ((second + unit) * 0x85ebca6b) & 0xffffffff;
+    }
+    return '$first:$second:${delta.length}';
+  }
 
   int get pageCount => pages.length;
 
@@ -496,6 +515,7 @@ class WriterAutomaticPageLayout {
     return WriterAutomaticPageLayout._(
       pages: List.unmodifiable(pages),
       documentLength: documentOffset,
+      sourceFingerprint: _fingerprintDelta(delta),
     );
   }
 
