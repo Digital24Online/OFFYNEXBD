@@ -81,6 +81,33 @@ void main() {
     }
   });
 
+  test('Writer backup rejects unexpected and unsafe archive entries', () async {
+    final source = await Directory.systemTemp.createTemp('writer-backup-unsafe-source-');
+    final target = await Directory.systemTemp.createTemp('writer-backup-unsafe-target-');
+    try {
+      final image = File('${source.path}/sample.png');
+      await image.writeAsBytes([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+      final valid = await WriterDocumentBackupService.exportArchive([
+        {
+          'id': 'unsafe-check',
+          'title': 'Unsafe entry check',
+          'content': [{'insert': {'image': image.path}}],
+        },
+      ], imageDirectory: source);
+      final archive = ZipDecoder().decodeBytes(valid);
+      archive.addFile(ArchiveFile('unexpected/payload.bin', 3, [1, 2, 3]));
+      final damaged = Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+      await expectLater(
+        WriterDocumentBackupService.importArchive(damaged, imageDirectory: target),
+        throwsA(isA<FormatException>()),
+      );
+      expect(await target.list().toList(), isEmpty);
+    } finally {
+      await source.delete(recursive: true);
+      await target.delete(recursive: true);
+    }
+  });
+
   test('failed Writer backup import removes images extracted before the failure', () async {
     final source = await Directory.systemTemp.createTemp('writer-backup-rollback-source-');
     final target = await Directory.systemTemp.createTemp('writer-backup-rollback-target-');
