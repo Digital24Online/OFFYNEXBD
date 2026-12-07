@@ -171,6 +171,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Writer File ribbon exposes the automatic document scanner', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Document'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('File'));
+    await tester.tap(find.text('File'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Scan Document'));
+    expect(find.text('Scan Document'), findsOneWidget);
+    await tester.tap(find.text('Scan Document'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Android only'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Writer Home applies paragraph spacing before and after', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
