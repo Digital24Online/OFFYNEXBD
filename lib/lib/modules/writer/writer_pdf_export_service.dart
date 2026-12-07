@@ -15,6 +15,14 @@ import 'writer_shapes.dart';
 class WriterPdfExportService {
   static const int _maxImagePixels = 40 * 1000 * 1000;
 
+  static void validateImageDimensions(int width, int height) {
+    if (width <= 0 || height <= 0 || width > _maxImagePixels ~/ height) {
+      throw const FormatException(
+        'Writer images must not exceed 40 megapixels for PDF export.',
+      );
+    }
+  }
+
   static Future<Uint8List> _pdfSafeImageBytes(Uint8List bytes) async {
     final isPng = bytes.length >= 8 &&
         bytes[0] == 0x89 &&
@@ -34,13 +42,7 @@ class WriterPdfExportService {
     // Validate decoded dimensions at the export boundary as well.
     final codec = await ui.instantiateImageCodec(bytes);
     try {
-      if (codec.width <= 0 ||
-          codec.height <= 0 ||
-          codec.width > _maxImagePixels ~/ codec.height) {
-        throw const FormatException(
-          'Writer images must not exceed 40 megapixels for PDF export.',
-        );
-      }
+      validateImageDimensions(codec.width, codec.height);
       if (isPng || isJpeg) return bytes;
       final frame = await codec.getNextFrame();
       try {
