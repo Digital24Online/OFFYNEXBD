@@ -1429,7 +1429,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
     final plainText = quillController.document.toPlainText();
     final figureCount =
-        RegExp(r'(?:Figure|চিত্র)\s+\d+:').allMatches(plainText).length;
+        RegExp(r'(?:Figure|চিত্র)\s+[0-9০-৯]+:').allMatches(plainText).length;
     final nextNumber = figureCount + 1;
     const banglaDigits = '০১২৩৪৫৬৭৮৯';
     final displayNumber = widget.isBangla
