@@ -1727,3 +1727,12 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - Removed the duplicate PDF import action from Insert; PDF import remains in File, while image OCR and scanning remain in Insert.
 - Extended Bangla/English localization for citation, review, revision, print and image feedback.
 - Scanner implementation currently uses the Android-only Google ML Kit document scanner. iOS scanner parity, desktop scanner parity, and manual device checks remain pending; no cross-platform scanner claim is made.
+
+### Interchange safety and localization follow-up — 2026-12-08
+- DOCX import now fails explicitly instead of silently dropping missing, external, oversized, unreadable or unsupported embedded images.
+- DOCX import now rejects multi-section page geometry and first/even-page header/footer constructs that the current Writer model cannot represent without loss. Invalid or missing default header/footer parts now raise import errors rather than disappearing silently.
+- ODT import now detects multiple page-layout definitions and differing master-page header/footer content before flattening; it rejects those cases rather than pretending to preserve them. Missing, unsafe, oversized, unreadable and unsupported ODT images are also explicit import errors.
+- DOCX/ODT import image extraction now stages assets in a temporary directory and commits them into the app-owned image folder only after successful parsing; partial commits are cleaned up on failure.
+- DOCX/ODT export now rejects unsupported image formats and bounds DOCX image payloads to 15 MB rather than relabeling unsupported image bytes as PNG.
+- Fixed Writer image-embed error localization so the embed builder receives the selected Bangla/English language; localized explicit page-break markers as well.
+- These are source-level safety and data-preservation improvements. They do not close the remaining true multi-page editor, section/header/footer fidelity, merged-cell, user-font management, spellcheck, image sizing/alignment or manual visual acceptance gaps.
