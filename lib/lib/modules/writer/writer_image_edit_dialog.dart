@@ -32,6 +32,18 @@ class WriterImageEditDialog extends StatefulWidget {
     );
   }
 
+  static const int maxSourceImagePixels = 40 * 1000 * 1000;
+
+  static void validateSourceDimensions(int width, int height) {
+    if (width <= 0 ||
+        height <= 0 ||
+        width > maxSourceImagePixels ~/ height) {
+      throw const FormatException(
+        'Writer images must not exceed 40 megapixels.',
+      );
+    }
+  }
+
   /// Crops equally from all four sides, then resizes while preserving the
   /// resulting aspect ratio. The output is a new PNG beside the source file.
   static Future<String> processImage({
@@ -69,13 +81,11 @@ class WriterImageEditDialog extends StatefulWidget {
     }
     final sourceBytes = await sourceFile.readAsBytes();
     final codec = await ui.instantiateImageCodec(sourceBytes);
-    if (codec.width <= 0 ||
-        codec.height <= 0 ||
-        codec.width * codec.height > 40 * 1000 * 1000) {
+    try {
+      validateSourceDimensions(codec.width, codec.height);
+    } catch (_) {
       codec.dispose();
-      throw const FormatException(
-        'Writer source image dimensions exceed the 40-megapixel editing limit.',
-      );
+      rethrow;
     }
     late final ui.Image decodedSource;
     try {
