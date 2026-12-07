@@ -186,6 +186,11 @@ class WriterImageEditDialog extends StatefulWidget {
         if (png == null || png.lengthInBytes == 0) {
           throw StateError('Could not encode the edited Writer image.');
         }
+        if (png.lengthInBytes > 15 * 1024 * 1024) {
+          throw const FormatException(
+            'Edited Writer image exceeds the 15 MB image limit.',
+          );
+        }
         final sourceFile = File(imagePath);
         final sourceName = sourceFile.uri.pathSegments.isEmpty
             ? 'writer_image'
@@ -198,11 +203,23 @@ class WriterImageEditDialog extends StatefulWidget {
           '${sourceFile.parent.path}${Platform.pathSeparator}'
           '${stem}_edited_${DateTime.now().microsecondsSinceEpoch}.png',
         );
-        await outputFile.writeAsBytes(
-          png.buffer.asUint8List(),
-          flush: true,
-        );
-        return outputFile.path;
+        final temporaryFile = File('${outputFile.path}.tmp');
+        try {
+          await temporaryFile.writeAsBytes(
+            png.buffer.asUint8List(),
+            flush: true,
+          );
+          final committedFile = await temporaryFile.rename(outputFile.path);
+          return committedFile.path;
+        } catch (_) {
+          try {
+            if (await temporaryFile.exists()) await temporaryFile.delete();
+          } catch (_) {}
+          try {
+            if (await outputFile.exists()) await outputFile.delete();
+          } catch (_) {}
+          rethrow;
+        }
       } finally {
         outputImage.dispose();
       }
