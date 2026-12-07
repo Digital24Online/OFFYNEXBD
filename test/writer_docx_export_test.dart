@@ -19,6 +19,7 @@ void main() {
         {'insert': 'বাংলা ও English ', 'attributes': {'bold': true}},
         {'insert': 'লেখা', 'attributes': {'italic': true, 'color': '#123456'}},
         {'insert': 'Custom font text', 'attributes': {'font': 'SolaimanLipi'}},
+        {'insert': 'বাংলা ফন্টের লেখা', 'attributes': {'font': 'সোলাইমানলিপি'}},
         {'insert': '\nশেষ অনুচ্ছেদ\n'},
       ],
     );
@@ -36,6 +37,7 @@ void main() {
     expect(documentXml, contains('w:ascii="SolaimanLipi"'));
     expect(documentXml, contains('w:eastAsia="SolaimanLipi"'));
     expect(documentXml, contains('w:cs="SolaimanLipi"'));
+    expect(documentXml, contains('w:cs="সোলাইমানলিপি"'));
     final headerXml = utf8.decode(archive.findFile('word/header1.xml')!.readBytes()!);
     final footerXml = utf8.decode(archive.findFile('word/footer1.xml')!.readBytes()!);
     expect(headerXml, contains('পরীক্ষার Header'));
