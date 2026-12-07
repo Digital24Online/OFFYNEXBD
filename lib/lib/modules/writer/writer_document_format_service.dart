@@ -368,8 +368,8 @@ class WriterDocumentFormatService {
       final w = width / 1440;
       final h = height / 1440;
       final landscape = _attribute(size!, 'orient') == 'landscape' || w > h;
-      final short = landscape ? h : w;
-      final long = landscape ? w : h;
+      final short = w < h ? w : h;
+      final long = w < h ? h : w;
       const pages = <String, List<double>>{
         'A4': [8.27, 11.69], 'A5': [5.83, 8.27], 'Letter': [8.5, 11.0], 'Legal': [8.5, 14.0],
       };
@@ -476,8 +476,8 @@ class WriterDocumentFormatService {
       final height = _lengthInches(_attribute(props, 'page-height'));
       if (width != null && height != null) {
         final landscape = _attribute(props, 'print-orientation') == 'landscape' || width > height;
-        final short = landscape ? height : width;
-        final long = landscape ? width : height;
+        final short = width < height ? width : height;
+        final long = width < height ? height : width;
         const pages = <String, List<double>>{
           'A4': [8.27, 11.69], 'A5': [5.83, 8.27], 'Letter': [8.5, 11.0], 'Legal': [8.5, 14.0],
         };
