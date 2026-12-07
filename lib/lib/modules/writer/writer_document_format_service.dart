@@ -1109,9 +1109,13 @@ class WriterDocumentFormatService {
   static Map<String, dynamic> _odtTextAttributes(XmlElement props) {
     final result = <String, dynamic>{};
     final weight = _attribute(props, 'font-weight');
-    if (weight != null) result['bold'] = weight == 'bold' || weight == '700';
+    if (weight != null) {
+      final numericWeight = double.tryParse(weight);
+      result['bold'] = weight == 'bold' ||
+          (numericWeight != null && numericWeight >= 600);
+    }
     final fontStyle = _attribute(props, 'font-style');
-    if (fontStyle != null) result['italic'] = fontStyle == 'italic';
+    if (fontStyle != null) result['italic'] = fontStyle == 'italic' || fontStyle == 'oblique';
     final underline = _attribute(props, 'text-underline-style');
     if (underline != null) result['underline'] = underline != 'none';
     final color = _attribute(props, 'color');
