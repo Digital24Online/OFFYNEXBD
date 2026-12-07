@@ -452,6 +452,31 @@ class WriterDocumentFormatService {
     final stylesFile = archive.findFile('styles.xml');
     if (stylesFile != null) {
       final doc = XmlDocument.parse(utf8.decode(_fileBytes(stylesFile)));
+      final pageLayouts = _descendants(doc, 'page-layout-properties').toList(growable: false);
+      final layoutSignatures = pageLayouts.map((props) => [
+        'page-width', 'page-height', 'print-orientation',
+        'margin-top', 'margin-bottom', 'margin-left', 'margin-right',
+      ].map((name) => _attribute(props, name) ?? '').join('|')).toSet();
+      if (layoutSignatures.length > 1) {
+        throw const FormatException(
+          'This ODT uses multiple page layouts. Import is stopped rather than silently flattening section-specific page geometry.',
+        );
+      }
+      final masters = _descendants(doc, 'master-page').toList(growable: false);
+      final masterSignatures = masters.map((master) {
+        String part(String name) {
+          final element = _firstChild(master, name);
+          return element == null
+              ? ''
+              : _descendants(element, 'p').map(_plainText).join('\\n');
+        }
+        return '${part('header')}\\u0000${part('footer')}';
+      }).toSet();
+      if (masterSignatures.length > 1) {
+        throw const FormatException(
+          'This ODT uses different master-page headers or footers. Import is stopped to prevent silently dropping page-specific content.',
+        );
+      }
       for (final style in _descendants(doc, 'style')) {
         final name = _attribute(style, 'name');
         final props = _firstDescendant(style, 'text-properties');
