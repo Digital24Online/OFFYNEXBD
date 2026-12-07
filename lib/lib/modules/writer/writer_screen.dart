@@ -1717,12 +1717,17 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                             quillController.document.toPlainText();
                         final savedStart = item['startOffset'];
                         final savedEnd = item['endOffset'];
-                        var start = savedStart is num
-                            ? savedStart.toInt()
-                            : 0;
-                        var end = savedEnd is num
-                            ? savedEnd.toInt()
-                            : start;
+                        int boundedOffset(dynamic raw, int fallback) =>
+                            raw is num && raw.isFinite
+                                ? raw.clamp(0, plainText.length).toInt()
+                                : fallback.clamp(0, plainText.length).toInt();
+                        var start = boundedOffset(savedStart, 0);
+                        var end = boundedOffset(savedEnd, start);
+                        final rawSelectedLength = item['selectedLength'];
+                        final selectedLength =
+                            rawSelectedLength is num && rawSelectedLength.isFinite
+                                ? rawSelectedLength.clamp(0, plainText.length).toInt()
+                                : selectedText.length;
 
                         // লেখা সম্পাদনার পর পুরোনো offset সরে গেলে
                         // নির্বাচিত বাক্য খুঁজে নতুন অবস্থান নির্ণয় করা হয়।
@@ -1732,13 +1737,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                           selectedText: selectedText,
                           prefix: item['anchorPrefix']?.toString() ?? '',
                           suffix: item['anchorSuffix']?.toString() ?? '',
-                          selectedLength: item['selectedLength'] is num
-                              ? (item['selectedLength'] as num).toInt()
-                              : selectedText.length,
+                          selectedLength: selectedLength,
                         );
-                        final selectedLength = item['selectedLength'] is num
-                            ? (item['selectedLength'] as num).toInt()
-                            : selectedText.length;
                         if (selectedText.isNotEmpty &&
                             selectedLength >= selectedText.length &&
                             resolved <= plainText.length - selectedLength) {
@@ -4275,11 +4275,14 @@ Future<void> showCustomFontSizeDialog() async {
     final plainText = quillController.document.toPlainText();
     final maximumOffset = math.max(0, plainText.length - 1).toInt();
     final rawOffset = bookmark['offset'];
-    final storedOffset = rawOffset is num ? rawOffset.toInt() : 0;
+    final storedOffset = rawOffset is num && rawOffset.isFinite
+        ? rawOffset.clamp(0, maximumOffset).toInt()
+        : 0;
     final anchorText = bookmark['anchorText']?.toString() ?? '';
     final rawAnchorOffset = bookmark['anchorOffset'];
-    final anchorOffset =
-        rawAnchorOffset is num ? rawAnchorOffset.toInt() : 0;
+    final anchorOffset = rawAnchorOffset is num && rawAnchorOffset.isFinite
+        ? rawAnchorOffset.clamp(0, anchorText.length).toInt()
+        : 0;
     final anchorPrefix = bookmark['anchorPrefix']?.toString() ?? '';
     final anchorSuffix = bookmark['anchorSuffix']?.toString() ?? '';
     if (anchorPrefix.isNotEmpty || anchorSuffix.isNotEmpty) {
