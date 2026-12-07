@@ -2574,7 +2574,7 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 ## Writer Bangla figure-caption localization — 2026-12-07 (source and regression test authored; execution pending)
 
 - Figure captions now use `চিত্র ১:`, `চিত্র ২:` etc. in Bangla mode and retain `Figure 1:` etc. in English mode. Existing Bangla and English captions are both counted, so numbering continues across language changes.
-- Source commit: `42b0fe512cba9b20444918af432557563eade573`; regression-test source commit: `d63606a657c261a6684c51f38ee11a48e47c9d09`.
+- Source commits: `42b0fe512cba9b20444918af432557563eade573` (localize labels/digits) and `d83c9001e1502d49394ce8ad4273917565de49c6` (count both ASCII and Bangla-numbered captions); regression-test source commit: `d63606a657c261a6684c51f38ee11a48e47c9d09`.
 - The bilingual regression test is authored but not run. No Analyze/test/CI/build/signature/package verification is claimed.
 
 
