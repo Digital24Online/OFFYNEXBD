@@ -1709,12 +1709,18 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                           selectedText: selectedText,
                           prefix: item['anchorPrefix']?.toString() ?? '',
                           suffix: item['anchorSuffix']?.toString() ?? '',
+                          selectedLength: item['selectedLength'] is num
+                              ? (item['selectedLength'] as num).toInt()
+                              : selectedText.length,
                         );
+                        final selectedLength = item['selectedLength'] is num
+                            ? (item['selectedLength'] as num).toInt()
+                            : selectedText.length;
                         if (selectedText.isNotEmpty &&
-                            plainText.length >= selectedText.length &&
-                            resolved <= plainText.length - selectedText.length) {
+                            selectedLength >= selectedText.length &&
+                            resolved <= plainText.length - selectedLength) {
                           start = resolved;
-                          end = start + selectedText.length;
+                          end = start + selectedLength;
                         } else {
                           start = resolved;
                           end = resolved;
