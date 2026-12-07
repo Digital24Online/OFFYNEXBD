@@ -2455,14 +2455,28 @@ Future<void> showCustomFontSizeDialog() async {
 
   void _applyParagraphSpacing(String key, int points) {
     if (key != 'spaceBefore' && key != 'spaceAfter') return;
-    final selectionAttributes = quillController.getSelectionStyle().attributes;
-    final currentStyle = selectionAttributes['style']?.value?.toString() ?? '';
-    final encodedStyle = encodeWriterParagraphMetrics(
-      {'style': currentStyle},
-      {key: points.toDouble()},
-    );
-    final attribute = Attribute.fromKeyValue('style', encodedStyle);
-    if (attribute != null) quillController.formatSelection(attribute);
+    final plainText = quillController.document.toPlainText();
+    final selection = quillController.selection;
+    final start = selection.start.clamp(0, plainText.length);
+    final end = selection.end.clamp(start, plainText.length);
+    var lineStart = start == 0 ? 0 : plainText.lastIndexOf('\n', start - 1) + 1;
+    while (lineStart < plainText.length && lineStart <= end) {
+      final lineEnd = plainText.indexOf('\n', lineStart);
+      if (lineEnd < 0) break;
+      final lineAttributes =
+          quillController.document.collectStyle(lineEnd, 1).attributes;
+      final currentStyle = lineAttributes['style']?.value?.toString() ?? '';
+      final encodedStyle = encodeWriterParagraphMetrics(
+        lineAttributes.map((key, value) => MapEntry(key, value.value)),
+        {key: points.toDouble()},
+      );
+      final attribute = Attribute.fromKeyValue('style', encodedStyle);
+      if (attribute != null) {
+        quillController.formatText(lineEnd, 1, attribute);
+      }
+      if (lineEnd >= end) break;
+      lineStart = lineEnd + 1;
+    }
   }
 
   Widget buildHomeRibbon() {
