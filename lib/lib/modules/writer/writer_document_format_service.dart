@@ -516,7 +516,28 @@ class WriterDocumentFormatService {
     if (_isOn(_firstChild(props, 'strike'))) result['strike'] = true;
     final color = _firstChild(props, 'color');
     final colorValue = color == null ? null : _attribute(color, 'val');
-    if (colorValue != null && RegExp(r'^[0-9A-Fa-f]{6}
+    if (colorValue != null && RegExp(r'^[0-9A-Fa-f]{6}$').hasMatch(colorValue)) {
+      result['color'] = '#$colorValue';
+    }
+    const highlightColors = {
+      'black': '#000000', 'blue': '#0000FF', 'cyan': '#00FFFF',
+      'darkBlue': '#000080', 'darkCyan': '#008080', 'darkGray': '#808080',
+      'darkGreen': '#008000', 'darkMagenta': '#800080', 'darkRed': '#800000',
+      'darkYellow': '#808000', 'green': '#00FF00', 'lightGray': '#D3D3D3',
+      'magenta': '#FF00FF', 'red': '#FF0000', 'white': '#FFFFFF',
+      'yellow': '#FFFF00',
+    };
+    final highlight = _firstChild(props, 'highlight');
+    final highlightValue = highlight == null ? null : _attribute(highlight, 'val');
+    if (highlightValue != null && highlightColors.containsKey(highlightValue)) {
+      result['background'] = highlightColors[highlightValue];
+    }
+    final shading = _firstChild(props, 'shd');
+    final fill = shading == null ? null : _attribute(shading, 'fill');
+    if (fill != null && RegExp(r'^[0-9A-Fa-f]{6}$').hasMatch(fill)) {
+      result['background'] = '#$fill';
+    }
+    final size = _firstChild(props, 'sz');
     final halfPoints = size == null ? null : int.tryParse(_attribute(size, 'val') ?? '');
     if (halfPoints != null && halfPoints >= 12 && halfPoints <= 192) {
       result['size'] = (halfPoints / 2 * 4 / 3).toStringAsFixed(2);
