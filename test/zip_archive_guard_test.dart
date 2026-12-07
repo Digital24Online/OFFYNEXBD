@@ -49,6 +49,19 @@ void main() {
     );
   });
 
+  test('rejects a single ZIP entry above its own expanded-size ceiling', () {
+    final bytes = _zip({'large.txt': List<int>.filled(80, 65)});
+    expect(
+      () => ZipArchiveGuard.validate(
+        bytes,
+        maxEntries: 10,
+        maxExpandedBytes: 1024,
+        maxEntryBytes: 64,
+      ),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
   test('rejects excessive expanded bytes and entry counts before decode', () {
     final bytes = _zip({
       'one.txt': List<int>.filled(80, 65),
