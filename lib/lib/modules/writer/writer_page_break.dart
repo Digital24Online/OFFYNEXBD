@@ -27,11 +27,11 @@ class WriterPageBreakEmbedBuilder extends EmbedBuilder {
           horizontal: BorderSide(color: Color(0xFF8A98AA), width: 1),
         ),
       ),
-      child: const FittedBox(
+      child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
           isBangla ? 'পৃষ্ঠা বিরতি' : 'PAGE BREAK',
-          style: TextStyle(
+          style: const TextStyle(
             color: Color(0xFF52647A),
             fontSize: 9,
             fontWeight: FontWeight.w700,
