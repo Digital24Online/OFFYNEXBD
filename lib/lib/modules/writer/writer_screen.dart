@@ -1503,8 +1503,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   Future<void> addReviewComment() async {
     final selection = quillController.selection;
     final plainText = quillController.document.toPlainText();
-    final start = selection.start.clamp(0, plainText.length);
-    final end = selection.end.clamp(start, plainText.length);
+    final start = selection.start.clamp(0, plainText.length).toInt();
+    final end = selection.end.clamp(start, plainText.length).toInt();
     final selectedText =
         selection.isCollapsed ? '' : plainText.substring(start, end);
 
