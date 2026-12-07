@@ -1788,3 +1788,7 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - PDF table export now uses the saved border and cell-fill colors after validating the table payload.
 - DOCX export emits table border/cell-fill color markup and retains header-row semantics.
 - ODT export writes explicit cell styles for border, fill and header emphasis; ODT import reads those styles back into Writer table metadata. A regression assertion now covers the table style round-trip.
+
+### DOCX table style import refinement — 2026-12-08
+- DOCX import now reads uniform table border colors, cell fill colors and first-row header semantics into Writer table metadata. If a source table has conflicting per-cell fills or border colors that the current uniform-style model cannot represent, import fails explicitly instead of silently flattening the appearance.
+- Added a DOCX table-style regression case; it has not been executed.
