@@ -3188,9 +3188,9 @@ Future<void> importPdfAsText() async {
       // Fall back to page rasterization for PDFs the text parser cannot read.
     }
     if (extracted.trim().isEmpty) {
-      if (Platform.isWindows) {
-        _showMessage(_t('এই Windows সংস্করণে স্ক্যান করা PDF-এর OCR উপলব্ধ নয়।',
-            'OCR for scanned PDFs is not available in this Windows build.'));
+      if (Platform.isWindows || Platform.isMacOS) {
+        _showMessage(_t('এই ডেস্কটপ সংস্করণে স্ক্যান করা PDF-এর OCR উপলব্ধ নয়।',
+            'OCR for scanned PDFs is not available in this desktop build.'));
         return;
       }
       extracted = await _recognizePdfPages(bytes);
@@ -3208,8 +3208,8 @@ Future<void> importPdfAsText() async {
 }
 
 Future<void> importImageAsText() async {
-  if (Platform.isWindows) {
-    _showMessage(_t('এই Windows সংস্করণে OCR ইঞ্জিন উপলব্ধ নয়।', 'The OCR engine is not available in this Windows build.'));
+  if (Platform.isWindows || Platform.isMacOS) {
+    _showMessage(_t('এই ডেস্কটপ সংস্করণে OCR ইঞ্জিন উপলব্ধ নয়।', 'The OCR engine is not available in this desktop build.'));
     return;
   }
   try {
