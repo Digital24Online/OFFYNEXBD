@@ -94,7 +94,15 @@ class WriterPdfExportService {
       // Previously English-only runs always fell back to Noto Sans, silently
       // losing the chosen font in PDF/print output.
       if (custom != null) return custom;
-      if (family == 'serif') return serifFont;
+      final normalizedFamily = family?.toLowerCase() ?? '';
+      if (normalizedFamily == 'serif' ||
+          normalizedFamily.contains('noto serif')) {
+        return serifFont;
+      }
+      if (normalizedFamily == 'sans-serif' ||
+          normalizedFamily.contains('noto sans')) {
+        return sansFont;
+      }
       if (!_containsBangla(text)) return latinFont;
       return sansFont;
     }
