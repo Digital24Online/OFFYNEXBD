@@ -1796,3 +1796,6 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 ### Page geometry import safety — 2026-12-08
 - DOCX and ODT imports now reject custom page sizes outside Writer's supported A4/A5/Letter/Legal geometry instead of mapping them to the nearest preset without warning.
 - Imported margins outside 0.25–2.50 inches or with invalid units/values are rejected rather than silently clamped.
+
+### Page orientation normalization — 2026-12-08
+- DOCX/ODT page-size matching now sorts physical width/height independently of the orientation flag, so landscape documents with reversed dimension metadata are matched against the correct supported preset.
