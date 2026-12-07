@@ -710,4 +710,65 @@ void main() {
     expect(restoredRows.last.last, 'R24C12');
   });
 
+  test('ODT import resolves inherited text and paragraph styles across package parts', () async {
+    final bytes = makeZip({
+      'styles.xml': '''
+        <office:document-styles
+          xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+          xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+          xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+          <office:styles>
+            <style:style style:name="BaseText" style:family="text">
+              <style:text-properties fo:font-weight="bold" fo:color="#123456"/>
+            </style:style>
+            <style:style style:name="BaseParagraph" style:family="paragraph">
+              <style:paragraph-properties fo:margin-left="0.95cm"/>
+            </style:style>
+          </office:styles>
+        </office:document-styles>
+      ''',
+      'content.xml': '''
+        <office:document-content
+          xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+          xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+          xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+          xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+          <office:automatic-styles>
+            <style:style style:name="ChildText" style:family="text"
+              style:parent-style-name="BaseText">
+              <style:text-properties fo:font-style="italic"/>
+            </style:style>
+            <style:style style:name="ChildParagraph" style:family="paragraph"
+              style:parent-style-name="BaseParagraph">
+              <style:paragraph-properties fo:margin-bottom="12pt"/>
+            </style:style>
+          </office:automatic-styles>
+          <office:body><office:text>
+            <text:p text:style-name="ChildParagraph">
+              <text:span text:style-name="ChildText">Inherited formatting</text:span>
+            </text:p>
+          </office:text></office:body>
+        </office:document-content>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-inherited-style-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'odt',
+      imageDirectory: directory,
+      title: 'Inherited styles.odt',
+    );
+
+    final run = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Inherited formatting',
+    );
+    expect(run['attributes'], containsPair('bold', true));
+    expect(run['attributes'], containsPair('italic', true));
+    expect(run['attributes'], containsPair('color', '#123456'));
+    final paragraph = paragraphBlock(imported, 'Inherited formatting');
+    expect((paragraph['attributes'] as Map)['indent'], 2);
+    expect((paragraph['attributes'] as Map)['spaceAfter'], 12.0);
+  });
+
 }
