@@ -2743,3 +2743,10 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 
 - Measured page layouts now carry a deterministic two-lane source-Delta fingerprint. Projection rejects a stale layout if the Delta changed in text, embeds, or formatting even when total UTF-16 length and operation boundaries remain identical.
 - Added a regression for same-length/same-segmentation text changes that can alter glyph widths and page wrapping.
+
+
+## Writer multi-image OCR fallback for non-Android platforms — 2026-12-07
+
+- Expanded Image to Text from single-image selection to multi-select (up to 100 pages), processing images in selection order and combining recognized page text into one Writer document.
+- Invalid/oversized images and per-page OCR failures are skipped without discarding successfully recognized pages; partial extraction is marked in the imported document format.
+- This provides multi-page gallery-based OCR on iOS/desktop as a fallback while native auto-capture scanning remains Android-only.
