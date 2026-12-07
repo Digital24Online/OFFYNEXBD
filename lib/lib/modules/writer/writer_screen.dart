@@ -201,6 +201,9 @@ class _WriterScreenState extends State<WriterScreen> {
       final additions = imported
           .where((item) => !existingIds.contains(item['id']))
           .toList(growable: false);
+      if (documents.length + additions.length > WriterDocumentCodec.maxDocuments) {
+        throw const FormatException('Import would exceed the 10,000-document Writer library limit.');
+      }
       final yes = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
@@ -244,6 +247,12 @@ class _WriterScreenState extends State<WriterScreen> {
   }
 
   Future<void> addDocument() async {
+    if (documents.length >= WriterDocumentCodec.maxDocuments) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_t('সর্বোচ্চ ১০,০০০টি ডকুমেন্ট রাখা যাবে।', 'The Writer library supports up to 10,000 documents.'))),
+      );
+      return;
+    }
     if (isDataBlocked) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(_t('পুনরুদ্ধার না হওয়া পর্যন্ত নতুন ডকুমেন্ট তৈরি বন্ধ থাকবে।', 'Writer library is damaged. New documents are blocked until recovery.'))),
@@ -308,7 +317,9 @@ class _WriterScreenState extends State<WriterScreen> {
         title: Text(_t('ডকুমেন্টের নাম পরিবর্তন', 'Rename document')),
         content: TextFormField(
           autofocus: true,
+          maxLength: WriterDocumentCodec.maxDocumentTitleLength,
           initialValue: titleValue,
+          maxLength: WriterDocumentCodec.maxDocumentTitleLength,
           onChanged: (value) => titleValue = value,
           decoration: InputDecoration(
             hintText: _t('ডকুমেন্টের নাম', 'Document name'),
