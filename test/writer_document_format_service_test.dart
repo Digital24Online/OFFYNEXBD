@@ -1025,4 +1025,39 @@ void main() {
     expect((paragraph['attributes'] as Map)['spaceAfter'], 12.0);
   });
 
+  test('DOCX import applies the default paragraph style when no pStyle is present', () async {
+    final bytes = makeZip({
+      'word/styles.xml': '''
+        <w:styles xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
+            <w:pPr><w:spacing w:after="120"/></w:pPr>
+            <w:rPr><w:i/></w:rPr>
+          </w:style>
+        </w:styles>
+      ''',
+      'word/document.xml': '''
+        <w:document xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:body>
+            <w:p><w:r><w:t>Default paragraph style</w:t></w:r></w:p>
+            <w:sectPr/>
+          </w:body>
+        </w:document>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-default-style-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'docx',
+      imageDirectory: directory,
+      title: 'Default style.docx',
+    );
+    final run = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Default paragraph style',
+    );
+    expect(run['attributes'], containsPair('italic', true));
+    final paragraph = paragraphBlock(imported, 'Default paragraph style');
+    expect((paragraph['attributes'] as Map)['spaceAfter'], 6.0);
+  });
+
 }
