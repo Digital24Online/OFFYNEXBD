@@ -511,6 +511,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   String selectedFontSize = '16';
   bool isSaved = true;
   bool hasSaveError = false;
+  int _saveRevision = 0;
   Future<void> saveQueue = Future.value();
   Timer? saveTimer;
   Timer? wordCountTimer;
@@ -691,6 +692,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   void scheduleSave() {
+    _saveRevision++;
     saveTimer?.cancel();
 
     if (mounted && (isSaved || hasSaveError)) {
@@ -709,6 +711,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> saveDocument({bool rethrowOnError = false}) {
+    final revision = _saveRevision;
     final title = titleController.text;
     final content = quillController.document.toDelta().toJson();
     final pageLayout = _pageLayoutToJson();
@@ -744,7 +747,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
           await storeDocuments(documents);
 
-          if (mounted) {
+          if (mounted && revision == _saveRevision) {
             setState(() {
               isSaved = true;
               hasSaveError = false;
