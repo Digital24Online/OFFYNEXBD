@@ -2757,3 +2757,8 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - DOCX export now post-processes each matching text run to write both `w:sz` and `w:szCs` from the canonical CSS-pixel font size, so Bengali complex-script glyphs do not fall back to a different inherited size.
 - The same run-format repair path now preserves font-family and size attributes together when both are present.
 - Added an export regression asserting both Word size properties.
+
+
+## Writer stale formatting-layout regression — 2026-12-07
+
+- Added a second stale-layout regression where the visible text and total document length are unchanged but only font size differs, ensuring the source fingerprint covers layout-affecting formatting as well as text and embeds.
