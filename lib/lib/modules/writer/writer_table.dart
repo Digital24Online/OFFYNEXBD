@@ -40,7 +40,7 @@ class WriterTableBlockEmbed extends CustomBlockEmbed {
   Map<String, dynamic> get tableData {
     try {
       final decoded = jsonDecode(data);
-      if (decoded is Map) {
+      if (decoded is Map && decoded['rows'] is List) {
         return Map<String, dynamic>.from(decoded);
       }
     } catch (_) {
