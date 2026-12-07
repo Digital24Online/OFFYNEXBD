@@ -42,6 +42,28 @@ void main() {
       );
     });
 
+    test('bounds stored excerpts while retaining the full selected range', () {
+      const original = 'before important phrase after';
+      final anchor = WriterTextAnchor.capture(
+        original,
+        start: 7,
+        end: 24,
+        maxSelectedLength: 6,
+      );
+      expect(anchor['selectedText'], 'import');
+      expect(anchor['selectedLength'], 17);
+      const edited = 'new text before important phrase after';
+      final resolved = WriterTextAnchor.resolve(
+        edited,
+        storedOffset: 7,
+        selectedText: anchor['selectedText'] as String,
+        selectedLength: anchor['selectedLength'] as int,
+        prefix: anchor['anchorPrefix'] as String,
+        suffix: anchor['anchorSuffix'] as String,
+      );
+      expect(edited.substring(resolved, resolved + 17), 'important phrase');
+    });
+
     test('uses the closest surviving context for a collapsed bookmark', () {
       const original = 'chapter one | unique bookmark | chapter two';
       final anchor = WriterTextAnchor.capture(
