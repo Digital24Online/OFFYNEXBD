@@ -3338,6 +3338,7 @@ Future<void> scanWriterDocument() async {
 Future<void> insertWriterImage() async {
   final selection = quillController.selection;
   File? createdImage;
+  var imageInserted = false;
 
   try {
     final pickedFile = await FilePicker.pickFile(
@@ -3419,6 +3420,7 @@ Future<void> insertWriterImage() async {
       BlockEmbed.image(createdImage!.path),
       TextSelection.collapsed(offset: start + 1),
     );
+    imageInserted = true;
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -3428,7 +3430,7 @@ Future<void> insertWriterImage() async {
       );
     }
   } catch (error) {
-    if (createdImage != null) {
+    if (!imageInserted && createdImage != null) {
       try {
         if (await createdImage!.exists()) await createdImage!.delete();
       } on FileSystemException {
