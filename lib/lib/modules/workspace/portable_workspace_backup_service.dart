@@ -219,6 +219,7 @@ class PortableWorkspaceBackupService {
       bytes,
       maxEntries: maxFiles,
       maxExpandedBytes: maxExpandedBytes,
+      maxEntryBytes: maxScanPdfBytes,
     );
     final archive = ZipDecoder().decodeBytes(bytes);
     _validateArchiveEntries(archive);
