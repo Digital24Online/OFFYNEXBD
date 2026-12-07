@@ -61,6 +61,7 @@ void main() {
       archive.findFile('word/document.xml')!.readBytes()!,
     );
     expect(documentXml, contains('w:sz w:val="32"'));
+    expect(documentXml, contains('w:szCs w:val="32"'));
   });
 
   test('DOCX export writes paragraph spacing, line height and alignment to Word XML', () async {
