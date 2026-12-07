@@ -2773,3 +2773,11 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 ## Writer ODT Unicode complex-script font round-trip regression — 2026-12-07
 
 - Extended the ODT Unicode font export regression to re-import the generated package and assert that the Bengali-script font family and point size return to the original Writer Delta values.
+
+## Writer image-edit memory and input bounds — 2026-12-07
+
+- Added a pre-read 15 MB source-file limit to the non-destructive Writer image editor, preventing oversized image files from being fully loaded into memory before rejection.
+- Added a decoded-source pixel ceiling of 40 megapixels before requesting a decoded frame, reducing decompression-bomb and excessive-memory risk.
+- Capped edited output to 24 megapixels in addition to the existing maximum width/height and scale limits.
+- Added regression tests for empty and over-15 MB source files. Tests are authored only and were not run, per the current instruction.
+- This hardens image editing resource safety; it does not implement persisted image dimensions, floating anchors or text wrapping.
