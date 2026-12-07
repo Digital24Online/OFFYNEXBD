@@ -1214,7 +1214,7 @@ class WriterDocumentFormatService {
       if (match != null) {
         final amount = double.tryParse(match.group(1)!);
         if (amount != null && amount >= 5 && amount <= 144) {
-          result['size'] = (match.group(2) == 'px' ? amount * 0.75 : amount).toStringAsFixed(2);
+          result['size'] = (match.group(2) == 'pt' ? amount * (4 / 3) : amount).toStringAsFixed(2);
         }
       }
     }
@@ -1396,7 +1396,7 @@ class WriterDocumentFormatService {
       final background = attrs['background']?.toString();
       if (background != null && RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(background)) properties.add('fo:background-color="$background"');
       final rawSize = double.tryParse(attrs['size']?.toString() ?? '');
-      if (rawSize != null && rawSize.isFinite && rawSize >= 5 && rawSize <= 144) properties.add('fo:font-size="${rawSize.toStringAsFixed(2)}pt"');
+      if (rawSize != null && rawSize.isFinite && rawSize >= 5 && rawSize <= 144) properties.add('fo:font-size="${(rawSize * 0.75).toStringAsFixed(2)}pt"');
       final font = attrs['font']?.toString().trim();
       if (font == 'serif') {
         properties.add('fo:font-family="Noto Serif Bengali"');
