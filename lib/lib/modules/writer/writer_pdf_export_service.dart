@@ -41,8 +41,9 @@ class WriterPdfExportService {
     var orderedListNumber = 0;
 
     pw.Font fontFor(Map<String, dynamic> attributes, String text) {
-      if (!_containsBangla(text)) return latinFont;
-      return attributes['font']?.toString() == 'serif' ? serifFont : sansFont;
+      final serif = attributes['font']?.toString() == 'serif';
+      if (_containsBangla(text)) return serif ? serifFont : sansFont;
+      return serif ? serifFont : latinFont;
     }
 
     pw.TextStyle styleFor(Map<String, dynamic> attributes, String text) {
@@ -162,7 +163,9 @@ class WriterPdfExportService {
                 padding: const pw.EdgeInsets.symmetric(vertical: 8),
                 child: pw.Image(
                   pw.MemoryImage(imageBytes),
-                  width: 430,
+                  width: (pageFormat.width - marginLeft - marginRight)
+                      .clamp(1.0, 430.0)
+                      .toDouble(),
                   fit: pw.BoxFit.contain,
                 ),
               ),
