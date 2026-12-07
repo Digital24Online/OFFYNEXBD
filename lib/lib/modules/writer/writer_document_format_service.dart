@@ -719,9 +719,15 @@ class WriterDocumentFormatService {
           if (cellProps != null) {
             final cellStyle = <String, dynamic>{};
             final background = _parseOdtHexColor(_attribute(cellProps, 'background-color'));
-            final border = _parseOdtBorderColor(_attribute(cellProps, 'border'));
+            final borderColors = [
+              'border', 'border-top', 'border-bottom', 'border-left', 'border-right',
+            ].map((key) => _parseOdtBorderColor(_attribute(cellProps, key)))
+                .whereType<int>().toSet();
+            if (borderColors.length > 1) {
+              throw const FormatException('ODT table-cell style uses different border colors that Writer cannot represent uniformly.');
+            }
             if (background != null) cellStyle['backgroundColor'] = background;
-            if (border != null) cellStyle['borderColor'] = border;
+            if (borderColors.isNotEmpty) cellStyle['borderColor'] = borderColors.single;
             tableCellStyles[name] = cellStyle;
           }
         }
