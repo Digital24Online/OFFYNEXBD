@@ -1783,3 +1783,8 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 
 ### Table layout metric alignment — 2026-12-08
 - Writer's continuous-page height estimator now uses the same non-truncating table limits as the table renderer and exports. Oversized or malformed table payloads reserve a bounded warning area rather than estimating from only the first 20 rows/10 columns.
+
+### Table visual-format round-trip refinement — 2026-12-08
+- PDF table export now uses the saved border and cell-fill colors after validating the table payload.
+- DOCX export emits table border/cell-fill color markup and retains header-row semantics.
+- ODT export writes explicit cell styles for border, fill and header emphasis; ODT import reads those styles back into Writer table metadata. A regression assertion now covers the table style round-trip.
