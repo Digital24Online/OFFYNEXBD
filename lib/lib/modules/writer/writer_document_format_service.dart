@@ -482,6 +482,15 @@ class WriterDocumentFormatService {
     if (_isOn(_firstChild(props, 'i'))) result['italic'] = true;
     if (_isOn(_firstChild(props, 'u'))) result['underline'] = true;
     if (_isOn(_firstChild(props, 'strike'))) result['strike'] = true;
+    final verticalAlignment = _firstChild(props, 'vertAlign');
+    final verticalValue = verticalAlignment == null
+        ? null
+        : _attribute(verticalAlignment, 'val');
+    if (verticalValue == 'superscript') {
+      result['script'] = 'super';
+    } else if (verticalValue == 'subscript') {
+      result['script'] = 'sub';
+    }
     final color = _firstChild(props, 'color');
     final colorValue = color == null ? null : _attribute(color, 'val');
     if (colorValue != null && RegExp(r'^[0-9A-Fa-f]{6}$').hasMatch(colorValue)) result['color'] = '#$colorValue';
