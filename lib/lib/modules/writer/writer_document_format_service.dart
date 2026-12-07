@@ -1401,7 +1401,11 @@ class WriterDocumentFormatService {
       final background = attrs['background']?.toString();
       if (background != null && RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(background)) properties.add('fo:background-color="$background"');
       final rawSize = double.tryParse(attrs['size']?.toString() ?? '');
-      if (rawSize != null && rawSize.isFinite && rawSize >= 5 && rawSize <= 144) properties.add('fo:font-size="${(rawSize * 0.75).toStringAsFixed(2)}pt"');
+      if (rawSize != null && rawSize.isFinite && rawSize >= 5 && rawSize <= 144) {
+        final pointSize = (rawSize * 0.75).toStringAsFixed(2);
+        properties.add('fo:font-size="${pointSize}pt"');
+        properties.add('fo:font-size-complex="${pointSize}pt"');
+      }
       final font = attrs['font']?.toString().trim();
       if (font == 'serif') {
         properties.add('fo:font-family="Noto Serif Bengali"');
