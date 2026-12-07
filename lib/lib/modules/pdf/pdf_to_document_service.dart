@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:docx_creator/docx_creator.dart' as dc;
 import 'package:bangla_pdf/extract.dart';
@@ -37,6 +38,44 @@ class PdfToDocumentService {
   static const int maxImageBytes = 30 * 1024 * 1024;
   // Keep embedded Writer images within the portable backup service's limit.
   static const int maxWriterImageBytes = 15 * 1024 * 1024;
+  static const int maxImagePixels = 40 * 1000 * 1000;
+
+  static void validateImageDimensions(int width, int height) {
+    if (width <= 0 || height <= 0 || width > maxImagePixels ~/ height) {
+      throw const FormatException('PDF image exceeds the 40-megapixel limit.');
+    }
+  }
+
+  static Future<void> validateImageBytes(Uint8List bytes) async {
+    if (bytes.isEmpty || bytes.length > maxImageBytes) {
+      throw const FormatException('PDF image is empty or exceeds 30 MB.');
+    }
+    final codec = await ui.instantiateImageCodec(bytes);
+    try {
+      validateImageDimensions(codec.width, codec.height);
+    } finally {
+      codec.dispose();
+    }
+  }
+
+  static Future<void> _writeImageAtomically(File target, Uint8List bytes) async {
+    final pending = File('${target.path}.pending');
+    try {
+      await pending.writeAsBytes(bytes, flush: true);
+      if (await pending.length() != bytes.length) {
+        throw const FileSystemException('PDF image was not fully written.');
+      }
+      await pending.rename(target.path);
+    } catch (_) {
+      try {
+        if (await pending.exists()) await pending.delete();
+      } catch (_) {}
+      try {
+        if (await target.exists()) await target.delete();
+      } catch (_) {}
+      rethrow;
+    }
+  }
 
   static void validatePdfBytes(Uint8List bytes) {
     final header = bytes.length >= 8
@@ -281,6 +320,7 @@ class PdfToDocumentService {
     if (imageBytes.length > maxImageBytes) {
       throw const FormatException('ছবির সর্বোচ্চ সাইজ ৩০ MB।');
     }
+    await validateImageBytes(imageBytes);
     if (Platform.isWindows) {
       throw UnsupportedError(
         'এই Windows সংস্করণে OCR ইঞ্জিন এখনো যুক্ত হয়নি।',
@@ -333,6 +373,7 @@ class PdfToDocumentService {
       if (bytes.isEmpty || bytes.length > maxImageBytes) continue;
       final extension = _imageExtensionFromSignature(bytes);
       if (extension == null) continue;
+      await validateImageBytes(bytes);
       final file = File(
         '${temp.path}/offynex_ocr_${DateTime.now().microsecondsSinceEpoch}_$i.$extension',
       );
@@ -397,11 +438,12 @@ class PdfToDocumentService {
             (extension == 'png' ||
                 extension == 'jpg' ||
                 extension == 'jpeg')) {
+          await validateImageBytes(imageBytes);
           final support = await getApplicationSupportDirectory();
           final imageDir = Directory('${support.path}/offynexbd_images');
           await imageDir.create(recursive: true);
           final path = '${imageDir.path}/offynex_pdf_${DateTime.now().microsecondsSinceEpoch}.$extension';
-          await File(path).writeAsBytes(imageBytes, flush: true);
+          await _writeImageAtomically(File(path), imageBytes);
           delta.add(<String, dynamic>{'insert': <String, dynamic>{'image': path}});
           addText('\n');
         }
