@@ -260,6 +260,23 @@ class WriterDocxExportService {
           if (bytes.length > 15 * 1024 * 1024) {
             throw const FormatException('Writer image exceeds 15 MB.');
           }
+          // Backups and older documents can contain images that did not
+          // pass through the current Writer insertion guard. Re-check decoded
+          // dimensions before DOCX embeds their compressed bytes.
+          final dimensionCodec = await ui.instantiateImageCodec(
+            Uint8List.fromList(bytes),
+          );
+          try {
+            if (dimensionCodec.width <= 0 ||
+                dimensionCodec.height <= 0 ||
+                dimensionCodec.width > 40 * 1000 * 1000 ~/ dimensionCodec.height) {
+              throw const FormatException(
+                'Writer images must not exceed 40 megapixels for DOCX export.',
+              );
+            }
+          } finally {
+            dimensionCodec.dispose();
+          }
           var extension = _imageExtensionFromBytes(bytes) ?? '';
           if (extension.isEmpty) {
             bytes = await _convertImageToPng(bytes);
