@@ -26,7 +26,7 @@ void main() {
       final anchor = WriterTextAnchor.capture(
         original,
         start: 7,
-        end: 24,
+        end: 23,
       );
       const edited = 'new material before important phrase after';
       final resolved = WriterTextAnchor.resolve(
@@ -51,7 +51,7 @@ void main() {
         maxSelectedLength: 6,
       );
       expect(anchor['selectedText'], 'import');
-      expect(anchor['selectedLength'], 17);
+      expect(anchor['selectedLength'], 16);
       const edited = 'new text before important phrase after';
       final resolved = WriterTextAnchor.resolve(
         edited,
@@ -61,7 +61,7 @@ void main() {
         prefix: anchor['anchorPrefix'] as String,
         suffix: anchor['anchorSuffix'] as String,
       );
-      expect(edited.substring(resolved, resolved + 17), 'important phrase');
+      expect(edited.substring(resolved, resolved + 16), 'important phrase');
     });
 
     test('uses the closest surviving context for a collapsed bookmark', () {
