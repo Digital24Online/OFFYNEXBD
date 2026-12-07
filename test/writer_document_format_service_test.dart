@@ -992,6 +992,23 @@ void main() {
     expect(styles, contains('style:text-position="sub 58%"'));
   });
 
+  test('ODT export preserves Unicode Bengali font family names', () async {
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-unicode-font-');
+    addTearDown(() => directory.delete(recursive: true));
+    final exported = await WriterDocumentFormatService.exportOdt(
+      title: 'Bengali font',
+      delta: [
+        {'insert': 'বাংলা টাইপফেস', 'attributes': {'font': 'সোলাইমানলিপি'}},
+        {'insert': '\n'},
+      ],
+      imageDirectory: directory,
+      pageLayout: const {},
+    );
+    final archive = ZipDecoder().decodeBytes(exported);
+    final styles = utf8.decode(archive.findFile('styles.xml')!.readBytes()!);
+    expect(styles, contains('fo:font-family="সোলাইমানলিপি"'));
+  });
+
   test('DOCX import resolves inherited paragraph and character styles', () async {
     final bytes = makeZip({
       'word/styles.xml': '''
