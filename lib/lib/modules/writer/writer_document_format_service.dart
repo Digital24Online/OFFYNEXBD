@@ -935,6 +935,12 @@ class WriterDocumentFormatService {
       return inlineTextStyles.putIfAbsent(key, () => 'T_Inline${inlineTextStyles.length + 1}');
     }
     var imageIndex = 0;
+    var tableStyleIndex = 0;
+    final tableCellStyles = StringBuffer();
+    String tableColorHex(Object? value, String fallback) {
+      if (value is! int) return fallback;
+      return (value & 0x00FFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
+    }
     String? openListKind;
     void closeList() {
       if (openListKind == null) return;
@@ -1001,13 +1007,33 @@ class WriterDocumentFormatService {
         content.write('<text:p text:style-name="OFFYNEXPageBreak"/>');
       } else if (insert is Map && insert['offynexbd-writer-table'] is String) {
         flushParagraph();
-        final rows = _decodeTable(insert['offynexbd-writer-table'] as String);
+        final rawTable = insert['offynexbd-writer-table'] as String;
+        final decodedTable = jsonDecode(rawTable);
+        if (decodedTable is! Map) {
+          throw const FormatException('Writer table data is malformed.');
+        }
+        final rows = _decodeTable(rawTable);
         if (rows.isNotEmpty) {
-          content.write('<table:table table:name="WriterTable${imageIndex++}">');
-          for (final row in rows) {
+          final styleName = 'WriterTableCell$tableStyleIndex';
+          final headerStyleName = '${styleName}Header';
+          final borderHex = tableColorHex(decodedTable['borderColor'], '333333');
+          final backgroundHex = tableColorHex(decodedTable['backgroundColor'], 'FFFFFF');
+          tableCellStyles.write(
+            '<style:style style:name="$styleName" style:family="table-cell"><style:table-cell-properties fo:background-color="#$backgroundHex" fo:border="0.5pt solid #$borderHex"/></style:style>',
+          );
+          if (decodedTable['headerRow'] == true) {
+            tableCellStyles.write(
+              '<style:style style:name="$headerStyleName" style:family="table-cell"><style:table-cell-properties fo:background-color="#$backgroundHex" fo:border="0.5pt solid #$borderHex"/><style:text-properties fo:font-weight="bold"/></style:style>',
+            );
+          }
+          content.write('<table:table table:name="WriterTable${tableStyleIndex++}">');
+          for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
             content.write('<table:table-row>');
-            for (final cell in row) {
-              content.write('<table:table-cell office:value-type="string"><text:p>${_xmlEscape(cell)}</text:p></table:table-cell>');
+            for (final cell in rows[rowIndex]) {
+              final cellStyle = rowIndex == 0 && decodedTable['headerRow'] == true
+                  ? headerStyleName
+                  : styleName;
+              content.write('<table:table-cell table:style-name="$cellStyle" office:value-type="string"><text:p>${_xmlEscape(cell)}</text:p></table:table-cell>');
             }
             content.write('</table:table-row>');
           }
@@ -1036,6 +1062,7 @@ class WriterDocumentFormatService {
 <office:styles>
 <text:list-style style:name="L_Bullet"><text:list-level-style-bullet text:level="1" text:bullet-char="•"/></text:list-style>
 <text:list-style style:name="L_Numbered"><text:list-level-style-number text:level="1" style:num-format="1"/></text:list-style>
+${tableCellStyles.toString()}
 <style:style style:name="T_Bold" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>
 <style:style style:name="T_Italic" style:family="text"><style:text-properties fo:font-style="italic"/></style:style>
 <style:style style:name="T_Underline" style:family="text"><style:text-properties style:text-underline-style="solid"/></style:style>
