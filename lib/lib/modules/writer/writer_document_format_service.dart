@@ -93,7 +93,7 @@ class WriterDocumentFormatService {
       final normalized = await _normalizeOfficeImage(Uint8List.fromList(data), ext);
       if (normalized.bytes.length > maxImageBytes) return null;
       final path = '${imageDirectory.path}/imported_${DateTime.now().microsecondsSinceEpoch}_${savedImages.length}.${normalized.extension}';
-      await File(path).writeAsBytes(normalized.bytes, flush: true);
+      await _writeImageAtomically(File(path), normalized.bytes);
       savedImages[id] = path;
       return path;
     }
@@ -1158,7 +1158,7 @@ class WriterDocumentFormatService {
                 final normalized = await _normalizeOfficeImage(Uint8List.fromList(data), ext);
                 if (normalized.bytes.length <= maxImageBytes) {
                   final path = '${imageDirectory.path}/odt_${DateTime.now().microsecondsSinceEpoch}_${nextImage()}.${normalized.extension}';
-                  await File(path).writeAsBytes(normalized.bytes, flush: true);
+                  await _writeImageAtomically(File(path), normalized.bytes);
                   delta.add({'insert': {'image': path}});
                   final description = attrs['_writerImageAltText']?.toString().trim();
                   if (description != null && description.isNotEmpty) imageAltTexts[path] = description;
@@ -1862,6 +1862,37 @@ ${manifestImages.join('\n')}
     return parts.join('/');
   }
 
+  static const int maxImagePixels = 40 * 1000 * 1000;
+
+  static void validateImageDimensions(int width, int height) {
+    if (width <= 0 ||
+        height <= 0 ||
+        width > maxImagePixels ~/ height) {
+      throw const FormatException(
+        'Writer images must not exceed 40 megapixels.',
+      );
+    }
+  }
+
+  static Future<void> _writeImageAtomically(File target, Uint8List bytes) async {
+    final pending = File('${target.path}.pending');
+    try {
+      await pending.writeAsBytes(bytes, flush: true);
+      if (await pending.length() != bytes.length) {
+        throw const FileSystemException('Imported Writer image was not fully written.');
+      }
+      await pending.rename(target.path);
+    } catch (_) {
+      try {
+        if (await pending.exists()) await pending.delete();
+      } catch (_) {}
+      try {
+        if (await target.exists()) await target.delete();
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
   static Future<({Uint8List bytes, String extension})> _normalizeOfficeImage(
     Uint8List bytes, [
     String fallbackExtension = 'png',
@@ -1875,12 +1906,10 @@ ${manifestImages.join('\n')}
         bytes[5] == 0x0A &&
         bytes[6] == 0x1A &&
         bytes[7] == 0x0A;
-    if (isPng) return (bytes: bytes, extension: 'png');
     final isJpeg = bytes.length >= 3 &&
         bytes[0] == 0xFF &&
         bytes[1] == 0xD8 &&
         bytes[2] == 0xFF;
-    if (isJpeg) return (bytes: bytes, extension: 'jpg');
     final safeFallback = switch (fallbackExtension.toLowerCase()) {
       'jpg' || 'jpeg' => 'jpg',
       'png' || 'gif' || 'webp' || 'bmp' => fallbackExtension.toLowerCase(),
@@ -1888,7 +1917,12 @@ ${manifestImages.join('\n')}
     };
     ui.Codec? codec;
     try {
+      // Decode image headers before trusting PNG/JPEG signatures: compressed
+      // image dimensions can be far larger than their on-disk byte size.
       codec = await ui.instantiateImageCodec(bytes);
+      validateImageDimensions(codec.width, codec.height);
+      if (isPng) return (bytes: bytes, extension: 'png');
+      if (isJpeg) return (bytes: bytes, extension: 'jpg');
       final frame = await codec.getNextFrame();
       try {
         final pngData = await frame.image.toByteData(
@@ -1901,9 +1935,11 @@ ${manifestImages.join('\n')}
       } finally {
         frame.image.dispose();
       }
+    } on FormatException {
+      rethrow;
     } catch (_) {
-      // Keep legacy/corrupt image bytes and their original safe extension;
-      // dropping the embed would also discard its alternative text/anchor.
+      // Preserve legacy undecodable image payloads for backward compatibility;
+      // valid oversized images are rejected by the explicit dimension guard.
       return (bytes: bytes, extension: safeFallback);
     } finally {
       codec?.dispose();
