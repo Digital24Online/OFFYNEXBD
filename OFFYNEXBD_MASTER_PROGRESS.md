@@ -2569,3 +2569,10 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - The controls write the existing `spaceBefore` / `spaceAfter` Delta attributes already consumed by the automatic page measurement, PDF exporter, DOCX exporter and ODT format service; no new document schema or migration was introduced.
 - Source commit: `58021f72c40adf7604f0be0e2337e26cc37a686e`; regression-test source commit: `86ac5792972366de04132fbb10d38c3615adb516`.
 - The regression test is authored but not run. Analyze, test execution, CI, signing and APK verification remain outside this tranche.
+
+
+## Writer Bangla figure-caption localization — 2026-12-07 (source and regression test authored; execution pending)
+
+- Figure captions now use `চিত্র ১:`, `চিত্র ২:` etc. in Bangla mode and retain `Figure 1:` etc. in English mode. Existing Bangla and English captions are both counted, so numbering continues across language changes.
+- Source commit: `42b0fe512cba9b20444918af432557563eade573`; regression-test source commit: `d63606a657c261a6684c51f38ee11a48e47c9d09`.
+- The bilingual regression test is authored but not run. No Analyze/test/CI/build/signature/package verification is claimed.
