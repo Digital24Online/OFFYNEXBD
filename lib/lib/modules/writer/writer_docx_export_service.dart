@@ -126,6 +126,9 @@ class WriterDocxExportService {
             throw FormatException('Writer image is empty or exceeds the 15 MB export limit: $path');
           }
           final extension = path.split('.').last.toLowerCase();
+          if (!const {'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'}.contains(extension)) {
+            throw FormatException('Writer image format is not supported for DOCX export: $extension');
+          }
           final mime = switch (extension) {
             'jpg' || 'jpeg' => 'image/jpeg',
             'webp' => 'image/webp',
