@@ -397,6 +397,47 @@ void main() {
     expect(bookmarkedEditor.controller.selection.extentOffset, 12);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('Writer bibliography refreshes old English entries into one Bangla references block', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(
+      WriterEditorScreen(
+        document: {
+          'id': 'bibliography-refresh-test',
+          'title': 'Bibliography refresh',
+          'content': [
+            {'insert': 'Introduction\\n\\nReferences\\nAda Lovelace (1843). Notes on the Analytical Engine.\\n'},
+          ],
+          'writerMeta': {
+            'citations': [
+              {
+                'author': 'Ada Lovelace',
+                'year': '1843',
+                'title': 'Notes on the Analytical Engine',
+              },
+            ],
+          },
+        },
+        isBangla: true,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('রেফারেন্স'));
+    await tester.tap(find.text('রেফারেন্স'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('তথ্যসূত্র'));
+    await tester.tap(find.text('তথ্যসূত্র'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('তথ্যসূত্র'));
+    await tester.pumpAndSettle();
+
+    final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    final text = editor.controller.document.toPlainText();
+    expect('তথ্যসূত্র'.allMatches(text).length, 1);
+    expect('References'.allMatches(text), isEmpty);
+    expect('Ada Lovelace (1843). Notes on the Analytical Engine.'.allMatches(text).length, 1);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('Writer table editor follows Bangla and English language settings', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
