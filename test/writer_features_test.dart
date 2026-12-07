@@ -209,6 +209,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Writer captions use localized Bengali figure labels and numbering', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('নতুন ডকুমেন্ট'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('রেফারেন্স'));
+    await tester.tap(find.text('রেফারেন্স'));
+    await tester.pumpAndSettle();
+
+    for (final caption in const ['প্রথম চিত্র', 'দ্বিতীয় চিত্র']) {
+      await tester.ensureVisible(find.text('ক্যাপশন'));
+      await tester.tap(find.text('ক্যাপশন'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, caption);
+      await tester.tap(find.text('যোগ করুন'));
+      await tester.pumpAndSettle();
+    }
+
+    final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    final text = editor.controller.document.toPlainText();
+    expect(text, contains('চিত্র ১: প্রথম চিত্র'));
+    expect(text, contains('চিত্র ২: দ্বিতীয় চিত্র'));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Writer table editor follows Bangla and English language settings', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
