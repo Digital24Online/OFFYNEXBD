@@ -624,7 +624,7 @@ class WriterDocumentFormatService {
             : _lengthInches(_attribute(paragraphProps, 'margin-left'));
         double? odtPoints(String? value) {
           if (value == null) return null;
-          final match = RegExp(r'^([0-9]+(?:\.[0-9]+)?)(pt|px|in|cm|mm)
+          final match = RegExp(r'^([0-9]+(?:\.[0-9]+)?)(pt|px|in|cm|mm)$').firstMatch(value.trim());
           if (match == null) return null;
           final amount = double.tryParse(match.group(1)!);
           if (amount == null || !amount.isFinite || amount < 0) return null;
