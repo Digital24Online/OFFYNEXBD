@@ -113,8 +113,12 @@ class WriterDocumentFormatService {
         final resolvedParagraphStyle = paragraphStyleId == null
             ? styleDefinitions['__default_paragraph__']
             : styleDefinitions[paragraphStyleId];
+        final documentDefaultParagraph =
+            styleDefinitions['__doc_default_paragraph__']?['paragraph'];
         final inheritedParagraph = resolvedParagraphStyle?['paragraph'];
         final paragraphAttributes = <String, dynamic>{
+          if (documentDefaultParagraph is Map)
+            ...Map<String, dynamic>.from(documentDefaultParagraph),
           if (inheritedParagraph is Map)
             ...Map<String, dynamic>.from(inheritedParagraph),
           ..._docxParagraphAttributes(child, numberingFormats),
@@ -262,6 +266,18 @@ class WriterDocumentFormatService {
     final defaultRunAttributes = defaultRunProperties == null
         ? <String, dynamic>{}
         : _docxRunAttributes(defaultRunProperties);
+    final paragraphDefaults = documentDefaults == null
+        ? null
+        : _firstDescendant(documentDefaults, 'pPrDefault');
+    final defaultParagraphProperties = paragraphDefaults == null
+        ? null
+        : _firstChild(paragraphDefaults, 'pPr');
+    final defaultParagraphAttributes = defaultParagraphProperties == null
+        ? <String, dynamic>{}
+        : _docxParagraphPropertiesAttributes(
+            defaultParagraphProperties,
+            numberingFormats,
+          );
     for (final style in _descendants(document, 'style')) {
       final id = _attribute(style, 'styleId');
       if (id == null || id.isEmpty) continue;
@@ -323,6 +339,9 @@ class WriterDocumentFormatService {
       resolved['__default_paragraph__'] = resolved[defaultParagraphId]!;
     }
     resolved['__doc_default_run__'] = {'run': defaultRunAttributes};
+    resolved['__doc_default_paragraph__'] = {
+      'paragraph': defaultParagraphAttributes,
+    };
     return resolved;
   }
 
@@ -382,6 +401,13 @@ class WriterDocumentFormatService {
   ) {
     final props = _firstChild(paragraph, 'pPr');
     if (props == null) return {};
+    return _docxParagraphPropertiesAttributes(props, numberingFormats);
+  }
+
+  static Map<String, dynamic> _docxParagraphPropertiesAttributes(
+    XmlElement props,
+    Map<String, Map<int, String>> numberingFormats,
+  ) {
     final result = <String, dynamic>{};
     final style = _firstChild(props, 'pStyle');
     final styleId = style == null ? null : _attribute(style, 'val');
