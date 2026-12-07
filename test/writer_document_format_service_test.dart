@@ -841,4 +841,49 @@ void main() {
     }), isEmpty);
   });
 
+  test('ODT import applies default text and paragraph styles to unstyled content', () async {
+    final bytes = makeZip({
+      'styles.xml': '''
+        <office:document-styles
+          xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+          xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+          xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+          <office:styles>
+            <style:default-style style:family="text">
+              <style:text-properties fo:font-weight="bold" fo:color="#654321"/>
+            </style:default-style>
+            <style:default-style style:family="paragraph">
+              <style:paragraph-properties fo:margin-left="0.95cm" fo:margin-bottom="6pt"/>
+            </style:default-style>
+          </office:styles>
+        </office:document-styles>
+      ''',
+      'content.xml': '''
+        <office:document-content
+          xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+          xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">
+          <office:body><office:text>
+            <text:p>Default styled paragraph</text:p>
+          </office:text></office:body>
+        </office:document-content>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-default-style-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'odt',
+      imageDirectory: directory,
+      title: 'Default styles.odt',
+    );
+    final run = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Default styled paragraph',
+    );
+    expect(run['attributes'], containsPair('bold', true));
+    expect(run['attributes'], containsPair('color', '#654321'));
+    final paragraph = paragraphBlock(imported, 'Default styled paragraph');
+    expect((paragraph['attributes'] as Map)['indent'], 2);
+    expect((paragraph['attributes'] as Map)['spaceAfter'], 6.0);
+  });
+
 }
