@@ -2642,3 +2642,14 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Changes are on Draft PR #15, branch `writer/completion-hardening-20261207`, based on the current Writer completion branch. Regression tests are authored only; they have not been run.
 - Still open: independent page-by-page editing (the current editor remains one continuous Quill surface), floating image anchors/text wrapping and persisted image dimensions, section-specific page layouts/columns, native footnote/endnote regions, live TOC/citation fields, durable tracked changes and range-anchored comments, Bangla spellcheck/font manager, rich table-cell formatting, full DOCX/ODT/PDF visual fidelity, and physical-device/printer/interoperability acceptance.
 - Per current instruction, Analyze, Tests, signing-key verification, CI, Android release build, APK signature verification and APK package verification remain intentionally unrun. No completion or verification claim is made.
+
+
+## Writer DOCX/ODT style override and Bengali font preservation — 2026-12-07
+
+- DOCX paragraph imports now preserve explicit reset values for zero before/after spacing, left alignment and zero indentation instead of accidentally retaining inherited style values.
+- ODT paragraph style inheritance now honors explicit zero spacing and indentation. Character-style inheritance now honors explicit normal/off values for bold, italic, underline and strike, including numeric semibold weights and oblique font styles.
+- DOCX document defaults (`docDefaults/rPrDefault`) are applied before paragraph/character styles and direct run formatting. Explicit direct off values correctly override inherited bold/italic/underline/strike.
+- DOCX/ODT font import now preserves named Bengali typefaces such as Noto Sans Bengali and Noto Serif Bengali instead of collapsing them to generic sans/serif categories. ODT font-face declarations are resolved through `style:font-name`.
+- Added regressions for DOCX and ODT explicit zero/reset overrides, document-default run formatting, and named Bengali font preservation. Tests remain authored but unexecuted.
+- A malformed duplicate tail that had been appended after the Writer format service class was removed; the source was re-fetched and duplicate top-level service helper declarations were checked by source inspection. No Analyze or test execution was performed.
+- The current source work remains on Draft PR #15. True independent page-by-page editing and all remaining Writer acceptance gaps remain open.
