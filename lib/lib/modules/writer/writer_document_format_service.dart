@@ -1239,11 +1239,21 @@ class WriterDocumentFormatService {
         _attribute(props, 'font-family');
     final fontFaceName = _attribute(props, 'font-name-complex') ??
         _attribute(props, 'font-name');
-    final family = declaredFamily ??
+    final rawFamily = declaredFamily ??
         (fontFaceName == null
             ? null
             : fontFaces[fontFaceName] ?? fontFaceName);
-    if (family != null) result['font'] = _fontFamilyCategory(family);
+    if (rawFamily != null) {
+      var family = rawFamily.trim();
+      final separator = family.indexOf(',');
+      if (separator > 0) family = family.substring(0, separator).trim();
+      if (family.length >= 2 &&
+          ((family.startsWith("'") && family.endsWith("'")) ||
+              (family.startsWith('"') && family.endsWith('"')))) {
+        family = family.substring(1, family.length - 1);
+      }
+      if (family.isNotEmpty) result['font'] = _fontFamilyCategory(family);
+    }
     return result;
   }
 
