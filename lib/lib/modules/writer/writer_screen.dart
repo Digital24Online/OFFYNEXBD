@@ -3151,20 +3151,6 @@ Future<void> scanWriterDocument() async {
       _showMessage(_t('স্ক্যান করা ছবি পাওয়া যায়নি।', 'No scanned page images were returned.'));
       return;
     }
-    await saveDocument(rethrowOnError: true);
-    final recognized = <String>[];
-    for (var index = 0; index < images.length; index++) {
-      final text = await _recognizeWriterImage(images[index]);
-      if (text.trim().isNotEmpty) {
-        recognized.add('--- ${_t('পৃষ্ঠা', 'Page')} ${index + 1} ---\n$text');
-      }
-      if (!mounted) return;
-    }
-    if (recognized.isNotEmpty) {
-      _insertRecognizedText(recognized.join('\n\n'), sourceLabel: _t('স্ক্যান', 'scan'));
-    } else {
-      _showMessage(_t('স্ক্যান সম্পন্ন, কিন্তু কোনো লেখা শনাক্ত হয়নি।', 'Scan completed, but no text could be recognized.'));
-    }
     final pdfUri = result.pdf?.uri;
     if (pdfUri != null && pdfUri.isNotEmpty) {
       final source = File.fromUri(Uri.parse(pdfUri));
@@ -3184,6 +3170,20 @@ Future<void> scanWriterDocument() async {
           _showMessage(_t('স্ক্যান PDF ১০০ MB সীমা অতিক্রম করেছে।', 'Scanned PDF exceeds the 100 MB export limit.'));
         }
       }
+    }
+    await saveDocument(rethrowOnError: true);
+    final recognized = <String>[];
+    for (var index = 0; index < images.length; index++) {
+      final text = await _recognizeWriterImage(images[index]);
+      if (text.trim().isNotEmpty) {
+        recognized.add('--- ${_t('পৃষ্ঠা', 'Page')} ${index + 1} ---\n$text');
+      }
+      if (!mounted) return;
+    }
+    if (recognized.isNotEmpty) {
+      _insertRecognizedText(recognized.join('\n\n'), sourceLabel: _t('স্ক্যান', 'scan'));
+    } else {
+      _showMessage(_t('স্ক্যান সম্পন্ন, কিন্তু কোনো লেখা শনাক্ত হয়নি।', 'Scan completed, but no text could be recognized.'));
     }
   } catch (error) {
     if (mounted) _showMessage(_t('ডকুমেন্ট স্ক্যান ব্যর্থ হয়েছে: $error', 'Document scan failed: $error'));
