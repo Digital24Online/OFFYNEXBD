@@ -142,7 +142,10 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         try {
           final file = File(path);
           if (await file.exists()) {
+            final length = await file.length();
+            if (length <= 0 || length > OffynexFontService.maxFontBytes) continue;
             final bytes = await file.readAsBytes();
+            if (bytes.length != length) continue;
             await OffynexFontService.activate(bytes, family);
           }
         } catch (_) {
@@ -168,7 +171,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         allowedExtensions: const ['ttf', 'otf'],
       );
       if (picked == null) return;
+      final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
+      if (fileSize < 12 || fileSize > OffynexFontService.maxFontBytes) {
+        throw const FormatException('Font must be between 12 bytes and 25 MB.');
+      }
       final bytes = await picked.readAsBytes();
+      if (bytes.length != fileSize) {
+        throw const FileSystemException('The font file changed while being read.');
+      }
       final family = OffynexFontService.validateAndReadFamily(bytes);
       if (_items.any((item) => item['fontFamily'] == family)) {
         if (mounted) {
@@ -305,10 +315,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         allowedExtensions: const ['json'],
       );
       if (picked == null || !mounted) return;
+      final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
+      if (fileSize <= 0 || fileSize > WorkspaceRecordCodec.maxFileBytes) {
+        throw const FormatException('Workspace file must be between 1 byte and 10 MB.');
+      }
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
-      if (bytes.isEmpty || bytes.length > 10 * 1024 * 1024) {
-        throw const FormatException('Workspace file must be between 1 byte and 10 MB.');
+      if (bytes.length != fileSize) {
+        throw const FileSystemException('The workspace file changed while being read.');
       }
       final imported = WorkspaceRecordCodec.decode(
         utf8.decode(bytes, allowMalformed: false),
@@ -593,7 +607,15 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (!await file.exists()) {
         throw const FileSystemException('Saved scan PDF was not found.');
       }
-      final bytes = Uint8List.fromList(await file.readAsBytes());
+      final length = await file.length();
+      if (length <= 0 || length > PdfToDocumentService.maxPdfBytes) {
+        throw const FormatException('Scan PDF is empty or exceeds the 50 MB limit.');
+      }
+      final rawBytes = await file.readAsBytes();
+      if (rawBytes.length != length) {
+        throw const FileSystemException('The scan PDF changed while being read.');
+      }
+      final bytes = Uint8List.fromList(rawBytes);
       PdfToDocumentService.validatePdfBytes(bytes);
       if (!mounted) return;
       await Navigator.push(
@@ -623,8 +645,16 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     try {
       final file = File(path);
       if (!await file.exists()) throw const FileSystemException('Saved scan PDF was not found.');
+      final length = await file.length();
+      if (length <= 0 || length > ScanDocumentService.maxPdfBytes) {
+        throw const FormatException('Scan PDF is empty or exceeds the 50 MB limit.');
+      }
+      final bytes = await file.readAsBytes();
+      if (bytes.length != length) {
+        throw const FileSystemException('The scan PDF changed while being read.');
+      }
       await Printing.sharePdf(
-        bytes: Uint8List.fromList(await file.readAsBytes()),
+        bytes: Uint8List.fromList(bytes),
         filename: '${item['title']?.toString().trim().isNotEmpty == true ? item['title'].toString().trim() : 'OFFYNEXBD-Scan'}.pdf',
       );
     } catch (error) {
@@ -786,9 +816,13 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         allowedExtensions: const ['offynex', 'zip', 'json'],
       );
       if (picked == null || !mounted) return;
-      final bytes = await picked.readAsBytes();
-      if (bytes.isEmpty || bytes.length > WorkspaceBackupCodec.maxBackupBytes) {
+      final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
+      if (fileSize <= 0 || fileSize > WorkspaceBackupCodec.maxBackupBytes) {
         throw const FormatException('Backup file must be between 1 byte and 25 MB.');
+      }
+      final bytes = await picked.readAsBytes();
+      if (bytes.length != fileSize) {
+        throw const FileSystemException('The backup file changed while being read.');
       }
       Map<String, Object?> data;
       if (picked.extension?.toLowerCase() == 'json') {
