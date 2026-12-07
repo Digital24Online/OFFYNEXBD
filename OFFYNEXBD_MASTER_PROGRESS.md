@@ -2711,3 +2711,9 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 ## Writer autosave completion-state race hardening — 2026-12-07
 
 - Added a monotonic save-request revision so a completed older queued snapshot cannot mark the document as saved while a newer edit is waiting for its debounce timer or save queue. The same revision guard prevents stale failures from overwriting the latest save state.
+
+
+## Writer ODT automatic list-style resolution — 2026-12-07
+
+- ODT list-style detection now checks both package-level `styles.xml` and `content.xml` automatic styles, so ordered lists declared in the document's automatic-style section are not silently imported as bullets.
+- Added an ODT import regression for an automatic ordered list style.
