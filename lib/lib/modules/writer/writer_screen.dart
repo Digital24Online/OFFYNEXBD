@@ -2031,6 +2031,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       'Font Color': 'ফন্টের রং', 'Text Highlight Color': 'লেখা হাইলাইটের রং',
       'Paragraph Styles': 'অনুচ্ছেদের স্টাইল',
       'Paragraph Indent': 'অনুচ্ছেদের ইনডেন্ট',
+      'Space Before': 'আগের ফাঁকা জায়গা',
+      'Space After': 'পরের ফাঁকা জায়গা',
       'Indent 1': 'ইনডেন্ট ১', 'Indent 2': 'ইনডেন্ট ২',
       'Indent 3': 'ইনডেন্ট ৩', 'Indent 4': 'ইনডেন্ট ৪',
       'Indent 5': 'ইনডেন্ট ৫', 'Indent 6': 'ইনডেন্ট ৬',
@@ -2337,6 +2339,15 @@ Future<void> showCustomFontSizeDialog() async {
     );
   }
 
+  void _applyParagraphSpacing(String key, int points) {
+    final template = Attribute.fromKeyValue(key, 1);
+    if (template == null) return;
+    final attribute = points == 0
+        ? Attribute.clone(template, null)
+        : Attribute.fromKeyValue(key, points);
+    if (attribute != null) quillController.formatSelection(attribute);
+  }
+
   Widget buildHomeRibbon() {
   final fontFamilies = <String, String>{
     'Noto Sans Bengali': 'sans-serif',
@@ -2538,6 +2549,55 @@ Future<void> showCustomFontSizeDialog() async {
                 const Icon(Icons.arrow_drop_down, size: 17),
               ],
             ),
+          ),
+        ),
+
+        PopupMenuButton<int>(
+          key: const ValueKey('writer-home-space-before'),
+          tooltip: _ribbonLabel('Space Before'),
+          onSelected: (points) => _applyParagraphSpacing('spaceBefore', points),
+          itemBuilder: (context) => [
+            for (final points in const [0, 6, 12, 18, 24, 36])
+              PopupMenuItem(value: points, child: Text('$points pt')),
+          ],
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 32),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: const Color(0xFFD5DDE7)),
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.vertical_align_top, size: 17),
+              const SizedBox(width: 4),
+              Text(_ribbonLabel('Space Before'), style: const TextStyle(fontSize: 11)),
+              const Icon(Icons.arrow_drop_down, size: 17),
+            ]),
+          ),
+        ),
+        PopupMenuButton<int>(
+          key: const ValueKey('writer-home-space-after'),
+          tooltip: _ribbonLabel('Space After'),
+          onSelected: (points) => _applyParagraphSpacing('spaceAfter', points),
+          itemBuilder: (context) => [
+            for (final points in const [0, 6, 12, 18, 24, 36])
+              PopupMenuItem(value: points, child: Text('$points pt')),
+          ],
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 32),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: const Color(0xFFD5DDE7)),
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.vertical_align_bottom, size: 17),
+              const SizedBox(width: 4),
+              Text(_ribbonLabel('Space After'), style: const TextStyle(fontSize: 11)),
+              const Icon(Icons.arrow_drop_down, size: 17),
+            ]),
           ),
         ),
 
