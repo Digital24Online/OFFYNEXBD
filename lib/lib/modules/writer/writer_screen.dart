@@ -1122,8 +1122,12 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       }
     }
     blocks.sort((a, b) => b.start.compareTo(a.start));
-    var insertionOffset = quillController.selection.start;
-    var replacementLength = quillController.selection.end - insertionOffset;
+    final insertionOffset = blocks.isNotEmpty
+        ? blocks.last.start
+        : quillController.selection.start;
+    final replacementLength = blocks.isNotEmpty
+        ? 0
+        : quillController.selection.end - insertionOffset;
     for (final block in blocks) {
       final length = block.end - block.start;
       quillController.replaceText(
@@ -1132,9 +1136,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         '',
         TextSelection.collapsed(offset: block.start),
       );
-      if (block.start < insertionOffset) insertionOffset = block.start;
     }
-    if (blocks.isNotEmpty) replacementLength = 0;
     final bibliographyText = '\n\n$bibliographyTitle\n$lines\n';
     quillController.replaceText(
       insertionOffset,
