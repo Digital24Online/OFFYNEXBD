@@ -1755,3 +1755,8 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 ### Autosave ordering refinement — 2026-12-08
 - Added monotonically increasing Writer save revisions. Older queued saves can no longer mark the document as saved after a newer edit has already been scheduled; stale save failures no longer overwrite the latest save status.
 - This complements the existing serialized save queue and debounced word-count/page-metric work.
+
+### Interchange regression coverage updates — 2026-12-08
+- Updated the existing table-import regression expectations to match the new safe behavior: merged DOCX/ODT cells are rejected rather than represented as misleading blank grid cells; repeated unmerged ODT rows/columns remain supported.
+- Added regression cases for DOCX/ODT paragraph alignment, indentation and page-break-before; DOCX highlight import; and cleanup of staged image files when DOCX/ODT import fails.
+- These test sources were updated but not executed, as requested.
