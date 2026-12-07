@@ -2829,3 +2829,6 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 
 
 - ZIP encryption follow-up: the shared archive guard now rejects both traditional and strong-encryption flag bits. Writer image edit and PDF/DOCX export also verify source file length after reading, and archive extraction checks entry sizes before materializing bytes. Latest related commits: `7cd696d65c49b7884d2dd95494f6de07b9d45f9c`, `d599a2d1a947496d11e8e9f21932a7f97f0433c9`.
+
+
+- Writer-backup archive audit: import now requires exactly one manifest, unique archive paths and only bounded `images/image_N.<supported-format>` assets before extracting any image. Added a regression for unexpected archive entries and verified the export method signature/source block after the edit. Source commits: `37366737e8e3be1d6e05e387ddc6dd465d910b82`, `444a31d3b33145e2d82c5889563671290292e4f0`, and `ddbd72f3deb8d68143af9a7fe1c6072a1f3351e8`; test commit: `f2a7501bd8d4d59c3f892800a3a80c121a81bacd`. Tests remain unexecuted.
