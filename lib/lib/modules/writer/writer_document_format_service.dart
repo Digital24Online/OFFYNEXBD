@@ -480,7 +480,7 @@ class WriterDocumentFormatService {
     for (final cell in _descendants(table, 'tc')) {
       final properties = _firstChild(cell, 'tcPr');
       final columnSpan = properties == null ? null : _firstChild(properties, 'gridSpan');
-      final span = int.tryParse(_attribute(columnSpan ?? XmlElement(XmlName('gridSpan')), 'val') ?? '1') ?? 1;
+      final span = columnSpan == null ? 1 : (int.tryParse(_attribute(columnSpan, 'val') ?? '1') ?? 1);
       final verticalMerge = properties == null ? null : _firstChild(properties, 'vMerge');
       if (span > 1 || verticalMerge != null) {
         throw const FormatException(
