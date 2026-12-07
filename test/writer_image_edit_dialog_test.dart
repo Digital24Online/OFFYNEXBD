@@ -253,6 +253,59 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+  test('Writer image brightness and contrast alter output pixels without modifying source', () async {
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    canvas.drawRect(
+      const ui.Rect.fromLTWH(0, 0, 8, 8),
+      ui.Paint()..color = const Color(0xFF5A6E82),
+    );
+    final sourceImage = await recorder.endRecording().toImage(8, 8);
+    final sourceData = await sourceImage.toByteData(format: ui.ImageByteFormat.png);
+    sourceImage.dispose();
+    expect(sourceData, isNotNull);
+
+    final directory = await Directory.systemTemp.createTemp('writer-image-tone-test-');
+    addTearDown(() => directory.delete(recursive: true));
+    final source = File('${directory.path}/source.png');
+    final originalBytes = sourceData!.buffer.asUint8List();
+    await source.writeAsBytes(originalBytes, flush: true);
+
+    final outputPath = await WriterImageEditDialog.processImage(
+      imagePath: source.path,
+      cropFraction: 0,
+      scale: 1,
+      brightness: 0.25,
+      contrast: 1.2,
+    );
+    final output = File(outputPath);
+    expect(await output.exists(), isTrue);
+    expect(outputPath, isNot(source.path));
+    expect(await output.readAsBytes(), isNot(equals(originalBytes)));
+    expect(await source.readAsBytes(), originalBytes);
+
+    final codec = await ui.instantiateImageCodec(await output.readAsBytes());
+    final frame = await codec.getNextFrame();
+    expect(frame.image.width, 8);
+    expect(frame.image.height, 8);
+    frame.image.dispose();
+    codec.dispose();
+  });
+
+  test('Writer image brightness and contrast reject out-of-range values', () async {
+    await expectLater(
+      WriterImageEditDialog.processImage(
+        imagePath: 'missing.png', cropFraction: 0, scale: 1, brightness: 0.6,
+      ),
+      throwsArgumentError,
+    );
+    await expectLater(
+      WriterImageEditDialog.processImage(
+        imagePath: 'missing.png', cropFraction: 0, scale: 1, contrast: 2,
+      ),
+      throwsArgumentError,
+    );
+  });
   testWidgets('Writer image editor exposes crop, resize and rotation controls', (tester) async {
     // This widget test verifies the editor controls, not the platform image
     // decoder. A missing preview file exercises the dialog's safe fallback
