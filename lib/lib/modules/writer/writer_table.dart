@@ -104,10 +104,18 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
           );
           break;
         }
-        final rowValues = row is List
-            ? row.map(_writerTableCellText).toList(growable: false)
-            : <String>[_writerTableCellText(row)];
-        values.add(rowValues);
+        try {
+          final rowValues = row is List
+              ? row.map(_writerTableCellText).toList(growable: false)
+              : <String>[_writerTableCellText(row)];
+          values.add(rowValues);
+        } on FormatException {
+          initializationError = _t(
+            'একটি টেবিল সেলে ২০,০০০ অক্ষরের বেশি আছে; ডেটা না কেটে সম্পাদনা বন্ধ রাখা হয়েছে।',
+            'A table cell exceeds 20,000 characters. Editing is disabled to avoid truncating data.',
+          );
+          break;
+        }
       }
       if (initializationError != null) {
         cells = _createEmptyCells();
