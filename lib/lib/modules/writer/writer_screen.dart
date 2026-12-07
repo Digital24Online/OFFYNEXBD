@@ -513,6 +513,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   bool hasSaveError = false;
   Future<void> saveQueue = Future.value();
   Timer? saveTimer;
+  Timer? wordCountTimer;
 
   // প্রতি ডকুমেন্টের Page Layout সেটিংস।
   String pageSize = 'A4';
@@ -674,8 +675,12 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
   void onEditorChanged() {
     if (!mounted) return;
-    setState(() {
-      updateWordCount(quillController.document.toPlainText());
+    wordCountTimer?.cancel();
+    wordCountTimer = Timer(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
+      setState(() {
+        updateWordCount(quillController.document.toPlainText());
+      });
     });
     scheduleSave();
   }
@@ -3452,6 +3457,7 @@ Future<void> insertWriterImage() async {
   @override
   void dispose() {
     saveTimer?.cancel();
+    wordCountTimer?.cancel();
 
     final title = titleController.text;
     final content = quillController.document.toDelta().toJson();
