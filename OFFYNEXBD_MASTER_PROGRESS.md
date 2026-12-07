@@ -1772,3 +1772,7 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - Inserted image embeds are constrained to the available editing viewport to avoid unbounded natural image dimensions.
 - Backup import preview validates manifests and image assets without extraction. Duplicate-only image assets are removed after confirmation, while assets referenced by newly added documents are retained; a failed save rolls back the imported archive assets.
 - Writer table cells now enforce the 20,000-character input bound during editing, matching codec and export safety checks.
+
+### Source integrity correction — 2026-12-08
+- A source-only structural audit found duplicated trailing declarations and a malformed duplicate fragment in the Writer DOCX/ODT interchange service. The canonical first complete class implementation was retained; duplicated trailing code was removed.
+- Rechecked delimiter/string structure for all touched Writer source and regression-test files; all inspected files are structurally balanced. This is not a substitute for Flutter Analyze or executing tests, which remain intentionally unrun.
