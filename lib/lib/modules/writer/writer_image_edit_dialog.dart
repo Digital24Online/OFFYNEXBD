@@ -79,14 +79,17 @@ class WriterImageEditDialog extends StatefulWidget {
             rotationCanvas
               ..translate(source.height.toDouble(), 0)
               ..rotate(math.pi / 2);
+            break;
           case 2:
             rotationCanvas
               ..translate(source.width.toDouble(), source.height.toDouble())
               ..rotate(math.pi);
+            break;
           case 3:
             rotationCanvas
               ..translate(0, source.width.toDouble())
               ..rotate(3 * math.pi / 2);
+            break;
         }
         rotationCanvas.drawImage(source, ui.Offset.zero, ui.Paint());
         rotatedSource = await rotationRecorder
