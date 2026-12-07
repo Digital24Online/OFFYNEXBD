@@ -676,7 +676,8 @@ class WriterDocumentFormatService {
     final color = _firstChild(props, 'color');
     final colorValue = color == null ? null : _attribute(color, 'val');
     if (colorValue != null && RegExp(r'^[0-9A-Fa-f]{6}$').hasMatch(colorValue)) result['color'] = '#$colorValue';
-    final size = _firstChild(props, 'sz');
+    // Word stores complex-script (including Bengali) run sizes separately.
+    final size = _firstChild(props, 'szCs') ?? _firstChild(props, 'sz');
     final halfPoints = size == null ? null : int.tryParse(_attribute(size, 'val') ?? '');
     if (halfPoints != null && halfPoints >= 12 && halfPoints <= 192) {
       result['size'] = (halfPoints / 2 * 4 / 3).toStringAsFixed(2);
@@ -1208,7 +1209,9 @@ class WriterDocumentFormatService {
     }
     final background = _attribute(props, 'background-color');
     if (background != null && RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(background)) result['background'] = background;
-    final size = _attribute(props, 'font-size');
+    // ODF can store complex-script font metrics independently from Latin.
+    final size = _attribute(props, 'font-size-complex') ??
+        _attribute(props, 'font-size');
     if (size != null) {
       final match = RegExp(r'^([0-9]+(?:\.[0-9]+)?)(pt|px)$').firstMatch(size.trim());
       if (match != null) {
@@ -1218,8 +1221,10 @@ class WriterDocumentFormatService {
         }
       }
     }
-    final declaredFamily = _attribute(props, 'font-family');
-    final fontFaceName = _attribute(props, 'font-name');
+    final declaredFamily = _attribute(props, 'font-family-complex') ??
+        _attribute(props, 'font-family');
+    final fontFaceName = _attribute(props, 'font-name-complex') ??
+        _attribute(props, 'font-name');
     final family = declaredFamily ??
         (fontFaceName == null
             ? null
