@@ -1,4 +1,3 @@
-import 'zip_archive_guard.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -6,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 
 import 'workspace_backup_codec.dart';
+import 'zip_archive_guard.dart';
 
 /// Portable app backup that packages SharedPreferences plus local Writer
 /// images and scanned PDFs. Online sync is intentionally a separate feature.
@@ -87,7 +87,6 @@ class PortableWorkspaceBackupService {
       throw const FormatException('Portable backup must contain exactly one manifest.');
     }
   }
-
 
   static Future<Uint8List> exportArchive(
     Map<String, Object?> source, {
