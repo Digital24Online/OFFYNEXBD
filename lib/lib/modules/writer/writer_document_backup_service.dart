@@ -75,6 +75,86 @@ class WriterDocumentBackupService {
     return Uint8List.fromList(output);
   }
 
+  static List<Map<String, dynamic>> inspectArchive(Uint8List bytes) {
+    if (bytes.isEmpty || bytes.length > maxArchiveBytes) {
+      throw const FormatException('Writer backup is empty or exceeds the 25 MB limit.');
+    }
+    final archive = ZipDecoder().decodeBytes(bytes);
+    if (archive.files.isEmpty || archive.files.length > 2000) {
+      throw const FormatException('Writer backup contains an invalid number of files.');
+    }
+    final expandedBytes = archive.files.fold<int>(0, (total, file) => total + file.size);
+    if (expandedBytes > maxExpandedBytes) {
+      throw const FormatException('Writer backup expands beyond the 60 MB safety limit.');
+    }
+    final manifestFile = archive.findFile('manifest.json');
+    if (manifestFile == null) {
+      throw const FormatException('Writer backup manifest is missing.');
+    }
+    final manifestBytes = manifestFile.readBytes();
+    if (manifestBytes == null || manifestBytes.isEmpty || manifestBytes.length > maxArchiveBytes) {
+      throw const FormatException('Writer backup manifest is invalid.');
+    }
+    final documents = WriterDocumentCodec.decode(
+      utf8.decode(manifestBytes, allowMalformed: false),
+    );
+    for (final document in documents) {
+      final content = document['content'];
+      if (content is! List) continue;
+      for (final operation in content) {
+        if (operation is! Map) continue;
+        final insert = operation['insert'];
+        if (insert is! Map || insert['image'] is! String) continue;
+        final source = insert['image'] as String;
+        if (!source.startsWith(_assetPrefix)) {
+          throw const FormatException('Writer backup contains an image reference outside its asset manifest.');
+        }
+        final archivePath = source.substring(_assetPrefix.length);
+        if (archivePath.startsWith('/') || archivePath.contains('..') ||
+            !archivePath.startsWith('images/')) {
+          throw const FormatException('Writer backup contains an unsafe image path.');
+        }
+        final file = archive.findFile(archivePath);
+        if (file == null || file.size <= 0 || file.size > maxImageBytes) {
+          throw const FormatException('Writer backup image is missing or invalid.');
+        }
+      }
+    }
+    return documents;
+  }
+
+  static Future<void> cleanupImportedAssets(
+    List<Map<String, dynamic>> imported, {
+    required Directory imageDirectory,
+  }) async {
+    if (!await imageDirectory.exists()) return;
+    final allowedRoot = await imageDirectory.resolveSymbolicLinks();
+    final allowedPrefix = '$allowedRoot${Platform.pathSeparator}';
+    final paths = <String>{};
+    for (final document in imported) {
+      final content = document['content'];
+      if (content is! List) continue;
+      for (final operation in content) {
+        if (operation is! Map) continue;
+        final insert = operation['insert'];
+        if (insert is! Map || insert['image'] is! String) continue;
+        final path = insert['image'] as String;
+        final file = File(path);
+        if (!file.path.split(Platform.pathSeparator).last.startsWith('backup_')) continue;
+        if (!await file.exists()) continue;
+        final resolved = await file.resolveSymbolicLinks();
+        if (resolved.startsWith(allowedPrefix)) paths.add(file.path);
+      }
+    }
+    for (final path in paths) {
+      try {
+        await File(path).delete();
+      } on FileSystemException {
+        // Best-effort cleanup; preserve the original import/store error.
+      }
+    }
+  }
+
   static Future<List<Map<String, dynamic>>> importArchive(
     Uint8List bytes, {
     required Directory imageDirectory,
