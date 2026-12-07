@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'zip_archive_guard.dart';
 
 import 'package:archive/archive.dart';
 
@@ -215,6 +216,11 @@ class PortableWorkspaceBackupService {
     if (bytes.isEmpty || bytes.length > maxArchiveBytes) {
       throw const FormatException('Portable backup must be between 1 byte and 25 MB.');
     }
+    ZipArchiveGuard.validate(
+      bytes,
+      maxEntries: maxFiles,
+      maxExpandedBytes: maxExpandedBytes,
+    );
     final archive = ZipDecoder().decodeBytes(bytes);
     _validateArchiveEntries(archive);
     if (archive.files.length > maxFiles) {
