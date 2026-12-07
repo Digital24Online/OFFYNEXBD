@@ -1427,6 +1427,7 @@ class _SheetsScreenState extends State<SheetsScreen> {
         bytes,
         maxEntries: 2000,
         maxExpandedBytes: 100 * 1024 * 1024,
+        maxEntryBytes: 100 * 1024 * 1024,
       );
       final sourceWorkbook = xlsx.Excel.decodeBytes(bytes);
       final names = sourceWorkbook.tables.keys.toList(growable: false);
