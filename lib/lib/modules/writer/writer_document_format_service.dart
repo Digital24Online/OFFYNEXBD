@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+import '../workspace/zip_archive_guard.dart';
 
 import 'package:archive/archive.dart';
 import 'package:xml/xml.dart';
@@ -1708,6 +1709,11 @@ ${manifestImages.join('\n')}
   }
 
   static Archive _decodeArchive(Uint8List bytes) {
+    ZipArchiveGuard.validate(
+      bytes,
+      maxEntries: maxEntries,
+      maxExpandedBytes: maxExpandedBytes,
+    );
     final archive = ZipDecoder().decodeBytes(bytes, verify: true);
     if (archive.files.isEmpty || archive.files.length > maxEntries) throw const FormatException('Invalid document archive entry count.');
     var expanded = 0;
