@@ -4737,6 +4737,15 @@ Future<void> insertWriterImage() async {
       return;
     }
 
+    if (fileSize <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_t('ছবির ফাইলটি খালি।', 'The selected image file is empty.')),
+        ),
+      );
+      return;
+    }
+
     if (fileSize > 15 * 1024 * 1024) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -4777,6 +4786,20 @@ Future<void> insertWriterImage() async {
         bytes[1] == 0xD8 &&
         bytes[2] == 0xFF;
     var storedExtension = isPng ? 'png' : isJpeg ? 'jpg' : 'png';
+    // Compressed file size alone does not bound decoded bitmap memory. Check
+    // the source dimensions before retaining or converting any image format.
+    final dimensionCodec = await ui.instantiateImageCodec(bytes);
+    try {
+      if (dimensionCodec.width <= 0 ||
+          dimensionCodec.height <= 0 ||
+          dimensionCodec.width * dimensionCodec.height > 40 * 1000 * 1000) {
+        throw const FormatException(
+          'Writer images must not exceed 40 megapixels.',
+        );
+      }
+    } finally {
+      dimensionCodec.dispose();
+    }
     if (!isPng && !isJpeg) {
       final codec = await ui.instantiateImageCodec(bytes);
       try {
