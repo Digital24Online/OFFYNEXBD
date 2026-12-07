@@ -2706,3 +2706,8 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 
 - ODT export now writes the normalized point size to both `fo:font-size` and `fo:font-size-complex`, retaining consistent Bengali complex-script sizing.
 - Added an ODT export regression for the complex-script font-size attribute.
+
+
+## Writer autosave completion-state race hardening — 2026-12-07
+
+- Added a monotonic save-request revision so a completed older queued snapshot cannot mark the document as saved while a newer edit is waiting for its debounce timer or save queue. The same revision guard prevents stale failures from overwriting the latest save state.
