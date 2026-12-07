@@ -482,7 +482,7 @@ class WriterDocumentFormatService {
       final columnSpan = properties == null ? null : _firstChild(properties, 'gridSpan');
       final span = columnSpan == null ? 1 : (int.tryParse(_attribute(columnSpan, 'val') ?? '1') ?? 1);
       final verticalMerge = properties == null ? null : _firstChild(properties, 'vMerge');
-      if (span > 1 || verticalMerge != null) {
+      if (span != 1 || verticalMerge != null) {
         throw const FormatException(
           'This DOCX table contains merged cells. Writer cannot preserve merged-cell structure yet, so import is stopped rather than flattening the table.',
         );
