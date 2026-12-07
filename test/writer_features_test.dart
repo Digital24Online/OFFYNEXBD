@@ -269,6 +269,49 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Writer review comments can be resolved and reopened', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Document'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Review'));
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('New Comment'));
+    await tester.tap(find.text('New Comment'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Check this paragraph');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Add'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Comments'));
+    await tester.tap(find.text('Comments'));
+    await tester.pumpAndSettle();
+    expect(find.text('Status: Open'), findsOneWidget);
+
+    final resolve = find.byKey(const ValueKey('writer-comment-resolve-0'));
+    expect(resolve, findsOneWidget);
+    await tester.tap(resolve);
+    await tester.pumpAndSettle();
+    expect(find.text('Status: Resolved'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Reopen comment'));
+    await tester.pumpAndSettle();
+    expect(find.text('Status: Open'), findsOneWidget);
+
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+
+    final preferences = await SharedPreferences.getInstance();
+    final saved = preferences.getString('offynex_writer_documents');
+    expect(saved, isNotNull);
+    expect(saved, contains('"resolved":false'));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Writer table editor follows Bangla and English language settings', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
