@@ -19,6 +19,7 @@ class ZipArchiveGuard {
     Uint8List bytes, {
     required int maxEntries,
     required int maxExpandedBytes,
+    int? maxEntryBytes,
   }) {
     if (bytes.length < _endRecordBytes || maxEntries < 1 || maxExpandedBytes < 0) {
       throw const FormatException('ZIP archive is empty or invalid.');
@@ -104,7 +105,8 @@ class ZipArchiveGuard {
         throw const FormatException('ZIP archive contains an unsafe path.');
       }
 
-      if (uncompressedSize > maxExpandedBytes - expandedBytes) {
+      if ((maxEntryBytes != null && uncompressedSize > maxEntryBytes) ||
+          uncompressedSize > maxExpandedBytes - expandedBytes) {
         throw const FormatException('ZIP archive expands beyond the allowed size.');
       }
       expandedBytes += uncompressedSize;
