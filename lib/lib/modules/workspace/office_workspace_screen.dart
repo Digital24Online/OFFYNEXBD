@@ -12,6 +12,7 @@ import 'slides_editor_screen.dart';
 import 'scan_document_service.dart';
 import '../fonts/offynex_font_service.dart';
 import 'database_rows_dialog.dart';
+import 'database_rows_csv_codec.dart';
 import 'database_field_codec.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
