@@ -232,8 +232,7 @@ class WriterDocumentFormatService {
       }
       for (final child in node.children) { await walk(child, attrs); }
     }
-    final defaultTextStyle = styles['__writer_default_text__'] ?? const <String, dynamic>{};
-    for (final child in paragraph.children) { await walk(child, defaultTextStyle); }
+    for (final child in paragraph.children) { await walk(child, baseRunAttributes); }
     delta.add({'insert': '\n', if (block.isNotEmpty) 'attributes': block});
   }
 
@@ -2119,7 +2118,8 @@ ${manifestImages.join('\n')}
       }
       for (final child in node.children) { await walk(child, attrs); }
     }
-    for (final child in paragraph.children) { await walk(child, const <String, dynamic>{}); }
+    final defaultTextStyle = styles['__writer_default_text__'] ?? const <String, dynamic>{};
+    for (final child in paragraph.children) { await walk(child, defaultTextStyle); }
   }
 
   static String _odtListKind(ArchiveFile? stylesFile, String? styleName) {
