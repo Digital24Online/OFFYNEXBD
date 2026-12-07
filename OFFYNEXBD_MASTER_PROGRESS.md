@@ -2589,7 +2589,7 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 
 - Added persistent Open/Resolved state to document review comments. Reviewers can mark a comment resolved or reopen it without deleting it; status is shown in the comments list and saved with the existing Writer metadata.
 - Existing comments without a `resolved` field remain Open by default, preserving compatibility with older documents.
-- Source commit: `4dc23d6561b2083430b44631b3499b551f5fea8b`; widget regression-test commit: `d90f62c0bfb58d293c861260962f18befb406994`.
+- Source commits: `4dc23d6561b2083430b44631b3499b551f5fea8b` (Open/Resolved state) and `f388ed20ccb4c2a2ad909cd5eadedcb4f2237d53` (bounded comments dialog height); widget regression-test commit: `d90f62c0bfb58d293c861260962f18befb406994`.
 - The regression test is authored but not run. Analyze/test/CI/release/signing/APK checks remain explicitly excluded from this work tranche.
 
 
