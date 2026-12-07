@@ -381,4 +381,41 @@ void main() {
     expect(await temp.list().toList(), isEmpty);
   });
 
+  test('DOCX repeated references to one image relationship remain valid after staging', () async {
+    final archive = Archive();
+    const documentXml = '''
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+ xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+ xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+  <w:body>
+    <w:p><w:r><w:drawing><a:blip r:embed="rImage"/></w:drawing></w:r></w:p>
+    <w:p><w:r><w:drawing><a:blip r:embed="rImage"/></w:drawing></w:r></w:p>
+    <w:sectPr/>
+  </w:body>
+</w:document>''';
+    const rels = '''
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rImage" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image.png"/>
+</Relationships>''';
+    final documentBytes = utf8.encode(documentXml);
+    final relationshipBytes = utf8.encode(rels);
+    archive.addFile(ArchiveFile('word/document.xml', documentBytes.length, documentBytes));
+    archive.addFile(ArchiveFile('word/_rels/document.xml.rels', relationshipBytes.length, relationshipBytes));
+    archive.addFile(ArchiveFile('word/media/image.png', 8, [137, 80, 78, 71, 13, 10, 26, 10]));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+      extension: 'docx',
+      imageDirectory: temp,
+      title: 'repeated-image.docx',
+    );
+    final imagePaths = imported.delta
+        .where((operation) => operation['insert'] is Map && (operation['insert'] as Map).containsKey('image'))
+        .map((operation) => (operation['insert'] as Map)['image'] as String)
+        .toList();
+    expect(imagePaths.length, 2);
+    expect(imagePaths.toSet().length, 1);
+    expect(await File(imagePaths.first).exists(), isTrue);
+    expect(await temp.list().length, 1);
+  });
+
 }
