@@ -115,26 +115,72 @@ class WriterTextAnchor {
     }
 
     if (selectedText.isNotEmpty) {
-      var searchFrom = 0;
-      var foundAny = false;
       final rangeLength = selectedLength ?? selectedText.length;
-      while (searchFrom <= text.length - selectedText.length) {
-        final found = text.indexOf(selectedText, searchFrom);
-        if (found < 0) break;
+      final visited = <int>{};
+      var foundAny = false;
+
+      void considerOccurrence(int found) {
         if (rangeLength < selectedText.length ||
-            found + rangeLength > text.length) {
-          searchFrom = found + 1;
-          continue;
+            found < 0 ||
+            found + rangeLength > text.length ||
+            !visited.add(found)) {
+          return;
         }
         foundAny = true;
-        final before = text.substring(0, found);
-        final after = text.substring(found + rangeLength);
+        final beforeStart = (found - prefix.length).clamp(0, found).toInt();
+        final afterStart = found + rangeLength;
+        final afterEnd = (afterStart + suffix.length)
+            .clamp(afterStart, text.length)
+            .toInt();
+        final before = text.substring(beforeStart, found);
+        final after = text.substring(afterStart, afterEnd);
         consider(
           found,
           matchingPrefixSuffix(prefix, before),
           matchingSuffixPrefix(suffix, after),
         );
+      }
+
+      // Search around the old location first so common short selections do
+      // not force a scan of the whole document on every comment navigation.
+      var searchFrom = preferred;
+      var forwardCandidates = 0;
+      while (searchFrom <= text.length - selectedText.length &&
+          forwardCandidates < 2048) {
+        final found = text.indexOf(selectedText, searchFrom);
+        if (found < 0) break;
+        considerOccurrence(found);
+        forwardCandidates++;
         searchFrom = found + 1;
+      }
+
+      var backwardFrom = preferred;
+      var backwardCandidates = 0;
+      while (backwardFrom >= 0 && backwardCandidates < 2048) {
+        final found = text.lastIndexOf(selectedText, backwardFrom);
+        if (found < 0) break;
+        considerOccurrence(found);
+        backwardCandidates++;
+        backwardFrom = found - 1;
+      }
+
+      // If a large insertion moved the range far from its old offset, the
+      // saved left context can still locate it directly.
+      if (prefix.isNotEmpty) {
+        searchFrom = 0;
+        var contextCandidates = 0;
+        while (searchFrom <= text.length - prefix.length &&
+            contextCandidates < 4096) {
+          final found = text.indexOf(prefix, searchFrom);
+          if (found < 0) break;
+          final candidate = found + prefix.length;
+          if (candidate <= text.length - selectedText.length &&
+              text.startsWith(selectedText, candidate)) {
+            considerOccurrence(candidate);
+          }
+          contextCandidates++;
+          searchFrom = found + 1;
+        }
       }
       if (foundAny) return bestOffset;
     } else {
