@@ -2737,3 +2737,9 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 ## Writer scanned PDF preservation option — 2026-12-07
 
 - The Android scanner flow now retains the native multi-page PDF result and offers an optional share action alongside the editable OCR Writer document. Sharing failure is isolated and does not cancel the editable import.
+
+
+## Writer stale-layout source fingerprint protection — 2026-12-07
+
+- Measured page layouts now carry a deterministic two-lane source-Delta fingerprint. Projection rejects a stale layout if the Delta changed in text, embeds, or formatting even when total UTF-16 length and operation boundaries remain identical.
+- Added a regression for same-length/same-segmentation text changes that can alter glyph widths and page wrapping.
