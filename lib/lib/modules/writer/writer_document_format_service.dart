@@ -113,7 +113,10 @@ class WriterDocumentFormatService {
       if (data.isEmpty || data.length != image.size) {
         throw FormatException('DOCX image asset is unreadable: $target');
       }
-      final ext = _safeImageExtension(target);
+      final ext = target.split('.').last.toLowerCase().split('?').first;
+      if (!const {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'}.contains(ext)) {
+        throw FormatException('DOCX image format is not supported: $ext');
+      }
       final path = '${imageDirectory.path}/imported_${DateTime.now().microsecondsSinceEpoch}_${savedImages.length}.$ext';
       await File(path).writeAsBytes(data, flush: true);
       savedImages[id] = path;
