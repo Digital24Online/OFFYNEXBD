@@ -514,6 +514,10 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   Future<void> saveQueue = Future.value();
   Timer? saveTimer;
   Timer? wordCountTimer;
+  double? _cachedContentHeight;
+  double? _cachedPageContentWidth;
+  double? _cachedPageContentHeight;
+  TextDirection? _cachedContentTextDirection;
 
   // প্রতি ডকুমেন্টের Page Layout সেটিংস।
   String pageSize = 'A4';
@@ -675,6 +679,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
   void onEditorChanged() {
     if (!mounted) return;
+    _cachedContentHeight = null;
     wordCountTimer?.cancel();
     wordCountTimer = Timer(const Duration(milliseconds: 250), () {
       if (!mounted) return;
@@ -3693,12 +3698,25 @@ Future<void> insertWriterImage() async {
                   1,
                   page.height - (marginTop + marginBottom) * 96,
                 ).toDouble();
-                final contentHeight = WriterContentMetrics.estimateHeight(
-                  delta: quillController.document.toDelta().toJson(),
-                  maxWidth: pageContentWidth,
-                  pageContentHeight: pageContentHeight,
-                  textDirection: Directionality.of(context),
-                );
+                final textDirection = Directionality.of(context);
+                final metricsCacheValid = _cachedContentHeight != null &&
+                    _cachedPageContentWidth == pageContentWidth &&
+                    _cachedPageContentHeight == pageContentHeight &&
+                    _cachedContentTextDirection == textDirection;
+                final contentHeight = metricsCacheValid
+                    ? _cachedContentHeight!
+                    : WriterContentMetrics.estimateHeight(
+                        delta: quillController.document.toDelta().toJson(),
+                        maxWidth: pageContentWidth,
+                        pageContentHeight: pageContentHeight,
+                        textDirection: textDirection,
+                      );
+                if (!metricsCacheValid) {
+                  _cachedContentHeight = contentHeight;
+                  _cachedPageContentWidth = pageContentWidth;
+                  _cachedPageContentHeight = pageContentHeight;
+                  _cachedContentTextDirection = textDirection;
+                }
                 final estimatedPageCount = math.max(
                   1,
                   (contentHeight / pageContentHeight).ceil(),
