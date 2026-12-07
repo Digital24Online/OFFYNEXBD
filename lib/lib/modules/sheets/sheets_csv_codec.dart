@@ -1,5 +1,8 @@
+import 'sheets_workbook_limits.dart';
+
 /// RFC 4180-style CSV codec used by OFFYNEX Sheets.
 class SheetsCsvCodec {
+  static const int maxCellCharacters = 1000000;
   const SheetsCsvCodec._();
 
   static List<List<String>> decode(String source) {
@@ -14,34 +17,55 @@ class SheetsCsvCodec {
     var quoteClosed = false;
     var rowStarted = false;
 
+    void writeCharacter(String value) {
+      field.write(value);
+      if (field.length > maxCellCharacters) {
+        throw const FormatException('CSV cell exceeds the 1,000,000-character limit.');
+      }
+    }
+
+    void addField() {
+      if (row.length >= SheetsWorkbookLimits.maxColumns) {
+        throw const FormatException('CSV exceeds the 100-column worksheet limit.');
+      }
+      row.add(field.toString());
+      field.clear();
+    }
+
+    void addRow() {
+      if (rows.length >= SheetsWorkbookLimits.maxRows) {
+        throw const FormatException('CSV exceeds the 1,000-row worksheet limit.');
+      }
+      rows.add(row);
+      row = <String>[];
+    }
+
     for (var i = 0; i < text.length; i++) {
       final char = text[i];
       if (inQuotes) {
         if (char == '"') {
           if (i + 1 < text.length && text[i + 1] == '"') {
-            field.write('"');
+            writeCharacter('"');
             i++;
           } else {
             inQuotes = false;
             quoteClosed = true;
           }
         } else {
-          field.write(char);
+          writeCharacter(char);
         }
         continue;
       }
 
       if (quoteClosed) {
         if (char == ',') {
-          row.add(field.toString());
-          field.clear();
+          addField();
           quoteClosed = false;
           rowStarted = true;
         } else if (char == '\n' || char == '\r') {
           row.add(field.toString());
           field.clear();
-          rows.add(row);
-          row = <String>[];
+          addRow();
           quoteClosed = false;
           rowStarted = false;
           if (char == '\r' && i + 1 < text.length && text[i + 1] == '\n') i++;
@@ -62,22 +86,20 @@ class SheetsCsvCodec {
         field.clear();
         rowStarted = true;
       } else if (char == '\n' || char == '\r') {
-        row.add(field.toString());
-        field.clear();
-        rows.add(row);
-        row = <String>[];
+        addField();
+        addRow();
         rowStarted = false;
         if (char == '\r' && i + 1 < text.length && text[i + 1] == '\n') i++;
       } else {
-        field.write(char);
+        writeCharacter(char);
         rowStarted = true;
       }
     }
 
     if (inQuotes) throw const FormatException('Unclosed quoted CSV field');
     if (rowStarted || row.isNotEmpty || quoteClosed || field.isNotEmpty) {
-      row.add(field.toString());
-      rows.add(row);
+      addField();
+      addRow();
     }
     return rows;
   }
