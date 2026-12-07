@@ -5,6 +5,7 @@ import 'package:flutter_quill/flutter_quill.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:offynexbd/lib/modules/writer/writer_screen.dart';
 import 'package:offynexbd/lib/modules/writer/writer_viewport.dart';
+import 'package:offynexbd/lib/modules/writer/writer_image_edit_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _writerTestApp(Widget home) => MaterialApp(
@@ -802,6 +803,42 @@ void main() {
   });
 
 
+  testWidgets('Writer image editor exposes live brightness and contrast controls', (tester) async {
+    await tester.pumpWidget(_writerTestApp(
+      Scaffold(
+        body: Builder(
+          builder: (context) => Center(
+            child: TextButton(
+              onPressed: () => WriterImageEditDialog.show(
+                context,
+                imagePath: '/missing/writer-adjustment-preview.png',
+                isBangla: false,
+              ),
+              child: const Text('Open image editor'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Open image editor'));
+    await tester.pumpAndSettle();
+
+    final brightness = find.byKey(const ValueKey('writer-image-brightness-slider'));
+    final contrast = find.byKey(const ValueKey('writer-image-contrast-slider'));
+    expect(brightness, findsOneWidget);
+    expect(contrast, findsOneWidget);
+    expect(tester.widget<Slider>(brightness).min, -0.5);
+    expect(tester.widget<Slider>(brightness).max, 0.5);
+    expect(tester.widget<Slider>(contrast).min, 0.5);
+    expect(tester.widget<Slider>(contrast).max, 1.5);
+    await tester.drag(brightness, const Offset(60, 0));
+    await tester.pumpAndSettle();
+    await tester.drag(contrast, const Offset(60, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('Writer image embed exposes working edit and alt-text actions', (tester) async {
     final controller = QuillController(
       document: Document.fromJson([
