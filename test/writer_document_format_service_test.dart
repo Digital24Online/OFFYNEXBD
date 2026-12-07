@@ -720,7 +720,7 @@ void main() {
           xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
           <office:styles>
             <style:style style:name="BaseText" style:family="text">
-              <style:text-properties fo:font-weight="bold" fo:color="#123456"/>
+              <style:text-properties fo:font-weight="600" fo:color="#123456"/>
             </style:style>
             <style:style style:name="BaseParagraph" style:family="paragraph">
               <style:paragraph-properties fo:margin-left="0.95cm"/>
@@ -737,7 +737,7 @@ void main() {
           <office:automatic-styles>
             <style:style style:name="ChildText" style:family="text"
               style:parent-style-name="BaseText">
-              <style:text-properties fo:font-style="italic"/>
+              <style:text-properties fo:font-style="oblique"/>
             </style:style>
             <style:style style:name="ResetText" style:family="text"
               style:parent-style-name="BaseText">
