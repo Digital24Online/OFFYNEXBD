@@ -2848,3 +2848,4 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - These changes improve source-level validation and data integrity; they do not complete the unimplemented production AI backend, authenticated cloud synchronization, full Slides/PPTX parity, or end-to-end platform/print acceptance.
 
 - Additional workbook integrity guard: reject case-normalized duplicate cell, style, and dropdown-validation keys (for example A1/a1) instead of silently overwriting one entry; regression tests added.
+- Unified the Database row editor with the strict shared field validator, so interactive entry now rejects non-finite numbers, impossible/non-canonical dates, and overlong values consistently with CSV import.
