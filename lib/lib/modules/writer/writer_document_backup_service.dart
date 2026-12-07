@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import '../workspace/zip_archive_guard.dart';
 
 import 'package:archive/archive.dart';
 
@@ -122,6 +123,11 @@ class WriterDocumentBackupService {
     if (bytes.isEmpty || bytes.length > maxArchiveBytes) {
       throw const FormatException('Writer backup is empty or exceeds the 25 MB limit.');
     }
+    ZipArchiveGuard.validate(
+      bytes,
+      maxEntries: 2000,
+      maxExpandedBytes: maxExpandedBytes,
+    );
     final archive = ZipDecoder().decodeBytes(bytes);
     if (archive.files.length > 2000) {
       throw const FormatException('Writer backup contains too many files.');
