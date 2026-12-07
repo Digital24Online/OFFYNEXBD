@@ -1792,3 +1792,7 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 ### DOCX table style import refinement — 2026-12-08
 - DOCX import now reads uniform table border colors, cell fill colors and first-row header semantics into Writer table metadata. If a source table has conflicting per-cell fills or border colors that the current uniform-style model cannot represent, import fails explicitly instead of silently flattening the appearance.
 - Added a DOCX table-style regression case; it has not been executed.
+
+### Page geometry import safety — 2026-12-08
+- DOCX and ODT imports now reject custom page sizes outside Writer's supported A4/A5/Letter/Legal geometry instead of mapping them to the nearest preset without warning.
+- Imported margins outside 0.25–2.50 inches or with invalid units/values are rejected rather than silently clamped.
