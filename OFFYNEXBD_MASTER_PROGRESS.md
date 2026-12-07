@@ -2615,3 +2615,10 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Wired the existing bookmark workflow end-to-end in the View ribbon: add/update a named bookmark at the current selection, open the bookmark list, navigate to a bookmark, or delete one. Bookmark anchors continue to use nearby text recovery after edits.
 - Source commits: `0cc79dba32f32d7b35e0be5eae95b623faa5f8a6`, `022ce11d303f5877fc445d2d8b712c3672184d69` (safe integer selection offset), and `1b5fc378c88427211e5888598b27556e4b6eef2f` (wire Add Bookmark). Widget regression-test commits: `7f3a07eb748a5650b69d9033cd17fb66ac27bbd8` and `82fc5e36a4f3f25f19206eddf866e42e135e7585` (bookmark create/navigate flow).
 - Test source is authored but not run. This is heading/bookmark navigation only; it does not provide spelling/grammar proofing or cross-reference field updates.
+
+
+## Writer bibliography refresh and Bangla localization — 2026-12-07 (source and regression test authored; execution pending)
+
+- References → Bibliography now regenerates the bibliography from the saved citation-source list, replacing prior generated English/Bangla bibliography blocks rather than duplicating them. The heading is localized to `তথ্যসূত্র` in Bangla mode and `References` in English mode; source sorting remains author/year/title.
+- Source commits: `948d61331be1607dfe15481a0175725c5340a5d8` (refresh/localize) and `1b9eaabb792e428984f11fd3793d0c70ec01e8f7` (retain the prior bibliography's document position); widget regression-test commit: `61c87e516d800f725690944d56213306ad650584`.
+- This remains a generated static bibliography rather than live citation fields with automatic in-text renumbering. Test is authored but not run.
