@@ -3445,14 +3445,16 @@ Future<void> showCustomFontSizeDialog() async {
           : PdfToDocumentService.plainTextToDelta(recognizedText);
 
       final scannedPdf = result.pdf;
-      if (importedDelta.isEmpty && scannedPdf != null) {
-        final pdfFile = scannerFile(scannedPdf.uri);
-        if (await pdfFile.exists()) {
-          final pdfLength = await pdfFile.length();
+      final scannedPdfFile = scannedPdf == null
+          ? null
+          : scannerFile(scannedPdf.uri);
+      if (importedDelta.isEmpty && scannedPdfFile != null) {
+        if (await scannedPdfFile.exists()) {
+          final pdfLength = await scannedPdfFile.length();
           if (pdfLength > 0 &&
               pdfLength <= PdfToDocumentService.maxPdfBytes) {
             final conversion = await PdfToDocumentService.convert(
-              await pdfFile.readAsBytes(),
+              await scannedPdfFile.readAsBytes(),
               sourceName: 'Scanned Document.pdf',
               runOcr: true,
               includeDocx: false,
@@ -3476,6 +3478,46 @@ Future<void> showCustomFontSizeDialog() async {
       }
 
       final pageCount = scannedPdf?.pageCount ?? imagePaths.length;
+      if (scannedPdfFile != null &&
+          await scannedPdfFile.exists() &&
+          await scannedPdfFile.length() <= PdfToDocumentService.maxPdfBytes) {
+        final sharePdf = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(_t('স্ক্যান PDF', 'Scanned PDF')),
+            content: Text(_t(
+              'সম্পাদনাযোগ্য Writer ডকুমেন্ট তৈরির পাশাপাশি মূল স্ক্যান PDF-টিও Share করবেন?',
+              'Would you also like to share the original scanned PDF alongside the editable Writer document?',
+            )),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(_t('শুধু Writer', 'Writer only')),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(_t('PDF Share', 'Share PDF')),
+              ),
+            ],
+          ),
+        );
+        if (sharePdf == true && mounted) {
+          try {
+            await Printing.sharePdf(
+              bytes: await scannedPdfFile.readAsBytes(),
+              filename: 'OFFYNEXBD-Scanned-Document.pdf',
+            );
+          } catch (error) {
+            if (mounted) {
+              _showMessage(_t(
+                'মূল PDF Share করা যায়নি: $error',
+                'Could not share the original scan PDF: $error',
+              ));
+            }
+          }
+        }
+      }
+      if (!mounted) return;
       await _saveImportedWriterDocument(
         WriterImportedDocument(
           delta: importedDelta,
