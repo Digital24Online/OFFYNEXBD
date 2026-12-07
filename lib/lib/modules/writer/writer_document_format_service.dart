@@ -1347,6 +1347,18 @@ class WriterDocumentFormatService {
     );
     final paragraph = StringBuffer();
     final inlineTextStyles = <String, String>{};
+    final fontFaceNames = <String, String>{};
+    final fontFaceDeclarations = <String>[];
+    String ensureFontFace(String family) {
+      return fontFaceNames.putIfAbsent(family, () {
+        final name = 'OFFYNEX_Font${fontFaceNames.length + 1}';
+        fontFaceDeclarations.add(
+          '<style:font-face style:name="$name" '
+          'svg:font-family="\'${_xmlEscape(family)}\'"/>',
+        );
+        return name;
+      });
+    }
     final graphicStyles = <String>[];
     final paragraphIndentStyles = <String>[];
     final paragraphFormatStyles = <String>[];
@@ -1431,19 +1443,27 @@ class WriterDocumentFormatService {
         properties.add('fo:font-size-complex="${pointSize}pt"');
       }
       final font = attrs['font']?.toString().trim();
+      String? fontFamily;
       if (font == 'serif') {
-        properties.add('fo:font-family="Noto Serif Bengali"');
+        fontFamily = 'Noto Serif Bengali';
       } else if (font == 'sans-serif') {
-        properties.add('fo:font-family="Noto Sans Bengali"');
+        fontFamily = 'Noto Sans Bengali';
       } else if (font != null) {
         final safeFont = font.trim();
         final hasControlCharacter = safeFont.codeUnits.any(
           (unit) => unit < 0x20 || unit == 0x7f,
         );
+        final hasQuote = safeFont.contains("'") || safeFont.contains('"');
         if (safeFont.isNotEmpty && safeFont.length <= 128 &&
-            !hasControlCharacter) {
-          properties.add('fo:font-family="${_xmlEscape(safeFont)}"');
+            !hasControlCharacter && !hasQuote) {
+          fontFamily = safeFont;
         }
+      }
+      if (fontFamily != null) {
+        properties.add('fo:font-family="${_xmlEscape(fontFamily)}"');
+        final faceName = ensureFontFace(fontFamily);
+        properties.add('style:font-name="$faceName"');
+        properties.add('style:font-name-complex="$faceName"');
       }
       if (properties.isEmpty) return '';
       final key = properties.join(' ');
@@ -1650,6 +1670,7 @@ class WriterDocumentFormatService {
     }
     final styles = '''<?xml version="1.0" encoding="UTF-8"?>
 <office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.2">
+<office:font-face-decls>${fontFaceDeclarations.join('\n')}</office:font-face-decls>
 <office:styles>
 <text:list-style style:name="L_Bullet"><text:list-level-style-bullet text:level="1" text:bullet-char="•"/></text:list-style>
 <text:list-style style:name="L_Numbered"><text:list-level-style-number text:level="1" style:num-format="1"/></text:list-style>
