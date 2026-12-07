@@ -2856,3 +2856,13 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Portable backup import/export now validates actual image signatures and decoded pixel dimensions (including GIF signature handling) and validates scan PDF headers before packaging/restoring assets; malformed content cannot pass solely by using a permitted filename extension. The portable-backup fixture now uses a real 1×1 PNG and includes malformed-image regression coverage.
 - Font import validation now rejects unsupported legacy Type 1 signatures and unsafe/control-character or overlong font-family metadata before registration or persistence.
 - Sheets CSV parsing now aborts during tokenization when the worksheet exceeds 1,000 rows, 100 columns, or 1,000,000 characters in a single cell, instead of fully allocating an oversized grid before the screen-level dimension check; regression cases added.
+
+
+## Writer Range Anchors and Local Library Integrity — 2026-12-07
+
+- Added a shared UTF-16-safe Writer text-anchor service. Comment ranges and bookmarks now store bounded left/right text context, relocate repeated selected text using both contexts, and fall back safely when the original selection no longer exists. Legacy comments/bookmarks without context continue to use their existing offsets/anchorText fallback.
+- Comment records now receive stable IDs and preserve selected text plus context metadata; bookmark records retain the legacy anchor fields while adding contextual anchors.
+- Writer library loading now checks the 25 MB storage ceiling before JSON decoding and safely handles recovery-copy write failures without masking the original unreadable library.
+- Writer document validation now bounds document IDs and titles, validates the aggregate serialized library size before persistence, and keeps existing Quill Delta/embed compatibility intact.
+- Added regression coverage for repeated text relocation, edits before anchors, collapsed bookmark relocation, UTF-16 surrogate boundaries, deleted selection fallback, and Writer library size/metadata limits. Tests were not run.
+- The editor still uses one continuous Quill editing surface over a measured multi-page visual projection; this batch does not falsely claim independent page-by-page editing, true floating image/text wrapping, native structured footnote/endnote fields, or full Word desktop parity. Analyze, Tests, signing-key verification, CI, Android Release Build, APK Signature verification and APK Package verification remain intentionally excluded and unrun.
