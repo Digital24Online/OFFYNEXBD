@@ -715,4 +715,39 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Writer preserves original library data when a Delta cannot be opened', (tester) async {
+    const originalLibrary = '[{"id":"preserve-me","title":"Original document","content":"Original saved text","updated":"2026-12-07T00:00:00.000"}]';
+    SharedPreferences.setMockInitialValues({
+      'offynex_writer_documents': originalLibrary,
+    });
+
+    await tester.pumpWidget(_writerTestApp(
+      WriterEditorScreen(
+        document: {
+          'id': 'preserve-me',
+          'title': 'Unreadable document',
+          'content': [
+            {'insert': 42},
+          ],
+        },
+        isBangla: false,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Original document data has been protected'), findsOneWidget);
+    expect(find.text('Return to Writer library'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+
+    final preferences = await SharedPreferences.getInstance();
+    expect(
+      preferences.getString('offynex_writer_documents'),
+      originalLibrary,
+      reason: 'Opening and disposing an unreadable Delta must never overwrite the original saved record.',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
 }
