@@ -295,6 +295,7 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
                               controller: cells[rowIndex][columnIndex],
                               maxLines: 3,
                               minLines: 1,
+                              maxLength: 20000,
                               decoration: InputDecoration(
                                 hintText: '${rowIndex + 1}.${columnIndex + 1}',
                                 border: InputBorder.none,
