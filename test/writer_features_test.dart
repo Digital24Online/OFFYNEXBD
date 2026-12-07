@@ -439,6 +439,34 @@ void main() {
     expect(text, isNot(contains('Outdated bibliography title')));
     expect(tester.takeException(), isNull);
   });
+  testWidgets('Writer navigation pane falls back to Markdown-style headings', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(
+      WriterEditorScreen(
+        document: {
+          'id': 'markdown-navigation-test',
+          'title': 'Markdown navigation',
+          'content': [
+            {'insert': '# Intro\\n## Details\\n'},
+          ],
+        },
+        isBangla: false,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('View'));
+    await tester.tap(find.text('View'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Navigation Pane'));
+    await tester.pumpAndSettle();
+    expect(find.text('Intro'), findsOneWidget);
+    expect(find.text('Details'), findsOneWidget);
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+    final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    expect(editor.controller.selection.extentOffset, 8);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('Writer table editor follows Bangla and English language settings', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
