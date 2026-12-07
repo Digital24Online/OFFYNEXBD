@@ -4416,6 +4416,7 @@ Future<void> insertWriterImage() async {
         title: TextField(
           controller: titleController,
           focusNode: titleFocusNode,
+          enabled: !_documentContentBlocked,
           onChanged: (_) => scheduleSave(),
           maxLines: 1,
           textInputAction: TextInputAction.done,
@@ -4438,7 +4439,7 @@ Future<void> insertWriterImage() async {
           IconButton(tooltip: _t('ডকুমেন্ট খালি করুন', 'Clear document'), onPressed: _documentContentBlocked ? null : clearDocument, icon: const Icon(Icons.delete_outline)),
           IconButton(
              tooltip: _t('ফোকাস মোড', 'Focus mode'),
-             onPressed: () {
+             onPressed: _documentContentBlocked ? null : () {
                setState(() => focusMode = !focusMode);
                scheduleSave();
              },
