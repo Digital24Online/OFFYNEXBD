@@ -3459,7 +3459,11 @@ Future<void> showCustomFontSizeDialog() async {
             imageBytes,
             sourceName: sourceName,
           );
-          if (pageText.trim().isNotEmpty) pageTexts.add(pageText.trim());
+          if (pageText.trim().isNotEmpty) {
+            pageTexts.add(pageText.trim());
+          } else {
+            skippedPages++;
+          }
         } catch (_) {
           skippedPages++;
         }
