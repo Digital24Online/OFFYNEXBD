@@ -621,6 +621,7 @@ class WriterDocumentFormatService {
 
     final styles = <String, Map<String, dynamic>>{};
     final paragraphStyles = <String, Map<String, dynamic>>{};
+    final tableCellStyles = <String, Map<String, dynamic>>{};
     final stylesFile = archive.findFile('styles.xml');
     if (stylesFile != null) {
       final doc = XmlDocument.parse(utf8.decode(_fileBytes(stylesFile)));
@@ -656,6 +657,17 @@ class WriterDocumentFormatService {
         if (name != null && props != null) styles[name] = _odtTextAttributes(props);
         if (name != null && paragraphProps != null) {
           paragraphStyles[name] = _odtParagraphAttributes(paragraphProps);
+        }
+        if (name != null && _attribute(style, 'family') == 'table-cell') {
+          final cellProps = _firstDescendant(style, 'table-cell-properties');
+          if (cellProps != null) {
+            final cellStyle = <String, dynamic>{};
+            final background = _parseOdtHexColor(_attribute(cellProps, 'background-color'));
+            final border = _parseOdtBorderColor(_attribute(cellProps, 'border'));
+            if (background != null) cellStyle['backgroundColor'] = background;
+            if (border != null) cellStyle['borderColor'] = border;
+            tableCellStyles[name] = cellStyle;
+          }
         }
       }
     }
@@ -702,9 +714,16 @@ class WriterDocumentFormatService {
           }
         }
       } else if (child.name.local == 'table') {
-        final rows = _odtTable(child);
-        if (rows.isNotEmpty) {
-          delta.add({'insert': {'offynexbd-writer-table': jsonEncode({'rows': rows, 'headerRow': false, 'version': 1})}});
+        final table = _odtTable(child, tableCellStyles);
+        if (table.rows.isNotEmpty) {
+          final data = <String, dynamic>{
+            'rows': table.rows,
+            'headerRow': table.headerRow,
+            'version': 1,
+            if (table.borderColor != null) 'borderColor': table.borderColor,
+            if (table.backgroundColor != null) 'backgroundColor': table.backgroundColor,
+          };
+          delta.add({'insert': {'offynexbd-writer-table': jsonEncode(data)}});
           delta.add({'insert': '\n'});
         }
       }
@@ -844,18 +863,30 @@ class WriterDocumentFormatService {
     return result;
   }
 
-  static List<List<String>> _odtTable(XmlElement table) {
+  static ({
+    List<List<String>> rows,
+    int? borderColor,
+    int? backgroundColor,
+    bool headerRow,
+  }) _odtTable(
+    XmlElement table,
+    Map<String, Map<String, dynamic>> cellStyles,
+  ) {
     if (_descendants(table, 'table').isNotEmpty) {
       throw const FormatException(
         'Nested ODT tables are not supported yet. Import is stopped rather than flattening nested cell content.',
       );
     }
     final rows = <List<String>>[];
+    int? borderColor;
+    int? backgroundColor;
+    var headerRow = false;
     final sourceRows = _descendants(table, 'table-row').toList(growable: false);
     if (sourceRows.length > 20) {
       throw const FormatException('ODT table exceeds Writer’s 20-row limit.');
     }
-    for (final row in sourceRows) {
+    for (var rowIndex = 0; rowIndex < sourceRows.length; rowIndex++) {
+      final row = sourceRows[rowIndex];
       final sourceCells = _elementChildren(row)
           .where((element) => element.name.local == 'table-cell' || element.name.local == 'covered-table-cell')
           .toList(growable: false);
@@ -871,7 +902,21 @@ class WriterDocumentFormatService {
             'This ODT table contains merged cells. Writer cannot preserve merged-cell structure yet, so import is stopped rather than flattening the table.',
           );
         }
-        if (cells.length >= 10) break;
+        final styleName = _attribute(cell, 'style-name');
+        final style = styleName == null ? null : cellStyles[styleName];
+        if (style != null) {
+          final nextBorder = style['borderColor'] as int?;
+          final nextBackground = style['backgroundColor'] as int?;
+          if (borderColor != null && nextBorder != null && borderColor != nextBorder) {
+            throw const FormatException('ODT table uses different cell border colors that Writer cannot represent uniformly.');
+          }
+          if (backgroundColor != null && nextBackground != null && backgroundColor != nextBackground) {
+            throw const FormatException('ODT table uses different cell fills that Writer cannot represent uniformly.');
+          }
+          borderColor ??= nextBorder;
+          backgroundColor ??= nextBackground;
+          if (rowIndex == 0 && styleName.endsWith('Header')) headerRow = true;
+        }
         final value = _descendants(cell, 'p').map(_plainText).join('\n');
         if (value.length > 20000) {
           throw const FormatException('ODT table cell exceeds Writer’s 20,000-character limit.');
@@ -893,7 +938,26 @@ class WriterDocumentFormatService {
         rows.add(List<String>.from(cells));
       }
     }
-    return rows;
+    return (
+      rows: rows,
+      borderColor: borderColor,
+      backgroundColor: backgroundColor,
+      headerRow: headerRow,
+    );
+  }
+
+  static int? _parseOdtHexColor(String? value) {
+    if (value == null) return null;
+    final match = RegExp(r'^#?([0-9A-Fa-f]{6})$').firstMatch(value.trim());
+    if (match == null) return null;
+    return 0xFF000000 | int.parse(match.group(1)!, radix: 16);
+  }
+
+  static int? _parseOdtBorderColor(String? value) {
+    if (value == null) return null;
+    final match = RegExp(r'#([0-9A-Fa-f]{6})').firstMatch(value);
+    if (match == null) return null;
+    return 0xFF000000 | int.parse(match.group(1)!, radix: 16);
   }
 
   static Future<Uint8List> exportOdt({
