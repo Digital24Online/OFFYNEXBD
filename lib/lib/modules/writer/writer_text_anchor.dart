@@ -182,6 +182,23 @@ class WriterTextAnchor {
           searchFrom = found + 1;
         }
       }
+      if (suffix.isNotEmpty) {
+        searchFrom = 0;
+        var contextCandidates = 0;
+        while (searchFrom <= text.length - suffix.length &&
+            contextCandidates < 4096) {
+          final found = text.indexOf(suffix, searchFrom);
+          if (found < 0) break;
+          final candidate = found - rangeLength;
+          if (candidate >= 0 &&
+              candidate <= text.length - selectedText.length &&
+              text.startsWith(selectedText, candidate)) {
+            considerOccurrence(candidate);
+          }
+          contextCandidates++;
+          searchFrom = found + 1;
+        }
+      }
       if (foundAny) return bestOffset;
     } else {
       if (prefix.isNotEmpty) {
