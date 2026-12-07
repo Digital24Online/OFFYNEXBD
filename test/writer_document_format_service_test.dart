@@ -39,6 +39,22 @@ Map<String, dynamic> paragraphBlock(WriterImportedDocument document, String text
 }
 
 void main() {
+  test('Writer document image dimensions enforce the 40-megapixel ceiling', () {
+    expect(
+      () => WriterDocumentFormatService.validateImageDimensions(8000, 5000),
+      returnsNormally,
+    );
+    for (final dimensions in [(0, 1), (1, 0), (-1, 10), (8001, 5000)]) {
+      expect(
+        () => WriterDocumentFormatService.validateImageDimensions(
+          dimensions.$1,
+          dimensions.$2,
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    }
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('DOCX gridSpan keeps the logical table columns aligned', () async {
