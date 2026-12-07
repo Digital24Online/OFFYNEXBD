@@ -755,7 +755,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           }
         })
         .catchError((Object error) {
-          if (mounted) {
+          if (mounted && revision == _saveRevision) {
             setState(() {
               isSaved = false;
               hasSaveError = true;
