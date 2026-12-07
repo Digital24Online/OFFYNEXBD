@@ -772,7 +772,15 @@ class WriterDocumentFormatService {
             declaredFamily == null || declaredFamily.trim().isEmpty) {
           continue;
         }
-        final family = declaredFamily.trim().replaceAll(RegExp(r'''^['"]|['"]
+        var family = declaredFamily.trim();
+        if (family.length >= 2 &&
+            ((family.startsWith("'") && family.endsWith("'")) ||
+                (family.startsWith('"') && family.endsWith('"')))) {
+          family = family.substring(1, family.length - 1);
+        }
+        if (family.isNotEmpty) odtFontFaces[name] = family;
+      }
+      final localStyles = <String, Map<String, dynamic>>{};
       final parentNames = <String, String>{};
       final styleElements = <XmlElement>[
         ..._descendants(source, 'style'),
