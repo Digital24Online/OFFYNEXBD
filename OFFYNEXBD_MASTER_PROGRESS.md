@@ -2880,3 +2880,4 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Persisted Writer comment/bookmark offsets and selected-range lengths are now finite-checked and clamped before navigation, so malformed numeric metadata cannot trigger invalid selection offsets.
 - The Writer title limit is enforced consistently in the library rename dialog, editor title bars and persistence codec; imports/new-document creation are blocked before they can exceed the 10,000-record library ceiling.
 - Page header/footer placeholder expansion is covered by a standalone testable helper for Bengali and English numeral rendering; the live painter uses explicit finite double geometry.
+- Writer library creation, rename and delete actions now surface persistence failures instead of leaving uncaught asynchronous errors; in-memory document lists remain unchanged when the underlying save fails.
