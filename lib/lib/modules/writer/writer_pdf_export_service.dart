@@ -325,6 +325,9 @@ class WriterPdfExportService {
             throw const FormatException('Writer image is empty or exceeds 15 MB.');
           }
           final imageBytes = await file.readAsBytes();
+          if (imageBytes.length != imageLength) {
+            throw const FileSystemException('Writer image changed while being exported.');
+          }
           if (imageBytes.isNotEmpty) {
             final pdfImageBytes = await _pdfSafeImageBytes(imageBytes);
             if (pdfImageBytes.length > 15 * 1024 * 1024) {
