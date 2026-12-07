@@ -28,6 +28,9 @@ void main() {
         imageDirectory: source,
       );
       expect(bytes.length, greaterThan(100));
+      final preview = WriterDocumentBackupService.inspectArchive(bytes);
+      expect(preview.length, 1);
+      expect(await target.list().toList(), isEmpty);
       final restored = await WriterDocumentBackupService.importArchive(
         bytes,
         imageDirectory: target,
