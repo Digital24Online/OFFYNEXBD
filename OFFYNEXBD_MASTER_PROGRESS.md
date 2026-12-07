@@ -2732,3 +2732,8 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Scanner resource cleanup is guarded so a native cleanup error does not overwrite the import result. Scanner image/PDF paths accept both raw paths and file URIs.
 - Added a widget regression for the ribbon entry and the unsupported-platform fallback. The test is authored only.
 - Platform limitation: the installed `google_mlkit_document_scanner 0.4.1` dependency is Android-only. iOS/macOS/Windows scanner capture is not claimed complete; those platforms retain the existing Image-to-Text/PDF-to-Document import paths until a cross-platform scanner integration and its iOS permission setup are implemented.
+
+
+## Writer scanned PDF preservation option — 2026-12-07
+
+- The Android scanner flow now retains the native multi-page PDF result and offers an optional share action alongside the editable OCR Writer document. Sharing failure is isolated and does not cancel the editable import.
