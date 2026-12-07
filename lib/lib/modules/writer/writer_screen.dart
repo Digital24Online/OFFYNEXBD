@@ -3231,6 +3231,7 @@ Future<void> scanWriterDocument() async {
     final result = await scanner.scanDocument();
     if (!mounted) return;
     final images = result.images ?? const <String>[];
+    var pdfSaved = false;
     final pdfUri = result.pdf?.uri;
     if (pdfUri != null && pdfUri.isNotEmpty) {
       final source = File.fromUri(Uri.parse(pdfUri));
@@ -3244,6 +3245,7 @@ Future<void> scanWriterDocument() async {
             dialogTitle: _t('স্ক্যান PDF সংরক্ষণ', 'Save scanned PDF'),
           );
           if (savedPath != null && mounted) {
+            pdfSaved = true;
             _showMessage(_t('স্ক্যানের PDF সংরক্ষণ সম্পন্ন।', 'Scanned PDF saved successfully.'));
           }
         } else if (mounted) {
@@ -3252,7 +3254,9 @@ Future<void> scanWriterDocument() async {
       }
     }
     if (images.isEmpty) {
-      _showMessage(_t('স্ক্যান PDF সংরক্ষণ হয়েছে, তবে OCR-এর জন্য কোনো পৃষ্ঠা ছবি পাওয়া যায়নি।', 'Scanned PDF was saved, but no page images were returned for OCR.'));
+      _showMessage(pdfSaved
+          ? _t('স্ক্যান PDF সংরক্ষণ হয়েছে, তবে OCR-এর জন্য কোনো পৃষ্ঠা ছবি পাওয়া যায়নি।', 'Scanned PDF was saved, but no page images were returned for OCR.')
+          : _t('OCR-এর জন্য কোনো পৃষ্ঠা ছবি পাওয়া যায়নি এবং PDF সংরক্ষণ করা হয়নি।', 'No page images were returned for OCR and the PDF was not saved.'));
       return;
     }
     await saveDocument(rethrowOnError: true);
