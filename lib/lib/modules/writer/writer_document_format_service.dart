@@ -645,7 +645,13 @@ class WriterDocumentFormatService {
         for (final item in _elementChildren(child).where((e) => e.name.local == 'list-item')) {
           for (final p in _elementChildren(item).where((e) => e.name.local == 'p' || e.name.local == 'h')) {
             await _appendOdtParagraph(p, styles, delta, archive, imageDirectory, () => imageIndex++);
-            delta.add({'insert': '\n', 'attributes': {'list': listKind}});
+            final block = <String, dynamic>{};
+            final styleName = _attribute(p, 'style-name');
+            if (styleName != null) {
+              block.addAll(paragraphStyles[styleName] ?? const {});
+            }
+            block['list'] = listKind;
+            delta.add({'insert': '\n', 'attributes': block});
           }
         }
       } else if (child.name.local == 'table') {
