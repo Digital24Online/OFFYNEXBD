@@ -40,7 +40,7 @@ void main() {
 
     test('rejects CSV dimensions and cell lengths beyond the supported grid', () {
       expect(
-        () => SheetsCsvCodec.decode(List.filled(1001, 'x').join('\\n')),
+        () => SheetsCsvCodec.decode(List.filled(1001, 'x').join('\n')),
         throwsFormatException,
       );
       expect(
