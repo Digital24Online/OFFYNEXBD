@@ -4790,13 +4790,10 @@ Future<void> insertWriterImage() async {
     // the source dimensions before retaining or converting any image format.
     final dimensionCodec = await ui.instantiateImageCodec(bytes);
     try {
-      if (dimensionCodec.width <= 0 ||
-          dimensionCodec.height <= 0 ||
-          dimensionCodec.width * dimensionCodec.height > 40 * 1000 * 1000) {
-        throw const FormatException(
-          'Writer images must not exceed 40 megapixels.',
-        );
-      }
+      WriterImageEditDialog.validateSourceDimensions(
+        dimensionCodec.width,
+        dimensionCodec.height,
+      );
     } finally {
       dimensionCodec.dispose();
     }
