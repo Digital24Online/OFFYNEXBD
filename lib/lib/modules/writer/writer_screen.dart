@@ -2454,11 +2454,14 @@ Future<void> showCustomFontSizeDialog() async {
   }
 
   void _applyParagraphSpacing(String key, int points) {
-    final template = Attribute.fromKeyValue(key, 1);
-    if (template == null) return;
-    final attribute = points == 0
-        ? Attribute.clone(template, null)
-        : Attribute.fromKeyValue(key, points);
+    if (key != 'spaceBefore' && key != 'spaceAfter') return;
+    final selectionAttributes = quillController.getSelectionStyle().attributes;
+    final currentStyle = selectionAttributes['style']?.value?.toString() ?? '';
+    final encodedStyle = encodeWriterParagraphMetrics(
+      {'style': currentStyle},
+      {key: points.toDouble()},
+    );
+    final attribute = Attribute.fromKeyValue('style', encodedStyle);
     if (attribute != null) quillController.formatSelection(attribute);
   }
 
