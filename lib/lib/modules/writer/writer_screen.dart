@@ -26,6 +26,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
+import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import '../pdf/pdf_to_document_service.dart';
 import '../../theme/offynex_theme.dart';
 
@@ -2062,6 +2063,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         _ribbonButton(Icons.file_open_outlined, 'Import DOCX / ODT', importWriterDocument),
         _ribbonButton(Icons.picture_as_pdf, 'PDF to Document', importWriterPdf),
         _ribbonButton(Icons.text_fields, 'Image to Text', importWriterImageAsText),
+        _ribbonButton(Icons.document_scanner_outlined, 'Scan Document', scanWriterDocument),
         _ribbonButton(Icons.description_outlined, 'Export DOCX', exportDocx),
         _ribbonButton(Icons.file_download_outlined, 'Export ODT', exportOdt),
         _ribbonButton(Icons.delete_outline, 'Clear', clearDocument),
@@ -2328,6 +2330,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       'Import DOCX / ODT': 'DOCX / ODT Import',
       'PDF to Document': 'PDF থেকে ডকুমেন্ট',
       'Image to Text': 'ছবি থেকে লেখা',
+      'Scan Document': 'ডকুমেন্ট স্ক্যান',
       'Export DOCX': 'DOCX Export',
       'Export ODT': 'ODT Export',
       'Clear': 'খালি করুন',
@@ -3375,6 +3378,125 @@ Future<void> showCustomFontSizeDialog() async {
       }
     }
   }
+  Future<void> scanWriterDocument() async {
+    if (!Platform.isAndroid) {
+      _showMessage(_t(
+        'এই ডিভাইসে স্বয়ংক্রিয় Document Scanner পাওয়া যাচ্ছে না। Image to Text বা PDF to Document ব্যবহার করুন।',
+        'The native automatic document scanner is currently available on Android only. Use Image to Text or PDF to Document on this device.',
+      ));
+      return;
+    }
+    if (!await _confirmWriterImport('Document Scan')) return;
+    await saveDocument(rethrowOnError: true);
+
+    final scanner = DocumentScanner(
+      options: const DocumentScannerOptions(
+        documentFormats: {DocumentFormat.jpeg, DocumentFormat.pdf},
+        mode: ScannerMode.full,
+        pageLimit: 100,
+        isGalleryImport: true,
+      ),
+    );
+    try {
+      final result = await scanner.scanDocument();
+      if (!mounted) return;
+      final imagePaths = result.images ?? const <String>[];
+      final pageTexts = <String>[];
+      var skippedPages = 0;
+
+      for (var index = 0; index < imagePaths.length; index++) {
+        final imagePath = imagePaths[index];
+        final imageFile = File(imagePath);
+        if (!await imageFile.exists()) {
+          skippedPages++;
+          continue;
+        }
+        final imageLength = await imageFile.length();
+        if (imageLength <= 0 ||
+            imageLength > PdfToDocumentService.maxImageBytes) {
+          skippedPages++;
+          continue;
+        }
+        try {
+          final imageBytes = await imageFile.readAsBytes();
+          final fileName = imagePath.split(Platform.pathSeparator).last;
+          final sourceName = fileName.contains('.')
+              ? fileName
+              : 'scan_page_${index + 1}.jpg';
+          final pageText = await PdfToDocumentService.recognizeImageBytes(
+            imageBytes,
+            sourceName: sourceName,
+          );
+          if (pageText.trim().isNotEmpty) pageTexts.add(pageText.trim());
+        } catch (_) {
+          skippedPages++;
+        }
+      }
+
+      var recognizedText = pageTexts.join('\n\n').trim();
+      var importedDelta = recognizedText.isEmpty
+          ? <Map<String, dynamic>>[]
+          : PdfToDocumentService.plainTextToDelta(recognizedText);
+
+      final scannedPdf = result.pdf;
+      if (importedDelta.isEmpty && scannedPdf != null) {
+        final pdfFile = File(scannedPdf.uri);
+        if (await pdfFile.exists()) {
+          final pdfLength = await pdfFile.length();
+          if (pdfLength > 0 &&
+              pdfLength <= PdfToDocumentService.maxPdfBytes) {
+            final conversion = await PdfToDocumentService.convert(
+              await pdfFile.readAsBytes(),
+              sourceName: 'Scanned Document.pdf',
+              runOcr: true,
+              includeDocx: false,
+            );
+            importedDelta = conversion.writerDelta;
+            recognizedText = conversion.writerDelta
+                .where((operation) => operation['insert'] is String)
+                .map((operation) => operation['insert'] as String)
+                .join()
+                .trim();
+          }
+        }
+      }
+
+      if (!mounted) return;
+      if (importedDelta.isEmpty ||
+          recognizedText.trim().isEmpty) {
+        throw const FormatException(
+          'স্ক্যান করা পৃষ্ঠা থেকে কোনো লেখা উদ্ধার করা যায়নি।',
+        );
+      }
+
+      final pageCount = scannedPdf?.pageCount ?? imagePaths.length;
+      await _saveImportedWriterDocument(
+        WriterImportedDocument(
+          delta: importedDelta,
+          title: 'Scanned Document',
+          format: skippedPages > 0
+              ? 'Document Scan + OCR (partial)'
+              : 'Document Scan + OCR',
+        ),
+      );
+      if (skippedPages > 0 && mounted) {
+        _showMessage(_t(
+          '$skippedPagesটি পৃষ্ঠা থেকে লেখা উদ্ধার করা যায়নি।',
+          'Text could not be extracted from $skippedPages scanned page(s).',
+        ));
+      }
+    } catch (error) {
+      if (mounted) {
+        _showMessage(_t(
+          'Document Scan সম্পন্ন হয়নি: $error',
+          'Document scan could not be completed: $error',
+        ));
+      }
+    } finally {
+      await scanner.close();
+    }
+  }
+
   Future<void> exportOdt() async {
     try {
       await saveDocument();
