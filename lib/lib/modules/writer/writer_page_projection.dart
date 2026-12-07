@@ -283,9 +283,18 @@ class WriterPageProjection {
   /// Resolves a canonical Quill offset to its visual page and source Delta
   /// operation. At a split-operation boundary, the following fragment wins;
   /// the final document-end offset stays attached to the final fragment.
-  WriterPageProjectionLocation locationForOffset(int documentOffset) {
+  WriterPageProjectionLocation locationForOffset(
+    int documentOffset, {
+    int? preferredPageIndex,
+  }) {
     final safeOffset = documentOffset.clamp(0, documentLength).toInt();
-    final pageIndex = pageIndexForOffset(safeOffset);
+    final preferredPageIsValid = preferredPageIndex != null &&
+        preferredPageIndex >= 0 && preferredPageIndex < pages.length &&
+        safeOffset >= pages[preferredPageIndex].startOffset &&
+        safeOffset <= pages[preferredPageIndex].endOffset;
+    final pageIndex = preferredPageIsValid
+        ? preferredPageIndex
+        : pageIndexForOffset(safeOffset);
     final page = pages[pageIndex];
     final pageOffset = (safeOffset - page.startOffset)
         .clamp(0, math.max(0, page.endOffset - page.startOffset))
@@ -323,6 +332,32 @@ class WriterPageProjection {
       operationIndex: null,
       sourceOperationIndex: null,
       operationOffset: null,
+    );
+  }
+
+  /// Converts a page-local UTF-16 selection offset back to the canonical
+  /// document offset. This is the reverse mapping needed by independent
+  /// page editors while the saved Quill Delta remains canonical.
+  int documentOffsetForPageOffset(int pageIndex, int pageOffset) {
+    if (pageIndex < 0 || pageIndex >= pages.length) {
+      throw RangeError.index(pageIndex, pages, 'pageIndex');
+    }
+    final page = pages[pageIndex];
+    final pageLength = page.endOffset - page.startOffset;
+    final safePageOffset = pageOffset.clamp(0, pageLength).toInt();
+    return page.startOffset + safePageOffset;
+  }
+
+  /// Resolves a page-local selection while retaining the requested page at
+  /// shared boundaries and on empty explicit-break pages.
+  WriterPageProjectionLocation locationForPageOffset(
+    int pageIndex,
+    int pageOffset,
+  ) {
+    final documentOffset = documentOffsetForPageOffset(pageIndex, pageOffset);
+    return locationForOffset(
+      documentOffset,
+      preferredPageIndex: pageIndex,
     );
   }
 
