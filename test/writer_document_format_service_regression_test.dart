@@ -110,7 +110,7 @@ void main() {
       {'insert': 'Linked', 'attributes': {'link': 'https://example.com/docs'}},
       {'insert': 'Styled', 'attributes': {'bold': true, 'italic': true, 'underline': true, 'strike': true, 'color': '#123456', 'background': '#F0E0D0', 'size': '18', 'font': 'serif'}},
       {'insert': '\n'},
-      {'insert': {'offynexbd-writer-table': jsonEncode({'rows': [['A', 'B'], ['1', '2']], 'headerRow': true})}},
+      {'insert': {'offynexbd-writer-table': jsonEncode({'rows': [['A', 'B'], ['1', '2']], 'headerRow': true, 'borderColor': 0xFF123456, 'backgroundColor': 0xFFE0F0FF})}},
       {'insert': '\n'},
     ];
     final bytes = await WriterDocumentFormatService.exportOdt(
@@ -146,6 +146,9 @@ void main() {
     final styles = utf8.decode(exportedArchive.findFile('styles.xml')!.readBytes()!);
     expect(styles, contains('Header'));
     expect(styles, contains('Footer'));
+    expect(styles, contains('fo:background-color="#E0F0FF"'));
+    expect(styles, contains('fo:border="0.5pt solid #123456"'));
+    expect(styles, contains('fo:font-weight="bold"'));
     final content = utf8.decode(exportedArchive.findFile('content.xml')!.readBytes()!);
     expect(content, contains('<text:a xlink:href="https://example.com/docs">Linked</text:a>'));
     expect(styles, contains('fo:page-width="21.00cm"'));
