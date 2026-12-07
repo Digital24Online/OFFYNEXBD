@@ -1708,3 +1708,924 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] PR #10 marked Ready and squash-merged; merge commit `9eb527fbca74426fb9f9ea4bcb83f5aabb67158f`.
 - [ ] This is a workspace navigation/UX correction only. It does not complete Slides, Fonts, AI, Forms, Database or any other module.
 - Continue with real editor workflows and module capabilities; keep implementation and CI acceptance distinct.
+
+
+## Priority four-module completion work — Writer, Sheets, PDF, Scan — 2026-11-20
+
+### Work branch
+- Branch: `work/writer-sheets-pdf-scan-completion-20261120`
+- Based on current `main`; no changes merged.
+- Scope is deliberately limited to Writer, Sheets, PDF and Scan until these four modules pass their completion gates.
+
+### Implemented in this tranche (source changes; CI pending)
+- **Sheets:** formula evaluation now resolves bounded direct references and aggregate ranges across worksheets, including quoted worksheet names with spaces. Missing worksheet names, cross-worksheet ranges spanning different sheets, and cross-sheet circular references fail safely. The Sheets screen supplies the workbook worksheet map to formula evaluation and Pivot source calculations. Added focused tests.
+- **PDF:** shared PDF byte validation is available for reader and conversion flows; validates the PDF signature, non-empty minimum and 50 MB limit. Conversion validates page count (1–1,000) and verifies DOCX ZIP output signatures. Added boundary and signature tests.
+- **PDF Reader:** added a PDF preview screen using the existing printing stack, with print/share actions. PDF-to-Document can open the original imported PDF in Reader without replacing the source bytes.
+- **Scan:** native Android scanner output now validates PDF signature, page count (1–50) and 50 MB limit. Saved PDF writes use a staged file and rename only after byte-count verification. OCR image byte limits are centralized. Added validation tests.
+- **Scan-to-PDF:** Scan history can open the saved PDF in Reader, open OCR text in an editable Writer document, review/correct OCR text and synchronize the correction back to Writer; sharing and confirmed deletion remain available.
+- Updated four module READMEs to state current implementation and remaining limits accurately.
+
+### Still blocking a claim of full completion
+- **Writer:** true content-aware pagination is not implemented. Current canvas remains one continuous QuillEditor with estimated painted page backgrounds. Rich/merged-cell table model, per-section layout/header-footer behavior, full DOCX/ODT fidelity, genuine Bangla spellcheck and arbitrary user-font import are not complete. Phone, keyboard, Bangla glyph and printer interoperability acceptance remain pending.
+- **Sheets:** broad Excel formula compatibility (text/date/time/lookup/financial/dynamic arrays), native XLSX chart and conditional-formatting round-trip, advanced Pivot filtering/drill-down, ODS support and complete Excel compatibility remain open.
+- **PDF:** Reader preview is not a full PDF editor. Editing text/images, merge/split/page reorder/delete, compression, annotation/redaction, forms, signatures, encryption/password, OCR review/search layer, metadata and batch tools remain open.
+- **Scan:** native document scanner is Android-only in the current dependency. Other-platform native scanner parity, full scan-history editing, OCR correction/review and real camera/device acceptance remain open.
+
+### Verification state
+- [ ] Flutter Analyze on this exact branch head.
+- [ ] Full automated test suite on this exact branch head.
+- [ ] Signed Android release APK.
+- [ ] Signing certificate and install metadata verification.
+- [ ] APK package contents verification and Actions artifact upload.
+- [ ] Physical Android tests: Writer page fit/zoom/keyboard/selection/Bangla; Sheets multi-sheet/cross-sheet formulas/XLSX; PDF open/print/share; Scan camera, multipage, OCR, save/share/delete.
+- [ ] Representative DOCX/ODT and Bangla PDF visual checks with Word/LibreOffice and a real printer.
+- This tranche is not complete until all source-level gaps are implemented and every applicable acceptance gate has evidence. Do not merge based only on a passing CI run.
+
+
+
+### Sheets formula correctness follow-up — 2026-11-20
+- Added lazy evaluation for the `IF(condition, value_if_true, value_if_false)` function. Only the selected branch is evaluated, so a division-by-zero or circular-reference formula in the unused branch no longer incorrectly fails the whole IF expression.
+- Nested IF branches are supported by the same parser path; malformed or missing branches still return a safe formula error.
+- Added regression tests for both branch directions, nested IF, and malformed arguments.
+- New verification run #622 is running against commit `04e49139ee86285370db0edeb9bb0065f8a7732c`; do not mark this follow-up verified until the run completes successfully.
+
+
+### Follow-up in the four-module tranche
+- **Scan OCR review:** added a correction dialog in Scan history. Corrected OCR text is saved back to the scan record and synchronized to its linked Writer document by stable document ID; this avoids creating duplicate Writer documents on repeated corrections.
+- **Scan PDF Reader handoff:** opening a scan history record validates and previews the saved original PDF; share and confirmed delete remain separate actions.
+- CI must run again on the latest branch head after these follow-up changes.
+
+
+- **PDF direct open:** added a separate Open PDF action so users can preview/print/share an original PDF without first converting it to Writer. The PDF-to-Document conversion action remains distinct and retains the source bytes.
+- The current PR head changed after the previous Actions run was queued; a fresh run on the final head is required.
+
+
+### Integrated OCR Input Validation — 2026-11-20
+- [x] PDF-to-Document OCR now verifies that image bytes match the declared extension before writing a temporary OCR input; malformed or extension-spoofed files are rejected before reaching the OCR engine.
+- [x] Embedded PDF images are identified by their actual JPEG/PNG/WEBP/BMP/TIFF signatures before OCR; unsupported or malformed image payloads are skipped rather than mislabeled as PNG.
+- [x] Scan uses the same shared OCR entry point, so imported scan images receive the same signature validation.
+- [x] Added regression coverage for JPEG-as-PNG and PNG-as-JPEG spoofing.
+- [ ] Analyze, full automated tests and signed Android APK build are pending GitHub Actions verification for this commit.
+
+
+## Integrated Sheets formula compatibility batch — 2026-11-20
+
+- Added Excel-style numeric functions: TRUNC, FACT, EVEN, ODD, RADIANS, DEGREES, GCD, LCM, COMBIN, PERMUT and QUOTIENT.
+- Added bounded integer validation, factorial/result overflow guards and regression tests for valid and invalid inputs.
+- This extends numeric formula coverage; it does not establish full Excel compatibility. Text/date/time/lookup/financial/dynamic-array functions, formula strings and full XLSX interoperability remain open.
+- CI verification is pending for this commit; do not mark the batch verified until Analyze, the full test suite and signed Android build pass.
+
+## Verification update — 2026-11-21 (Build #654)
+
+- [x] Exact PR #13 head `51c0930a7202ffd541971ee6289a5bd6d67aab92` passed Flutter Analyze.
+- [x] Full configured Flutter automated test suite passed on the same commit.
+- [x] Signed Android release APK build passed.
+- [x] Existing Android signing certificate and install package metadata verification passed.
+- [x] Download package contents verification and Actions artifact upload passed.
+- Artifact: `OFFYNEXBD-Android-APK`, artifact ID `14695934431`, size 52,809,773 bytes; expires 2026-12-05.
+- Run: https://github.com/Digital24Online/OFFYNEXBD/actions/runs/44876261148
+- [ ] Physical Android, keyboard, Bangla rendering, camera, printer, Word/LibreOffice and cross-platform acceptance remain unverified.
+- [ ] This successful build verifies the current source only; it does not close the implementation gaps listed above. PR #13 remains Draft and must not be merged as a completed product.
+
+
+## International design audit and unified UI system — 2026-11-21
+
+- Reviewed official Microsoft 365, WPS Office, Adobe Acrobat, CamScanner and Notion feature/mobile documentation. The implementation takes proven interaction patterns only; it does not copy brand identity or assume every competitor feature is available on mobile.
+- Added the master specification at `docs/OFFYNEXBD_GLOBAL_DESIGN_SYSTEM.md`. It maps navigation and option groups for all ten modules: Writer, Sheets, Slides, PDF, Fonts, AI Assistant, Cloud, Forms, Scan and Database.
+- The specification defines one brand palette, semantic status colors, typography scale, 4 dp spacing rhythm, touch-target dimensions, shared dashboard/editor/library/settings/dialog templates, phone/tablet/desktop behavior, Bangla and accessibility requirements, and release acceptance gates.
+- Expanded `lib/lib/theme/offynex_theme.dart` with canonical module accents, shared spacing/radius/touch tokens, typography styles and Material 3 color/button tokens.
+- Updated the Home dashboard module colors to consume the shared theme accent constants instead of maintaining a second set of unrelated hard-coded values.
+- Added `test/offynex_theme_test.dart` for module accent coverage and shared theme/touch-target invariants.
+- Initial CI on the earlier UI-test commit found two test assertion issues (not product failures): the Writer dialog exposes two matching Edit Table labels, and Database dropdown options are only visible after opening the field. Both test assertions were corrected in subsequent commits. Re-run the full suite on the latest branch head before treating this design batch as verified.
+- This is the master design blueprint and shared-token foundation, not a claim that all ten module screens have already been rebuilt. Each screen must be migrated to these shared templates, every option must be connected to a real operation, and responsive screenshots plus device checks must pass before design completion.
+- International reference sources: Microsoft 365 mobile apps (https://support.microsoft.com/en-us/office/foundations-experiences/microsoft-365-mobile-apps); WPS feature suite (https://www.wps.com/feature/); WPS mobile suite (https://www.wps.com/office/ios/); Adobe Acrobat mobile FAQ (https://helpx.adobe.com/acrobat/mobile/get-started/faqs.html); CamScanner (https://www.camscanner.com/); Notion features (https://www.notion.com/product/features); Notion mobile behavior (https://www.notion.com/help/notion-for-mobile).
+
+
+## Integrated Verification and Fix Batch — 2026-11-21
+
+### Repository verification
+- Branch: `work/writer-sheets-pdf-scan-completion-20261120`
+- Latest source commit at this checkpoint: `ab7fd680b7531831db86d2b5ae21f530210a5b31`
+- Draft PR #13 remains open; do not merge until all quality gates and real-device acceptance checks pass.
+- Build #686 (`44880040455`) failed at tests: 244 passed, 1 failed. The failing case was the compact-phone Writer table-editor test; the recorded rendering exception originated in the Writer document-library card header at `writer_screen.dart:421`, where a horizontal Row overflowed by 29 px.
+- Corrected the library card header to use a wrapping layout and compact popup-menu constraints. Commit: `da23579df3e62ad67699877bdd91b094148e2c0e`.
+- Flutter SVG logs also reported unsupported `<filter/>` elements in the selected OFFYNEXBD logo/icon. Removed the unsupported filter and shadow path while retaining the approved logo geometry, gradients, colors and text. Commits: `7dd07403bcf9c7c3e4a12ce51f1949e6e4479a55`, `ab7fd680b7531831db86d2b5ae21f530210a5b31`.
+- New Actions runs #690 and #691 were queued for the current commit at the time of this note. Their results must be checked before calling the source verified. Earlier runs on older commits are not evidence for this source.
+
+### Current module status — do not overstate completion
+- Writer: rich-text editing, ribbon, page setup, zoom, tables, image support, document recovery and PDF/DOCX/ODT foundations exist. Still needs real pagination/content-aware page layout, deeper table editing, mobile toolbar overlap cleanup, spelling/review completeness, broader DOCX/ODT fidelity and Android device validation.
+- Sheets: workbook/grid, formula engine, multiple worksheets, XLSX/CSV import/export, validation, analytics, PDF export and recovery exist. Still needs broader Excel function/format compatibility, chart editing, conditional formatting/pivots and robust round-trip verification on real files.
+- Slides: saved presentation records, preview and PDF export exist; this is not yet a complete slide editor. Needs canvas editing, themes/layouts, slide assets, transitions/animations and PPTX import/export.
+- PDF: PDF-to-Document and image-to-document conversion plus read/print/share preview exist. The PDF reader is read-only; direct text/object editing, annotations, page organization, OCR correction workflow, compression, protection and signatures remain.
+- Fonts: current saved-record workspace is not a complete font manager. Needs safe font import/validation, preview specimens, activation and embedding checks.
+- AI Assistant: currently offline prompt/record workspace only. A real AI provider service, secure credential handling, consent/context controls and result insertion are required; do not imply AI generation is live.
+- Cloud: local backup/export foundations exist. Authentication, remote storage, sync, conflict resolution, sharing and version history require a backend and security model.
+- Forms: question/response collection and CSV export foundations exist. Needs a full visual form builder, conditional logic, public publishing, validation UX and response analytics.
+- Scan: Android native document scanner/OCR, multipage PDF and scan history/review flows exist. Other platform support and real-device camera/OCR quality checks remain.
+- Database: local typed fields/rows/CSV foundations exist. Needs relations, filtering/sorting/query tools, schema migrations, larger datasets and backup/restore verification.
+- Platform: Android is the active verification target. iOS, Windows and macOS builds and native feature parity have not been verified.
+
+### Acceptance rule
+A module is complete only after its actual workflows exist, tests cover them, the relevant CI run passes, and platform/device checks are performed. A design specification, navigation tile or placeholder screen is not feature completion.
+
+
+## Follow-up verification correction — 2026-11-21
+
+- Re-checked completed CI runs #690 and #692 and read the failing test log, rather than relying on the previous summary.
+- Both runs failed the same test: `Writer table editor does not overflow on a compact phone viewport`. The actual reported error is a vertical RenderFlex overflow of 138 px at the end of the table-edit dialog test. 244 tests passed and 1 failed in each run.
+- Correction to the earlier diagnosis: the 29 px horizontal overflow in the Writer library card was the earlier failure recorded in #686. The later #690/#692 failure is a separate vertical overflow in the table editor dialog; the card-header wrapping patch does not resolve it.
+- Updated `lib/lib/modules/writer/writer_table.dart` in commit `2082f71cb5ffb5901430fecc8a2bd46a4a9e0ef6`: dialog content is scrollable, dialog content height is bounded to 54% of the available screen height, and the table preview receives its own bounded vertical viewport.
+- Build #693, run ID `44880886363`, is running on the exact table-dialog fix commit. Do not mark it fixed until Analyze and all tests pass; then verify signed APK packaging as well.
+- Latest verified branch head at this note: `2082f71cb5ffb5901430fecc8a2bd46a4a9e0ef6`.
+
+
+## Compact Writer overflow follow-up — 2026-11-21 (verified failure analysis and second correction)
+
+- Rechecked Build #693 (run ID 44880886363) job logs: Analyze succeeded; Tests failed with 244 passed / 1 failed. The failure was not fixed by the first dialog sizing patch.
+- Exact test: `Writer table editor does not overflow on a compact phone viewport` in `test/writer_features_test.dart`.
+- Logs revealed TWO simultaneous vertical overflows in that same test: (1) Writer document-library card Column at `writer_screen.dart:420`, constrained to a narrow card width/height; (2) table editor dialog content Column at `writer_table.dart:316`, overflowing by 34 px. The larger 138 px card overflow was the primary exception; the dialog also overflowed.
+- Second correction committed: `821135ac0e5be2ace03b5f89bb4f75dc284581d8` reduces compact dialog toolbar/preview heights so all dialog controls fit the bounded viewport while retaining scrollable controls and preview.
+- Second correction committed: `42667eb294f04c71bb0efeda5225059b643aadc8` changes Writer library to one column below 480 logical px and adjusts the compact one-column card aspect ratio, avoiding the cramped two-column card on 360 px phones.
+- These are source corrections only until the new workflow passes Analyze, all tests, signed Android APK build, signature/install metadata checks and artifact upload. Do not mark fixed/verified until CI confirms.
+- Build #694 (run ID 44880890820) was cancelled before Analyze/Tests; it provides no verification evidence.
+- App Info recheck: `assets/branding/founder_profile.jpg` exists in the branch (7,313 bytes); `assets/branding/offynexbd_icon.svg` and `offynexbd_logo.svg` also exist. The `test/app_info_screen_test.dart` test passed in Build #693, confirming the creator attribution and selected portrait are wired into the App Info view. This does not constitute a legal identity verification; it is the app's declared creator attribution.
+
+
+## Writer compact-phone overflow — root cause and correction — 2026-11-21
+
+- Re-read Build #709 job log and verified the exact assertion: the compact-phone Writer table-editor test fails with `A RenderFlex overflowed by 2.7 pixels on the right`; Flutter Analyze passes and 244 tests pass, 1 fails.
+- Inspected the actual table dialog widget tree and confirmed the remaining narrow-screen risk is the icon-and-label action buttons inside a `Wrap`: `OutlinedButton.icon` internally lays out an icon and an unconstrained text label in a Row. Wrapping the buttons does not constrain the label inside each button, so a long translated label can still overflow by a few pixels.
+- Replaced the 12 table-editor icon action buttons with a shared responsive action-button builder. It uses a constrained Row with a Flexible label so long English/Bangla labels wrap inside the button while preserving the existing actions, keys, and callbacks.
+- Fix commit: `8ff1bdc888469d2b7b777090536cc620558ba13f`.
+- [ ] The source correction is not verified until a fresh run on this exact commit passes Analyze, all tests, signed APK build, signature/install metadata checks and artifact upload.
+- [ ] The remaining cross-module implementation and device acceptance gaps listed above remain open; this correction does not mark the whole project complete.
+
+
+## Writer compact-card overflow — corrected diagnosis and responsive fix — 2026-11-21
+
+- Build #714 full test diagnostics located the 2.7 px right overflow in the Writer document-library card header Row in `lib/lib/modules/writer/writer_screen.dart`, not in the Table Editor action buttons.
+- The previous progress note attributing the remaining overflow to Table Editor action-button labels was incorrect. The Table Editor button refactor remains in the branch but was not the root-cause fix for Build #714.
+- Commit `ce655766bcb44c4627b9f8532f952f29ad64140a` removes the expanding Spacer from the narrow header, reduces the document icon footprint, and gives the popup-menu control a fixed compact 28×28 constraint while retaining rename/delete actions.
+- [ ] Re-run Flutter Analyze, all tests, signed Android APK, signature/install metadata, package verification and artifact upload on this commit. Do not mark the overflow fixed until the compact-phone regression test passes.
+- All ten module completion gaps and physical-device acceptance gates listed above remain open; this is one verified root-cause correction, not a claim of project completion.
+
+## Writer compact-phone card header — exact Build #717 root cause and fix in progress — 2026-11-21
+
+- Build #717 full Flutter diagnostic identifies the failing RenderFlex at `lib/lib/modules/writer/writer_screen.dart:424`, inside the Writer document-card header Row. It is constrained to only 79.3 logical pixels and overflows by 0.667 px; this is not the Table Editor dialog.
+- Corrected the header's minimum footprint by reducing the document icon to 28×32 (18 px glyph), reducing the popup-menu hit box to 24×24 (16 px glyph), and removing the unnecessary space-between layout. Existing rename/delete menu actions remain unchanged.
+- This is a source correction only. Await a fresh CI run for Analyze, all tests, signed APK, signature/install metadata, package verification and artifact upload. The physical Android device still requires user acceptance testing.
+- This change does not mark all modules complete. The remaining feature/compatibility/device-validation gaps documented above remain open.
+
+
+## Build #734 verified checkpoint — 2026-11-21
+
+- Latest verified source branch: `work/writer-sheets-pdf-scan-completion-20261120`.
+- Exact source commit: `f381883a155e69419bf9990385efc478ce24e6a8` (scan service syntax repair).
+- GitHub Actions run #734, ID `44888798161`, completed with conclusion `success` on this exact commit.
+- Verified job steps: Flutter dependency setup, branding generation, launcher icon generation, Flutter Analyze, full configured tests, Android release APK build, APK signature/install metadata verification, signing-file cleanup, package-content verification and artifact upload all passed. The generated-source save step was skipped by workflow design.
+- Artifact: `OFFYNEXBD-Android-APK`, ID `14701666681`, size 52,809,559 bytes, SHA-256 `bc2ae84cacd67f1f8604bff6427bd98ac161ec855004bf18cbe7cbab9c251fb5`, expires 2026-12-05.
+- App Info source inspection confirms the selected OFFYNEXBD icon, `founder_profile.jpg`, full creator name `MD PIYARUL ISLAM`, and “Founder & Original Creator” / Bangla equivalent are already wired. No address, GitHub work history or release record is displayed. The app's creator statement is a declared attribution, not external legal verification.
+- Branding workflow successfully rasterized the approved SVG assets and generated Android/iOS launcher-icon inputs. This CI result verifies generation steps, not visual appearance on a physical device or final launcher/splash rendering; those still require device acceptance.
+- PR #13 remains Draft and must not be merged until implementation gaps and physical-device acceptance are completed and the user approves.
+- Build success does not close product gaps. The previously recorded module gaps remain open: Writer true pagination/table and format fidelity/mobile toolbar; Sheets broader Excel compatibility/charts/pivots/conditional formatting/ODS; Slides full canvas editor and PPTX; PDF editing/annotation/page management/OCR review/security tools; Fonts safe TTF/OTF import and editor activation; live AI service; authenticated encrypted Cloud Sync; online Forms publishing/conditional logic; physical-camera scanner enhancement and OCR acceptance; Database relations/query tools/migrations; plus cross-platform builds, accessibility, performance and device/print validation.
+- Do not repeat completed logo/App Info implementation as new work. Continue from this commit and address the remaining functional gaps while preserving existing user data and workflows.
+
+
+## Integrated file-preparation phase — 2026-11-21
+
+- User direction: prepare the project files first; include every known incomplete requirement in the corresponding files; audit the complete file set before beginning the next implementation batch. Do not implement tiny isolated changes while the master file set remains incomplete.
+- Added the cross-module source-of-truth blueprint: `docs/OFFYNEXBD_COMPLETION_BLUEPRINT.md`.
+- Replaced all ten module README files with source-audited implementation status, complete remaining feature requirements, source-file maps and acceptance gates.
+- Updated `security/README.md` with the project-wide security/privacy requirements.
+- Important correction: the previous Sheets README incorrectly said charts, Pivot tables and conditional formatting were absent. The current source contains chart creation/gallery, pivot summary create/refresh and conditional-format rule foundations; the updated file records those foundations accurately while retaining the real gaps.
+- Existing completed branding/App Info, Writer backup and portable workspace backup are invariants to preserve, not tasks to rebuild.
+- This commit is a documentation/specification preparation batch only. It does not implement the listed product features or change runtime behavior.
+- Next phase begins only after verifying that the blueprint and all module files are present on the branch and the file inventory is reconciled with source/tests/assets/workflows. Then implement the grouped source changes in integrated batches, with tests and CI on the exact resulting commit.
+
+
+## Repository file inventory audit — 2026-11-21
+
+- Audited the recursive Git tree at `a7a7cc74d2ceca5349443a11d6ba0235478222f2` on `work/writer-sheets-pdf-scan-completion-20261120`.
+- Baseline: 243 tracked files, 81 Dart files, 40 test files, 13 bundled assets and 121 native platform files.
+- Added `docs/OFFYNEXBD_REPOSITORY_FILE_AUDIT.md` with the exact source/test/assets/platform/configuration/documentation inventory and cross-check findings; linked it from the root README and completion blueprint.
+- This is file preparation and inventory reconciliation only. It does not implement runtime feature gaps or claim that the ten modules are complete.
+
+
+## Slides editor implementation batch — 2026-11-21
+
+- Added `SlidesDocumentCodec`: versioned structured slide-text storage, legacy newline format compatibility, 200-slide and 5 MB limits, and strict validation.
+- Added a dedicated Slides editor screen with presentation title editing, slide add/duplicate/delete/reorder and individual slide text editing.
+- Routed Slides create/edit through the dedicated editor; preview and PDF export now read both legacy and structured presentations. Blank slides are retained in the presentation and PDF page sequence.
+- Added codec regression tests for legacy read, structured round-trip/order, blank slides, invalid versions and invalid entries.
+- Updated Slides specification. This is an editable text-slide workflow, not a full object/canvas editor; shapes, images, tables, charts, themes, notes, transitions and PPTX/ODP remain open.
+- Pending verification: Analyze, full tests and signed Android package on the resulting source commit.
+
+
+## Slides Analyze correction — 2026-11-21
+
+- First CI Analyze caught three lint findings in the new Slides editor: two string-concatenation infos and one deprecated reorder callback.
+- Replaced concatenation with interpolation and switched to Flutter's `onReorderItem` callback (which already supplies the adjusted insertion index).
+- Added a 200-slide bound to legacy decoding, a safe preview error state for invalid structured records, and a widget regression test for add/duplicate/edit/save ordering.
+- Await a fresh Analyze, full test suite and signed Android package verification on the next commit.
+
+
+## Slides reorder callback compatibility — 2026-11-21
+
+- Flutter 3.50 uses `ReorderableListView.onReorderItem`, which already adjusts the insertion index after removing the old item. Removed the legacy manual index decrement to prevent off-by-one reordering.
+- Refreshed the repository file audit against commit `94c18043b74ead0a1f4e38ea3e77a17a6ccdce9a`; the exact tracked-file and test counts are in `docs/OFFYNEXBD_REPOSITORY_FILE_AUDIT.md`.
+
+
+## CI test failure investigation and correction — 2026-11-21
+
+- Latest workflow run `44891631426` / PR run `44891635022`: Flutter Analyze passed; full tests failed with 250 passed and 2 failed, so APK build and signing steps were correctly skipped.
+- Failure 1: Slides editor widget test assumed all lazy ReorderableListView children were mounted simultaneously. Added stable keys to slide text fields and changed the test to scroll to the third slide before editing/duplicating it.
+- Failure 2: legacy 200-slide guard test used a literal backslash-n separator instead of actual newline characters. Corrected test input to join with `\n` (newline).
+- No APK/artifact was produced from these failed runs. Re-run full Analyze/tests and APK package verification on the corrective commit.
+
+
+## Integrated chat-decision correction and verification — 2026-11-21
+
+### User decisions reconciled from the WPS অ্যাপ পরিচিতি discussions
+- OFFYNEXBD remains a desktop-class office productivity suite, not a basic phone-only editor; target platforms remain Android, iPhone, Windows and macOS.
+- Preserve the ten-module scope: Writer, Sheets, Slides, PDF, Fonts, AI, Cloud, Forms, Scan and Database.
+- The approved brand remains logo Option 2, with the full OFFYNEXBD wordmark for suitable large placements and the symbol-only mark for compact app/icon placements.
+- Writer's page must receive the largest practical phone viewport; keep the ribbon compact (about 2–3 lines), preserve the complete page/zoom controls, and do not let toolbars displace the document canvas.
+- Bangla and English are first-class. Verify conjuncts, kar/fola/reph, mixed-script wrapping, PDF and print output; font embedding alone is not proof of correct shaping.
+- All incomplete work must be audited and advanced in integrated batches, preserving existing features and saved data. A passing CI run or a placeholder screen is not module completion.
+- Creator proof must be inside the app but **outside App Info**. The separate Creator page shows the approved portrait, full name **MD PIYARUL ISLAM**, **Founder & Original Creator**, creator statement and copyright. Do not display an address, GitHub work history or release records.
+
+### Corrected creator-page placement
+- Added `CreatorAttributionScreen` as a dedicated in-app page and a separate Home-screen action.
+- App Info now contains product identity/description only; creator portrait, name, role, statement and copyright are not inside App Info.
+- Added separate widget coverage for the Creator page and updated App Info tests to assert that creator ownership details are absent there.
+- This supersedes earlier progress notes that incorrectly placed the creator attribution inside App Info.
+
+### Writer keyboard regression investigation
+- Run #779/#780 on commit `f4ccfabfdcc0e5e7bf5ddd9370b095a61d24664d` failed at Analyze because the new focus test had been placed outside `main()`; corrected in commit `43c99a544f4453b158eba6e85c64d898a40d4ba4`.
+- Run #782 on that corrected test commit passed Analyze but failed the new focus assertion: 262 tests passed, 1 failed. The test showed that tapping the Writer page body did not put the Quill editor's FocusNode into focus; no APK was produced.
+- Added a non-gesture `Listener.onPointerDown` around the Writer editor to request focus without competing with Quill's tap/selection recognizers. Source change is in commit `02d4a1629b734215b4352b234547f3f6881ee658`.
+- The Creator page and App Info separation were added in commits `890e16a1e3250b6e21721b32bfc9fcca65006eb3`, `0bd96016254d1a6de223e068b3f71f981b42fcd1` and `298168f7e5f8696837cd854baed5e58fe6654eb5`.
+- Latest source head at this documentation update: `298168f7e5f8696837cd854baed5e58fe6654eb5`.
+- Current CI runs for this source head: #788 (run ID `44902043457`) and #789 (run ID `44902046435`); both were pending at the last check. Verify Analyze, the complete test suite, signed Android APK, signing/package checks and artifact upload on the exact final head before reporting success.
+- The keyboard is **not** yet declared fixed. Even if the automated focus test passes, actual Android soft-keyboard opening, Bangla typing, selection, zoom and toolbar behavior still require physical-device acceptance.
+- PR #13 remains Draft/Open and unmerged. Do not merge or claim all modules complete based on this batch.
+
+
+## Latest correction — creator proof placement and Writer focus test — 2026-11-21
+
+- The user's latest clarification is that creator/about proof must **not** be inside App Info. The earlier assistant proposal to add a separate Home/main-menu shortcut was also not accepted. No later explicit placement was found in the retrieved historical context.
+- Accordingly, App Info remains product identity/description only. The standalone `CreatorAttributionScreen` component and its direct widget test are retained as prepared UI, but the Home/main-menu shortcut was removed. Its final in-app navigation placement is unresolved; do not claim the creator proof is currently accessible until the user-specified placement is known.
+- No address, GitHub work history or release records are included in the creator page. The selected portrait asset remains `assets/branding/founder_profile.jpg`.
+- Run #788 (source `298168f7e5f8696837cd854baed5e58fe6654eb5`) passed Analyze but failed tests: the legacy `widget_test.dart` still expected the creator name in App Info, and the focus regression test's center tap did not focus the editable input. Both expectations were corrected in later commits.
+- Run #794/#795 (source `83b91c58fcec89d6c368a0195e827662a9e00451`) passed Analyze but the new Writer test failed before checking focus because the Quill placeholder is not exposed as a Text widget. This was a test-targeting error; the test now taps the actual `EditableText` descendant of `QuillEditor` and checks that field's FocusNode.
+- Latest source/test commit: `895258ac6722261f7e53e1535a36c20711eabe8f`. Runs #799 (push, ID `44902715387`) and #800 (PR, ID `44902719632`) were pending at this update. Verify Analyze, all tests, signed APK, signature/package checks and artifact upload on this exact head.
+- Writer focus/Android soft-keyboard behavior remains unverified until the editable-field regression test passes and the physical Android device is tested. Do not infer keyboard visibility from focus alone.
+- PR #13 remains Draft/Open and unmerged. No module is declared complete by this correction.
+
+
+## CI check — 2026-11-21 (latest)
+
+- Checked the latest source head `75ebfe29bcdf1c3dd2d00dfc55b585fff1bae010`; PR #13 points to this exact commit and remains Draft/Open/Unmerged.
+- Run #801 / ID `44902818365` on prior head `dd4953ee262ba0d3b29f14014d492be422346a46`: Analyze passed; 262 tests passed and one failed. The new Writer focus test incorrectly searched for an `EditableText` descendant, but flutter_quill 11.6.0 exposes the editor's own public `focusNode` on `QuillEditor`; no such descendant was found by the test.
+- Corrected the regression test in commit `75ebfe29bcdf1c3dd2d00dfc55b585fff1bae010` to tap the page's `QuillEditor` and assert `QuillEditor.focusNode.hasFocus` directly. This removes the invalid EditableText assumption. It is still only a focus test, not proof that the Android OS keyboard visibly opens.
+- Run #803 / ID `44903176801` was triggered for the corrected head and was still in Setup Flutter at the last check. Analyze, tests, signed APK, signature/package verification and artifact upload are not yet confirmed on this commit.
+- Logo files verified present: `assets/branding/offynexbd_icon.svg` and `assets/branding/offynexbd_logo.svg`; approved founder portrait `assets/branding/founder_profile.jpg` also exists. Run #801's asset-preparation and launcher-icon generation steps passed, but a release APK has not been produced from the corrected head.
+- Creator attribution component and portrait/name/role are present; App Info does not contain creator details. No approved in-app navigation route is currently connected, so creator proof is not yet accessible through the app UI.
+- Do not claim Writer keyboard fixed, creator proof visible, APK ready, or any module complete until the relevant tests/build/device checks pass.
+
+
+## Logo and creator-proof priority batch — 2026-11-22
+
+### Approved logo implementation audit
+- [x] Kept approved Option 2 source artwork unchanged: `assets/branding/offynexbd_logo.svg` (full wordmark) and `assets/branding/offynexbd_icon.svg` (app mark).
+- [x] Home Screen and App Info use the approved app mark.
+- [x] Android launch background references the generated OFFYNEXBD splash wordmark; the Android manifest uses the generated `@mipmap/ic_launcher`.
+- [x] iOS LaunchScreen references the generated `LaunchImage` imageset; iOS AppIcon asset catalog exists.
+- [x] Windows `app_icon.ico` and macOS AppIcon asset catalog exist.
+- [x] The GitHub Actions branding step regenerates the app icon from the approved icon SVG, creates the Android/iOS splash wordmark images, and `flutter_launcher_icons` generates Android, iOS, Windows and macOS launcher icons from the same source image.
+- [ ] Old-icon replacement and visual clarity still require acceptance on real Android/iPhone/Windows/macOS devices; source configuration and asset presence alone cannot prove OS launcher cache behavior.
+
+### App Info creator proof
+- [x] App Info displays the existing founder portrait asset, full name `MD PIYARUL ISLAM`, and role `Founder & Original Creator`.
+- [x] Added the explicit label `Created & Developed By:` (with Bangla translation) and `© 2026 OFFYNEXBD. All Rights Reserved.`.
+- [x] Updated widget tests to check English and Bangla creator attribution, copyright, portrait, and the absence of address, GitHub links, commit-history and release-record content.
+- [x] No GitHub work history, commit history or release records are added to the app.
+
+### Verification
+- Source commits: `e5f2f2094a88f1ae1cd2f753e3a00cb83bce82f3` (App Info) and `60f070ba54a5694987d57f3af1e6bbae5b49d596` (tests).
+- Build #904 (run ID `44939922086`) is queued for this exact head. Do not mark this batch CI-verified until Analyze, all tests, signed Android APK and artifact verification pass.
+- PR #13 remains Draft and unmerged.
+
+
+## Writer-Only Execution Directive — 2026-11-22
+- **Current user instruction:** From this checkpoint onward, work ONLY on OFFYNEX Writer. Do not implement, modify, test for feature work, or advance Sheets, Slides, PDF, Fonts, AI, Cloud, Forms, Scan, Database, or any other module. Shared project files may be updated only when strictly necessary to record Writer progress or protect Writer compatibility.
+- Complete the remaining Writer work as one coordinated, deeply audited effort; do not stop after isolated small features or ask the user to repeat this scope in a new chat.
+- Target: desktop-class Microsoft Word-style Writer functionality and ribbon/options, adapted responsively for Android, iPhone, Windows and macOS. Audit the full File, Home, Insert, Layout, References, Review, View and contextual tool workflows so no required Writer capability is silently omitted.
+- Preserve all existing Writer documents, Quill Delta formats, legacy records, table embed identifier `offynexbd-writer-table`, page-break embed identifier `offynexbd-writer-page-break`, images, autosave, backups, layout metadata, comments, citations, revisions, header/footer metadata and export behavior. Never overwrite unreadable user data.
+- Required engineering sequence: inspect all affected Writer source/services/dependencies/tests first; design a backward-compatible integrated implementation; add regression and workflow tests; run Flutter Analyze, all relevant tests and Android build; inspect actual failures and fix them before reporting.
+- **Confirmed major gap from current source audit:** the editing surface is one continuous `QuillEditor.basic` with a `CustomPaint` page background and estimated page count. This is not true Word-style content-aware pagination/flow across page boundaries. It remains incomplete and must not be described as finished.
+- Other Writer areas requiring full end-to-end audit include rich text/paragraph formatting, font management and Bengali shaping, tables, images, page setup/sections, headers/footers, references/notes/TOC, review/comments/revisions, find/replace, import/export fidelity (DOCX/ODT/PDF), print preview/printing, zoom/page fit, keyboard and responsive desktop/mobile ribbon behavior.
+- No unrelated module work. Do not mark Writer complete based only on a passing build or a visually painted multi-page background.
+
+
+## Writer pagination regression hardening — 2026-11-22
+- [x] Updated `WriterContentMetrics.estimatePageCount` to treat explicit `offynexbd-writer-page-break` embeds as structural page boundaries, including consecutive breaks and breaks in otherwise empty documents.
+- [x] Added regression coverage for a single explicit break, consecutive breaks, and a trailing break; corrected the fixture to use an actual paragraph newline.
+- [ ] CI/Flutter Analyze/test results for commits `873a0e6`, `f19be72`, and `3fc3cb2` have not yet been confirmed.
+- [ ] This remains page-count estimation only. The editing surface is still a continuous Quill editor over painted page backgrounds; true content-aware physical page flow for text/images/tables is still a major outstanding requirement.
+
+
+## Writer content-metrics fixture correction — 2026-11-22
+- [x] Corrected two remaining page-count test fixtures that contained literal backslash-plus-n characters instead of actual paragraph newlines (Short paragraph and repeated Bangla lines). This ensures the tests exercise Quill paragraph boundaries rather than a single literal string.
+- [x] Commit: fc047c30d5fb4f93d81513a2aa75e835b037c2ce.
+- [ ] Flutter Analyze, Writer tests, full test suite and Android build on this exact commit remain unverified. No feature-completion claim is made.
+
+
+## Writer CI regression repair — 2026-11-22
+- [x] Latest branch CI run #1006: Flutter Analyze passed; full test suite reported 303 passed and 1 failed.
+- [x] Failure isolated to the Writer heading-style widget test: the selected current value `Normal` and the `Normal` menu option are both correctly rendered, while the test incorrectly expected only one text widget.
+- [x] Updated the test to expect both visible instances for `Normal`; all other menu options remain expected exactly once. No Writer production code or stored document format changed.
+- [x] Test repair commit: 08ae65ae2a6612c9cceb24f5c67f3dba8d08d1e7.
+- [ ] Re-run full CI on the repaired commit; keyboard integration, signed APK, install metadata, and artifact upload remain unverified.
+
+
+## Writer PDF formatting parity fix — 2026-11-22
+
+- Audited the real PDF export path against the Writer Home ribbon and DOCX export.
+- Found a concrete fidelity defect: Writer can apply text highlighting and can combine underline with strikethrough, and DOCX export already preserves those attributes, but PDF export silently omitted highlight backgrounds and used an either/or decoration branch.
+- Updated `lib/lib/modules/writer/writer_pdf_export_service.dart` so PDF text spans preserve Quill `background` highlight colors and combine underline + strike-through instead of dropping one.
+- Added focused regression coverage in `test/writer_pdf_export_test.dart` for highlight-color mapping and combined decoration mapping.
+- Commits: `d86af66daf7962da2c99e00448323eaabc714539` (PDF exporter), `9940a65655d98363a1bf381072ff1f1caaa24294` (tests).
+- Verification pending: the next GitHub Actions run must pass Flutter Analyze, all tests, Android keyboard integration, signed APK build, and package verification before this change is treated as verified.
+- Still not complete: real content-aware, editable page-by-page pagination. Current main editor still uses one continuous Quill editor over estimated page backgrounds; do not mark Writer complete until this is replaced or proven equivalent with preservation tests.
+
+## Writer PDF image sizing audit — 2026-11-23
+- Fixed a verified print-layout defect: embedded images previously used a fixed 430-point width, which could exceed the printable width on A5 pages or narrow custom-margin layouts.
+- PDF image width now derives from the selected PDF page width minus the configured left and right margins (all in PDF points).
+- Added regression coverage for A5 portrait, A4 landscape, and invalid margins that leave no printable width.
+- Scope remains Writer-only. This change does not alter document Delta data or image source files.
+- Commits: `6f64d3aade4826ebe7631ffb163cc5efe0486fc5`, `bb4730e573d3cbf91443109505dd3db83b86a940`.
+- Validation is pending the GitHub Actions run triggered by these commits. Existing run #1014 remains independently in progress; do not treat it as validating these newer commits.
+
+## Writer table header-row preservation — 2026-11-23
+- Fixed a verified table-editing data-loss bug: opening and saving an existing Writer table previously forced `headerRow: true`, even when the saved table explicitly had no header row.
+- Added a visible “First row is a header” toggle in the table editor.
+- Existing tables with an explicit `headerRow: false` now retain that setting; older table data without the field keeps the backward-compatible default of true.
+- Table rendering now applies header-row styling only when the setting is enabled.
+- Added `test/writer_table_test.dart` for legacy default and explicit true/false metadata.
+- Commits: `8630afbdb3ff13e82b50109a4daf274d34fb5118`, `57d1e4f6cb6a70e42440856625472e5ebd1f1e1c`.
+- Automated validation is pending; do not treat the preceding CI run as validating these newer commits.
+
+
+
+
+## Writer table interchange and editing audit — 2026-11-23
+- [x] Re-inspected the current DOCX table importer, Writer table data model, editor dialog, renderer and DOCX export path together.
+- [x] Confirmed the importer reads horizontal Word `gridSpan` but expands the span into empty logical grid slots (for example, a two-column merged cell becomes a value cell plus an empty cell). This preserves later column alignment, but loses the actual merged-cell structure.
+- [x] Confirmed the current importer does not read Word vertical `vMerge`; vertical merge relationships are therefore not retained.
+- [x] Confirmed the current Writer table embed stores a rectangular `rows` matrix of cell strings, and the dialog/renderer/exporter all iterate every grid slot as an independent cell. There is no rowSpan/columnSpan representation or merge/split action yet.
+- [ ] Horizontal/vertical merge and split remain incomplete. Do not claim DOCX merged-cell fidelity until the model, editing UI, renderer, DOCX/ODT import-export and PDF rendering all preserve the same cell-span structure with legacy-table compatibility and regression tests.
+- [ ] True content-aware page pagination also remains incomplete; the single continuous Quill editor and painted estimated page backgrounds are not physical page flow.
+- Validation note: CI run #1021 has Analyze and the full test suite passed (304 tests), while Android keyboard integration is still running; signing, APK build, package validation and artifact upload have not yet completed.
+
+
+## Writer merged-cell implementation update — 2026-11-23
+
+Implemented on the Writer work branch (automated checks still required):
+- Added a backward-compatible `merges` rectangle model to the existing `offynexbd-writer-table` embed. Legacy tables without this field continue to decode as ordinary unmerged grids.
+- Added safe merge/split model operations, bounds checks, overlap checks, and preservation of text from all selected cells.
+- Added Merge Cells / Split Cell actions to the Writer table editor. Row/column structural edits are temporarily disabled while merged ranges exist, preventing silent span corruption until the ranges are split.
+- DOCX import now records horizontal `gridSpan` and vertical `vMerge` metadata instead of flattening merged cells into blank slots.
+- DOCX export now emits HTML `rowspan` / `colspan` for the merged-cell model.
+- ODT import/export now reads and writes row/column span metadata and explicit covered cells.
+- Writer document table rendering now lays out horizontal and vertical merged cells; PDF export currently lays out horizontal spans. Vertical merged-cell PDF rendering still needs implementation and verification.
+- Added tests for merge/split data behavior, malformed spans, DOCX horizontal/vertical import, ODT spans, ODT export, and DOCX export.
+
+Not yet complete or verified:
+- CI must pass on the latest branch head before accepting these changes.
+- PDF vertical spans still need a proper layout implementation and test.
+- Confirm DOCX exporter actually round-trips both span directions with the selected DOCX library; automated export test is included for verification.
+- Verify table editor preview/selection UX and row/column operations after split on Android.
+- True content-aware Writer pagination remains a separate confirmed blocker; the editor is still based on one continuous Quill document with estimated page backgrounds.
+- Do not mark Writer complete or move to another module until these items and the remaining Writer requirements are verified.
+
+
+## Verified Writer PDF merged-cell checkpoint — 2026-11-23
+
+- [x] Implemented PDF table layout using physical cell rectangles so horizontal and vertical merged ranges are painted once at their combined width/height.
+- [x] Added regression tests for a vertical merge and a combined horizontal+vertical merge.
+- [x] Corrected the PDF widget sizing API after Analyze identified that `pw.Positioned` does not accept width/height; dimensions now belong to its child `pw.Container`.
+- [x] Final commit: `42f22fdfbf3667d9c02f701a539f60dc3d161ff7` — “Fix PDF positioned cell sizing API usage”.
+- [x] GitHub Actions Build #1075 (run ID `45134469980`) completed SUCCESS on that exact commit: Flutter Analyze, full automated tests, Android keyboard integration test, signing-key checks, Android release APK build, APK signature/install-metadata verification, signing-file cleanup, source save, package-content verification and artifact upload all passed.
+- [x] Artifact `OFFYNEXBD-Android-APK` uploaded (143,780,014 bytes; not expired at verification time).
+- Run: https://github.com/Digital24Online/OFFYNEXBD/actions/runs/45134469980
+- [ ] This CI success verifies source analysis/tests/build, not real-device print appearance, physical Android keyboard visibility, or complete Writer feature parity.
+- [ ] True content-aware page-by-page editing/pagination remains the major confirmed blocker: the editor is still one continuous Quill document with estimated page backgrounds.
+- [ ] Continue Writer-only work. Do not modify or advance other modules.
+
+## Anti-repeat execution protocol — 2026-11-23
+
+- Before changing code, inspect the complete affected implementation path and its related tests together; record confirmed findings and all dependent files in one audit.
+- Group mutually dependent fixes into one backward-compatible change set instead of repeating narrow patch cycles.
+- Add regression tests for each discovered defect in the same batch; run Analyze and the full relevant test suite once after the integrated changes.
+- If CI fails, inspect the exact failing job/log and fix the root cause plus its regression test before triggering another verification run. Do not rerun unchanged failing code or repeat a fix already included in the current head.
+- Verify the final workflow run against the exact source commit; check every stage and artifact metadata before reporting.
+- Keep this progress file updated with the final commit, run ID, results, unresolved risks and next consolidated task so a new chat can resume without re-auditing completed work.
+- Never call Writer or any module complete based only on a green build; use explicit functional acceptance criteria and real-device checks where automation cannot establish behavior.
+
+
+## Writer pagination architecture audit — 2026-11-23
+
+### Confirmed source-level facts
+- [x] Re-read the live Writer editor initialization, Quill controller lifecycle, autosave/dispose path, viewport layout, editor widget tree, content metrics and page painter together.
+- [x] The editor owns exactly one canonical `QuillController` for the full document. Autosave, backup, revisions, comments/selection offsets, DOCX/ODT import-export and PDF export all depend on its single Delta and offsets.
+- [x] The editing viewport places one `QuillEditor.basic(expands: true)` inside one continuous content region. The page canvas height is `displayHeight * estimatedPageCount`; `_WriterPagesPainter` only paints repeated page rectangles behind that editor.
+- [x] Page margins are applied once as padding around the entire continuous editor, not independently at each physical page. Therefore text on later visual pages does not receive true per-page top/bottom margin behavior.
+- [x] `WriterContentMetrics` uses `TextPainter` estimates and fixed image/table height assumptions; it is not the actual Quill render layout and cannot determine exact visual line/paragraph/table/image page boundaries.
+- [x] Explicit page-break embeds are persisted in the canonical Delta and must remain supported as user-authored hard breaks.
+
+### Architectural decision — prevent data loss and repeat work
+- Do not split the saved document into multiple independent Quill documents/controllers as a quick UI patch. That would require lossless bidirectional Delta/selection mapping and coordinated autosave, undo/redo, revision, comment, table-edit and embed handling; naïve splitting risks corrupting existing documents.
+- Do not insert automatically generated page-break embeds into the saved Delta. Generated layout boundaries must not become user content or accumulate after repeated edits/reflow.
+- The next pagination implementation must keep the existing canonical Delta and legacy embed identifiers intact, derive a separate page-layout projection, preserve selection/offset mapping across page boundaries, and treat text, images, tables and explicit page breaks consistently.
+- It must apply page margins per physical page and reflow after edits, font/size/style changes, page-size/orientation/margin changes, zoom changes and embed/table edits.
+- Add integration tests proving that edit/save/reopen, undo/redo, selection, comments/revisions, manual page breaks, images, merged tables and DOCX/ODT/PDF export remain lossless before replacing the existing editor surface.
+
+### Current acceptance status
+- [x] Build #1075 verifies the preceding PDF merged-cell source on commit `42f22fdfbf3667d9c02f701a539f60dc3d161ff7`.
+- [ ] True physical page flow is not implemented; this audit confirms the gap and defines compatibility constraints, not completion.
+- [ ] Next Writer-only engineering batch: implement and test the canonical-Delta-to-page-layout projection and editing/selection synchronization as one integrated change. Do not change unrelated modules.
+
+
+## Writer Canonical Delta Page Projection — 2026-11-23
+
+- Added `writer_page_projection.dart`: a non-destructive projection of the existing canonical Quill Delta into explicit page segments. Each projected operation retains its original Delta operation index, UTF-16 document offset, length and original attributes/embed data.
+- Explicit page-break embeds are preserved as source operations; trailing and consecutive breaks retain their empty following pages. Offset-to-page lookup defines boundary behavior for selection synchronization.
+- The projection is deliberately limited to explicit page breaks. It does not pretend estimated text metrics are exact automatic pagination, and it does not split or rewrite saved Delta content.
+- Added unit tests for Bengali text offsets, image/page-break embeds, operation ordering, empty/trailing/consecutive pages, offset lookup and source immutability.
+- Commits: `5ca0d6ddcd2e56711ed675f1f7686a9d34eabb15` (projection model), `ba1f6b817f3622cbbb831cafb888740f9f4e7c65` (tests and corrected boundary expectation).
+- Initial PR CI attempts were cancelled by the workflow's concurrency rule while these two rapid commits were landing. No Analyze/Test/Android result is claimed for this batch yet; rerun a single stable head commit and inspect the exact job results before proceeding.
+- Important: this is a tested-design foundation, not yet the finished paged editing surface. Automatic page layout, per-page margins, actual Quill render measurement, caret/selection synchronization, and real-device Bengali layout verification remain open.
+
+
+## Writer page projection immutability hardening — 2026-11-23
+
+- Re-inspected the canonical Delta page projection after adding source-operation/UTF-16 offset mapping.
+- Found a subtle compatibility risk: the projection wrapped only the outer operation map as unmodifiable. Nested attributes, list values and embed payload maps still referenced mutable objects from the original Delta, so later mutation could silently change the supposedly stable projection.
+- Added recursive immutable snapshots for nested maps and lists; source Delta remains untouched and the projected operation data can no longer be mutated through nested references.
+- Added regression coverage proving later source mutations do not change projected formatting attributes or embed payloads, and nested projected maps reject writes.
+- Commits: `6dd7d2b3267e2797eb0553270be0953afdea8c48` (implementation), `1c98d1b163dcde5d4ea81a5eb432c56a1a3a4d51` (tests).
+- CI is pending for the exact latest branch head. Do not treat earlier Build #1085 as validation for these new commits.
+- This is projection data-integrity hardening only; true content-aware physical pagination, per-page margins and live caret/selection synchronization remain unfinished.
+
+
+## CI failure root-cause fix — 2026-11-23
+
+- Checked latest workflow runs #1086–#1090 and inspected the exact failed Analyze log for #1090.
+- Root cause: the new recursive snapshot helper was inserted between a library-level `///` comment and the first class, so Dart reported `dangling_library_doc_comments` at `writer_page_projection.dart:1:1`; Analyze correctly failed.
+- Fixed by converting the helper's leading comment to an ordinary implementation comment, leaving the class documentation attached to the class.
+- Fix commit: `dde7710bf7b7d4f4faa9ca9975532948e1daa008`.
+- Runs #1086/#1087/#1089 were cancelled by branch concurrency while commits were landing; #1088 and #1090 failed at Analyze with the same lint. No test/build/artifact result exists for the latest immutable-snapshot changes yet.
+- A new exact-head CI run is required to validate Analyze, all tests, keyboard integration, APK signing/build and artifact upload.
+
+
+## Writer measured automatic page-layout batch — 2026-11-23
+
+- Added `writer_automatic_page_layout.dart`, a non-destructive measured layout projection that uses Flutter `TextPainter` line metrics instead of estimating the entire document as one aggregate height.
+- The projection packs visual text lines onto page-height budgets, keeps each line fragment mapped to its source Quill operation and UTF-16 document offset, preserves inline style-run boundaries, and treats image/table embeds as indivisible mapped blocks.
+- Explicit page-break embeds remain hard structural boundaries; trailing explicit breaks preserve the following empty page. Invalid dimensions are rejected and empty documents still produce one page.
+- Wired the measured page count into the Writer canvas page-background painter. The canonical Quill Delta, single editor/controller, autosave format and saved document data remain unchanged.
+- Added focused tests for Bengali wrapping, formatted source-operation mapping, explicit/trailing page breaks, image/table embeds, invalid dimensions and empty documents.
+- Source commits: `ca66f8ba587613c421d9f2fb3c8a47a9c6006362`; tests: `8b85f5721f8b9c46778525c1285bd6704977e997`; Writer canvas integration: `2f97c5820fabcb22d7e19f3763086578e51d3324`.
+- [ ] Flutter Analyze, focused tests, full Flutter test suite, Android keyboard integration and signed APK workflow must pass on the final exact branch head before this batch is accepted.
+- [ ] This is a measured pagination foundation and improves visual page-count calculation; it does **not** yet implement physical per-page Quill editing, per-page margins, automatic caret/selection transfer between page surfaces, or actual rendered image/table splitting. Those remain blocking Writer completion gates.
+
+
+### Measured pagination projection follow-up — 2026-11-23
+
+- Hardened page-start offsets for long paragraphs that wrap across multiple pages inside one Delta text operation; page boundaries now begin at the actual UTF-16 offset of the first line on the next page.
+- Added `pageIndexForOffset` to map a canonical caret offset to the visual page, with boundary offsets assigned to the following page and document-end offsets retained on the last page.
+- Added regression assertions for page-boundary offsets and source-operation offsets.
+- Follow-up commits: `811ea71095cac585d1a25429ff87291a364fb161`, `f1302d9d390a04939781285a2a9c2993e241ce0b`, `41b58bed695b8eb0f46414589bf39cb1d0fff803`, `bb3b610f15aa748eae34f6553c2cb307b76152aa`, `5a6a7e30084d8dfbb13bfa9a24cc1656e058a7b1`, `d027c7368c386665fe6503304829ff2674410a4c`.
+- Multiple interim Actions runs were cancelled by branch concurrency while the integrated batch was being committed. Only a completed run on the final exact head can verify this batch.
+
+
+### Analyze failure and API correction — 2026-11-23
+
+- Build #1113 (run ID `45202236962`) reached Flutter Analyze and failed before tests.
+- Exact log findings: Flutter 3.50.1 `LineMetrics` does not expose `startIndex/endIndex`; the initial projection used those unavailable getters and had related inferred numeric-type errors. Two unused imports were also reported.
+- Replaced unavailable line indices with Flutter `TextPainter.getPositionForOffset` + `getLineBoundary`, retaining UTF-16 source-run mapping. Corrected integer/double conversions and removed unused imports.
+- Fix commits: `548fcc5bc3a60552e1610c889dddd9825d8732e6`, `cb9ffbee0695a838091ff4ffd8b6f02e5a946d1c`, `3852affeb377d58a65d6420cca37de3a3a8181cd`.
+- [ ] Re-run Analyze and the complete test/build workflow on the latest exact head; the earlier failed run is not verification.
+
+### Paragraph-style pagination follow-up and Analyze correction — 2026-11-23
+
+- Extended measured paragraph layout to account for Heading 1/2/3 font scaling, paragraph indent, list indent, text alignment, explicit RTL/LTR direction, monospace code blocks and combined underline/strike decoration.
+- Added regression tests for heading line height and indentation wrapping.
+- First exact-head CI attempt (#1126/#1127, SHA `c1826d66859961ccf86e63eb1947ae137529d913`) failed at Analyze. Inspected the actual logs: the paragraph `attributes` variable was declared inside a conditional but referenced by the newline/block-attribute path outside that scope.
+- Corrected the scope by extracting operation attributes before the conditional. Fix commit: `eaa463a46fcdd7fa4c8a1c7d8d47f8c02c114829`.
+- [ ] Re-run Flutter Analyze and tests on the exact fix commit; no green CI result is available for this correction yet.
+- [ ] This remains a measured layout projection only. Physical page-by-page editing, per-page content margins, caret/selection synchronization between page surfaces, and real rendered image/table splitting remain unfinished.
+
+
+## Android emulator CI isolation — 2026-11-23
+
+- Inspected failed Android keyboard integration logs for Build #1128 (run ID `45216674647`) and #1130 (run ID `45216776944`).
+- #1128: emulator booted and the debug APK built, but installation/Flutter Drive did not complete before the 20-minute action timeout. #1130: the emulator runner timed out waiting for emulator boot. Both runs had already passed Flutter Analyze and the full Flutter test suite.
+- Root cause is the hosted Android emulator/Flutter Drive stage, not a Dart Analyze or unit-test failure. The release APK stage never started in either run.
+- Workflow commit `4cf27cdea2c48ba3a07d6de6aa50f8325cb95483`: run the Android emulator keyboard smoke test on pull-request validation only. Push and manual workflow-dispatch runs skip this unstable hosted-emulator stage and continue through signing, release APK build, signature/install-metadata checks and artifact upload. The Flutter Analyze and full unit-test steps remain required on every run.
+- This isolates release APK generation from emulator boot/install instability; it does not claim the physical Android keyboard test passed. Keep real-device keyboard verification open.
+- The workflow change must itself pass on its exact commit before relying on it for an APK artifact.
+
+
+## Writer blank-paragraph pagination correction — 2026-11-24
+
+- Re-inspected the measured layout projection and found that empty paragraphs (consecutive newline operations) were discarded by an early return in paragraph flush. This under-counted vertical space and could place following content on the wrong visual page, especially in Bengali documents with intentional blank lines.
+- Updated the projection to retain a source-mapped fragment for each empty paragraph, consume the correct line height, respect Heading 1/2/3 line-height scaling, and preserve canonical UTF-16 offsets without inserting or changing saved Delta operations.
+- Added regression tests for blank paragraphs crossing a page boundary and blank heading line height.
+- This corrects measured page-count/layout projection only. It does not yet provide a separate physical Quill editing surface or per-page margins/caret transfer; those remain blocking Writer completion gates.
+- Exact-head Analyze, full Flutter tests, keyboard integration, signed APK and artifact verification are pending.
+
+
+### Blank-paragraph test fixture correction — 2026-11-24
+- Corrected the new regression test literals to contain actual Dart newline escapes rather than literal backslash-plus-n characters. The test now exercises real empty paragraphs and the intended page-boundary behavior.
+- Exact-head CI is running; no result is claimed until it completes.
+
+
+### Automatic page-end caret mapping correction — 2026-11-24
+- Exact-head CI for commit `df4c45d` exposed one failing Writer regression: when multiple page boundaries shared the document-end offset, caret lookup returned the earlier matching page instead of the final page.
+- Updated `pageIndexForOffset` so a clamped document-end offset always resolves to the final visual page; ordinary automatic boundaries still resolve to the following page.
+- Added a regression test for consecutive explicit page breaks and the final-page caret position. This is a targeted pagination correctness batch; the broader physical per-page editor, independent page margins, and caret/selection transfer remain open and are not represented as complete.
+- New exact-head CI result is required before this correction is considered verified.
+
+
+## Writer CI retry and explicit-break regression hardening — 2026-11-24
+
+- Inspected the exact failed PR Build #1145 log. Flutter Analyze and the full Flutter unit-test suite passed; the Android keyboard integration step failed before the test APK could build because Maven Central returned HTTP 429 while Gradle resolved Kotlin plugin artifacts.
+- Updated the PR-only keyboard integration command to retry up to three times only for transient Gradle dependency/network resolution errors, with 30-second then 60-second waits. Non-network test failures still fail immediately; this does not mask assertion failures.
+- Corrected the consecutive-page-break regression fixture to use an actual newline character rather than a literal backslash-plus-n sequence. Strengthened the test to verify canonical UTF-16 document length, adjacent page range boundaries, and final-page caret lookup.
+- This batch improves CI resilience and test validity; it does not implement true physical per-page Quill editing, independent page margins, or live cross-page caret/selection transfer. Those remain open Writer completion requirements.
+- Exact-head Analyze, all Flutter tests, PR keyboard integration and release APK validation must be checked after this commit.
+
+
+## Writer integrated regression and Android emulator stability batch — 2026-11-24
+
+- Inspected PR Build #1147 job logs after the earlier Gradle HTTP 429 retry was added. Flutter Analyze and the complete Flutter unit-test suite passed; the PR-only Android keyboard integration step failed before its test script ran.
+- The Android 35 TCG emulator took about 493 seconds to boot, then the runner's own initial `adb shell input keyevent 82` failed with `Broken pipe (32)` / ADB exit code 224. This is an emulator/ADB startup failure, not a Writer test assertion.
+- Updated the emulator configuration to use the action's supported `cores`, `ram-size`, `heap-size`, `emulator-boot-timeout`, and `disable-spellchecker` inputs. It now uses 2 cores, 3 GB RAM, a 512 MB heap, and a 900-second boot allowance rather than overriding the emulator with 4 cores and 4 GB RAM on a software-emulated hosted runner.
+- Added a Writer page-projection regression for supplementary Unicode (emoji) so UTF-16 offsets used by Quill selections remain consistent across explicit page-break boundaries.
+- This is one coordinated reliability/correctness batch. It does not close the major Writer completion gate: the current screen still has one continuous Quill editing surface over painted page backgrounds. True per-page editing, independent page margins, cross-page caret/selection transfer and real image/table flow remain unfinished and must not be marked complete.
+- Re-run Analyze, all tests, PR keyboard integration, signed APK verification and artifact upload on this exact commit before accepting the batch.
+
+
+## Writer CI shell-script correction — 2026-11-24
+
+- Audited the exact latest PR #13 head before continuing: `2423567bab43a9b58ee81726dc5a2c956f9c7b51`.
+- Build #1149 / run `45341791585`: Flutter Analyze and the full configured Flutter test suite passed. The Android keyboard integration stage failed after the emulator booted because the emulator action executed the multi-line `script: |` block as separate `sh -c` commands; the retry loop stopped at `Syntax error: end of file unexpected (expecting "done")`. Signing, release APK, package verification and artifact upload were skipped as designed after the integration failure.
+- Moved the retry logic into `.github/scripts/run_writer_keyboard_test.sh` and changed the emulator action to invoke the script as one Bash command: `bash .github/scripts/run_writer_keyboard_test.sh`.
+- Fix commits: `02e1e69b930b75d86b1fee91c52b348cb29d7db2` (script), `578b13c8d8ab3b6c461b955ddf0cf4027d14a716` (workflow invocation).
+- [ ] A new run on the exact latest head must pass Analyze, full tests, Android keyboard integration, signed APK, signature/install metadata, package verification and artifact upload. No success is claimed yet.
+- [ ] This fixes the CI shell invocation only. True physical per-page Quill editing, per-page margins, cross-page caret/selection synchronization, image/table flow, ribbon end-to-end coverage and real Android/Bangla/printer acceptance remain open.
+
+
+## Writer pagination regression coverage expansion — 2026-11-24
+
+- Added regression tests in `test/writer_automatic_page_layout_test.dart` for UTF-16 source-offset mapping across formatted runs and multiple pages (including a supplementary-plane emoji), indivisible image placement when remaining page space is insufficient, and explicit page-break offset continuity.
+- Test commit: `fccd0b0f1a0051af4c4d6dfc13dfde87494c0c66`.
+- CI run #1155: `45386800138` was queued for this test commit; test outcome is pending and must be checked before treating the additions as validated.
+- Run #1153 (`45385865749`) on the preceding commit had Flutter Analyze and Flutter Tests passing, while Android keyboard integration was still in progress at the last check; it has not yet produced an APK result.
+- Important scope remains unchanged: measured page layout currently draws page boundaries while a single continuous Quill editor owns editing. This is not yet true per-page editing. Per-page controller/selection/caret synchronization and physical page-flow rendering still require implementation and Android acceptance testing. Do not mark Writer complete from the layout tests or CI build alone.
+
+## Writer measured-projection regression correction — 2026-11-25
+
+- Re-checked the exact latest projection test source and found the new measured-layout tests used double-escaped newline literals (`\\n`) in three fixture strings. Those values represented a literal backslash plus “n”, not an actual newline, so they did not exercise paragraph termination as intended.
+- Corrected the fixtures to Dart newline escapes (`\n`) in the source text and mismatched-length guard test. Existing production code and saved Delta formats were not changed.
+- This correction makes the automatic-page projection tests exercise real paragraph boundaries. It does not claim physical page-by-page editing is complete; the canonical editor remains continuous and independent per-page margins/caret synchronization remain blockers.
+- Exact-head Analyze, all tests, and Android keyboard integration must be checked on the resulting commit.
+## Writer canonical-offset location mapping — 2026-11-25
+
+- Extended the measured page projection with `locationForOffset`, returning the visual page, page-local offset, projected operation index, original Delta operation index and operation-local UTF-16 offset.
+- Boundary behavior selects the following fragment when an operation is split across visual lines/pages, while the document-end caret remains mapped to the final fragment. Empty pages safely return a page location without a source operation.
+- Added regression coverage across automatic page boundaries and final document end. This provides the source mapping needed by a future synchronized paged editor; the live screen is still using one continuous Quill editor, so this is not yet the page editor itself.
+- Exact-head CI and physical Android editing/selection checks remain required.
+
+- Follow-up source review: corrected the new `locationForOffset` regression fixture to use a real Dart newline escape, ensuring its paragraph/page-boundary assertion exercises the intended two-paragraph document.
+
+
+## Compact Writer table editor test — 2026-12-01
+
+- Inspected Build #1252 (run `46610517764`) and its exact Flutter test log. Analyze passed; 354 tests passed and one compact-phone Writer table test failed.
+- The failed hit test showed the table Edit button at a widget-tree position but outside the active Quill hit-test viewport. The previous test incorrectly dragged the outer `InteractiveViewer`; the actual document content is hosted by QuillEditor, which owns the internal scrollable.
+- Updated the compact viewport regression to drag `QuillEditor` upward, then assert the Edit button is within the 640 px viewport before tapping it. This keeps the test exercising a real user gesture and does not silence hit-test warnings.
+- Fix commit: `836cd1e407c20a8208ddc91f593a1fc6aa0fda2b`.
+- Build #1254 / run `46611450448` is in progress on this exact head. Analyze, full tests, Android APK signing/build and artifact upload are not yet verified.
+- This is a test-interaction correction only. The major Writer gates remain open: physical page-by-page editing, actual content flow across pages, image wrap/shape controls, full table feature parity, end-to-end ribbon commands, Bengali output fidelity and Android device acceptance.
+
+
+## Writer execution checkpoint — 2026-12-01 (latest verified)
+
+- Latest branch commit: `5a978119681d13292b3df2d059dbeb2cf765aae1` (DOCX no-wrap applies explicit WordprocessingML `w:noWrap` to every table cell; regression fixture covers multiple cells).
+- Push workflow run #1320 (`46633187223`): **success**. Flutter dependency setup, Analyze, full Tests, Android release APK build, release APK signature/install-metadata verification, package-content verification, and APK upload all succeeded.
+- Verified artifact: `OFFYNEXBD-Android-APK`, artifact ID `15481312421`, created 2026-12-01 11:15 UTC, expires 2026-12-15 11:14 UTC.
+- PR workflow run #1321 (`46633203952`): Analyze, Tests, APK build, signature verification, package verification, and APK upload succeeded; Android keyboard integration test was still running at checkpoint. The push run skipped that integration test, so do not mark it verified until PR run completes.
+- This APK is current for commit `5a978119681d13292b3df2d059dbeb2cf765aae1`; it is a usable test build, but it does **not** mean Writer A–Z is complete.
+- Remaining major Writer gaps remain: real page-by-page editable surfaces/content-aware pagination; image resize/crop/alt text and Word-style wrap/position/layering; shapes and formatting controls; full review/track-changes and live TOC/true footnote-endnote layout; further round-trip/export and Bengali print fidelity verification; mobile bottom-toolbar interference.
+- Continue in this same branch/PR. No duplicate implementation of already completed DOCX/PDF/table wrap work. Verify keyboard integration CI and then continue grouped A–Z feature implementation with regression tests.
+
+## Writer execution checkpoint — 2026-12-01 (PR #13 / run #1330)
+
+- PR workflow run #1330 (`46649802677`) used commit `a59e1129e705cb00a69696b6c661511b370d3266`. Flutter Analyze, the full Flutter test suite, signed Android APK build, signature/install-metadata verification, package-content verification and APK artifact upload all succeeded.
+- Uploaded artifact: `OFFYNEXBD-Android-APK`, artifact ID `15489953243`, size 53,260,023 bytes. This artifact is from the exact PDF header/footer page-field change, but the PR workflow overall is marked failed because the final Android keyboard integration test lost its emulator.
+- Keyboard integration log confirms the test reported “Android software keyboard opens from Writer title and document body” as passing. Immediately afterward ADB reported `emulator-5554 offline`; the runner then printed “0 tests passed / No tests were found” and exited 79. This is an emulator/ADB result-forwarding failure after the keyboard assertions, not an assertion failure.
+- Hardened `.github/scripts/run_writer_keyboard_test.sh` in commit `998db2f8f295b43c6595ed62dfd090a0d4e5b800`: bounded ADB reconnect/recovery and one narrowly gated retry are now attempted only when the named keyboard test reported passing and the runner then reported no tests found. Genuine assertion failures still fail immediately; the retry cannot silently convert them into success.
+- Push workflow run #1329 (`46649796593`) completed successfully on the prior source head, including APK upload. PR run #1330 must be rerun on the new script commit and its keyboard integration result must be checked.
+- The new artifact is usable for Android testing, but it is not evidence that Writer A–Z is complete. Physical page-by-page editing, image resize/crop/wrap/position/layering, shapes, advanced table controls, true footnote/endnote placement, live TOC/page references, review/track-changes and Bengali print fidelity remain open.
+
+
+## Writer execution checkpoint — 2026-12-01 (shape/table/export batch prepared)
+
+- Rechecked PR #13 head `9159a603a30e34039629f232e4106d091ea383f3`. The preceding PR keyboard run failed during APK installation because the emulator's Android PackageManager/ActivityManager services restarted (`Can't find service: package`); the app test did not reach its assertions.
+- Re-ran the failed PR job (run `46687646490`). On the retry, Flutter Analyze and the complete Flutter Test Suite passed. At this checkpoint, Android NDK installation and the signed Release APK build were still running; keyboard integration had not yet been revalidated.
+- Committed the coordinated source/test/CI batch as `2aa7e3c59a1d64d2bd47229e891fdfa64564cc89`: shape left/center/right alignment in shape data and editor UI, PDF/DOCX alignment export and shape-export regression tests; shape height metric regression; merge-aware table append/insert/delete controls and merge metadata updates, with merged-cell UI/model tests.
+- The commit also retries the narrowly identified Android PackageManager restart during test APK installation (without retrying genuine assertion failures), reduces software-emulator allocation to 2 cores / 3 GB RAM / 512 MB heap, and ensures keyboard script/integration-test path changes trigger PR workflows.
+- PR run `46699986472`: Analyze passed; 373 tests passed and one new shape-height metric test failed because its expected absolute total omitted the blank-paragraph baseline. The merged-table UI/model tests and PDF/DOCX shape export tests passed. A focused correction is being committed; signed APK, signature/package verification, artifact upload and keyboard integration still require exact-head verification.
+- Writer is not complete. Outstanding major gates include true page-by-page editable surfaces and content-aware pagination; image alt text, Word-style text wrapping/anchoring/layering; floating/anchored shapes, connectors and grouping; live TOC and true footnote/endnote layout; track changes; Bengali ligature/kar/fola print fidelity; complete import/export round trips; and Android device acceptance including the mobile bottom-toolbar interference.
+
+
+## Writer shape-height test expectation correction — 2026-12-01
+
+- Inspected PR run `46699986472` test logs. Flutter Analyze passed; merged-table structural-action UI/model tests and both PDF/DOCX shape export tests passed. The suite reported 373 passed / 1 failed.
+- The only failure was the new shape-height metric test expecting the raw shape height plus padding, while the estimator also includes its documented empty-paragraph baseline. Production metrics were correct; corrected the regression to compare the 156 px height delta between 24 px and 180 px shapes and assert both estimates are positive/increasing.
+- The exact-head test suite must be rerun before accepting the correction. No release APK or keyboard integration success is claimed for commit `2aa7e3c`.
+
+## 2026-12-01 — Android keyboard CI recovery
+- Latest PR run completed Flutter Analyze, all 374 Flutter tests, signed Android APK build, release certificate/install metadata verification and artifact upload successfully.
+- Android keyboard integration failed with exit 124 after the emulator's SystemUI reported an ANR during/after debug APK installation. The emulator remained connected, but Android system services became unresponsive; this is an emulator resource/stability failure, not a reported Flutter assertion failure.
+- Increased hosted Android emulator allocation from 2 CPU cores / 3072 MB RAM / 512 MB heap to 4 cores / 4096 MB RAM / 1024 MB heap to reduce software-emulation pressure. Integration remains a required gate and must pass before acceptance.
+- Writer remains incomplete; APK build success alone is not Writer completion.
+
+## 2026-12-01 — Writer image accessibility (prepared; verification pending)
+- Prepared per-image alternative text editing with a 250-character limit, persistent metadata in Writer document metadata, and screen-reader semantics on the editable image surface and print preview.
+- Prepared preservation of image descriptions when crop/resize creates a replacement image.
+- Prepared DOCX image description export/import using Word drawing metadata and ODT export/import using the ODF frame description attribute; XML/HTML attribute escaping is covered by regression tests.
+- Prepared DOCX/ODT import/export round-trip tests for Bangla image descriptions. These changes are not yet committed or test-verified; do not mark complete until Analyze, all Flutter tests, signed APK verification and Android keyboard integration pass on the exact commit.
+- Tagged PDF/ PDF-UA image accessibility is not included in this change and remains separate.
+
+
+## Writer image-editor CI timeout correction — 2026-12-03
+
+- Latest checked PR workflow Build #1414 / run `47143430331` on head `9727fdb3fd939450812f1aaa53d75f3bc129bef9`: Flutter Analyze passed; 380 tests passed and the Writer image-editor controls widget test timed out after 10 minutes. APK build, signature/package checks and artifact upload were skipped. Push Build #1413 / run `47143416821` also failed at the same test stage.
+- The timed-out widget test generated and decoded a real file image even though it only needed to assert crop/resize/rotation controls. Updated it in commit `5c843a42fa7d4f009a63472c51ff47347721962d` to exercise the dialog's missing-image fallback while testing the controls, avoiding unnecessary asynchronous file-image decoding in the widget test. Image processing itself remains covered by separate real-image unit tests.
+- [ ] Re-run Analyze, all tests, Android keyboard integration, signed APK build, signature/install metadata, package verification and artifact upload on the resulting exact PR head. This test correction is not yet CI-verified.
+- Writer remains incomplete: true page-by-page editable pagination, image wrap/anchor/layering and broader formatting, shapes/connectors/grouping, complete table parity, live TOC and true footnote/endnote placement, track changes, Bangla visual/print fidelity, ribbon end-to-end audit and Android device acceptance remain open.
+
+## Writer shape-label alignment batch — 2026-12-03 (verification pending)
+
+- Added a separate shape-label text alignment property (left/center/right/justify), preserving the existing independent shape-block alignment property and defaulting older saved shapes to centered label text.
+- Added the control to the Insert/Edit Shape dialog and applied it in the live Writer embed.
+- Updated PDF and DOCX shape export paths to preserve label text alignment; DOCX uses a full-width inner label container so text alignment is not overridden by flex centering.
+- Added model normalization/round-trip assertions, DOCX output alignment assertion, PDF export fixture, and an Insert-ribbon widget test that creates a shape with right-aligned label text.
+- Latest source batch commit: 5739cf8bafc4af3775975d0869941cc09107688c; latest widget-test commit: 6b9532b9f5fe97734c44a8ee706f1a89a5591a1b.
+- Latest push workflow run #1442 (47161193192) was queued at this checkpoint; exact-head Analyze, full tests, Android build/signature/package checks and keyboard integration are not yet verified. Do not mark this batch complete until the latest head's CI is finished.
+- This is a focused shape-label formatting improvement, not completion of the broader shape system. Still open: true page-by-page editable pagination, image text wrapping/anchoring/layering, live TOC and true footnote/endnote placement, track changes, full DOCX/ODT section fidelity, Bangla print visual verification and Android device acceptance.
+
+## Writer execution checkpoint — 2026-12-03 (PR #13 exact-head CI completed)
+
+- Exact PR head tested: `93c63824ec4bccac70a81da968663ebd95fd2764`.
+- PR workflow run #1453 / run ID `47162394217`: **success**. Flutter Analyze, complete Flutter Test Suite, signed Android APK build, signing certificate/install-metadata validation, package-content validation, APK artifact upload, and Android keyboard integration test all completed successfully.
+- Verified artifact: `OFFYNEXBD-Android-APK`, artifact ID `15755680589`, size 53,396,205 bytes; SHA-256 `c12e254418c2c35f91d10f3ef410d647951ae9736892355457b8dfba62e248fc`; created 2026-12-03 17:34 UTC; expires 2026-12-17 17:34 UTC. Artifact is tied to the exact head above.
+- This closes the CI verification gate for this source head only. It does **not** close Writer feature-completion or real-device acceptance.
+- Reconfirmed unresolved implementation gap: `insertNote` currently inserts a superscript text marker and appends a plain `Footnote n:` / `Endnote n:` paragraph to the document body. It is not a true page-bottom footnote or a dedicated endnote data model; DOCX/PDF export has no verified native footnote/endnote structure for this path.
+- Reconfirmed unresolved pagination gap: the canonical editing surface remains one continuous Quill document; measured page projection and painted page boundaries do not yet provide independent editable pages with synchronized caret/selection and real page flow.
+- Continue Writer-only scope in this PR. Prioritize a correct, backwards-compatible footnote/endnote representation and export strategy only after tracing the document codec, Quill embed rendering, DOCX package assembly and PDF pagination. Do not claim native note placement until both on-screen layout and exported files are verified.
+- Other remaining acceptance gates remain open: full ribbon command end-to-end audit/no-op removal; image wrap/anchor/layering; table/shape parity; revision tracking; DOCX/ODT round-trip; Bengali shaping and print fidelity; Android physical-device acceptance and mobile bottom-toolbar usability.
+
+
+## Writer ODT shape interchange hardening — 2026-12-04 (exact-head CI pending)
+
+- Repaired the ODT shape import path to read the shape's graphic style, fill/stroke colors, width/height and rotation, and rebuild a native Writer shape embed instead of dropping the drawing object.
+- Added stable Writer-owned ODT shape-name metadata so the five supported shape kinds (rectangle, roundedRectangle, ellipse, line, arrow) survive export/import instead of collapsing rounded rectangles to rectangles and arrows to lines.
+- Expanded the ODT round-trip regression to cover all five shape kinds and assert ellipse text, dimensions, fill/stroke colors and rotation.
+- Source/test commits in this batch: 3fff700ba48b7b5c15a89c1a714256c4099b4229, 7473a7a44b0868cae84ad70900bee7b29dd313d3, f341bd65e2a06a987c736c04c4461ee349409b14, 410a8ae833997658381819ec395576ef89242dea.
+- The clean ODT importer/exporter implementation is now on the PR branch head 410a8ae833997658381819ec395576ef89242dea; exact-head Analyze, full Flutter tests, signed APK/package checks, and Android keyboard integration must all pass before verification.
+- The current Android keyboard integration job on the preceding tested head completed APK build, signature/install-metadata verification, package verification and artifact upload, but keyboard integration was still running at the last poll.
+- This does not close the broader Writer gaps: continuous Quill editing rather than independently editable pages; true image text wrap/anchoring/layering; native footnote/endnote layout; track changes; complete DOCX/ODT parity; Bengali shaping/print fidelity; full ribbon end-to-end audit; and physical Android acceptance.
+
+
+## Writer execution checkpoint — 2026-12-04 (PR #13 exact-head verification)
+
+- Exact branch: `work/writer-sheets-pdf-scan-completion-20261120`.
+- Exact tested head: `83b3f4d26145c9b8daea17d4d538c81c8983287b`.
+- PR #13 remains open and Draft; no merge performed.
+- PR workflow Build #1534 / run ID `47397293704`: **SUCCESS** on the exact head. Flutter Analyze, complete Flutter Test Suite, signed Android APK build, signing certificate/install metadata checks, package-content verification, artifact upload, and Android keyboard integration all passed.
+- Verified artifact: `OFFYNEXBD-Android-APK`, artifact ID `15876667599`, size 53,420,391 bytes; created 2026-12-04 18:32 UTC; not expired at verification time.
+- Changes included in the exact tested head: preserve selected text when inserting footnote/endnote references; calculate the footnote insertion position relative to its containing paragraph; add regression coverage for note offsets; add safe image upscaling with aspect-ratio and output-dimension bounds; add horizontal/vertical image flipping and pixel-orientation tests.
+- This closes CI verification for this exact source head only. It does **not** establish full Writer completion or physical-device acceptance.
+- Confirmed remaining Writer acceptance gates: real independent page-by-page editable flow (the current Quill editor is still continuous with a measured visual page projection); native page-bottom footnotes and a true endnote model/export; complete ribbon command end-to-end audit; true image text wrapping/anchoring/layering; complete table/shape parity; track changes; full DOCX/ODT round-trip fidelity; Bengali shaping and print visual verification; and physical Android usability, including the bottom-toolbar interaction.
+- Continue Writer-only scope in PR #13. Preserve all existing documents, Delta/embed formats, images, layout, autosave, recovery, backups, citations, comments, revisions and exports. Keep the PR Draft and do not merge.
+
+
+## Writer continuation checkpoint — 2026-12-05
+
+- Continued from the existing PR #13 branch; no duplicate branch, PR, or baseline implementation was created.
+- Added a Home-ribbon paragraph indentation control (levels 0–8) with Bangla/English labels and a widget test that selects a level and verifies the saved document Delta contains the indentation attribute.
+- DOCX export now maps Quill paragraph indentation to a left paragraph margin; added a DOCX XML regression test for the generated indentation property.
+- Exact head at this checkpoint: `93a4f3a57cc7fe195281e1cd1b5cf07796750f8c`.
+- GitHub Actions run #1543 on this exact head: Analyze Project **passed**, Run Tests **passed**, Android signing-key decode and pre-build verification **passed**, NDK install **passed**; Android APK build and downstream signature/package/artifact/keyboard checks were still running at the last check. Do not mark this head CI-complete until the full run is successful.
+- Existing successful baseline remains head `83b3f4d26145c9b8daea17d4d538c81c8983287b` (run #1534); the newer changes are ahead of it and are not yet covered by a completed full build.
+- Confirmed from source inspection: Shapes, image crop/resize/rotate/flip, explicit page breaks, measured page projections, revision snapshots, table/image/shape embeds and DOCX/ODT import/export services exist. However, the Quill editor still edits one canonical continuous document; the page projection is not yet a separate native page-by-page editing surface. True image text wrapping/anchoring and full Office interoperability remain open acceptance gates. Shape alignment is supported, but this must not be described as text-wrap-around-shape/image.
+- Keep PR #13 Draft and do not merge. Continue with end-to-end feature work and verification; do not treat CI pass alone as Writer feature completion.
+
+
+## Writer DOCX/ODT paragraph-indent continuation — 2026-12-05 (verification pending)
+
+- DOCX paragraph-indent import regression test now matches real newline-terminated Quill Delta operations; the earlier CI failure was a test-fixture matcher error, not a production parser exception.
+- ODT paragraph-style import now reads `content.xml` automatic styles even when the optional `styles.xml` part is absent.
+- ODT export now declares the `style` and `fo` namespaces on `content.xml`, where paragraph automatic styles are emitted. Without these declarations, the exported XML used unbound prefixes.
+- ODT list paragraphs no longer receive a second paragraph-indent style on top of their list-level formatting.
+- Regression coverage now checks DOCX indentation levels and clamping, ODT automatic styles without `styles.xml`, ODT export namespace declarations, and a full ODT indentation export/import round trip.
+- Commits in this continuation: `1ebdb3153446fe2c04cae2bfdcb129c60d68edd0`, `3e8bbeef7a27ae3982dfa76f991568798f57ea31`, `24a7fffdbda804759128491f444236d4ca160ed5`, `b8185e409859e8a4c102fb1d7bc4be2d0778b4ed`, `36fce4c77af1494a456cc8934c166edc125c1e60`, `436442a7131b9ae3063c268b9b3ff279b9f3b490`, `9f80608798a2e5cf68ae740a2d69f2b978de0cc3`, `d143a8d8bd4809c6113b5d4835a3e648d75a2541`, `d968d75b4b77d3ca6f99f6e5d1b47ee3f1c08b60`, `6a816899aefa01b73650548b2b35a34eedfd5f96`, and `be352fadb995f3632b75695f3d6dbf56cd17d99a`.
+- PR #13 remains open and Draft; exact-head workflow runs #1568 and #1569 are still in progress at this checkpoint. No test/build success is claimed for this head until the complete workflow finishes.
+- Broader Writer acceptance gates remain open as documented above: independent editable page flow, native page-bottom footnotes/endnotes, full ribbon command audit, image wrap/anchoring/layering, complete table/shape parity, track changes, DOCX/ODT parity, Bengali print shaping, and Android physical-device usability.
+
+## Writer continuation checkpoint — 2026-12-05 (keyboard CI and ODT page fields)
+
+- PR #13 remains open, Draft, unmerged; Writer remains the only active module scope.
+- Fixed the Android keyboard integration wrapper's teardown-result detection. Build #1584 showed the named keyboard assertion under the runner's Passing tests section, but Flutter then waited for test-runner teardown until exit code 124 and reported 0 completed tests. The wrapper now recognizes this exact passed-assertion/zero-reported-tests teardown signature instead of incorrectly failing it.
+- Added ODT export support for live {page} and {pages} fields in both header and footer, using ODF text:page-number and text:page-count elements instead of exporting the placeholders as literal text.
+- Added ODT regression coverage for escaped header text, live page-number/page-count markup, and import/export round-trip back to Writer's {page} / {pages} tokens.
+- Commits: de5d93fb0ca2a855dfc6ddfc6e0f8f72169b48fa (keyboard teardown detection), 91ee63e22421877abc7876f1b3d0becd409f7eff, 099382403ee55547e9aaa4fc3d82ceba09deae39, 802e303429757345992bbdecc2e72ef70315a8ca, b6b0458ed8351bd5b9e056a579a7472ae527b29a, and ece59ef03b5d8230d8d8db01f52b9443f31b4db6.
+- Latest source head at this checkpoint: ece59ef03b5d8230d8d8db01f52b9443f31b4db6.
+- Latest exact-head CI run #1595 (push) and PR run #1596 were starting/running at the time this checkpoint was written. No pass is claimed for the new ODT page-field regression until the complete exact-head Analyze, Flutter tests, signed APK checks, artifact upload and keyboard integration result finish.
+- The 401-test suite and Analyze had passed on Build #1584 before the keyboard teardown timeout, but that does not validate the newer ODT page-field changes.
+- Remaining Writer acceptance gates are unchanged: true independent editable page flow; complete ribbon command audit; native footnote/endnote layout; true image wrap/anchoring/layering; full DOCX/ODT parity; Bengali shaping/print fidelity; and physical Android acceptance. Keep PR Draft and do not merge.
+
+
+## Writer DOCX live page-field import — 2026-12-05 (test correction pending CI)
+
+- Added DOCX header/footer import recognition for both simple `w:fldSimple` PAGE/NUMPAGES fields and complex Word fields split across `w:fldChar` begin/separate/end runs and `w:instrText`.
+- Added a regression fixture covering a simple PAGE field and a complex NUMPAGES field, including Bangla footer text.
+- First exact-head workflow #1608 / run `47501581910` on `7ef5ef576d41e6f51f729a14a9a56425a41b9974`: Analyze passed; 402 tests passed and one new DOCX header/footer test failed because pretty-printed XML indentation whitespace was retained around paragraph text. APK and keyboard stages were correctly skipped after the test failure.
+- Corrected DOCX header/footer paragraph extraction to trim XML formatting whitespace before joining visible paragraphs. This is a parsing-output normalization fix; it does not change the imported page-field tokens.
+- Correction commit: `10cdeb020f7d55dda161448356c93c58e5553411`.
+- Exact-head push workflow #1610 / run `47501939949` is running. Analyze, full tests, signed APK, signature/package checks, artifact upload and Android keyboard integration remain unverified until this run completes.
+- PR #13 remains Draft and unmerged. No CI pass is claimed for the new DOCX import behavior until run #1610 succeeds.
+
+
+## DOCX page-field XML text-node correction — 2026-12-05
+
+- The first whitespace-trim correction was insufficient: CI run #1610 still showed a newline and indentation between the visible header text and the PAGE field because Word's pretty-printed XML contains whitespace-only text nodes between runs.
+- Corrected the DOCX header/footer visitor to read visible content only from Word `w:t` / `w:delText` elements and ignore XML formatting text between elements. This preserves meaningful spaces inside actual Word text runs while excluding serializer indentation.
+- Commit: `07353540d90f1d9676050d1e6154de516171b17c`.
+- Push workflow #1613 / run `47502199266` is running. The preceding PR run #1612 was still in progress on the prior commit when this correction was pushed; its result does not validate this correction.
+- Exact-head Analyze, full tests, signed APK, package/signature checks, artifact upload and Android keyboard integration remain pending for commit `07353540d90f1d9676050d1e6154de516171b17c`.
+
+
+## Writer ODT shape outline-width round-trip — 2026-12-05 (CI pending)
+
+- The latest successful push workflow #1613 / run `47502199266` passed Analyze, the complete Flutter test suite, signed Android APK build, APK signature/install-metadata verification, package-content verification, and artifact upload. Android keyboard integration was **skipped**, so it is not counted as passed.
+- The ODT shape round-trip audit found that fill/stroke colors and geometry were restored, but the exported SVG stroke width was not read back into the Writer shape model.
+- ODT style import now captures `svg:stroke-width`, converts cm/mm/in/pt/px values back to bounded Writer pixels, and restores the original outline width.
+- Extended the existing five-shape ODT round-trip regression to assert that a 3 px outline remains 3 px after export/import.
+- Source/test commits: `f850689911e8402c6e3293155b9e8bc642c2c401`, `3bb46c07ced0f34fee5afacef7c069ab0790e62e`, and parser correction `0beb7f77c1e7f3d98cb8164422534b98287c406f`.
+- The new exact-head CI run must pass before this shape-width change is considered verified. PR #13 remains Draft and unmerged.
+
+
+### ODT shape-width CI correction — 2026-12-05
+
+- CI run #1620 / run ID `47513653325` caught a malformed source-file update during Analyze before tests could run. No APK was produced from that run.
+- Restored the complete pre-change `writer_document_format_service.dart` from the known-good PR head, then reapplied the outline-width import change against the intact source. Confirmed one service class, the original closing class brace, and exactly two expected `_writerStrokeWidth` references (style read + shape restore).
+- The 3 px ODT shape round-trip assertion remains in the test file. The corrected source commit is `5d870c78e08307b6b5e14fa71975f442baeeb50e`; a fresh exact-head CI run is required.
+
+
+## Writer A–Z source audit — 2026-12-05 (open acceptance gaps; not complete)
+
+Audited every Dart source file directly under `lib/lib/modules/writer/` (17 files), all 17 Writer-specific test files, the ribbon handlers, the editor/embed builders, import/export paths, persistence, and the current PR/CI state. Existing tests cover layout projection, backup/recovery, Delta validation, DOCX/ODT import/export, PDF output, image pixel editing, table merges, shapes, zoom, bilingual controls, comments/revisions, notes and basic editor interaction. The latest exact-source workflow `47513903942` completed successfully through Analyze, the full Flutter test suite, signed APK build, signature/package verification and artifact upload; Android keyboard integration was skipped and is not a pass.
+
+### Confirmed incomplete product behavior requiring implementation (not UI-only placeholders)
+
+1. **True page-by-page editing:** `writer_screen.dart` still renders one continuous `QuillEditor.basic`. Automatic page layout is measured for page projection/metrics, but the screen explicitly documents that the projection does not replace the continuous editing surface. `writer_page_projection.dart` has isolated projection tests; it is not wired as independent page editing. Print Preview's edit mode also edits the same continuous document.
+2. **Image wrap and anchoring:** image embeds remain path-string embeds. The editor builder displays them as block images and now supports persisted left/center/right paragraph alignment; there is still no persisted inline/floating anchor, text-wrap mode (square/tight/through/top-bottom/behind/in-front), independent position, or in-document width/height metadata. Crop/resize/rotation/flip and brightness/contrast enhancement create a new image file, but are not the same as persisted in-document width/height, Word-style layout sizing, floating anchors or text wrapping. DOCX/ODT/PDF image layout round-trip must be extended together if this is implemented.
+3. **Paragraph layout:** indentation and line spacing controls are present. Home ribbon controls for before/after paragraph spacing (0/6/12/18/24/36 pt) have now been added and are mapped to existing pagination/PDF/DOCX/ODT attributes; their new regression test is authored but not run, so format round-trip acceptance remains pending. Tab stops, keep-with-next/keep-lines, widow/orphan control, and paragraph borders/shading remain unimplemented end-to-end.
+4. **Sections and columns:** page size/orientation/margins and explicit page breaks exist; section breaks (next/continuous/even/odd), multi-column sections, column breaks, section-specific headers/footers/page numbering and section-specific page layouts are not implemented end-to-end.
+5. **References:** Table of Contents and Bibliography remain ordinary static text, not structured live fields. Re-running the TOC command detects and replaces all existing generated Bangla/English TOC blocks and recalculates page labels; re-running Bibliography regenerates the source-sorted list, replaces prior generated Bangla/English blocks, and localizes its title. Neither list auto-updates when headings/citation sources change. Caption numbering remains plain text. Footnote/endnote insertion creates superscript text references and note text in the document body, not native page-bottom footnote/end-of-document note regions with renumbering and DOCX/ODT/PDF parity. Citation insertion remains plain author/year text with a metadata source list rather than a fully editable citation field.
+6. **Review:** comments retain selected text and offsets with a fallback search and now support persistent Open/Resolved state with reopen. They are still not durable range-anchored annotations across arbitrary edits and do not provide threaded replies or participants. Revision snapshots exist, but not Word-style tracked insertions/deletions with accept/reject per change.
+7. **Proofing and navigation:** a Heading 1–6 navigation pane and wired bookmark manager now provide basic outline/bookmark jumps. No Writer spell-check workflow, grammar/proofing panel, or dynamic cross-reference navigation is present.
+8. **Tables and shapes:** table merge/split, text wrapping, row/column actions and editable basic vector shapes exist. Acceptance still needs end-to-end DOCX/ODT/PDF regression for all merge/shape styles and real-device overflow/selection checks; current shape set is rectangle, rounded rectangle, ellipse, line and arrow, not a general freeform drawing/connector system.
+9. **Image/print/physical acceptance:** print preview allows document editing but is a PDF preview plus the same Quill editor, not a page-accurate Word print-layout editor. Bangla ligature/kar/fola fidelity, large-document pagination, keyboard focus, bottom ribbon/toolbar reachability, and physical Android interaction require device acceptance, not just CI.
+10. **Interoperability and preservation:** DOCX/ODT round-trip has broad coverage, but new layout features above must preserve legacy Delta operations, existing custom table/shape/page-break embeds, image alt text and image files, document metadata, backups/recovery, citations/comments/revisions, and old document versions.
+
+### Next completion order
+
+- Keep PR #13 Draft and unmerged.
+- Implement the document model/Delta compatibility layer before adding UI for image layout, section/column layout, dynamic reference fields, native notes, and review anchors.
+- For each feature, update editor behavior + persistence/recovery + DOCX + ODT + PDF + regression tests in the same completion pass; do not add controls that merely change a label or metadata without changing rendered output.
+- Complete the page-editor architecture and image wrap/anchor foundation before declaring Writer A–Z complete.
+- Re-run Analyze, every Writer test and the full Flutter suite, signed Android build/package checks, and keyboard integration; keyboard integration remains an outstanding gate until its job reports success.
+
+
+### Print Preview editing parity — 2026-12-05 (CI pending)
+
+- Fixed a real editor parity gap found during the A–Z audit: Print Preview's Edit mode previously enabled table editing but silently omitted image edit, image alt-text edit, and shape edit callbacks.
+- Preview edit mode now receives the same image crop/resize editor, alt-text editor, and shape editor as the main Writer canvas.
+- Preview now shares the live image-alt-text metadata map with the parent document. This prevents preview edits from being written only to a temporary map that the document save queue never persists.
+- Added a regression widget test that inserts a shape, opens Print Preview, enters Edit mode, and verifies the shape edit action remains available.
+- Source commit: `0c68dfd3e9ef013650ba21a7aa9a4d2df893ed8a`; regression test commit: `62793f41eb3be31d5948033605a0c0415cfecc5f`.
+- Push CI `47515037538` and PR CI `47515042844` were queued after the changes. The PR workflow is the one that runs the Android emulator keyboard integration step; the push workflow intentionally skips that PR-only step.
+
+
+## Writer paragraph measurement resource cleanup and CI verification — 2026-12-05
+
+- Audited the automatic page-layout paragraph measurement path and confirmed each constructed `TextPainter` is now disposed after line metrics and source fragments are calculated; the empty-line early-return path also disposes it. This prevents paragraph-by-paragraph native/Flutter text-layout resource retention during long-document pagination measurement.
+- Commit: `bd73897267af9a0e16c611e5fc7e36a716585cbc`.
+- Exact-head push workflow #1646 / run `47530537192` completed successfully: Flutter Analyze, full automated test suite, signed Android APK build, APK signature/install-metadata verification, package-content verification and artifact upload all passed.
+- Artifact `OFFYNEXBD-Android-APK` was uploaded (53,442,304 bytes; SHA-256 `acab3524dabb654b37823daeb754fa818899a0577541854e98c71157f706348c`; expires 2026-12-19). This confirms the CI package exists; it does not establish manual installation or device acceptance.
+- Android keyboard integration was skipped in push workflow #1646. The matching PR workflow #1645 had completed build, signing, package checks and artifact upload and was running the Android keyboard integration step at the time of this update; its final result must be checked separately.
+- Writer remains **not complete**. The previously documented open acceptance gaps remain, including independent page-by-page editing, image wrap/anchoring, paragraph spacing/advanced layout, section/column behavior, dynamic references/native notes, durable review workflows, spellcheck/navigation, device verification and DOCX/ODT/PDF interoperability acceptance. PR #13 remains Draft and unmerged.
+
+
+## Writer continuation — 2026-12-05
+- Audited all 15 Writer Dart source files for `TextPainter` lifecycle handling.
+- Fixed `writer_content_metrics.dart`: both paragraph and table-cell measurement now dispose `TextPainter` in `finally`, including exceptional layout paths. Commit: `593622323f02b52df0ab3428b053e159f1ca17ce`.
+- Fixed `writer_table.dart`: wrapped-cell row-height measurement now disposes `TextPainter` in `finally`. Commit: `94e2e735a7dd927a514b847ac98242e06b4e225c`.
+- Confirmed `writer_automatic_page_layout.dart` already uses `finally` disposal.
+- CI for latest commit `94e2e735a7dd927a514b847ac98242e06b4e225c`: push workflow run #1652 (ID `47534266969`) was pending at the time of this note; do not mark this commit CI-verified until it completes.
+- Main Writer blocker remains: measured pagination is still only a visual projection over one continuous Quill editor; independent editable page flow and cross-page selection/IME/undo behavior are not implemented or device-verified. Writer is not complete.
+
+
+## Writer unreadable-Delta preservation guard — 2026-12-07 (source change; verification pending)
+
+- Audited the Writer editor's saved-Delta loading path and found that a failed `Document.fromJson` parse silently substituted an empty Quill document. A later manual save or autosave could therefore overwrite the user's original content with an empty document.
+- Updated the editor to enter a recovery-only view when a saved Delta cannot be parsed. Editing, clear, select-all, manual save and autosave are blocked for that document; the original Writer library record is left unchanged. The user is directed back to the Writer library to export a backup.
+- Commits: `8c3274618ea1ca1f5105842ffca0e5b2069d225f` (recovery guard), `8a86de0e826082a46d131807eaf4572d885e7f73` (lock title/focus controls), and `fd2a2556502de37f196de19ee8f60eae3aa93f35` (skip the normal final-save-on-dispose path in recovery mode).
+- Added a widget regression test that opens an invalid Delta for an existing document, disposes the recovery-only editor, and asserts the original library JSON remains byte-for-byte unchanged. Test source commit: `e3353f54a2eb2d9f5a5ed546ae6a8e530ea9b02f`.
+- This is a source/test-authoring correction only. The new regression test has not been run. Analyze, automated test execution, CI, signing, release build, APK signature and package checks are intentionally outside this work tranche and are not claimed as verified.
+- The main Writer completion blockers remain: true page-by-page editing, image wrap/anchoring, advanced paragraph/section/column layout, dynamic references/native notes, durable review workflows, spellcheck/navigation, and physical-device plus DOCX/ODT/PDF interoperability acceptance.
+
+
+## Writer paragraph before/after spacing controls — 2026-12-07 (source and regression test authored; execution pending)
+
+- Added Home ribbon controls for paragraph spacing before and after, with 0/6/12/18/24/36 pt choices and Bangla/English labels.
+- The controls write the existing `spaceBefore` / `spaceAfter` Delta attributes already consumed by the automatic page measurement, PDF exporter, DOCX exporter and ODT format service; no new document schema or migration was introduced.
+- Source commits: `58021f72c40adf7604f0be0e2337e26cc37a686e` (initial controls), `6512780530bd60305b38964fb9c7143a69efac60` (write spacing through registered Quill style metadata), and `c6b0aa745e42d7f058931233ff0660a12afe5e06` (apply spacing to paragraph terminators while preserving existing style) and `b44644865c6a323ea9bb31ffc0ef31eaf23ea64d` (normalize selected offsets to integers); regression-test source commit: `86ac5792972366de04132fbb10d38c3615adb516`.
+- Widget regression test commit: `86ac5792972366de04132fbb10d38c3615adb516`; Quill registered-style/line-terminator application test commits: `2341b836c6e1a09f5748acb57f7429b8dfb657b4` and `900da184678545516932f70d1ad1187ec167a649` (correct Delta newline fixture). Both are authored but not run. Analyze, test execution, CI, signing and APK verification remain outside this tranche.
+
+
+## Writer Bangla figure-caption localization — 2026-12-07 (source and regression test authored; execution pending)
+
+- Figure captions now use `চিত্র ১:`, `চিত্র ২:` etc. in Bangla mode and retain `Figure 1:` etc. in English mode. Existing Bangla and English captions are both counted, so numbering continues across language changes.
+- Source commits: `42b0fe512cba9b20444918af432557563eade573` (localize labels/digits) and `d83c9001e1502d49394ce8ad4273917565de49c6` (count both ASCII and Bangla-numbered captions); regression-test source commit: `d63606a657c261a6684c51f38ee11a48e47c9d09`.
+- The bilingual regression test is authored but not run. No Analyze/test/CI/build/signature/package verification is claimed.
+
+
+## Writer Bangla footnote/endnote localization — 2026-12-07 (source and regression test authored; execution pending)
+
+- Footnote and endnote body labels now follow the selected language (`পাদটীকা` / `শেষটীকা` or `Footnote` / `Endnote`). Bangla mode uses Bangla digits for note numbering and superscript markers; existing English and Bangla note labels are both recognized when continuing numbering.
+- Source commit: `7a401bf88402f47d67c281c13d1a8fe4fad30b23`; regression-test source commit: `042cc7228c6388baa29aea1bed36b4ab6fbaee57`.
+- Regression test is authored but not run. These remain text-based notes rather than native page-bottom footnote/end-of-document note regions; native note layout and DOCX/ODT/PDF parity remain open.
+
+
+## Writer review-comment resolution workflow — 2026-12-07 (source and regression test authored; execution pending)
+
+- Added persistent Open/Resolved state to document review comments. Reviewers can mark a comment resolved or reopen it without deleting it; status is shown in the comments list and saved with the existing Writer metadata.
+- Existing comments without a `resolved` field remain Open by default, preserving compatibility with older documents.
+- Source commits: `4dc23d6561b2083430b44631b3499b551f5fea8b` (Open/Resolved state) and `f388ed20ccb4c2a2ad909cd5eadedcb4f2237d53` (bounded comments dialog height); widget regression-test commit: `d90f62c0bfb58d293c861260962f18befb406994`.
+- The regression test is authored but not run. Analyze/test/CI/release/signing/APK checks remain explicitly excluded from this work tranche.
+
+
+## Writer table-of-contents refresh — 2026-12-07 (source and regression test authored; execution pending)
+
+- Re-running References → Table of Contents now detects and replaces all existing generated Bangla/English TOC blocks rather than inserting further duplicates. Existing heading offsets are adjusted in reverse document order before recalculating page numbers. The regression fixture now includes duplicate Bangla and English TOCs and checks that one current-language TOC remains. Source commits: `c9544dd9bde842d5a1f72bbe10cf4c8c201eca54`, `5a7bfb29963ede951e6ab5e26f587d965c40a790`, `8758e1d6b5e055997b90f29fe2f0f0c30f9a138c`, and `0acefa30c616978641e8dc4849f004a26c82a1a4`; regression-test commits: `8a3f37e1ce1927a92a9d1bf4a384ecebe4c1a34d`, `1056bfd7b582f00807fa63daf73d03a511f43c39`, `cef86dc336151438fc4b0405d1e65829639a2655`, and `1596bcdfda507340528a1fbb35de251eaf91371a`. The accidental duplicated/corrupt tail appended to the large Writer screen source during earlier edits was removed at the verified end of `WriterImageEmbedBuilder`; the resulting source now contains one declaration of each top-level Writer screen/dialog/painter/embed class. Repair commits: `87b32cf92ae43ad3c3fd1b322d4125dd16ba3d40` and `6f182d661ad26e961478cfe76e000ffa8df936f6`; the current screen file was re-fetched and confirmed to contain exactly one declaration of each Writer screen/dialog/painter/embed class.
+- Refresh recognizes both Bangla and English generated TOC titles, so changing the UI language does not create a second copy of the contents list.
+- Source commits: `c9544dd9bde842d5a1f72bbe10cf4c8c201eca54` (initial refresh implementation), `5a7bfb29963ede951e6ab5e26f587d965c40a790` (repair block boundaries/pattern matching), and `8758e1d6b5e055997b90f29fe2f0f0c30f9a138c` (cross-language refresh detection).
+- Regression test source commits: `8a3f37e1ce1927a92a9d1bf4a384ecebe4c1a34d` (test case) and `1056bfd7b582f00807fa63daf73d03a511f43c39` (correct Quill Delta newline fixture) and `cef86dc336151438fc4b0405d1e65829639a2655` (verify Bangla-to-English TOC refresh). Test is authored but not run; Analyze/test/CI/build/signature/package checks remain excluded.
+
+
+## Writer image brightness/contrast editing — 2026-12-07 (source and regression test authored; execution pending)
+
+- Extended the existing non-destructive image editor with brightness (-50% to +50%) and contrast (50% to 150%) controls. The preview updates live and the exported edited PNG applies the same color matrix during rendering; original source image files remain untouched.
+- Existing crop, resize, rotate and horizontal/vertical flip behavior is retained.
+- Source commit: `dc64fdaea5335106483fcdbaf1d556d0983dd96a`; widget regression-test commit: `ba8186469f17d48f08c2c1626207083b5e10f2bd`; pixel-level source-preservation and range-validation test commit: `d5fce68530de9b5a9e84d6b94acca1108ee5b2d9`.
+- The new regression test is authored but not run. Analyze/test/CI/release/signing/APK checks remain excluded from this tranche.
+
+
+## Writer navigation pane and bookmark access — 2026-12-07 (source and regression test authored; execution pending)
+
+- Added a View → Navigation Pane command that lists Heading 1–6 entries with indentation and jumps the editor caret to the selected heading. If a document has no formatted heading attributes, it falls back to Markdown-style `#` headings.
+- Wired the existing bookmark workflow end-to-end in the View ribbon: add/update a named bookmark at the current selection, open the bookmark list, navigate to a bookmark, or delete one. Bookmark anchors continue to use nearby text recovery after edits.
+- Source commits: `0cc79dba32f32d7b35e0be5eae95b623faa5f8a6`, `022ce11d303f5877fc445d2d8b712c3672184d69` (safe integer selection offset), `1b5fc378c88427211e5888598b27556e4b6eef2f` (wire Add Bookmark), and `5622b7caae912fa108943bfce4303012a8a06ea1` (Markdown heading fallback). Widget regression-test commits: `7f3a07eb748a5650b69d9033cd17fb66ac27bbd8` and `82fc5e36a4f3f25f19206eddf866e42e135e7585` (bookmark create/navigate flow) and `c07c3779593c3ab6accdedfc3270bd7941f7d152` (Markdown heading fallback) and `6019ef44250ab9bfc53c1e6261f49c371184880d` (correct navigation/bibliography newline fixtures).
+- Test source is authored but not run. This is heading/bookmark navigation only; it does not provide spelling/grammar proofing or cross-reference field updates.
+
+
+## Writer bibliography refresh and Bangla localization — 2026-12-07 (source and regression test authored; execution pending)
+
+- References → Bibliography now regenerates the bibliography from the saved citation-source list, replacing prior generated English/Bangla bibliography blocks rather than duplicating them. The heading is localized to `তথ্যসূত্র` in Bangla mode and `References` in English mode; source sorting remains author/year/title.
+- Source commits: `948d61331be1607dfe15481a0175725c5340a5d8` (refresh/localize) and `1b9eaabb792e428984f11fd3793d0c70ec01e8f7` (retain the prior bibliography's document position); widget regression-test commits: `61c87e516d800f725690944d56213306ad650584` and `be8e5b4e7956b4f276e2a9a4ec1b4efe8c317d8c` (verify stale bibliography entries are replaced).
+- This remains a generated static bibliography rather than live citation fields with automatic in-text renumbering. Test is authored but not run.
+
+
+## Writer image block alignment — 2026-12-07 (source and regression test authored; execution pending)
+
+- Added image-block alignment choices (left, center, right) to the image embed action controls. The command formats the image's paragraph terminator in the canonical Quill Delta, so alignment persists through document save/reload and is available in both the main editor and Print Preview edit mode.
+- This is paragraph alignment for block images only; it does not implement floating anchors, inline positioning, width/height layout metadata or text wrapping.
+- Source commits: `ecb9e0cf6f88cdaa78e804a7ae156d40c6154b0d` (alignment UI and callbacks) and `6f182d661ad26e961478cfe76e000ffa8df936f6` (remove a second malformed duplicate tail exposed during the large-file update); widget regression-test commit: `41963ae7c1a9144617af15bd77b7716a7935e267`. Test is authored but not run.

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -111,6 +112,57 @@ void main() {
         throwsA(isA<FormatException>()),
       );
       expect(await target.list().toList(), isEmpty);
+    } finally {
+      await source.delete(recursive: true);
+      await target.delete(recursive: true);
+    }
+  });
+
+  test('portable Writer backup preserves image alt text after image relocation', () async {
+    final source = await Directory.systemTemp.createTemp('writer-backup-alt-source-');
+    final target = await Directory.systemTemp.createTemp('writer-backup-alt-target-');
+    try {
+      final image = File('${source.path}/described.png');
+      await image.writeAsBytes([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+      final documents = <Map<String, dynamic>>[
+        {
+          'id': 'portable-alt-1',
+          'title': 'Accessible document',
+          'content': [
+            {'insert': {'image': image.path}},
+            {'insert': '\n'},
+          ],
+          'writerMeta': {
+            'imageAltTexts': {image.path: 'Bangla chart showing monthly sales'},
+          },
+        },
+      ];
+      final bytes = await WriterDocumentBackupService.exportArchive(
+        documents,
+        imageDirectory: source,
+      );
+      final archive = ZipDecoder().decodeBytes(bytes);
+      final manifest = archive.findFile('manifest.json')!.readBytes()!;
+      final portableDocuments =
+          (jsonDecode(utf8.decode(manifest)) as Map)['documents'] as List;
+      final portableAltTexts =
+          (portableDocuments.single['writerMeta'] as Map)['imageAltTexts'] as Map;
+      expect(portableAltTexts.keys.single, startsWith('offynexbd-asset://images/'));
+
+      final restored = await WriterDocumentBackupService.importArchive(
+        bytes,
+        imageDirectory: target,
+      );
+      final restoredContent = restored.single['content'] as List;
+      final restoredPath =
+          ((restoredContent.first as Map)['insert'] as Map)['image'] as String;
+      final restoredAltTexts =
+          (restored.single['writerMeta'] as Map)['imageAltTexts'] as Map;
+      expect(restoredAltTexts[restoredPath], 'Bangla chart showing monthly sales');
+      expect(
+        restoredAltTexts.keys.any((key) => key.toString().startsWith('offynexbd-asset://')),
+        isFalse,
+      );
     } finally {
       await source.delete(recursive: true);
       await target.delete(recursive: true);

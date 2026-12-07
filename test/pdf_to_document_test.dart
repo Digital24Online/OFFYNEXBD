@@ -1,10 +1,14 @@
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:pdf/pdf.dart';
+import 'package:offynexbd/lib/modules/writer/writer_pdf_export_service.dart';
 import 'package:offynexbd/lib/modules/pdf/pdf_to_document_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('PDF to Writer helpers', () {
     test('converts Bangla and English text to a Quill delta', () {
       final delta = PdfToDocumentService.plainTextToDelta('বাংলা লেখা\nEnglish text');
@@ -34,6 +38,59 @@ void main() {
       expect(converted.docxBytes, isNotEmpty);
     });
 
+    test('recovers Bangla text from a Writer-generated Bengali PDF', () async {
+      final sans = await rootBundle.load('assets/fonts/NotoSansBengali.ttf');
+      final serif = await rootBundle.load('assets/fonts/NotoSerifBengali.ttf');
+      final latin = await rootBundle.load('assets/fonts/NotoSans.ttf');
+      final bytes = await WriterPdfExportService.build(
+        title: 'Bangla Writer document',
+        delta: <Map<String, dynamic>>[
+          {'insert': 'বাংলা ভাষার PDF পরীক্ষা\n'},
+        ],
+        sansFontData: sans,
+        serifFontData: serif,
+        latinFontData: latin,
+        pageFormat: PdfPageFormat.a4,
+        marginTop: 54,
+        marginBottom: 54,
+        marginLeft: 54,
+        marginRight: 54,
+      );
+      final converted = await PdfToDocumentService.convert(
+        bytes,
+        sourceName: 'bangla-document.pdf',
+        runOcr: false,
+      );
+      final writerText = converted.writerDelta
+          .map((operation) => operation['insert'])
+          .whereType<String>()
+          .join();
+      expect(writerText, contains('বাংলা ভাষার PDF পরীক্ষা'));
+    });
+
+    test('Writer-only PDF conversion skips unused DOCX packaging', () async {
+      final source = pw.Document();
+      source.addPage(
+        pw.Page(
+          build: (_) => pw.Center(
+            child: pw.Text('Writer-only PDF conversion'),
+          ),
+        ),
+      );
+      final bytes = Uint8List.fromList(await source.save());
+      final converted = await PdfToDocumentService.convert(
+        bytes,
+        sourceName: 'writer-only.pdf',
+        runOcr: false,
+        includeDocx: false,
+      );
+      expect(converted.docxBytes, isEmpty);
+      expect(
+        converted.writerDelta.map((op) => op['insert']).whereType<String>().join(),
+        contains('Writer-only PDF conversion'),
+      );
+    });
+
     test('builds a real editable DOCX from Bangla and English OCR text', () async {
       final bytes = await PdfToDocumentService.buildDocxFromPlainText(
         'বাংলা OCR লেখা\nEnglish OCR text',
@@ -50,6 +107,32 @@ void main() {
       expect(PdfToDocumentService.isSupportedImageName('file.pdf'), isFalse);
       expect(PdfToDocumentService.isSupportedImageName('file.txt'), isFalse);
     });
+    test('validates actual image signatures against file extensions', () {
+      expect(PdfToDocumentService.hasValidImageSignature(
+        Uint8List.fromList([0xFF, 0xD8, 0xFF]), 'scan.jpg'), isTrue);
+      expect(PdfToDocumentService.hasValidImageSignature(
+        Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]), 'scan.png'), isTrue);
+      expect(PdfToDocumentService.hasValidImageSignature(
+        Uint8List.fromList([0xFF, 0xD8, 0xFF]), 'scan.png'), isFalse);
+    });
+
+    test('OCR rejects image bytes whose signature disagrees with the extension', () async {
+      await expectLater(
+        PdfToDocumentService.recognizeImageBytes(
+          Uint8List.fromList([0xFF, 0xD8, 0xFF, 0x00]),
+          sourceName: 'spoofed.png',
+        ),
+        throwsFormatException,
+      );
+      await expectLater(
+        PdfToDocumentService.recognizeImageBytes(
+          Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
+          sourceName: 'spoofed.jpg',
+        ),
+        throwsFormatException,
+      );
+    });
+
     test('creates an empty editable paragraph for empty input', () {
       expect(PdfToDocumentService.plainTextToDelta('').single['insert'], '\n');
     });
@@ -61,6 +144,79 @@ void main() {
           oversized,
           sourceName: 'oversized.pdf',
           runOcr: false,
+        ),
+        throwsFormatException,
+      );
+    });
+
+
+    test('validates WEBP, BMP and both TIFF byte-order signatures', () {
+      final webp = Uint8List.fromList([
+        0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00,
+        0x57, 0x45, 0x42, 0x50,
+      ]);
+      final bmp = Uint8List.fromList([0x42, 0x4D, 0x00, 0x00]);
+      final littleEndianTiff =
+          Uint8List.fromList([0x49, 0x49, 0x2A, 0x00]);
+      final bigEndianTiff =
+          Uint8List.fromList([0x4D, 0x4D, 0x00, 0x2A]);
+
+      expect(PdfToDocumentService.hasValidImageSignature(webp, 'scan.webp'), isTrue);
+      expect(PdfToDocumentService.hasValidImageSignature(bmp, 'scan.bmp'), isTrue);
+      expect(PdfToDocumentService.hasValidImageSignature(
+        littleEndianTiff, 'scan.tif'), isTrue);
+      expect(PdfToDocumentService.hasValidImageSignature(
+        bigEndianTiff, 'scan.tiff'), isTrue);
+      expect(PdfToDocumentService.hasValidImageSignature(webp, 'scan.bmp'), isFalse);
+      expect(PdfToDocumentService.hasValidImageSignature(bmp, 'scan.webp'), isFalse);
+    });
+
+    test('validates PDF page bounds and DOCX ZIP signatures', () {
+      expect(() => PdfToDocumentService.validatePageCount(1), returnsNormally);
+      expect(() => PdfToDocumentService.validatePageCount(1000), returnsNormally);
+      expect(() => PdfToDocumentService.validatePageCount(0), throwsFormatException);
+      expect(() => PdfToDocumentService.validatePageCount(1001), throwsFormatException);
+      expect(
+        PdfToDocumentService.isValidDocxBytes(
+          Uint8List.fromList([0x50, 0x4B, 0x03, 0x04]),
+        ),
+        isTrue,
+      );
+      expect(
+        PdfToDocumentService.isValidDocxBytes(
+          Uint8List.fromList([0x50, 0x4B, 0x00, 0x00]),
+        ),
+        isFalse,
+      );
+    });
+
+
+    test('validates PDF byte signature and size for reader input', () {
+      expect(
+        () => PdfToDocumentService.validatePdfBytes(
+          Uint8List.fromList('%PDF-1.7'.codeUnits),
+        ),
+        returnsNormally,
+      );
+      expect(
+        () => PdfToDocumentService.validatePdfBytes(Uint8List(0)),
+        throwsFormatException,
+      );
+      expect(
+        () => PdfToDocumentService.validatePdfBytes(
+          Uint8List.fromList('%PDF-9.9'.codeUnits),
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => PdfToDocumentService.validatePdfBytes(
+          Uint8List.fromList('NOT A PDF'.codeUnits),
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => PdfToDocumentService.validatePdfBytes(
+          Uint8List(PdfToDocumentService.maxPdfBytes + 1),
         ),
         throwsFormatException,
       );

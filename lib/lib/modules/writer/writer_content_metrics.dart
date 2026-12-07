@@ -3,12 +3,26 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'writer_table.dart';
+import 'writer_paragraph_metrics.dart';
+
 /// Estimates Writer's continuous editing canvas height from the actual Quill
 /// operations, including inline formatting, block spacing, images, tables and
 /// explicit page breaks. This is a layout estimate, not a replacement for the
 /// final PDF renderer's pagination.
 class WriterContentMetrics {
   const WriterContentMetrics._();
+
+  /// Returns the exact custom font family saved in a Quill Delta. Built-in
+  /// generic families remain unchanged; imported font names are not reduced
+  /// to a serif/sans-serif approximation when estimating Writer layout.
+  static String fontFamilyFromAttributes(Map<String, dynamic> attributes) {
+    final family = attributes['font']?.toString().trim();
+    if (family == null || family.isEmpty) return 'sans-serif';
+    if (family.toLowerCase() == 'serif') return 'serif';
+    if (family.toLowerCase() == 'sans-serif') return 'sans-serif';
+    return family;
+  }
 
   static double estimateHeight({
     required List<Map<String, dynamic>> delta,
@@ -30,21 +44,101 @@ class WriterContentMetrics {
     final paragraph = <InlineSpan>[];
     var paragraphAttributes = <String, dynamic>{};
 
+    double paragraphMetric(String key, {double fallback = 0}) {
+      final raw = paragraphAttributes[key];
+      final value = key == 'spaceBefore' || key == 'spaceAfter'
+          ? writerParagraphMetric(paragraphAttributes, key)
+          : raw is num
+              ? raw.toDouble()
+              : double.tryParse(raw?.toString() ?? '');
+      if (value == null || !value.isFinite) return fallback;
+      final bounded = value.clamp(0.0, 240.0).toDouble();
+      return key == 'spaceBefore' || key == 'spaceAfter'
+          ? bounded * (4.0 / 3.0)
+          : bounded;
+    }
+
     void flushParagraph() {
+      final spaceBefore = paragraphMetric('spaceBefore');
+      final spaceAfter = paragraphMetric('spaceAfter');
+      final rawLineHeight =
+          paragraphAttributes['line-height'] ?? paragraphAttributes['lineHeight'];
+      final parsedLineHeight = rawLineHeight is num
+          ? rawLineHeight.toDouble()
+          : double.tryParse(rawLineHeight?.toString() ?? '');
+      final lineHeightFactor = parsedLineHeight != null && parsedLineHeight.isFinite
+          ? parsedLineHeight.clamp(0.75, 3.0).toDouble()
+          : null;
+      totalHeight += spaceBefore;
       final indentValue = paragraphAttributes['indent'];
       final indent = indentValue is num
           ? indentValue.toDouble()
           : double.tryParse(indentValue?.toString() ?? '') ?? 0;
-      final width = math.max(24.0, maxWidth - indent.clamp(0, 8) * 24).toDouble();
+      final listIndent = paragraphAttributes['list'] == null ? 0.0 : 1.0;
+      final width = math.max(
+        24.0,
+        maxWidth - (indent.clamp(0, 8) + listIndent) * 24,
+      ).toDouble();
+      final paragraphDirection = paragraphAttributes['direction'] == 'rtl'
+          ? TextDirection.rtl
+          : paragraphAttributes['direction'] == 'ltr'
+              ? TextDirection.ltr
+              : textDirection;
+      final alignment = switch (paragraphAttributes['align']?.toString()) {
+        'center' => TextAlign.center,
+        'right' => TextAlign.right,
+        'justify' => TextAlign.justify,
+        _ => TextAlign.start,
+      };
+      final header = int.tryParse(
+        paragraphAttributes['header']?.toString() ?? '',
+      );
+      final headerScale = switch (header) {
+        1 => 2.0,
+        2 => 1.5,
+        3 => 1.17,
+        _ => 1.0,
+      };
       final spans = paragraph.isEmpty
-          ? <InlineSpan>[TextSpan(text: ' ', style: TextStyle(fontSize: defaultFontSize))]
-          : List<InlineSpan>.of(paragraph);
+          ? <InlineSpan>[
+              TextSpan(
+                text: ' ',
+                style: TextStyle(
+                  fontSize: defaultFontSize * headerScale,
+                  height: lineHeightFactor ?? 1.0,
+                ),
+              ),
+            ]
+          : paragraph.map((span) {
+              if (span is! TextSpan) return span;
+              return TextSpan(
+                text: span.text,
+                children: span.children,
+                style: span.style?.copyWith(height: lineHeightFactor),
+                recognizer: span.recognizer,
+                mouseCursor: span.mouseCursor,
+                onEnter: span.onEnter,
+                onExit: span.onExit,
+                semanticsLabel: span.semanticsLabel,
+                locale: span.locale,
+                spellOut: span.spellOut,
+              );
+            }).toList(growable: false);
       final painter = TextPainter(
         text: TextSpan(children: spans),
-        textDirection: textDirection,
-      )..layout(maxWidth: width);
-      final height = math.max(defaultFontSize * 1.35, painter.height).toDouble();
-      totalHeight += height + 4;
+        textDirection: paragraphDirection,
+        textAlign: alignment,
+      );
+      try {
+        painter.layout(maxWidth: width);
+        final height = math.max(
+          defaultFontSize * headerScale * 1.35,
+          painter.height,
+        ).toDouble();
+        totalHeight += height + spaceAfter + 4;
+      } finally {
+        painter.dispose();
+      }
       paragraph.clear();
       paragraphAttributes = <String, dynamic>{};
     }
@@ -60,7 +154,7 @@ class WriterContentMetrics {
           : defaultFontSize;
       final color = _parseColor(attributes['color']);
       final background = _parseColor(attributes['background']);
-      final font = attributes['font']?.toString();
+      final fontFamily = fontFamilyFromAttributes(attributes);
       paragraph.add(TextSpan(
         text: value,
         style: TextStyle(
@@ -70,7 +164,7 @@ class WriterContentMetrics {
           decoration: _decoration(attributes),
           color: color,
           backgroundColor: background,
-          fontFamily: font == 'serif' ? 'serif' : 'sans-serif',
+          fontFamily: fontFamily,
         ),
       ));
     }
@@ -102,10 +196,22 @@ class WriterContentMetrics {
           flushParagraph();
           totalHeight += _estimateTableHeight(
             insert['offynexbd-writer-table'],
-            maxWidth,
             textDirection,
             defaultFontSize,
           );
+        } else if (insert.containsKey('offynexbd-writer-shape')) {
+          flushParagraph();
+          try {
+            final rawShape = insert['offynexbd-writer-shape'];
+            final shape = rawShape is String ? jsonDecode(rawShape) : rawShape;
+            final rawHeight = shape is Map ? shape['height'] : null;
+            final shapeHeight = rawHeight is num && rawHeight.isFinite
+                ? rawHeight.toDouble().clamp(24.0, 600.0)
+                : 120.0;
+            totalHeight += shapeHeight + 16;
+          } catch (_) {
+            totalHeight += 136;
+          }
         } else if (insert.containsKey('offynexbd-writer-page-break')) {
           flushParagraph();
           final remainder = totalHeight % pageContentHeight;
@@ -118,35 +224,98 @@ class WriterContentMetrics {
     return math.max(totalHeight, defaultFontSize * 1.35).toDouble();
   }
 
+  /// Content-aware page estimate for the editing canvas. PDF export performs
+  /// its own final pagination.
+  static int estimatePageCount({
+    required List<Map<String, dynamic>> delta,
+    required double maxWidth,
+    required double pageContentHeight,
+    TextDirection textDirection = TextDirection.ltr,
+    double defaultFontSize = 16,
+  }) {
+    final height = estimateHeight(
+      delta: delta,
+      maxWidth: maxWidth,
+      pageContentHeight: pageContentHeight,
+      textDirection: textDirection,
+      defaultFontSize: defaultFontSize,
+    );
+
+    // A manual page break is a structural boundary, not merely a height
+    // contribution. Counting the boundaries separately prevents consecutive
+    // breaks (or a break in an otherwise empty document) from disappearing
+    // when the estimated content height rounds down to one page.
+    final explicitBreaks = delta.where((operation) {
+      final insert = operation['insert'];
+      return insert is Map && insert.containsKey('offynexbd-writer-page-break');
+    }).length;
+
+    final contentPages = (height / pageContentHeight).ceil();
+    final structurallyRequiredPages = explicitBreaks + 1;
+    return math.max(1, math.max(contentPages, structurallyRequiredPages));
+  }
+
   static double _estimateTableHeight(
     Object? raw,
-    double maxWidth,
     TextDirection direction,
     double defaultFontSize,
   ) {
     try {
       final decoded = raw is String ? jsonDecode(raw) : raw;
       if (decoded is! Map || decoded['rows'] is! List) return 48;
-      final rows = (decoded['rows'] as List).take(20);
-      var height = 0.0;
-      for (final rawRow in rows) {
-        final cells = rawRow is List ? rawRow.take(10) : <Object?>[rawRow];
-        final cellCount = math.max(1, cells.length);
-        final cellWidth = math.max(24.0, maxWidth / cellCount - 12).toDouble();
-        var rowHeight = 36.0;
-        for (final cell in cells) {
-          final painter = TextPainter(
-            text: TextSpan(
-              text: cell?.toString() ?? '',
-              style: TextStyle(fontSize: defaultFontSize),
-            ),
-            textDirection: direction,
-          )..layout(maxWidth: cellWidth);
-          rowHeight = math.max(rowHeight, painter.height + 16).toDouble();
-        }
-        height += rowHeight;
-      }
-      return height + 8;
+      // Bound malformed/oversized embeds while keeping the table preview and
+      // page-flow estimator on the same merged-cell measurement algorithm.
+      final rows = (decoded['rows'] as List)
+          .take(1000)
+          .map<List<String>>((row) => row is List
+              ? row.take(100).map((cell) => cell?.toString() ?? '').toList()
+              : <String>[row?.toString() ?? ''])
+          .toList(growable: false);
+      if (rows.isEmpty) return 48;
+
+      final columnCount = rows.fold<int>(
+        1,
+        (maximum, row) => math.max(maximum, row.length).toInt(),
+      );
+      final rawWidths = decoded['columnWidths'];
+      final widths = List<double>.generate(columnCount, (column) {
+        final value = rawWidths is List && column < rawWidths.length
+            ? (rawWidths[column] as num?)?.toDouble()
+            : null;
+        return value != null && value.isFinite && value > 0
+            ? value.clamp(70.0, 480.0).toDouble()
+            : 150.0;
+      });
+      final rawHeights = decoded['rowHeights'];
+      final minimumHeights = List<double>.generate(rows.length, (row) {
+        final value = rawHeights is List && row < rawHeights.length
+            ? (rawHeights[row] as num?)?.toDouble()
+            : null;
+        return value != null && value.isFinite && value > 0
+            ? value.clamp(36.0, 240.0).toDouble()
+            : 56.0;
+      });
+      final rawMerges = decoded['merges'];
+      final merges = rawMerges is List
+          ? rawMerges.whereType<Map>().map((merge) {
+              return <String, int>{
+                for (final key in const [
+                  'row', 'column', 'rowSpan', 'columnSpan',
+                ])
+                  if (merge[key] is int) key: merge[key] as int,
+              };
+            }).toList(growable: false)
+          : const <Map<String, int>>[];
+      final heights = measureWriterTableRowHeights(
+        rows: rows,
+        columnWidths: widths,
+        minimumHeights: minimumHeights,
+        textStyle: TextStyle(fontSize: defaultFontSize),
+        textDirection: direction,
+        merges: merges,
+        wrapText: decoded['wrapText'] != false,
+      );
+      return heights.fold<double>(0, (sum, height) => sum + height) + 8;
     } catch (_) {
       return 48;
     }

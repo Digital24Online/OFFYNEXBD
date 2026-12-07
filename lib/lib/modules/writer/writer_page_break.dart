@@ -9,6 +9,10 @@ class WriterPageBreakEmbed extends CustomBlockEmbed {
 
 /// Visible editing marker for an explicit page break.
 class WriterPageBreakEmbedBuilder extends EmbedBuilder {
+  WriterPageBreakEmbedBuilder({this.isBangla = false});
+
+  final bool isBangla;
+
   @override
   String get key => WriterPageBreakEmbed.embedType;
 
@@ -23,11 +27,11 @@ class WriterPageBreakEmbedBuilder extends EmbedBuilder {
           horizontal: BorderSide(color: Color(0xFF8A98AA), width: 1),
         ),
       ),
-      child: const FittedBox(
+      child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
-          'PAGE BREAK',
-          style: TextStyle(
+          isBangla ? 'পৃষ্ঠা বিরতি' : 'PAGE BREAK',
+          style: const TextStyle(
             color: Color(0xFF52647A),
             fontSize: 9,
             fontWeight: FontWeight.w700,

@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - main
+      - work/writer-sheets-pdf-scan-completion-20261120
     paths:
       - 'lib/**'
       - 'modules/**'
@@ -17,9 +18,12 @@ on:
       - 'windows/**'
       - 'macos/**'
       - '.github/workflows/bootstrap.yml'
+      - '.github/scripts/**'
+      - 'integration_test/**'
   pull_request:
     branches:
       - main
+      - work/writer-sheets-pdf-scan-completion-20261120
     paths:
       - 'lib/**'
       - 'modules/**'
@@ -31,6 +35,8 @@ on:
       - 'windows/**'
       - 'macos/**'
       - '.github/workflows/bootstrap.yml'
+      - '.github/scripts/**'
+      - 'integration_test/**'
 
 permissions:
   contents: write
@@ -263,4 +269,27 @@ jobs:
           name: OFFYNEXBD-Android-APK
           path: build/app/outputs/flutter-apk/
           retention-days: 14
+
+      # Run the emulator smoke test only after the signed APK is safely uploaded.
+      # A slow hosted emulator must never prevent delivery of the release artifact.
+      - name: Run Android keyboard integration test
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 55
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Newer Android Emulator builds reject software acceleration unless TCG is explicitly enabled.
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          # Keep the software-emulated device within hosted-runner memory limits.
+          cores: 4
+          ram-size: 4096M
+          heap-size: 1024M
+          emulator-boot-timeout: 1800
+          disable-spellchecker: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save -gpu swiftshader_indirect
+          script: bash .github/scripts/run_writer_keyboard_test.sh
           

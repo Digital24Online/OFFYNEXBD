@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:docx_creator/docx_creator.dart' as dc;
+import 'package:bangla_pdf/extract.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -33,6 +34,33 @@ class PdfConversionResult {
 class PdfToDocumentService {
   static const int maxPdfBytes = 50 * 1024 * 1024;
   static const int maxPdfPages = 1000;
+  static const int maxImageBytes = 30 * 1024 * 1024;
+  // Keep embedded Writer images within the portable backup service's limit.
+  static const int maxWriterImageBytes = 15 * 1024 * 1024;
+
+  static void validatePdfBytes(Uint8List bytes) {
+    final header = bytes.length >= 8
+        ? String.fromCharCodes(bytes.take(8))
+        : '';
+    if (bytes.length < 8 ||
+        bytes.length > maxPdfBytes ||
+        !RegExp(r'^%PDF-(?:1\.[0-7]|2\.0)$').hasMatch(header)) {
+      throw const FormatException('PDF is invalid, empty or exceeds the 50 MB limit.');
+    }
+  }
+
+  static void validatePageCount(int pageCount) {
+    if (pageCount < 1 || pageCount > maxPdfPages) {
+      throw FormatException('PDF page count must be between 1 and $maxPdfPages.');
+    }
+  }
+
+  static bool isValidDocxBytes(Uint8List bytes) =>
+      bytes.length >= 4 &&
+      bytes[0] == 0x50 &&
+      bytes[1] == 0x4B &&
+      bytes[2] == 0x03 &&
+      bytes[3] == 0x04;
 
   static List<Map<String, dynamic>> plainTextToDelta(String text) {
     final normalized = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
@@ -46,30 +74,57 @@ class PdfToDocumentService {
     Uint8List bytes, {
     required String sourceName,
     bool runOcr = true,
+    bool includeDocx = true,
   }) async {
-    if (bytes.length > maxPdfBytes) {
-      throw const FormatException('PDF exceeds the 50 MB conversion limit.');
-    }
-    if (bytes.length < 8 || String.fromCharCodes(bytes.take(5)) != '%PDF-') {
-      throw const FormatException('নির্বাচিত ফাইলটি সঠিক PDF নয়।');
-    }
+    validatePdfBytes(bytes);
     final dynamic pdf = await dc.PdfReader.loadFromBytes(bytes);
     final text = (pdf.text as String? ?? '').trim();
+    // Prefer the Bangla-aware extractor for Bijoy/ANSI PDFs, where generic
+    // PDF readers often return legacy font glyph codes instead of Unicode.
+    final banglaExtraction = BanglaPdfExtractor.extract(bytes);
+    final banglaText = banglaExtraction.text.trim();
     final pageCount = (pdf.pageCount as int?) ?? 0;
-    if (pageCount > maxPdfPages) {
-      throw const FormatException('PDF exceeds the 1000-page conversion limit.');
-    }
+    validatePageCount(pageCount);
     final images = ((pdf.images as Iterable?) ?? const []).toList();
-    final dynamic docx = pdf.toDocx();
-    final dynamic exported = await dc.DocxExporter().exportToBytes(docx);
-    var docxBytes = exported is Uint8List
-        ? exported
-        : Uint8List.fromList(List<int>.from(exported as List));
+    var docxBytes = Uint8List(0);
+    if (includeDocx) {
+      final dynamic docx = pdf.toDocx();
+      final dynamic exported = await dc.DocxExporter().exportToBytes(docx);
+      docxBytes = exported is Uint8List
+          ? exported
+          : Uint8List.fromList(List<int>.from(exported as List));
+      if (!isValidDocxBytes(docxBytes)) {
+        throw const FormatException('PDF conversion did not produce a valid DOCX archive.');
+      }
+    }
 
     var delta = await _toWriterDelta(pdf.elements);
+    final hasLegacyBanglaEncoding =
+        banglaExtraction.encodingDetected == BanglaTextEncoding.bijoy ||
+        banglaExtraction.encodingDetected == BanglaTextEncoding.mixed;
+    final banglaExtractorHasBangla =
+        RegExp(r'[\u0980-\u09FF]').hasMatch(banglaText);
+    final genericTextHasBangla =
+        RegExp(r'[\u0980-\u09FF]').hasMatch(text);
+    final banglaExtractorHasLatin = RegExp(r'[A-Za-z]').hasMatch(banglaText);
+    final genericTextHasLatin = RegExp(r'[A-Za-z]').hasMatch(text);
+    final genericTextHasControlCharacters =
+        RegExp(r'[\u0000-\u0008\u000B\u000C\u000E-\u001F]').hasMatch(text);
+    final preferBanglaExtraction = banglaText.isNotEmpty &&
+        (hasLegacyBanglaEncoding ||
+            text.isEmpty ||
+            genericTextHasControlCharacters ||
+            (banglaExtractorHasBangla &&
+                !genericTextHasBangla &&
+                (!genericTextHasLatin || banglaExtractorHasLatin)));
+    if (preferBanglaExtraction) {
+      // Correct the editable Writer text without replacing the PDF parser's
+      // layout-preserving DOCX conversion or dropping its embedded objects.
+      delta = plainTextToDelta(banglaText);
+    }
     var ocrUsed = false;
     String? warning;
-    if (text.isEmpty && runOcr) {
+    if (text.isEmpty && banglaText.isEmpty && runOcr) {
       if (Platform.isWindows) {
         warning = 'এই Windows সংস্করণে OCR ইঞ্জিন এখনো যুক্ত হয়নি।';
       } else if (images.isEmpty) {
@@ -82,7 +137,9 @@ class PdfToDocumentService {
             // The PDF parser's initial DOCX contains no selectable text for
             // image-only PDFs. Rebuild the DOCX from OCR output as well as the
             // Writer Delta, so both exported formats contain the same text.
-            docxBytes = await buildDocxFromPlainText(recognized.trim());
+            if (includeDocx) {
+              docxBytes = await buildDocxFromPlainText(recognized.trim());
+            }
             ocrUsed = true;
           } else {
             warning = 'OCR কোনো লেখা শনাক্ত করতে পারেনি।';
@@ -139,11 +196,41 @@ class PdfToDocumentService {
       RegExp(r'\.(png|jpe?g|webp|bmp|tif?f)$', caseSensitive: false)
           .hasMatch(name);
 
+  /// Validates image container bytes independently of the file extension.
+  static bool hasValidImageSignature(Uint8List bytes, String sourceName) {
+    if (bytes.isEmpty) return false;
+    switch (sourceName.split('.').last.toLowerCase()) {
+      case 'jpg':
+      case 'jpeg':
+        return bytes.length >= 3 && bytes[0] == 0xFF &&
+            bytes[1] == 0xD8 && bytes[2] == 0xFF;
+      case 'png':
+        return bytes.length >= 8 && bytes[0] == 0x89 && bytes[1] == 0x50 &&
+            bytes[2] == 0x4E && bytes[3] == 0x47 && bytes[4] == 0x0D &&
+            bytes[5] == 0x0A && bytes[6] == 0x1A && bytes[7] == 0x0A;
+      case 'webp':
+        return bytes.length >= 12 &&
+            String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' &&
+            String.fromCharCodes(bytes.sublist(8, 12)) == 'WEBP';
+      case 'bmp':
+        return bytes.length >= 2 && bytes[0] == 0x42 && bytes[1] == 0x4D;
+      case 'tif':
+      case 'tiff':
+        return bytes.length >= 4 &&
+            ((bytes[0] == 0x49 && bytes[1] == 0x49 && bytes[2] == 0x2A && bytes[3] == 0) ||
+             (bytes[0] == 0x4D && bytes[1] == 0x4D && bytes[2] == 0 && bytes[3] == 0x2A));
+      default:
+        return false;
+    }
+  }
+
   static Future<PdfConversionResult> convertImage(
     Uint8List imageBytes, {
     required String sourceName,
   }) async {
-    if (imageBytes.isEmpty || !isSupportedImageName(sourceName)) {
+    if (imageBytes.isEmpty || imageBytes.length > maxImageBytes ||
+        !isSupportedImageName(sourceName) ||
+        !hasValidImageSignature(imageBytes, sourceName)) {
       throw const FormatException(
         'সমর্থিত ছবি নির্বাচন করুন: JPG, JPEG, PNG, WEBP, BMP বা TIFF।',
       );
@@ -184,10 +271,14 @@ class PdfToDocumentService {
     Uint8List imageBytes, {
     required String sourceName,
   }) async {
-    if (imageBytes.isEmpty || !isSupportedImageName(sourceName)) {
-      throw const FormatException('সমর্থিত ও বৈধ ছবি নির্বাচন করুন।');
+    if (imageBytes.isEmpty ||
+        !isSupportedImageName(sourceName) ||
+        !hasValidImageSignature(imageBytes, sourceName)) {
+      throw const FormatException(
+        'ছবির ফাইলের ধরন ও প্রকৃত ডেটা মিলছে না অথবা ছবি বৈধ নয়।',
+      );
     }
-    if (imageBytes.length > 30 * 1024 * 1024) {
+    if (imageBytes.length > maxImageBytes) {
       throw const FormatException('ছবির সর্বোচ্চ সাইজ ৩০ MB।');
     }
     if (Platform.isWindows) {
@@ -200,8 +291,8 @@ class PdfToDocumentService {
     final imageFile = File(
       '${temp.path}/offynex_image_ocr_${DateTime.now().microsecondsSinceEpoch}.$extension',
     );
-    await imageFile.writeAsBytes(imageBytes, flush: true);
     try {
+      await imageFile.writeAsBytes(imageBytes, flush: true);
       final recognized = await TesseractOcr.extractText(
         imageFile.path,
         config: OCRConfig(
@@ -221,6 +312,15 @@ class PdfToDocumentService {
     }
   }
 
+  /// Detects the actual image container before passing embedded PDF images
+  /// to OCR. PDF parsers may return JPEG, PNG, WEBP, BMP or TIFF bytes.
+  static String? _imageExtensionFromSignature(Uint8List bytes) {
+    for (final extension in const ['jpg', 'png', 'webp', 'bmp', 'tif', 'tiff']) {
+      if (hasValidImageSignature(bytes, 'image.$extension')) return extension;
+    }
+    return null;
+  }
+
   static bool _isEmpty(List<Map<String, dynamic>> delta) =>
       delta.every((op) =>
           op['insert'] is String && (op['insert'] as String).trim().isEmpty);
@@ -230,12 +330,14 @@ class PdfToDocumentService {
     final results = <String>[];
     for (var i = 0; i < images.length; i++) {
       final bytes = Uint8List.fromList(List<int>.from(images[i].bytes as List));
-      if (bytes.isEmpty) continue;
+      if (bytes.isEmpty || bytes.length > maxImageBytes) continue;
+      final extension = _imageExtensionFromSignature(bytes);
+      if (extension == null) continue;
       final file = File(
-        '${temp.path}/offynex_ocr_${DateTime.now().microsecondsSinceEpoch}_$i.png',
+        '${temp.path}/offynex_ocr_${DateTime.now().microsecondsSinceEpoch}_$i.$extension',
       );
-      await file.writeAsBytes(bytes, flush: true);
       try {
+        await file.writeAsBytes(bytes, flush: true);
         final text = await TesseractOcr.extractText(
           file.path,
           config: OCRConfig(
@@ -289,11 +391,16 @@ class PdfToDocumentService {
         addText('\n');
       } else if (type.contains('DocxImage')) {
         final imageBytes = Uint8List.fromList(List<int>.from(element.bytes as List));
-        if (imageBytes.isNotEmpty) {
+        final extension = _imageExtensionFromSignature(imageBytes);
+        if (imageBytes.isNotEmpty &&
+            imageBytes.length <= maxWriterImageBytes &&
+            (extension == 'png' ||
+                extension == 'jpg' ||
+                extension == 'jpeg')) {
           final support = await getApplicationSupportDirectory();
           final imageDir = Directory('${support.path}/offynexbd_images');
           await imageDir.create(recursive: true);
-          final path = '${imageDir.path}/offynex_pdf_${DateTime.now().microsecondsSinceEpoch}.png';
+          final path = '${imageDir.path}/offynex_pdf_${DateTime.now().microsecondsSinceEpoch}.$extension';
           await File(path).writeAsBytes(imageBytes, flush: true);
           delta.add(<String, dynamic>{'insert': <String, dynamic>{'image': path}});
           addText('\n');

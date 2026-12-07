@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/writer/writer_document_codec.dart';
 import 'package:offynexbd/lib/modules/writer/writer_page_break.dart';
+import 'package:offynexbd/lib/modules/writer/writer_shapes.dart';
 
 void main() {
   final documents = <Map<String, dynamic>>[
@@ -73,9 +74,9 @@ void main() {
         'id': 'page-break-doc',
         'title': 'Page break document',
         'content': [
-          {'insert': 'প্রথম পৃষ্ঠা\\n'},
+          {'insert': 'প্রথম পৃষ্ঠা\n'},
           {'insert': {WriterPageBreakEmbed.embedType: 'page'}},
-          {'insert': 'দ্বিতীয় পৃষ্ঠা\\n'},
+          {'insert': 'দ্বিতীয় পৃষ্ঠা\n'},
         ],
       },
     ];
@@ -94,6 +95,43 @@ void main() {
           'title': 'Broken page break',
           'content': [
             {'insert': {WriterPageBreakEmbed.embedType: 42}},
+          ],
+        },
+      ]),
+      throwsFormatException,
+    );
+  });
+
+  test('Writer document codec preserves shape embeds', () {
+    final withShape = <Map<String, dynamic>>[
+      {
+        'id': 'shape-doc',
+        'title': 'Shape document',
+        'content': [
+          {
+            'insert': {
+              WriterShapeEmbed.embedType:
+                  '{"version":1,"type":"arrow","width":180,"height":48,"fillColor":4293595903,"strokeColor":4280623014,"strokeWidth":2,"rotation":0,"alignment":"center","text":"Bangla shape"}',
+            },
+          },
+        ],
+      },
+    ];
+
+    final decoded = WriterDocumentCodec.decode(
+      WriterDocumentCodec.encode(withShape),
+    );
+    expect(decoded, withShape);
+  });
+
+  test('Writer document codec rejects malformed shape embeds', () {
+    expect(
+      () => WriterDocumentCodec.encode([
+        {
+          'id': 'bad-shape',
+          'title': 'Broken shape',
+          'content': [
+            {'insert': {WriterShapeEmbed.embedType: 42}},
           ],
         },
       ]),

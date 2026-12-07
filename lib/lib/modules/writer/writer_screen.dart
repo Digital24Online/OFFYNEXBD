@@ -2,24 +2,31 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_quill/flutter_quill.dart';
-import 'package:flutter/services.dart';
 import 'writer_table.dart';
+import 'writer_image_edit_dialog.dart';
+import 'writer_shapes.dart';
 import 'writer_page_break.dart';
+import 'writer_note_position.dart';
 import 'writer_pdf_export_service.dart';
 import 'writer_document_codec.dart';
 import 'writer_document_backup_service.dart';
 import 'writer_docx_export_service.dart';
 import 'writer_document_format_service.dart';
 import 'writer_viewport.dart';
-import 'writer_content_metrics.dart';
+import 'writer_automatic_page_layout.dart';
+import 'writer_paragraph_metrics.dart';
+import '../fonts/offynex_font_service.dart';
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
+import '../pdf/pdf_to_document_service.dart';
 import '../../theme/offynex_theme.dart';
 
 const String documentsKey = 'offynex_writer_documents';
@@ -71,6 +78,7 @@ Future<void> storeDocuments(
   final saved = await prefs.setString(documentsKey, jsonEncode(validated));
   if (!saved) throw StateError('Writer library could not be saved.');
 }
+
 
 class WriterScreen extends StatefulWidget {
   final bool isBangla;
@@ -231,6 +239,20 @@ class _WriterScreenState extends State<WriterScreen> {
       'title': 'Untitled Document',
       'content': '',
       'updated': DateTime.now().toIso8601String(),
+      'writerMeta': {
+        'zoom': 1.0,
+        'fontFamily': 'sans-serif',
+        'viewFit': 'Page',
+        'viewFitVersion': 2,
+        'showRuler': true,
+        'showStatusBar': true,
+        'showPageBorder': true,
+        'captureRevisions': false,
+        'focusMode': false,
+        'comments': <Map<String, dynamic>>[],
+        'citations': <Map<String, dynamic>>[],
+        'revisions': <Map<String, dynamic>>[],
+      },
     };
 
     final updated = [...documents, document];
@@ -260,17 +282,16 @@ class _WriterScreenState extends State<WriterScreen> {
     Map<String, dynamic> document,
   ) async {
     if (isDataBlocked) return;
-    final controller = TextEditingController(
-      text: document['title']?.toString() ?? '',
-    );
+    var titleValue = document['title']?.toString() ?? '';
 
     final newTitle = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_t('ডকুমেন্টের নাম পরিবর্তন', 'Rename document')),
-        content: TextField(
-          controller: controller,
+        content: TextFormField(
           autofocus: true,
+          initialValue: titleValue,
+          onChanged: (value) => titleValue = value,
           decoration: InputDecoration(
             hintText: _t('ডকুমেন্টের নাম', 'Document name'),
           ),
@@ -283,15 +304,13 @@ class _WriterScreenState extends State<WriterScreen> {
           TextButton(
             onPressed: () => Navigator.pop(
               dialogContext,
-              controller.text.trim(),
+              titleValue.trim(),
             ),
             child: Text(_t('সংরক্ষণ', 'Save')),
           ),
         ],
       ),
     );
-
-    controller.dispose();
 
     if (newTitle == null || newTitle.isEmpty) return;
 
@@ -325,7 +344,7 @@ class _WriterScreenState extends State<WriterScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(_t('বাতিল', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
@@ -399,9 +418,9 @@ class _WriterScreenState extends State<WriterScreen> {
                   padding: EdgeInsets.fromLTRB(horizontalPadding, 12, horizontalPadding, 100),
                   itemCount: documents.length,
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: width >= 1100 ? 4 : width >= 700 ? 3 : width >= 360 ? 2 : 1,
+                    crossAxisCount: width >= 1100 ? 4 : width >= 700 ? 3 : width >= 480 ? 2 : 1,
                     crossAxisSpacing: 16, mainAxisSpacing: 16,
-                    childAspectRatio: width >= 900 ? 1.12 : 0.78,
+                    childAspectRatio: width >= 900 ? 1.12 : width >= 480 ? 0.78 : 1.25,
                   ),
                   itemBuilder: (context, index) {
                     final document = documents[index];
@@ -412,33 +431,49 @@ class _WriterScreenState extends State<WriterScreen> {
                       child: InkWell(
                         borderRadius: BorderRadius.circular(20), onTap: () => openDocument(document),
                         child: Container(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(20), border: Border.all(color: OFFYNEXTheme.border),
                             boxShadow: [BoxShadow(color: OFFYNEXTheme.ink.withValues(alpha: 0.035), blurRadius: 16, offset: const Offset(0, 6))],
                           ),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Row(children: [
-                              Container(width: 44, height: 50, decoration: BoxDecoration(color: OFFYNEXTheme.blueSoft, borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.description_rounded, color: OFFYNEXTheme.blue, size: 25)),
-                              const Spacer(),
-                              PopupMenuButton<String>(
-                                tooltip: _t('আরও অপশন', 'More options'),
-                                onSelected: (value) { if (value == 'rename') renameDocument(document); if (value == 'delete') deleteDocument(document); },
-                                itemBuilder: (_) => [
-                                  PopupMenuItem(value: 'rename', child: Text(_t('নাম পরিবর্তন', 'Rename'))),
-                                  PopupMenuItem(value: 'delete', child: Text(_t('মুছুন', 'Delete'))),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  const Spacer(),
+                                  Container(
+                                    width: 28,
+                                    height: 32,
+                                    decoration: BoxDecoration(color: OFFYNEXTheme.blueSoft, borderRadius: BorderRadius.circular(9)),
+                                    child: const Icon(Icons.description_rounded, color: OFFYNEXTheme.blue, size: 18),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  PopupMenuButton<String>(
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints.tightFor(width: 24, height: 24),
+                                    iconSize: 16,
+                                    tooltip: _t('আরও অপশন', 'More options'),
+                                    onSelected: (value) { if (value == 'rename') renameDocument(document); if (value == 'delete') deleteDocument(document); },
+                                    itemBuilder: (_) => [
+                                      PopupMenuItem(value: 'rename', child: Text(_t('নাম পরিবর্তন', 'Rename'))),
+                                      PopupMenuItem(value: 'delete', child: Text(_t('মুছুন', 'Delete'))),
+                                    ],
+                                  ),
                                 ],
                               ),
-                            ]),
-                            const Spacer(),
-                            Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: OFFYNEXTheme.ink, fontSize: 15, fontWeight: FontWeight.w800, height: 1.3)),
-                            const SizedBox(height: 6),
-                            Text(_t('ডিভাইসে সংরক্ষিত', 'Saved on device'), style: const TextStyle(color: OFFYNEXTheme.muted, fontSize: 11)),
-                            if (updated != null) ...[
-                              const SizedBox(height: 4),
-                              Text(updated.replaceFirst('T', '  '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: OFFYNEXTheme.muted, fontSize: 9)),
+                              const SizedBox(height: 6),
+                              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: OFFYNEXTheme.ink, fontSize: 13, fontWeight: FontWeight.w800, height: 1.2)),
+                              const SizedBox(height: 3),
+                              Text(_t('ডিভাইসে সংরক্ষিত', 'Saved on device'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: OFFYNEXTheme.muted, fontSize: 10)),
+                              if (updated != null) ...[
+                                const SizedBox(height: 2),
+                                Text(updated.replaceFirst('T', '  '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: OFFYNEXTheme.muted, fontSize: 8)),
+                              ],
                             ],
-                          ]),
+                          ),
                         ),
                       ),
                     );
@@ -467,14 +502,18 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   String _t(String bn, String en) => widget.isBangla ? bn : en;
 
   late final TextEditingController titleController;
+  late final FocusNode titleFocusNode;
   late final FocusNode editorFocusNode;
+  final GlobalKey<EditorState> _writerEditorKey = GlobalKey<EditorState>();
   late QuillController quillController;
 
   int wordCount = 0;
   int selectedRibbonTab = 1;
   String selectedFontFamily = 'sans-serif';
   String selectedFontSize = '16';
+  List<String> importedFontFamilies = const [];
   bool isSaved = true;
+  bool _documentContentBlocked = false;
   Future<void> saveQueue = Future.value();
   Timer? saveTimer;
 
@@ -492,6 +531,15 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   double zoomLevel = 1.0;
   String viewFit = 'Width';
   final TransformationController _pageTransformController = TransformationController();
+  Offset? _pagePointerDownPosition;
+  bool _pagePointerMoved = false;
+  // Cache pagination by document revision so caret/selection rebuilds do
+  // not JSON-encode and remeasure the entire document.
+  int _documentRevision = 0;
+  List<Map<String, dynamic>> _documentDeltaCache = [];
+  StreamSubscription<dynamic>? _documentChangeSubscription;
+  String? _measuredPageLayoutCacheKey;
+  WriterAutomaticPageLayout? _measuredPageLayoutCache;
   bool showRuler = true;
   bool showStatusBar = true;
   bool showPageBorder = true;
@@ -500,13 +548,55 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   List<Map<String, dynamic>> writerComments = [];
   List<Map<String, dynamic>> writerCitations = [];
   List<Map<String, dynamic>> writerRevisions = [];
+  List<Map<String, dynamic>> writerBookmarks = [];
+  final Map<String, String> writerImageAltTexts = <String, String>{};
   String headerText = '';
   String footerText = '';
+
+  Future<void> _loadImportedFonts() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('offynex_workspace_fonts_v1');
+      if (raw == null) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      final families = <String>[];
+      for (final entry in decoded) {
+        if (entry is! Map) continue;
+        final family = entry['fontFamily'];
+        final path = entry['fontPath'];
+        if (family is! String || family.trim().isEmpty || path is! String) {
+          continue;
+        }
+        try {
+          final file = File(path);
+          if (!await file.exists()) continue;
+          final bytes = await file.readAsBytes();
+          await OffynexFontService.activate(bytes, family);
+          if (!families.contains(family)) families.add(family);
+        } catch (_) {
+          // Ignore a missing or invalid custom font without blocking Writer.
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        importedFontFamilies = families;
+        _measuredPageLayoutCacheKey = null;
+        _measuredPageLayoutCache = null;
+      });
+    } catch (_) {
+      // A damaged optional font catalogue must not prevent document editing.
+    }
+  }
+
+  List<Map<String, dynamic>> _normalizeWriterDelta(List rawDelta) =>
+      normalizeWriterDelta(rawDelta);
 
   @override
   void initState() {
     super.initState();
 
+    titleFocusNode = FocusNode();
     editorFocusNode = FocusNode();
     titleController = TextEditingController(
       text: widget.document['title']?.toString() ??
@@ -516,8 +606,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     final savedMeta = widget.document['writerMeta'];
     if (savedMeta is Map) {
       final savedFontFamily = savedMeta['fontFamily']?.toString();
-      if (['sans-serif', 'serif'].contains(savedFontFamily)) {
-        selectedFontFamily = savedFontFamily!;
+      if (savedFontFamily != null && savedFontFamily.trim().isNotEmpty) {
+        selectedFontFamily = savedFontFamily;
       }
       zoomLevel = (savedMeta['zoom'] is num)
           ? (savedMeta['zoom'] as num).toDouble().clamp(0.5, 3.0).toDouble()
@@ -553,6 +643,24 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         writerCitations = savedCitations
             .whereType<Map>()
             .map((item) => Map<String, dynamic>.from(item))
+            .toList();
+      }
+      final savedImageAltTexts = savedMeta['imageAltTexts'];
+      if (savedImageAltTexts is Map) {
+        for (final entry in savedImageAltTexts.entries) {
+          final path = entry.key?.toString();
+          final altText = entry.value?.toString().trim();
+          if (path != null && path.isNotEmpty && altText != null && altText.isNotEmpty) {
+            writerImageAltTexts[path] = altText;
+          }
+        }
+      }
+      final savedBookmarks = savedMeta['bookmarks'];
+      if (savedBookmarks is List) {
+        writerBookmarks = savedBookmarks
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .where((item) => (item['name']?.toString().trim().isNotEmpty ?? false))
             .toList();
       }
       final savedRevisions = savedMeta['revisions'];
@@ -605,11 +713,12 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     if (rawContent is List) {
       try {
         initialDocument = Document.fromJson(
-          rawContent
-              .map((item) => Map<String, dynamic>.from(item as Map))
-              .toList(),
+          _normalizeWriterDelta(rawContent),
         );
       } catch (_) {
+        // Never replace an unreadable saved Delta with an empty document.
+        // Keep the original record untouched and open a recovery-only view.
+        _documentContentBlocked = true;
         initialDocument = Document();
       }
     } else {
@@ -626,6 +735,29 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
     updateWordCount(quillController.document.toPlainText());
     quillController.addListener(onEditorChanged);
+    _bindDocumentChangeStream();
+    _loadImportedFonts();
+  }
+
+  void _bindDocumentChangeStream() {
+    final previous = _documentChangeSubscription;
+    if (previous != null) unawaited(previous.cancel());
+    _documentDeltaCache = quillController.document.toDelta().toJson();
+    updateWordCount(quillController.document.toPlainText());
+    _documentRevision++;
+    _measuredPageLayoutCacheKey = null;
+    _measuredPageLayoutCache = null;
+    _documentChangeSubscription = quillController.changes.listen((_) {
+      _documentDeltaCache = quillController.document.toDelta().toJson();
+      updateWordCount(quillController.document.toPlainText());
+      _documentRevision++;
+      _measuredPageLayoutCacheKey = null;
+      _measuredPageLayoutCache = null;
+      if (mounted) {
+        setState(() {});
+        scheduleSave();
+      }
+    });
   }
 
   void updateWordCount(String text) {
@@ -638,13 +770,13 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
   void onEditorChanged() {
     if (!mounted) return;
-    setState(() {
-      updateWordCount(quillController.document.toPlainText());
-    });
-    scheduleSave();
+    // Selection changes still refresh ribbon state, but word counting and
+    // autosave are driven by actual document changes, not caret movement.
+    setState(() {});
   }
 
   void scheduleSave() {
+    if (_documentContentBlocked) return;
     saveTimer?.cancel();
 
     if (mounted && isSaved) {
@@ -660,6 +792,13 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> saveDocument({bool rethrowOnError = false}) {
+    if (_documentContentBlocked) {
+      _showMessage(_t(
+        'এই ডকুমেন্টের মূল লেখা পড়া যায়নি। মূল ডেটা অক্ষত রাখতে সম্পাদনা ও সংরক্ষণ বন্ধ রাখা হয়েছে। Writer তালিকা থেকে ব্যাকআপ Export করুন।',
+        'The saved document content could not be read. Editing and saving are blocked to protect the original data. Export a backup from the Writer library.',
+      ));
+      return Future.value();
+    }
     final title = titleController.text;
     final content = quillController.document.toDelta().toJson();
     final pageLayout = _pageLayoutToJson();
@@ -723,6 +862,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         'comments': writerComments,
         'citations': writerCitations,
         'revisions': writerRevisions,
+        'bookmarks': writerBookmarks,
+        'imageAltTexts': writerImageAltTexts,
         'headerText': headerText,
         'footerText': footerText,
       };
@@ -730,22 +871,104 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   void _captureRevisionIfNeeded() {
     if (!captureRevisions) return;
     final text = quillController.document.toPlainText();
-    if (text.trim().isEmpty) return;
     final delta = quillController.document.toDelta().toJson();
-    final encodedDelta = jsonEncode(delta);
+    final pageLayout = _pageLayoutToJson();
+    final revisionState = <String, dynamic>{
+      'title': titleController.text,
+      'delta': delta,
+      'pageLayout': pageLayout,
+      'imageAltTexts': Map<String, String>.from(writerImageAltTexts),
+      'bookmarks': writerBookmarks.map((item) => Map<String, dynamic>.from(item)).toList(),
+      'headerText': headerText,
+      'footerText': footerText,
+    };
+    // A layout-only or metadata-only edit is a real revision too; comparing
+    // only the Delta silently discarded those historical states.
+    final fingerprint = jsonEncode(revisionState);
     if (writerRevisions.isNotEmpty &&
-        writerRevisions.last['deltaJson'] == encodedDelta) {
+        writerRevisions.last['fingerprint'] == fingerprint) {
       return;
     }
     writerRevisions.add({
       'content': text,
-      'delta': delta,
-      'deltaJson': encodedDelta,
+      ...revisionState,
+      'deltaJson': jsonEncode(delta),
+      'fingerprint': fingerprint,
       'savedAt': DateTime.now().toIso8601String(),
     });
+    // Keep the history bounded so metadata snapshots cannot grow without limit.
     if (writerRevisions.length > 20) {
       writerRevisions.removeAt(0);
     }
+  }
+
+  void _restoreRevisionMetadata(Map<String, dynamic> revision) {
+    final rawLayout = revision['pageLayout'];
+    final layout = rawLayout is Map
+        ? Map<String, dynamic>.from(rawLayout)
+        : null;
+    final rawAltTexts = revision['imageAltTexts'];
+    final hasAltTextSnapshot = rawAltTexts is Map;
+    final altTexts = <String, String>{};
+    if (hasAltTextSnapshot) {
+      for (final entry in rawAltTexts.entries) {
+        final key = entry.key?.toString() ?? '';
+        final value = entry.value?.toString() ?? '';
+        if (key.isNotEmpty && value.trim().isNotEmpty) {
+          altTexts[key] = value;
+        }
+      }
+    }
+    setState(() {
+      final restoredTitle = revision['title']?.toString();
+      if (restoredTitle != null && restoredTitle.trim().isNotEmpty) {
+        titleController.text = restoredTitle;
+      }
+      if (layout != null) {
+        final savedSize = layout['pageSize']?.toString();
+        final savedOrientation = layout['orientation']?.toString();
+        final savedPreset = layout['marginPreset']?.toString();
+        if (const ['A4', 'A5', 'Letter', 'Legal'].contains(savedSize)) {
+          pageSize = savedSize!;
+        }
+        if (const ['Portrait', 'Landscape'].contains(savedOrientation)) {
+          pageOrientation = savedOrientation!;
+        }
+        if (savedPreset != null && savedPreset.isNotEmpty) {
+          marginPreset = savedPreset;
+        }
+        double margin(String key, double fallback) {
+          final value = layout[key];
+          return value is num && value.isFinite
+              ? value.toDouble().clamp(0.25, 2.5).toDouble()
+              : fallback;
+        }
+        marginTop = margin('top', marginTop);
+        marginBottom = margin('bottom', marginBottom);
+        marginLeft = margin('left', marginLeft);
+        marginRight = margin('right', marginRight);
+        final background = layout['pageBackgroundColor'];
+        if (background is int && background >= 0 && background <= 0xFFFFFFFF) {
+          pageBackgroundColorValue = background;
+        }
+      }
+      // Older revision entries predate image-alt snapshots. Preserve the
+      // current document metadata when restoring one of those legacy entries.
+      if (hasAltTextSnapshot) {
+        writerImageAltTexts
+          ..clear()
+          ..addAll(altTexts);
+      }
+      final rawBookmarks = revision['bookmarks'];
+      if (rawBookmarks is List) {
+        writerBookmarks = rawBookmarks
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
+      }
+      headerText = revision['headerText']?.toString() ?? headerText;
+      footerText = revision['footerText']?.toString() ?? footerText;
+    });
   }
 
   void _showMessage(String message) {
@@ -759,7 +982,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     await Clipboard.setData(ClipboardData(
       text: quillController.document.toPlainText(),
     ));
-    _showMessage('ডকুমেন্টের লেখা কপি হয়েছে।');
+    _showMessage(_t('ডকুমেন্টের লেখা কপি হয়েছে।', 'Document text copied.'));
   }
 
   Future<void> showDocumentInfo() async {
@@ -795,26 +1018,26 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> renameCurrentDocument() async {
-    final controller = TextEditingController(text: titleController.text);
+    var titleValue = titleController.text;
     final value = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_ribbonLabel('Rename Document')),
-        content: TextField(
-          controller: controller,
+        content: TextFormField(
           autofocus: true,
+          initialValue: titleValue,
+          onChanged: (value) => titleValue = value,
           decoration: InputDecoration(labelText: _t('ডকুমেন্টের নাম', 'Document name')),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(_ribbonLabel('Cancel'))),
           ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            onPressed: () => Navigator.pop(dialogContext, titleValue.trim()),
             child: Text(_ribbonLabel('Save')),
           ),
         ],
       ),
     );
-    controller.dispose();
     if (value == null || value.isEmpty || !mounted) return;
     titleController.text = value;
     scheduleSave();
@@ -822,30 +1045,29 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> insertCitation() async {
-    final author = TextEditingController();
-    final title = TextEditingController();
-    final year = TextEditingController(text: DateTime.now().year.toString());
+    var authorValue = '';
+    var titleValue = '';
+    var yearValue = DateTime.now().year.toString();
     final result = await showDialog<List<String>>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_ribbonLabel('Insert Citation')),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: author, decoration: const InputDecoration(labelText: 'Author / লেখক')),
-            TextField(controller: title, decoration: const InputDecoration(labelText: 'Title / শিরোনাম')),
-            TextField(controller: year, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Year / সাল')),
+            TextField(onChanged: (value) => authorValue = value, decoration: InputDecoration(labelText: _t('লেখক', 'Author'))),
+            TextField(onChanged: (value) => titleValue = value, decoration: InputDecoration(labelText: _t('শিরোনাম', 'Title'))),
+            TextFormField(initialValue: yearValue, onChanged: (value) => yearValue = value, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _t('সাল', 'Year'))),
           ]),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(_ribbonLabel('Cancel'))),
-          ElevatedButton(onPressed: () => Navigator.pop(dialogContext, [author.text.trim(), title.text.trim(), year.text.trim()]), child: Text(_ribbonLabel('Insert'))),
+          ElevatedButton(onPressed: () => Navigator.pop(dialogContext, [authorValue.trim(), titleValue.trim(), yearValue.trim()]), child: Text(_ribbonLabel('Insert'))),
         ],
       ),
     );
-    final a = author.text.trim();
-    final t = title.text.trim();
-    final y = year.text.trim();
-    author.dispose(); title.dispose(); year.dispose();
+    final a = result == null ? '' : result[0];
+    final t = result == null ? '' : result[1];
+    final y = result == null ? '' : result[2];
     if (result == null || a.isEmpty || t.isEmpty || y.isEmpty || !mounted) return;
     writerCitations.add({'author': a, 'title': t, 'year': y});
     insertTextAtSelection('($a, $y)');
@@ -854,7 +1076,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
   void insertBibliography() {
     if (writerCitations.isEmpty) {
-      _showMessage('আগে Insert Citation থেকে উদ্ধৃতি যোগ করুন।');
+      _showMessage(_t('আগে Insert Citation থেকে উদ্ধৃতি যোগ করুন।', 'Add a citation using Insert Citation first.'));
       return;
     }
     final sortedSources = List<Map<String, dynamic>>.from(writerCitations)
@@ -872,10 +1094,61 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       });
     final lines = sortedSources.map((item) =>
       '${item['author']} (${item['year']}). ${item['title']}.').join('\n');
-    insertTextAtSelection('\n\nReferences\n$lines\n');
+    final bibliographyTitle = _t('তথ্যসূত্র', 'References');
+    final plainText = quillController.document.toPlainText();
+    const markers = ['\n\nReferences\n', '\n\nতথ্যসূত্র\n'];
+    final entryPattern = RegExp(r'^\s*.+\s\([^)]+\)\.\s.+\.');
+    final blocks = <({int start, int end})>[];
+    for (final marker in markers) {
+      var searchFrom = 0;
+      while (searchFrom < plainText.length) {
+        final candidate = plainText.indexOf(marker, searchFrom);
+        if (candidate < 0) break;
+        var cursor = candidate + marker.length;
+        var blockEnd = cursor;
+        var entryCount = 0;
+        while (cursor < plainText.length) {
+          final lineEnd = plainText.indexOf('\n', cursor);
+          if (lineEnd < 0) break;
+          final line = plainText.substring(cursor, lineEnd);
+          final match = entryPattern.firstMatch(line);
+          if (match == null || match.group(0) != line) break;
+          entryCount++;
+          blockEnd = lineEnd + 1;
+          cursor = lineEnd + 1;
+        }
+        if (entryCount > 0) blocks.add((start: candidate, end: blockEnd));
+        searchFrom = candidate + marker.length;
+      }
+    }
+    blocks.sort((a, b) => b.start.compareTo(a.start));
+    final insertionOffset = blocks.isNotEmpty
+        ? blocks.last.start
+        : quillController.selection.start;
+    final replacementLength = blocks.isNotEmpty
+        ? 0
+        : quillController.selection.end - insertionOffset;
+    for (final block in blocks) {
+      final length = block.end - block.start;
+      quillController.replaceText(
+        block.start,
+        length,
+        '',
+        TextSelection.collapsed(offset: block.start),
+      );
+    }
+    final bibliographyText = '\n\n$bibliographyTitle\n$lines\n';
+    quillController.replaceText(
+      insertionOffset,
+      replacementLength,
+      bibliographyText,
+      TextSelection.collapsed(offset: insertionOffset + bibliographyText.length),
+    );
     scheduleSave();
+    if (blocks.isNotEmpty) {
+      _showMessage(_t('তথ্যসূত্র হালনাগাদ হয়েছে।', 'Bibliography updated.'));
+    }
   }
-
   Future<void> manageCitationSources() async {
     await showDialog<void>(
       context: context,
@@ -885,7 +1158,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           content: SizedBox(
             width: 460,
             child: writerCitations.isEmpty
-                ? const Text('এখনো কোনো Citation Source যোগ করা হয়নি।')
+                ? Text(_t('এখনো কোনো Citation Source যোগ করা হয়নি।', 'No citation sources have been added yet.'))
                 : ListView.separated(
                     shrinkWrap: true,
                     itemCount: writerCitations.length,
@@ -945,17 +1218,17 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> insertNote({required bool endnote}) async {
-    final controller = TextEditingController();
+    var noteValue = '';
     final note = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(endnote ? _ribbonLabel('Insert Endnote') : _ribbonLabel('Insert Footnote')),
         content: TextField(
-          controller: controller,
+          onChanged: (value) => noteValue = value,
           minLines: 2,
           maxLines: 5,
           decoration: InputDecoration(
-            hintText: 'নোট লিখুন',
+            hintText: _t('নোট লিখুন', 'Write a note'),
             labelText: _t('নোট', 'Note'),
           ),
         ),
@@ -966,100 +1239,285 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           ),
           ElevatedButton(
             onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
+                Navigator.pop(dialogContext, noteValue.trim()),
             child: Text(_ribbonLabel('Insert')),
           ),
         ],
       ),
     );
-    controller.dispose();
-
     if (note == null || note.isEmpty || !mounted) return;
 
     final plainText = quillController.document.toPlainText();
-    final notePattern =
-        RegExp(r'(?:Footnote|Endnote)\s+(\d+):');
+    final kind = endnote
+        ? (widget.isBangla ? 'শেষটীকা' : 'Endnote')
+        : (widget.isBangla ? 'পাদটীকা' : 'Footnote');
+    const banglaDigits = '০১২৩৪৫৬৭৮৯';
+    final notePattern = RegExp(
+      r'(Footnote|Endnote|পাদটীকা|শেষটীকা)\s+([0-9০-৯]+):',
+    );
     var number = 1;
     for (final match in notePattern.allMatches(plainText)) {
-      final existing = int.tryParse(match.group(1) ?? '');
+      final existingKind = match.group(1);
+      final isExistingEndnote =
+          existingKind == 'Endnote' || existingKind == 'শেষটীকা';
+      if (isExistingEndnote != endnote) continue;
+      final rawNumber = match.group(2) ?? '';
+      final asciiNumber = rawNumber.replaceAllMapped(
+        RegExp('[০-৯]'),
+        (digit) => banglaDigits.indexOf(digit.group(0)!).toString(),
+      );
+      final existing = int.tryParse(asciiNumber);
       if (existing != null && existing >= number) {
         number = existing + 1;
       }
     }
+    final displayNumber = widget.isBangla
+        ? number.toString().replaceAllMapped(
+            RegExp(r'\d'),
+            (digit) => banglaDigits[int.parse(digit.group(0)!)],
+          )
+        : number.toString();
 
-    insertTextAtSelection('[$number]');
-    final kind = endnote ? 'Endnote' : 'Footnote';
-    final noteText = '\n\n$kind $number: $note';
-    final end = quillController.document.length - 1;
+    final marker = '[$displayNumber]';
+    // Keep selected body text intact and place the reference immediately after
+    // the selection, as a word processor does when inserting a note reference.
+    final markerOffset = quillController.selection.end;
     quillController.replaceText(
-      end,
+      markerOffset,
+      0,
+      marker,
+      TextSelection.collapsed(offset: markerOffset + marker.length),
+    );
+    // Word-style note references are superscripted in the body text.
+    quillController.formatText(
+      markerOffset,
+      marker.length,
+      Attribute.fromKeyValue('script', 'super'),
+    );
+    final noteText = endnote
+        ? '\n\n$kind $displayNumber: $note'
+        : '\n$kind $displayNumber: $note';
+    final noteOffset = endnote
+        ? quillController.document.length - 1
+        : writerFootnoteInsertionOffset(
+            plainText: plainText,
+            selectionOffset: markerOffset,
+            markerLength: marker.length,
+          );
+    quillController.replaceText(
+      noteOffset,
       0,
       noteText,
-      TextSelection.collapsed(offset: end + noteText.length),
+      TextSelection.collapsed(offset: noteOffset + noteText.length),
     );
     scheduleSave();
   }
 
   void insertTableOfContents() {
-    final headings = <String>[];
-
-    // Quill-এর আসল Heading 1/2/3 ফরম্যাট থেকে শিরোনাম সংগ্রহ।
+    final headings = <({String text, int level, int offset})>[];
     var currentLine = '';
-    for (final operation in quillController.document.toDelta().toJson()) {
+    var currentLineStart = 0;
+    var documentOffset = 0;
+
+    for (final operation in _documentDeltaCache) {
       final inserted = operation['insert'];
       final attributes = operation['attributes'];
-      if (inserted is! String) continue;
-
-      final parts = inserted.split('\n');
-      for (var index = 0; index < parts.length; index++) {
-        currentLine += parts[index];
-        if (index < parts.length - 1) {
-          if (attributes is Map &&
-              attributes['header'] != null &&
-              currentLine.trim().isNotEmpty) {
-            headings.add(currentLine.trim());
+      if (inserted is String) {
+        final parts = inserted.split('\n');
+        var localOffset = 0;
+        for (var index = 0; index < parts.length; index++) {
+          final part = parts[index];
+          currentLine += part;
+          if (index < parts.length - 1) {
+            final rawLevel = attributes is Map ? attributes['header'] : null;
+            final level = rawLevel is num
+                ? rawLevel.toInt()
+                : int.tryParse(rawLevel?.toString() ?? '');
+            if (level != null && currentLine.trim().isNotEmpty) {
+              headings.add((
+                text: currentLine.trim(),
+                level: level.clamp(1, 6).toInt(),
+                offset: currentLineStart,
+              ));
+            }
+            currentLine = '';
+            currentLineStart = documentOffset + localOffset + part.length + 1;
           }
-          currentLine = '';
+          localOffset += part.length + (index < parts.length - 1 ? 1 : 0);
         }
+        documentOffset += inserted.length;
+      } else {
+        documentOffset++;
       }
     }
 
     // পুরোনো Markdown-ধাঁচের # Heading-ও সমর্থন থাকবে।
     if (headings.isEmpty) {
-      headings.addAll(
-        quillController.document
-            .toPlainText()
-            .split('\n')
-            .where((line) => line.trimLeft().startsWith('#'))
-            .map((line) =>
-                line.replaceFirst(RegExp(r'^\s*#+\s*'), '').trim())
-            .where((line) => line.isNotEmpty),
-      );
+      var offset = 0;
+      for (final line in quillController.document.toPlainText().split('\n')) {
+        final match = RegExp(r'^\s*(#{1,6})\s+(.+)$').firstMatch(line);
+        if (match != null) {
+          headings.add((
+            text: match.group(2)!.trim(),
+            level: match.group(1)!.length,
+            offset: offset,
+          ));
+        }
+        offset += line.length + 1;
+      }
     }
 
     if (headings.isEmpty) {
-      _showMessage('সূচিপত্র তৈরির আগে Heading 1/2/3 ব্যবহার করুন।');
+      _showMessage(_t(
+        'সূচিপত্র তৈরির আগে Heading 1/2/3 ব্যবহার করুন।',
+        'Apply Heading 1/2/3 before generating a table of contents.',
+      ));
       return;
     }
 
-    final contents = headings
-        .asMap()
-        .entries
-        .map((entry) => '${entry.key + 1}. ${entry.value}')
-        .join('\n');
-    insertTextAtSelection('\n\nTable of Contents\n$contents\n');
+    final page = _pageDimensions;
+    final pageContentWidth = math.max(
+      1,
+      page.width - (marginLeft + marginRight) * 96,
+    ).toDouble();
+    final pageContentHeight = math.max(
+      1,
+      page.height - (marginTop + marginBottom) * 96,
+    ).toDouble();
+    final textDirection = Directionality.of(context);
+    final tocTitle = _t('সূচিপত্র', 'Table of Contents');
+    var insertionOffset = quillController.selection.end;
+    var replacedExistingContents = false;
+
+    // Re-running the References command refreshes all prior generated TOCs
+    // instead of leaving duplicates behind. Only remove blocks whose entries
+    // match the dotted-leader/page-number format generated below.
+    final currentPlainText = quillController.document.toPlainText();
+    const tocMarkers = ['\n\nসূচিপত্র\n', '\n\nTable of Contents\n'];
+    final tocEntryPattern = RegExp(r'^\s*.+\s\.{3,}\s[0-9০-৯]+');
+    final existingTocBlocks = <({int start, int end})>[];
+    for (final marker in tocMarkers) {
+      var searchFrom = 0;
+      while (searchFrom < currentPlainText.length) {
+        final candidate = currentPlainText.indexOf(marker, searchFrom);
+        if (candidate < 0) break;
+        var cursor = candidate + marker.length;
+        var blockEnd = cursor;
+        var entryCount = 0;
+        while (cursor < currentPlainText.length) {
+          final lineEnd = currentPlainText.indexOf('\n', cursor);
+          if (lineEnd < 0) break;
+          final line = currentPlainText.substring(cursor, lineEnd);
+          final match = tocEntryPattern.firstMatch(line);
+          if (match == null || match.group(0) != line) break;
+          entryCount++;
+          blockEnd = lineEnd + 1;
+          cursor = lineEnd + 1;
+        }
+        if (entryCount > 0) {
+          existingTocBlocks.add((start: candidate, end: blockEnd));
+        }
+        searchFrom = candidate + marker.length;
+      }
+    }
+    existingTocBlocks.sort((a, b) => b.start.compareTo(a.start));
+    for (final block in existingTocBlocks) {
+      final removedLength = block.end - block.start;
+      for (var index = 0; index < headings.length; index++) {
+        final heading = headings[index];
+        if (heading.offset >= block.end) {
+          headings[index] = (
+            text: heading.text,
+            level: heading.level,
+            offset: heading.offset - removedLength,
+          );
+        }
+      }
+      quillController.replaceText(
+        block.start,
+        removedLength,
+        '',
+        TextSelection.collapsed(offset: block.start),
+      );
+      if (block.start < insertionOffset) insertionOffset = block.start;
+    }
+    replacedExistingContents = existingTocBlocks.isNotEmpty;
+    String buildContents(
+      WriterAutomaticPageLayout layout,
+      int insertedLength,
+    ) {
+      return headings.map((heading) {
+        final adjustedOffset = heading.offset >= insertionOffset
+            ? heading.offset + insertedLength
+            : heading.offset;
+        final pageNumber = layout.pageIndexForOffset(adjustedOffset) + 1;
+        final pageNumberText = widget.isBangla
+            ? pageNumber.toString().replaceAllMapped(
+                RegExp(r'\d'),
+                (match) => '০১২৩৪৫৬৭৮৯'[int.parse(match.group(0)!)],
+              )
+            : pageNumber.toString();
+        final indent = List.filled((heading.level - 1) * 2, ' ').join();
+        final leaderCount = math.max(
+          3,
+          40 - indent.length - heading.text.length - pageNumberText.length,
+        ).toInt();
+        final leader = List.filled(leaderCount, '.').join();
+        return '$indent${heading.text} $leader $pageNumberText';
+      }).join('\n');
+    }
+
+    final initialLayout = WriterAutomaticPageLayout.fromDelta(
+      delta: quillController.document.toDelta().toJson(),
+      maxWidth: pageContentWidth,
+      pageContentHeight: pageContentHeight,
+      textDirection: textDirection,
+    );
+    var tocText = '\n\n$tocTitle\n${buildContents(initialLayout, 0)}\n';
+    quillController.replaceText(
+      insertionOffset,
+      0,
+      tocText,
+      TextSelection.collapsed(offset: insertionOffset + tocText.length),
+    );
+
+    // Recalculate after inserting the TOC so its own height is included in
+    // every heading's page number. Repeat until the page labels stabilize.
+    for (var pass = 0; pass < 4; pass++) {
+      final updatedLayout = WriterAutomaticPageLayout.fromDelta(
+        delta: quillController.document.toDelta().toJson(),
+        maxWidth: pageContentWidth,
+        pageContentHeight: pageContentHeight,
+        textDirection: textDirection,
+      );
+      final updatedText =
+          '\n\n$tocTitle\n${buildContents(updatedLayout, tocText.length)}\n';
+      if (updatedText == tocText) break;
+      quillController.replaceText(
+        insertionOffset,
+        tocText.length,
+        updatedText,
+        TextSelection.collapsed(
+          offset: insertionOffset + updatedText.length,
+        ),
+      );
+      tocText = updatedText;
+    }
     scheduleSave();
+    if (replacedExistingContents) {
+      _showMessage(_t('সূচিপত্র হালনাগাদ হয়েছে।', 'Table of contents updated.'));
+    }
   }
 
   Future<void> insertCaption() async {
-    final controller = TextEditingController();
+    var captionValue = '';
     final caption = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_ribbonLabel('Insert Caption')),
         content: TextField(
-          controller: controller,
           autofocus: true,
+          onChanged: (value) => captionValue = value,
           decoration: InputDecoration(labelText: _t('ক্যাপশন', 'Caption')),
         ),
         actions: [
@@ -1069,32 +1527,39 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           ),
           ElevatedButton(
             onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
+                Navigator.pop(dialogContext, captionValue.trim()),
             child: Text(_ribbonLabel('Insert')),
           ),
         ],
       ),
     );
-    controller.dispose();
-
     if (caption == null || caption.isEmpty || !mounted) return;
 
     final plainText = quillController.document.toPlainText();
     final figureCount =
-        RegExp(r'Figure\s+\d+:').allMatches(plainText).length;
-    insertTextAtSelection('\nFigure ${figureCount + 1}: $caption\n');
+        RegExp(r'(?:Figure|চিত্র)\s+[0-9০-৯]+:').allMatches(plainText).length;
+    final nextNumber = figureCount + 1;
+    const banglaDigits = '০১২৩৪৫৬৭৮৯';
+    final displayNumber = widget.isBangla
+        ? nextNumber.toString().replaceAllMapped(
+            RegExp(r'\d'),
+            (match) => banglaDigits[int.parse(match.group(0)!)],
+          )
+        : nextNumber.toString();
+    final figureLabel = widget.isBangla ? 'চিত্র' : 'Figure';
+    insertTextAtSelection('\n$figureLabel $displayNumber: $caption\n');
     scheduleSave();
   }
 
   Future<void> addReviewComment() async {
     final selection = quillController.selection;
     final plainText = quillController.document.toPlainText();
-    final start = selection.start.clamp(0, plainText.length);
-    final end = selection.end.clamp(start, plainText.length);
+    final start = selection.start.clamp(0, plainText.length).toInt();
+    final end = selection.end.clamp(start, plainText.length).toInt();
     final selectedText =
         selection.isCollapsed ? '' : plainText.substring(start, end);
 
-    final controller = TextEditingController();
+    var commentValue = '';
     final comment = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -1109,7 +1574,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
             TextField(
-              controller: controller,
+              onChanged: (value) => commentValue = value,
               minLines: 2,
               maxLines: 5,
               decoration: InputDecoration(labelText: _t('মন্তব্য', 'Comment')),
@@ -1123,14 +1588,12 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           ),
           ElevatedButton(
             onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
+                Navigator.pop(dialogContext, commentValue.trim()),
             child: Text(_ribbonLabel('Add')),
           ),
         ],
       ),
     );
-    controller.dispose();
-
     if (comment == null || comment.isEmpty || !mounted) return;
 
     writerComments.add({
@@ -1142,18 +1605,23 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     });
     scheduleSave();
     setState(() {});
-    _showMessage('মন্তব্য সংরক্ষিত হয়েছে।');
+    _showMessage(_t('মন্তব্য সংরক্ষিত হয়েছে।', 'Comment saved.'));
   }
 
   Future<void> showReviewComments() async {
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refreshDialog) => AlertDialog(
         title: Text(_ribbonLabel('Document Comments')),
         content: SizedBox(
           width: 420,
+          height: math.min(
+            360.0,
+            math.max(100.0, writerComments.length * 84.0),
+          ).toDouble(),
           child: writerComments.isEmpty
-              ? const Text('এখনো কোনো মন্তব্য নেই।')
+              ? Text(_t('এখনো কোনো মন্তব্য নেই।', 'No comments yet.'))
               : ListView.builder(
                   shrinkWrap: true,
                   itemCount: writerComments.length,
@@ -1170,8 +1638,11 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                           if (selectedText.isNotEmpty)
                             '“$selectedText”',
                           if (createdAt.isNotEmpty) createdAt,
+                          (item['resolved'] == true)
+                              ? _t('অবস্থা: সমাধান হয়েছে', 'Status: Resolved')
+                              : _t('অবস্থা: খোলা', 'Status: Open'),
                         ].join('\n'),
-                        maxLines: 3,
+                        maxLines: 4,
                         overflow: TextOverflow.ellipsis,
                       ),
                       onTap: () {
@@ -1217,14 +1688,40 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                         editorFocusNode.requestFocus();
                         Navigator.pop(dialogContext);
                       },
-                      trailing: IconButton(
-                        tooltip: _ribbonLabel('Delete comment'),
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () {
-                          setState(() => writerComments.removeAt(index));
-                          scheduleSave();
-                          Navigator.pop(dialogContext);
-                        },
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            key: ValueKey('writer-comment-resolve-$index'),
+                            tooltip: item['resolved'] == true
+                                ? _t('আবার খুলুন', 'Reopen comment')
+                                : _t('সমাধান হিসেবে চিহ্নিত করুন', 'Mark as resolved'),
+                            icon: Icon(
+                              item['resolved'] == true
+                                  ? Icons.check_circle
+                                  : Icons.radio_button_unchecked,
+                              color: item['resolved'] == true
+                                  ? Colors.green
+                                  : null,
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                item['resolved'] = item['resolved'] != true;
+                              });
+                              scheduleSave();
+                              refreshDialog(() {});
+                            },
+                          ),
+                          IconButton(
+                            tooltip: _ribbonLabel('Delete comment'),
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () {
+                              setState(() => writerComments.removeAt(index));
+                              scheduleSave();
+                              refreshDialog(() {});
+                            },
+                          ),
+                        ],
                       ),
                     );
                   },
@@ -1237,12 +1734,13 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           ),
         ],
       ),
+      ),
     );
   }
 
   Future<void> findAndReplace() async {
-    final findController = TextEditingController();
-    final replaceController = TextEditingController();
+    var findValue = '';
+    var replacementValue = '';
 
     final action = await showDialog<String>(
       context: context,
@@ -1252,11 +1750,11 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
-              controller: findController,
+              onChanged: (value) => findValue = value,
               decoration: InputDecoration(labelText: _t('খুঁজুন', 'Find')),
             ),
             TextField(
-              controller: replaceController,
+              onChanged: (value) => replacementValue = value,
               decoration:
                   InputDecoration(labelText: _t('এর বদলে লিখুন', 'Replace with')),
             ),
@@ -1279,10 +1777,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       ),
     );
 
-    final find = findController.text;
-    final replacement = replaceController.text;
-    findController.dispose();
-    replaceController.dispose();
+    final find = findValue;
+    final replacement = replacementValue;
 
     if (action == null || find.isEmpty || !mounted) return;
 
@@ -1297,7 +1793,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     }
 
     if (matches.isEmpty) {
-      _showMessage('লেখাটি পাওয়া যায়নি।');
+      _showMessage(_t('লেখাটি পাওয়া যায়নি।', 'Text not found.'));
       return;
     }
 
@@ -1328,7 +1824,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         replacement,
         TextSelection.collapsed(offset: found + replacement.length),
       );
-      _showMessage('একটি জায়গায় পরিবর্তন হয়েছে।');
+      _showMessage(_t('একটি জায়গায় পরিবর্তন হয়েছে।', 'Replaced one occurrence.'));
       return;
     }
 
@@ -1340,7 +1836,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         TextSelection.collapsed(offset: found + replacement.length),
       );
     }
-    _showMessage('${matches.length}টি জায়গায় পরিবর্তন হয়েছে।');
+    _showMessage(_t('${matches.length}টি জায়গায় পরিবর্তন হয়েছে।', 'Replaced ${matches.length} occurrences.'));
   }
 
   Future<void> showRevisionHistory() async {
@@ -1408,18 +1904,17 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                               final savedDelta = item['delta'];
                               if (savedDelta is List) {
                                 final restoredDocument = Document.fromJson(
-                                  savedDelta
-                                      .map((op) =>
-                                          Map<String, dynamic>.from(op as Map))
-                                      .toList(),
+                                  _normalizeWriterDelta(savedDelta),
                                 );
                                 quillController.document = restoredDocument;
+                                _bindDocumentChangeStream();
                                 quillController.updateSelection(
                                   TextSelection.collapsed(
                                     offset: restoredDocument.length - 1,
                                   ),
                                   ChangeSource.local,
                                 );
+                                _restoreRevisionMetadata(item);
                               } else {
                                 // পুরোনো plain-text snapshot সমর্থন।
                                 quillController.replaceText(
@@ -1436,7 +1931,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                               if (dialogContext.mounted) {
                                 Navigator.pop(dialogContext);
                               }
-                              _showMessage('পুরোনো সংস্করণ ফিরিয়ে আনা হয়েছে।');
+                              _showMessage(_t('পুরোনো সংস্করণ ফিরিয়ে আনা হয়েছে।', 'Previous version restored.'));
                             } catch (_) {
                               _showMessage(
                                 'এই Revision খোলা যায়নি; বর্তমান লেখা অপরিবর্তিত আছে।',
@@ -1543,7 +2038,16 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
   
   Widget buildFileRibbon() => _ribbonPanel([
-        _ribbonButton(Icons.save, 'Save', () async { await saveDocument(); _showMessage('সংরক্ষণ সম্পন্ন।'); }),
+        _ribbonButton(Icons.save, 'Save', () async {
+          try {
+            await saveDocument(rethrowOnError: true);
+            if (!mounted) return;
+            _showMessage(_t('সংরক্ষণ সম্পন্ন।', 'Document saved.'));
+          } catch (error) {
+            if (!mounted) return;
+            _showMessage(_t('সংরক্ষণ ব্যর্থ হয়েছে: $error', 'Save failed: $error'));
+          }
+        }),
         _ribbonButton(Icons.preview_outlined, 'Print Preview', openPrintPreview),
         _ribbonButton(Icons.print_outlined, 'Print', printDocument),
         _ribbonButton(Icons.drive_file_rename_outline, 'Rename', renameCurrentDocument),
@@ -1551,6 +2055,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         _ribbonButton(Icons.info_outline, 'Document Info', showDocumentInfo),
         _ribbonButton(Icons.article_outlined, 'Header / Footer', editHeaderFooter),
         _ribbonButton(Icons.file_open_outlined, 'Import DOCX / ODT', importWriterDocument),
+        _ribbonButton(Icons.picture_as_pdf, 'PDF to Document', importWriterPdf),
+        _ribbonButton(Icons.text_fields, 'Image to Text', importWriterImageAsText),
         _ribbonButton(Icons.description_outlined, 'Export DOCX', exportDocx),
         _ribbonButton(Icons.file_download_outlined, 'Export ODT', exportOdt),
         _ribbonButton(Icons.delete_outline, 'Clear', clearDocument),
@@ -1615,6 +2121,98 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         ),
       ]);
 
+  Future<void> showDocumentNavigationPane() async {
+    final headings = <({String text, int level, int offset})>[];
+    var currentLine = '';
+    var currentLineStart = 0;
+    var documentOffset = 0;
+    for (final operation in quillController.document.toDelta().toJson()) {
+      final inserted = operation['insert'];
+      final attributes = operation['attributes'];
+      if (inserted is String) {
+        final parts = inserted.split('\n');
+        var localOffset = 0;
+        for (var index = 0; index < parts.length; index++) {
+          final part = parts[index];
+          currentLine += part;
+          if (index < parts.length - 1) {
+            final rawLevel = attributes is Map ? attributes['header'] : null;
+            final level = rawLevel is num
+                ? rawLevel.toInt()
+                : int.tryParse(rawLevel?.toString() ?? '');
+            if (level != null && currentLine.trim().isNotEmpty) {
+              headings.add((
+                text: currentLine.trim(),
+                level: level.clamp(1, 6).toInt(),
+                offset: currentLineStart,
+              ));
+            }
+            currentLine = '';
+            currentLineStart = documentOffset + localOffset + part.length + 1;
+          }
+          localOffset += part.length + (index < parts.length - 1 ? 1 : 0);
+        }
+        documentOffset += inserted.length;
+      } else {
+        documentOffset++;
+      }
+    }
+    if (headings.isEmpty) {
+      var offset = 0;
+      for (final line in quillController.document.toPlainText().split('\n')) {
+        final match = RegExp(r'^\s*(#{1,6})\s+(.+)
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_ribbonLabel('Navigation Pane')),
+        content: SizedBox(
+          width: 420,
+          height: 420,
+          child: headings.isEmpty
+              ? Center(
+                  child: Text(_t(
+                    'নেভিগেশনের জন্য Heading 1–6 ব্যবহার করুন।',
+                    'Apply Heading 1–6 to create document navigation.',
+                  )),
+                )
+              : ListView.builder(
+                  itemCount: headings.length,
+                  itemBuilder: (context, index) {
+                    final heading = headings[index];
+                    return Padding(
+                      padding: EdgeInsets.only(left: (heading.level - 1) * 14.0),
+                      child: ListTile(
+                        dense: true,
+                        leading: Text('H${heading.level}'),
+                        title: Text(
+                          heading.text,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onTap: () => Navigator.pop(dialogContext, heading.offset),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(_ribbonLabel('Close')),
+          ),
+        ],
+      ),
+    );
+    if (selectedOffset == null || !mounted) return;
+    final safeOffset = selectedOffset.clamp(
+      0,
+      math.max(0, quillController.document.length - 1),
+    ).toInt();
+    quillController.updateSelection(
+      TextSelection.collapsed(offset: safeOffset),
+      ChangeSource.local,
+    );
+    editorFocusNode.requestFocus();
+  }
   Widget buildViewRibbon() => _ribbonPanel([
         Wrap(spacing: 6, children: [
           ChoiceChip(label: Text(_t('সম্পূর্ণ পৃষ্ঠা', 'Full Page')), selected: viewFit == 'Page', onSelected: (_) => _setViewFit('Page')),
@@ -1654,6 +2252,9 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
             ),
           ]),
         ),
+        _ribbonButton(Icons.subject, 'Navigation Pane', showDocumentNavigationPane),
+        _ribbonButton(Icons.bookmark_add_outlined, 'Add Bookmark', addWriterBookmark),
+        _ribbonButton(Icons.bookmark_outline, 'Bookmarks', showWriterBookmarks),
         FilterChip(label: Text(_t('রুলার', 'Ruler')), selected: showRuler, onSelected: (v) { setState(() => showRuler = v); scheduleSave(); }),
         FilterChip(label: Text(_t('পৃষ্ঠার বর্ডার', 'Page Border')), selected: showPageBorder, onSelected: (v) { setState(() => showPageBorder = v); scheduleSave(); }),
         FilterChip(label: Text(_t('স্ট্যাটাস বার', 'Status Bar')), selected: showStatusBar, onSelected: (v) { setState(() => showStatusBar = v); scheduleSave(); }),
@@ -1684,6 +2285,9 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
   String _ribbonLabel(String english) {
     const translations = <String, String>{
+      'Navigation Pane': 'নেভিগেশন প্যান',
+      'Add Bookmark': 'বুকমার্ক যোগ করুন',
+      'Bookmarks': 'বুকমার্ক',
       'Page Color': 'পৃষ্ঠার রং', 'White': 'সাদা', 'Ivory': 'আইভরি',
       'Light Blue': 'হালকা নীল', 'Light Gray': 'হালকা ধূসর',
       'Light Green': 'হালকা সবুজ', 'Light Yellow': 'হালকা হলুদ',
@@ -1693,6 +2297,22 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       'Justify': 'দুই পাশে সমান', 'Bullets': 'বুলেট', 'Numbering': 'নম্বর', 'Bold': 'গাঢ়', 'Italic': 'তির্যক',
       'Underline': 'নিচে দাগ', 'Strikethrough': 'মাঝে দাগ',
       'Red Text': 'লাল লেখা', 'Yellow Highlight': 'হলুদ হাইলাইট',
+      'Font Color': 'ফন্টের রং', 'Text Highlight Color': 'লেখা হাইলাইটের রং',
+      'Paragraph Styles': 'অনুচ্ছেদের স্টাইল',
+      'Paragraph Indent': 'অনুচ্ছেদের ইনডেন্ট',
+      'Space Before': 'আগের ফাঁকা জায়গা',
+      'Space After': 'পরের ফাঁকা জায়গা',
+      'Indent 1': 'ইনডেন্ট ১', 'Indent 2': 'ইনডেন্ট ২',
+      'Indent 3': 'ইনডেন্ট ৩', 'Indent 4': 'ইনডেন্ট ৪',
+      'Indent 5': 'ইনডেন্ট ৫', 'Indent 6': 'ইনডেন্ট ৬',
+      'Indent 7': 'ইনডেন্ট ৭', 'Indent 8': 'ইনডেন্ট ৮',
+      'No Indent': 'ইনডেন্ট নেই', 'Styles': 'স্টাইল',
+      'Title / Heading 1': 'শিরোনাম / হেডিং ১',
+      'Subtitle / Heading 2': 'উপশিরোনাম / হেডিং ২',
+      'Heading 3': 'হেডিং ৩', 'Heading 4': 'হেডিং ৪',
+      'Heading 5': 'হেডিং ৫', 'Heading 6': 'হেডিং ৬',
+      'Clear Formatting': 'ফরম্যাট মুছুন', 'Superscript': 'সুপারস্ক্রিপ্ট',
+      'Subscript': 'সাবস্ক্রিপ্ট',
       'Save': 'সংরক্ষণ',
       'Print Preview': 'প্রিন্ট প্রিভিউ',
       'Print': 'প্রিন্ট',
@@ -1701,6 +2321,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       'Document Info': 'ডকুমেন্টের তথ্য',
       'Header / Footer': 'হেডার / ফুটার',
       'Import DOCX / ODT': 'DOCX / ODT Import',
+      'PDF to Document': 'PDF থেকে ডকুমেন্ট',
+      'Image to Text': 'ছবি থেকে লেখা',
       'Export DOCX': 'DOCX Export',
       'Export ODT': 'ODT Export',
       'Clear': 'খালি করুন',
@@ -1823,7 +2445,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_ribbonLabel('Clear document?')),
-        content: const Text('সব লেখা মুছে ফেলতে চান?'),
+        content: Text(_t('সব লেখা মুছে ফেলতে চান?', 'Clear all text?')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -1898,22 +2520,23 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   
   
 Future<void> showCustomFontSizeDialog() async {
-    final controller = TextEditingController(text: selectedFontSize);
+    var fontSizeValue = selectedFontSize;
     final value = await showDialog<double>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_ribbonLabel('Custom Font Size')),
-        content: TextField(
-          controller: controller,
+        content: TextFormField(
           autofocus: true,
+          initialValue: fontSizeValue,
+          onChanged: (value) => fontSizeValue = value,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'Size in points (8–72)'),
+          decoration: InputDecoration(labelText: _t('পয়েন্টে আকার (৮–৭২)', 'Size in points (8–72)')),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(_ribbonLabel('Cancel'))),
           ElevatedButton(
             onPressed: () {
-              final parsed = double.tryParse(controller.text.trim());
+              final parsed = double.tryParse(fontSizeValue.trim());
               if (parsed == null || !parsed.isFinite || parsed < 8 || parsed > 72) {
                 ScaffoldMessenger.of(dialogContext).showSnackBar(
                   SnackBar(content: Text(_t('৮ থেকে ৭২ পয়েন্টের মধ্যে সাইজ দিন।', 'Enter a font size between 8 and 72 points.'))),
@@ -1927,7 +2550,6 @@ Future<void> showCustomFontSizeDialog() async {
         ],
       ),
     );
-    controller.dispose();
     if (value == null || !mounted) return;
     setState(() => selectedFontSize = value.toStringAsFixed(value == value.roundToDouble() ? 0 : 1));
     final pixelValue = value * (4 / 3);
@@ -1936,10 +2558,87 @@ Future<void> showCustomFontSizeDialog() async {
     );
   }
 
+  void clearSelectedFormatting() {
+    final selection = quillController.selection;
+    final attributes = <Attribute?>[
+      Attribute.bold,
+      Attribute.italic,
+      Attribute.underline,
+      Attribute.strikeThrough,
+      Attribute.fromKeyValue('color', '#000000'),
+      Attribute.fromKeyValue('background', '#FFFFFF'),
+      Attribute.fromKeyValue('font', 'sans-serif'),
+      Attribute.fromKeyValue('size', '16'),
+      Attribute.fromKeyValue('script', 'super'),
+      Attribute.fromKeyValue('script', 'sub'),
+    ];
+    for (final attribute in attributes) {
+      if (attribute == null) continue;
+      final reset = Attribute.clone(attribute, null);
+      if (selection.isCollapsed) {
+        quillController.formatSelection(reset);
+      } else {
+        quillController.formatText(selection.start, selection.end - selection.start, reset);
+      }
+    }
+    setState(() {
+      selectedFontFamily = 'sans-serif';
+      selectedFontSize = '16';
+    });
+  }
+
+  void _applyWriterColor(String attribute, String color) {
+    quillController.formatSelection(Attribute.fromKeyValue(attribute, color));
+  }
+
+  void _applyParagraphStyle(String style) {
+    final headerAttribute = Attribute.fromKeyValue('header', 1);
+    if (headerAttribute == null) return;
+    final headerLevel = int.tryParse(style);
+    final attribute = headerLevel == null
+        ? Attribute.clone(headerAttribute, null)
+        : Attribute.fromKeyValue('header', headerLevel);
+    if (attribute == null) return;
+    quillController.formatSelection(attribute);
+  }
+
+  void _applyLineHeight(double value) {
+    quillController.formatSelection(
+      LineHeightAttribute(lineHeight: value),
+    );
+  }
+
+  void _applyParagraphSpacing(String key, int points) {
+    if (key != 'spaceBefore' && key != 'spaceAfter') return;
+    final plainText = quillController.document.toPlainText();
+    final selection = quillController.selection;
+    final start = selection.start.clamp(0, plainText.length);
+    final end = selection.end.clamp(start, plainText.length);
+    var lineStart = start == 0 ? 0 : plainText.lastIndexOf('\n', start - 1) + 1;
+    while (lineStart < plainText.length && lineStart <= end) {
+      final lineEnd = plainText.indexOf('\n', lineStart);
+      if (lineEnd < 0) break;
+      final lineAttributes =
+          quillController.document.collectStyle(lineEnd, 1).attributes;
+      final existingStyle = lineAttributes['style']?.value?.toString() ?? '';
+      final encodedStyle = encodeWriterParagraphMetrics(
+        {'style': existingStyle},
+        {key: points.toDouble()},
+      );
+      final attribute = Attribute.fromKeyValue('style', encodedStyle);
+      if (attribute != null) {
+        quillController.formatText(lineEnd, 1, attribute);
+      }
+      if (lineEnd >= end) break;
+      lineStart = lineEnd + 1;
+    }
+  }
+
   Widget buildHomeRibbon() {
-  const fontFamilies = <String, String>{
+  final fontFamilies = <String, String>{
     'Noto Sans Bengali': 'sans-serif',
     'Noto Serif Bengali': 'serif',
+    for (final family in importedFontFamilies) family: family,
   };
 
   const fontSizes = [
@@ -2030,6 +2729,162 @@ Future<void> showCustomFontSizeDialog() async {
           onPressed: showCustomFontSizeDialog,
           icon: const Icon(Icons.edit, size: 16),
           label: Text(_ribbonLabel('Custom Size')),
+        ),
+
+        PopupMenuButton<String>(
+          key: const ValueKey('writer-home-paragraph-styles'),
+          tooltip: _ribbonLabel('Paragraph Styles'),
+          onSelected: _applyParagraphStyle,
+          itemBuilder: (context) => [
+            PopupMenuItem(value: 'normal', child: Text(_ribbonLabel('Normal'))),
+            PopupMenuItem(value: '1', child: Text(_ribbonLabel('Title / Heading 1'))),
+            PopupMenuItem(value: '2', child: Text(_ribbonLabel('Subtitle / Heading 2'))),
+            PopupMenuItem(value: '3', child: Text(_ribbonLabel('Heading 3'))),
+            PopupMenuItem(value: '4', child: Text(_ribbonLabel('Heading 4'))),
+            PopupMenuItem(value: '5', child: Text(_ribbonLabel('Heading 5'))),
+            PopupMenuItem(value: '6', child: Text(_ribbonLabel('Heading 6'))),
+          ],
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 32),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: const Color(0xFFD5DDE7)),
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.text_fields, size: 17),
+                const SizedBox(width: 4),
+                Text(_ribbonLabel('Styles'), style: const TextStyle(fontSize: 11)),
+                const Icon(Icons.arrow_drop_down, size: 17),
+              ],
+            ),
+          ),
+        ),
+
+        PopupMenuButton<int>(
+          key: const ValueKey('writer-home-paragraph-indent'),
+          tooltip: _ribbonLabel('Paragraph Indent'),
+          onSelected: (level) {
+            final template = Attribute.fromKeyValue('indent', 1);
+            final attribute = level == 0
+                ? (template == null ? null : Attribute.clone(template, null))
+                : Attribute.fromKeyValue('indent', level);
+            if (attribute != null) {
+              quillController.formatSelection(attribute);
+            }
+          },
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              value: 0,
+              child: Text(_ribbonLabel('No Indent')),
+            ),
+            for (var level = 1; level <= 8; level++)
+              PopupMenuItem(
+                value: level,
+                child: Text(_t('ইনডেন্ট $level', 'Indent $level')),
+              ),
+          ],
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 32),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: const Color(0xFFD5DDE7)),
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.format_indent_increase, size: 17),
+                const SizedBox(width: 4),
+                Text(_ribbonLabel('Paragraph Indent'), style: const TextStyle(fontSize: 11)),
+                const Icon(Icons.arrow_drop_down, size: 17),
+              ],
+            ),
+          ),
+        ),
+
+        PopupMenuButton<double>(
+          key: const ValueKey('writer-home-line-spacing'),
+          tooltip: _ribbonLabel('Line Spacing'),
+          onSelected: _applyLineHeight,
+          itemBuilder: (context) => [
+            for (final value in const [0.75, 1.0, 1.15, 1.5, 2.0, 2.5, 3.0])
+              PopupMenuItem(
+                value: value,
+                child: Text('$value×'),
+              ),
+          ],
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 32),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: const Color(0xFFD5DDE7)),
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.format_line_spacing, size: 17),
+                const SizedBox(width: 4),
+                Text(_ribbonLabel('Line Spacing'), style: const TextStyle(fontSize: 11)),
+                const Icon(Icons.arrow_drop_down, size: 17),
+              ],
+            ),
+          ),
+        ),
+
+        PopupMenuButton<int>(
+          key: const ValueKey('writer-home-space-before'),
+          tooltip: _ribbonLabel('Space Before'),
+          onSelected: (points) => _applyParagraphSpacing('spaceBefore', points),
+          itemBuilder: (context) => [
+            for (final points in const [0, 6, 12, 18, 24, 36])
+              PopupMenuItem(value: points, child: Text('$points pt')),
+          ],
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 32),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: const Color(0xFFD5DDE7)),
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.vertical_align_top, size: 17),
+              const SizedBox(width: 4),
+              Text(_ribbonLabel('Space Before'), style: const TextStyle(fontSize: 11)),
+              const Icon(Icons.arrow_drop_down, size: 17),
+            ]),
+          ),
+        ),
+        PopupMenuButton<int>(
+          key: const ValueKey('writer-home-space-after'),
+          tooltip: _ribbonLabel('Space After'),
+          onSelected: (points) => _applyParagraphSpacing('spaceAfter', points),
+          itemBuilder: (context) => [
+            for (final points in const [0, 6, 12, 18, 24, 36])
+              PopupMenuItem(value: points, child: Text('$points pt')),
+          ],
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 32),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: const Color(0xFFD5DDE7)),
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.vertical_align_bottom, size: 17),
+              const SizedBox(width: 4),
+              Text(_ribbonLabel('Space After'), style: const TextStyle(fontSize: 11)),
+              const Icon(Icons.arrow_drop_down, size: 17),
+            ]),
+          ),
         ),
 
         // Editing history and paragraph controls (Microsoft Word-style Home tools).
@@ -2140,38 +2995,56 @@ Future<void> showCustomFontSizeDialog() async {
           icon: const Icon(Icons.format_strikethrough),
         ),
 
-        // Red Text
         IconButton(
+          key: const ValueKey('writer-home-superscript'),
           visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-          padding: EdgeInsets.zero,
-          tooltip: _ribbonLabel('Red Text'),
-          onPressed: () {
-            quillController.formatSelection(
-              Attribute.fromKeyValue('color', '#FF0000'),
-            );
-          },
-          icon: const Icon(
-            Icons.format_color_text,
-            color: Colors.red,
-          ),
+          tooltip: _ribbonLabel('Superscript'),
+          onPressed: () => quillController.formatSelection(Attribute.fromKeyValue('script', 'super')),
+          icon: const Icon(Icons.superscript),
         ),
-
-        // Yellow Highlight
         IconButton(
+          key: const ValueKey('writer-home-subscript'),
           visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-          padding: EdgeInsets.zero,
-          tooltip: _ribbonLabel('Yellow Highlight'),
-          onPressed: () {
-            quillController.formatSelection(
-              Attribute.fromKeyValue('background', '#FFFF00'),
-            );
-          },
-          icon: const Icon(
-            Icons.format_color_fill,
-            color: Colors.orange,
-          ),
+          tooltip: _ribbonLabel('Subscript'),
+          onPressed: () => quillController.formatSelection(Attribute.fromKeyValue('script', 'sub')),
+          icon: const Icon(Icons.subscript),
+        ),
+        PopupMenuButton<String>(
+          key: const ValueKey('writer-home-font-color'),
+          tooltip: _ribbonLabel('Font Color'),
+          onSelected: (color) => _applyWriterColor('color', color),
+          itemBuilder: (context) => [
+            PopupMenuItem(value: '#000000', child: Text(_t('কালো', 'Black'))),
+            PopupMenuItem(value: '#C00000', child: Text(_t('গাঢ় লাল', 'Dark Red'))),
+            PopupMenuItem(value: '#FF0000', child: Text(_t('লাল', 'Red'))),
+            PopupMenuItem(value: '#0070C0', child: Text(_t('নীল', 'Blue'))),
+            PopupMenuItem(value: '#008000', child: Text(_t('সবুজ', 'Green'))),
+            PopupMenuItem(value: '#7030A0', child: Text(_t('বেগুনি', 'Purple'))),
+            PopupMenuItem(value: '#ED7D31', child: Text(_t('কমলা', 'Orange'))),
+            PopupMenuItem(value: '#808080', child: Text(_t('ধূসর', 'Gray'))),
+          ],
+          child: const Padding(padding: EdgeInsets.all(7), child: Icon(Icons.format_color_text, color: Colors.red, size: 21)),
+        ),
+        PopupMenuButton<String>(
+          key: const ValueKey('writer-home-text-highlight'),
+          tooltip: _ribbonLabel('Text Highlight Color'),
+          onSelected: (color) => _applyWriterColor('background', color),
+          itemBuilder: (context) => [
+            PopupMenuItem(value: '#FFFF00', child: Text(_t('হলুদ', 'Yellow'))),
+            PopupMenuItem(value: '#00FF00', child: Text(_t('উজ্জ্বল সবুজ', 'Bright Green'))),
+            PopupMenuItem(value: '#00B0F0', child: Text(_t('সায়ান', 'Cyan'))),
+            PopupMenuItem(value: '#FF00FF', child: Text(_t('গোলাপি', 'Pink'))),
+            PopupMenuItem(value: '#FFC000', child: Text(_t('সোনালি', 'Gold'))),
+            PopupMenuItem(value: '#D9EAD3', child: Text(_t('হালকা সবুজ', 'Light Green'))),
+          ],
+          child: const Padding(padding: EdgeInsets.all(7), child: Icon(Icons.format_color_fill, color: Colors.orange, size: 21)),
+        ),
+        IconButton(
+          key: const ValueKey('writer-home-clear-formatting'),
+          visualDensity: VisualDensity.compact,
+          tooltip: _ribbonLabel('Clear Formatting'),
+          onPressed: clearSelectedFormatting,
+          icon: const Icon(Icons.format_clear),
         ),
       ],
     ),
@@ -2218,6 +3091,49 @@ Future<void> showCustomFontSizeDialog() async {
     final delta = quillController.document.toDelta().toJson()
         .map((item) => Map<String, dynamic>.from(item as Map))
         .toList();
+
+    // Load only imported families actually used in this document so custom
+    // Bengali fonts are preserved in PDF/print output as well as the editor.
+    final usedFamilies = <String>{
+      for (final operation in delta)
+        if (operation['attributes'] is Map &&
+            (operation['attributes'] as Map)['font'] is String)
+          (operation['attributes'] as Map)['font'] as String,
+    };
+    final customFontData = <String, ByteData>{};
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final rawFonts = prefs.getString('offynex_workspace_fonts_v1');
+      final decodedFonts = rawFonts == null ? null : jsonDecode(rawFonts);
+      if (decodedFonts is List) {
+        for (final entry in decodedFonts) {
+          if (entry is! Map) {
+            continue;
+          }
+          final family = entry['fontFamily'];
+          final path = entry['fontPath'];
+          if (family is! String || !usedFamilies.contains(family) ||
+              path is! String || path.isEmpty) {
+            continue;
+          }
+          try {
+            final file = File(path);
+            if (!await file.exists()) {
+              continue;
+            }
+            final bytes = await file.readAsBytes();
+            if (bytes.isNotEmpty) {
+              customFontData[family] = ByteData.sublistView(bytes);
+            }
+          } catch (_) {
+            // A missing custom font must not block PDF export.
+          }
+        }
+      }
+    } catch (_) {
+      // A damaged optional font catalogue falls back to bundled fonts.
+    }
+
     return WriterPdfExportService.build(
       title: titleController.text.trim().isEmpty
           ? 'Untitled Document'
@@ -2226,6 +3142,7 @@ Future<void> showCustomFontSizeDialog() async {
       sansFontData: sansFontData,
       serifFontData: serifFontData,
       latinFontData: latinFontData,
+      customFontData: customFontData,
       pageFormat: format,
       marginTop: marginTop * 72,
       marginBottom: marginBottom * 72,
@@ -2272,7 +3189,7 @@ Future<void> showCustomFontSizeDialog() async {
         ),
       );
       if (confirm != true || !mounted) return;
-      await saveDocument();
+      await saveDocument(rethrowOnError: true);
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
       final appDirectory = await getApplicationSupportDirectory();
@@ -2286,44 +3203,7 @@ Future<void> showCustomFontSizeDialog() async {
         title: fileTitle,
       );
       if (!mounted) return;
-      final now = DateTime.now().toIso8601String();
-      final newDocument = <String, dynamic>{
-        'id': 'writer_import_${DateTime.now().microsecondsSinceEpoch}',
-        'title': imported.title,
-        'content': imported.delta,
-        'created': now,
-        'updated': now,
-        'pageLayout': {
-          ...?imported.pageLayout,
-          'pageBackgroundColor': 0xFFFFFFFF,
-        },
-        'writerMeta': {
-          'zoom': 1.0,
-          'fontFamily': 'sans-serif',
-          'viewFit': 'Page',
-          'showRuler': true,
-          'showStatusBar': true,
-          'showPageBorder': true,
-          'captureRevisions': false,
-          'focusMode': false,
-          'comments': <Map<String, dynamic>>[],
-          'citations': <Map<String, dynamic>>[],
-          'revisions': <Map<String, dynamic>>[],
-          'headerText': imported.headerText,
-          'footerText': imported.footerText,
-        },
-      };
-      final documents = await loadDocuments();
-      if (writerLibraryDataBlocked) {
-        throw StateError('Writer library is protected because its saved data could not be read.');
-      }
-      await storeDocuments([...documents, newDocument]);
-      if (!mounted) return;
-      _showMessage(_t(
-        '${imported.format} Import সম্পন্ন। নতুন ডকুমেন্ট তালিকায় যোগ হয়েছে.',
-        '${imported.format} import completed. The new document is in your library.',
-      ));
-      Navigator.of(context).pop(true);
+      await _saveImportedWriterDocument(imported);
     } catch (error) {
       if (mounted) {
         _showMessage(_t('ডকুমেন্ট Import করা যায়নি: $error', 'Could not import document: $error'));
@@ -2331,6 +3211,165 @@ Future<void> showCustomFontSizeDialog() async {
     }
   }
 
+  Future<void> _saveImportedWriterDocument(
+    WriterImportedDocument imported,
+  ) async {
+    final now = DateTime.now().toIso8601String();
+    final newDocument = <String, dynamic>{
+      'id': 'writer_import_${DateTime.now().microsecondsSinceEpoch}',
+      'title': imported.title,
+      'content': imported.delta,
+      'created': now,
+      'updated': now,
+      'pageLayout': {
+        ...?imported.pageLayout,
+        'pageBackgroundColor': 0xFFFFFFFF,
+      },
+      'writerMeta': {
+        'zoom': 1.0,
+        'fontFamily': 'sans-serif',
+        'viewFit': 'Page',
+        'viewFitVersion': 2,
+        'showRuler': true,
+        'showStatusBar': true,
+        'showPageBorder': true,
+        'captureRevisions': false,
+        'focusMode': false,
+        'comments': <Map<String, dynamic>>[],
+        'citations': <Map<String, dynamic>>[],
+        'revisions': <Map<String, dynamic>>[],
+        'imageAltTexts': imported.imageAltTexts,
+        'headerText': imported.headerText,
+        'footerText': imported.footerText,
+      },
+    };
+    final library = await loadDocuments();
+    if (writerLibraryDataBlocked) {
+      throw StateError(
+        'Writer library is protected because its saved data could not be read.',
+      );
+    }
+    await storeDocuments([...library, newDocument]);
+    if (!mounted) return;
+    _showMessage(_t(
+      '${imported.format} Import সম্পন্ন। নতুন ডকুমেন্ট তালিকায় যোগ হয়েছে.',
+      '${imported.format} import completed. The new document is in your library.',
+    ));
+    Navigator.of(context).pop(true);
+  }
+
+  Future<bool> _confirmWriterImport(String format) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_t('ডকুমেন্ট Import', 'Import document')),
+        content: Text(_t(
+          '$format থেকে নতুন Writer ডকুমেন্ট তৈরি হবে। বর্তমান ডকুমেন্ট অপরিবর্তিত থাকবে।',
+          'A new Writer document will be created from $format. The current document will remain unchanged.',
+        )),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(_t('বাতিল', 'Cancel')),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(_t('Import', 'Import')),
+          ),
+        ],
+      ),
+    );
+    return confirm == true && mounted;
+  }
+
+  Future<void> importWriterPdf() async {
+    try {
+      final picked = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+      );
+      if (picked == null || !mounted) return;
+      final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
+      if (!mounted) return;
+      if (fileSize <= 0 || fileSize > PdfToDocumentService.maxPdfBytes) {
+        _showMessage(_t('PDF খালি অথবা ৫০ MB-এর বেশি।', 'PDF is empty or exceeds 50 MB.'));
+        return;
+      }
+      if (!await _confirmWriterImport('PDF')) return;
+      await saveDocument(rethrowOnError: true);
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      final conversion = await PdfToDocumentService.convert(
+        bytes,
+        sourceName: picked.name,
+        runOcr: true,
+        includeDocx: false,
+      );
+      if (!mounted) return;
+      await _saveImportedWriterDocument(
+        WriterImportedDocument(
+          delta: conversion.writerDelta,
+          title: conversion.title,
+          format: conversion.ocrWarning == null
+              ? (conversion.ocrUsed ? 'PDF + OCR' : 'PDF')
+              : 'PDF (partial OCR)',
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        _showMessage(_t('PDF Import করা যায়নি: $error', 'Could not import PDF: $error'));
+      }
+    }
+  }
+
+  Future<void> importWriterImageAsText() async {
+    try {
+      final picked = await FilePicker.pickFile(type: FileType.image);
+      if (picked == null || !mounted) return;
+      final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
+      if (!mounted) return;
+      if (fileSize <= 0 || fileSize > PdfToDocumentService.maxImageBytes) {
+        _showMessage(_t('ছবির ফাইল খালি অথবা ৩০ MB-এর বেশি।', 'Image is empty or exceeds 30 MB.'));
+        return;
+      }
+      if (!PdfToDocumentService.isSupportedImageName(picked.name)) {
+        _showMessage(_t(
+          'JPG, PNG, WEBP, BMP বা TIFF ছবি নির্বাচন করুন।',
+          'Choose a JPG, PNG, WEBP, BMP or TIFF image.',
+        ));
+        return;
+      }
+      if (!await _confirmWriterImport('Image OCR')) return;
+      await saveDocument(rethrowOnError: true);
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      final recognized = await PdfToDocumentService.recognizeImageBytes(
+        bytes,
+        sourceName: picked.name,
+      );
+      if (!mounted) return;
+      if (recognized.trim().isEmpty) {
+        throw const FormatException('No readable text was found in this image.');
+      }
+      final title = picked.name.replaceFirst(RegExp(r'\.[^.]+$'), '').trim();
+      await _saveImportedWriterDocument(
+        WriterImportedDocument(
+          delta: <Map<String, dynamic>>[
+            {'insert': '${recognized.trimRight()}\n'},
+          ],
+          title: title.isEmpty ? 'Image Import' : title,
+          format: 'Image OCR',
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        _showMessage(_t(
+          'ছবি থেকে লেখা উদ্ধার করা যায়নি: $error',
+          'Could not extract text from image: $error',
+        ));
+      }
+    }
+  }
   Future<void> exportOdt() async {
     try {
       await saveDocument();
@@ -2343,6 +3382,7 @@ Future<void> showCustomFontSizeDialog() async {
         delta: delta,
         imageDirectory: Directory('${appDirectory.path}/offynexbd_images'),
         pageLayout: _pageLayoutToJson(),
+        imageAltTexts: writerImageAltTexts,
         headerText: headerText,
         footerText: footerText,
       );
@@ -2376,6 +3416,7 @@ Future<void> showCustomFontSizeDialog() async {
             : titleController.text.trim(),
         delta: delta,
         pageLayout: _pageLayoutToJson(),
+        imageAltTexts: writerImageAltTexts,
         headerText: headerText,
         footerText: footerText,
       );
@@ -2434,6 +3475,12 @@ Future<void> showCustomFontSizeDialog() async {
             isBangla: widget.isBangla,
             onSave: () => saveDocument(rethrowOnError: true),
             onEditTable: editWriterTable,
+            onEditImage: editWriterImage,
+            onEditImageAltText: editWriterImageAltText,
+            onAlignImage: alignWriterImage,
+            onEditShape: editWriterShape,
+            // Keep the live map so preview edits persist with the document.
+            imageAltTexts: writerImageAltTexts,
           ),
         ),
       );
@@ -2454,7 +3501,7 @@ Future<void> showCustomFontSizeDialog() async {
         onLayout: _buildWriterPdf,
       );
     } catch (error) {
-      if (mounted) _showMessage('প্রিন্ট তৈরি করা যায়নি: $error');
+      if (mounted) _showMessage(_t('প্রিন্ট তৈরি করা যায়নি: $error', 'Could not create print output: $error'));
     }
   }
 
@@ -2472,6 +3519,44 @@ Future<void> showCustomFontSizeDialog() async {
 
   void _adjustZoom(double amount) {
     _setZoomLevel(zoomLevel + amount);
+  }
+
+  // Use Quill's own keyboard connection. requestFocus() by itself does
+  // not reopen Android's IME when the editor already owns focus but its
+  // TextInputConnection was closed (for example, after pressing Back).
+  void _focusEditorAndShowKeyboard() {
+    if (!mounted) return;
+    if (!editorFocusNode.hasFocus) {
+      editorFocusNode.requestFocus();
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _writerEditorKey.currentState?.requestKeyboard();
+    });
+  }
+
+  WriterAutomaticPageLayout _measuredPageLayoutFor({
+    required double maxWidth,
+    required double pageContentHeight,
+    required TextDirection textDirection,
+  }) {
+    final key = '$_documentRevision|'
+        '${maxWidth.toStringAsPrecision(10)}|'
+        '${pageContentHeight.toStringAsPrecision(10)}|'
+        '${textDirection.name}';
+    if (_measuredPageLayoutCacheKey == key &&
+        _measuredPageLayoutCache != null) {
+      return _measuredPageLayoutCache!;
+    }
+    final layout = WriterAutomaticPageLayout.fromDelta(
+      delta: _documentDeltaCache,
+      maxWidth: maxWidth,
+      pageContentHeight: pageContentHeight,
+      textDirection: textDirection,
+    );
+    _measuredPageLayoutCacheKey = key;
+    _measuredPageLayoutCache = layout;
+    return layout;
   }
 
   void _handlePageInteractionEnd(ScaleEndDetails details) {
@@ -2598,18 +3683,10 @@ Future<void> showCustomFontSizeDialog() async {
   }
 
   Future<void> _showCustomMarginsDialog() async {
-    final topController = TextEditingController(
-      text: marginTop.toStringAsFixed(2),
-    );
-    final bottomController = TextEditingController(
-      text: marginBottom.toStringAsFixed(2),
-    );
-    final leftController = TextEditingController(
-      text: marginLeft.toStringAsFixed(2),
-    );
-    final rightController = TextEditingController(
-      text: marginRight.toStringAsFixed(2),
-    );
+    var topValue = marginTop.toStringAsFixed(2);
+    var bottomValue = marginBottom.toStringAsFixed(2);
+    var leftValue = marginLeft.toStringAsFixed(2);
+    var rightValue = marginRight.toStringAsFixed(2);
 
     final values = await showDialog<List<double>>(
       context: context,
@@ -2619,23 +3696,27 @@ Future<void> showCustomFontSizeDialog() async {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(
-                controller: topController,
+              TextFormField(
+                initialValue: topValue,
+                onChanged: (value) => topValue = value,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: _ribbonLabel('Top')),
               ),
-              TextField(
-                controller: bottomController,
+              TextFormField(
+                initialValue: bottomValue,
+                onChanged: (value) => bottomValue = value,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: _ribbonLabel('Bottom')),
               ),
-              TextField(
-                controller: leftController,
+              TextFormField(
+                initialValue: leftValue,
+                onChanged: (value) => leftValue = value,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: _ribbonLabel('Left')),
               ),
-              TextField(
-                controller: rightController,
+              TextFormField(
+                initialValue: rightValue,
+                onChanged: (value) => rightValue = value,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: _ribbonLabel('Right')),
               ),
@@ -2654,10 +3735,10 @@ Future<void> showCustomFontSizeDialog() async {
           ElevatedButton(
             onPressed: () {
               final parsed = [
-                double.tryParse(topController.text.trim()),
-                double.tryParse(bottomController.text.trim()),
-                double.tryParse(leftController.text.trim()),
-                double.tryParse(rightController.text.trim()),
+                double.tryParse(topValue.trim()),
+                double.tryParse(bottomValue.trim()),
+                double.tryParse(leftValue.trim()),
+                double.tryParse(rightValue.trim()),
               ];
               final hasInvalidMargin = parsed.any((value) {
                 if (value == null) return true;
@@ -2676,11 +3757,6 @@ Future<void> showCustomFontSizeDialog() async {
         ],
       ),
     );
-
-    topController.dispose();
-    bottomController.dispose();
-    leftController.dispose();
-    rightController.dispose();
 
     if (values == null || !mounted) return;
 
@@ -2818,6 +3894,190 @@ Future<void> showCustomFontSizeDialog() async {
     );
   }
 
+  Future<void> addWriterBookmark() async {
+    final nameController = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_t('বুকমার্ক যোগ করুন', 'Add Bookmark')),
+        content: TextField(
+          controller: nameController,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(
+            labelText: _t('বুকমার্কের নাম', 'Bookmark name'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(_ribbonLabel('Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(
+              dialogContext,
+              nameController.text.trim(),
+            ),
+            child: Text(_ribbonLabel('Save')),
+          ),
+        ],
+      ),
+    );
+    nameController.dispose();
+    if (name == null || name.trim().isEmpty || !mounted) return;
+
+    final plainText = quillController.document.toPlainText();
+    final maximumOffset = math.max(0, plainText.length - 1).toInt();
+    final offset = quillController.selection.isValid
+        ? quillController.selection.start.clamp(0, maximumOffset).toInt()
+        : 0;
+    final anchorStart = math.max(0, offset - 24).toInt();
+    final anchorEnd = math.min(plainText.length, offset + 24).toInt();
+    final anchorText = plainText.substring(anchorStart, anchorEnd);
+    final existingIndex = writerBookmarks.indexWhere(
+      (item) =>
+          item['name']?.toString().toLowerCase() == name.trim().toLowerCase(),
+    );
+    final id = existingIndex >= 0
+        ? writerBookmarks[existingIndex]['id']?.toString() ??
+            DateTime.now().microsecondsSinceEpoch.toString()
+        : DateTime.now().microsecondsSinceEpoch.toString();
+    final bookmark = <String, dynamic>{
+      'id': id,
+      'name': name.trim(),
+      'offset': offset,
+      'anchorText': anchorText,
+      'anchorOffset': offset - anchorStart,
+    };
+
+    setState(() {
+      if (existingIndex >= 0) {
+        writerBookmarks[existingIndex] = bookmark;
+      } else {
+        writerBookmarks.add(bookmark);
+      }
+    });
+    scheduleSave();
+    _showMessage(_t('বুকমার্ক সংরক্ষণ হয়েছে।', 'Bookmark saved.'));
+  }
+
+  int _resolveWriterBookmarkOffset(Map<String, dynamic> bookmark) {
+    final plainText = quillController.document.toPlainText();
+    final maximumOffset = math.max(0, plainText.length - 1).toInt();
+    final rawOffset = bookmark['offset'];
+    final storedOffset = rawOffset is num ? rawOffset.toInt() : 0;
+    final anchorText = bookmark['anchorText']?.toString() ?? '';
+    final rawAnchorOffset = bookmark['anchorOffset'];
+    final anchorOffset =
+        rawAnchorOffset is num ? rawAnchorOffset.toInt() : 0;
+
+    if (anchorText.isNotEmpty) {
+      var searchFrom = 0;
+      int? bestOffset;
+      var bestDistance = 1 << 62;
+      while (searchFrom <= plainText.length) {
+        final found = plainText.indexOf(anchorText, searchFrom);
+        if (found < 0) break;
+        final candidate = (found + anchorOffset)
+            .clamp(0, maximumOffset)
+            .toInt();
+        final distance = (candidate - storedOffset).abs();
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          bestOffset = candidate;
+        }
+        searchFrom = found + 1;
+      }
+      if (bestOffset != null) return bestOffset;
+    }
+
+    return storedOffset.clamp(0, maximumOffset).toInt();
+  }
+
+  Future<void> showWriterBookmarks() async {
+    final selected = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) {
+        final bookmarks = List<Map<String, dynamic>>.from(writerBookmarks);
+        final height = math.min(
+          360.0,
+          math.max(100.0, bookmarks.length * 68.0),
+        ).toDouble();
+        return AlertDialog(
+          title: Text(_ribbonLabel('Bookmarks')),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: height,
+            child: bookmarks.isEmpty
+                ? Center(
+                    child: Text(
+                      _t('এখনো কোনো বুকমার্ক নেই।', 'No bookmarks yet.'),
+                    ),
+                  )
+                : ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: bookmarks.length,
+                    itemBuilder: (context, index) {
+                      final bookmark = bookmarks[index];
+                      final id = bookmark['id']?.toString() ?? '';
+                      final anchor = bookmark['anchorText']?.toString() ?? '';
+                      return ListTile(
+                        dense: true,
+                        title: Text(bookmark['name']?.toString() ?? ''),
+                        subtitle: anchor.isEmpty
+                            ? null
+                            : Text(
+                                anchor.replaceAll('\n', ' '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                        onTap: () => Navigator.pop(dialogContext, bookmark),
+                        trailing: IconButton(
+                          tooltip: _t('মুছুন', 'Delete'),
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => Navigator.pop(
+                            dialogContext,
+                            <String, dynamic>{
+                              '_delete': true,
+                              'id': id,
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(_ribbonLabel('Close')),
+            ),
+          ],
+        );
+      },
+    );
+    if (selected == null || !mounted) return;
+
+    if (selected['_delete'] == true) {
+      final id = selected['id']?.toString();
+      setState(() {
+        writerBookmarks.removeWhere(
+          (bookmark) => bookmark['id']?.toString() == id,
+        );
+      });
+      scheduleSave();
+      _showMessage(_t('বুকমার্ক মুছে ফেলা হয়েছে।', 'Bookmark deleted.'));
+      return;
+    }
+
+    final offset = _resolveWriterBookmarkOffset(selected);
+    quillController.updateSelection(
+      TextSelection.collapsed(offset: offset),
+      ChangeSource.local,
+    );
+    editorFocusNode.requestFocus();
+  }
+
   Future<void> insertHyperlink() async {
     final selection = quillController.selection;
 
@@ -2830,15 +4090,16 @@ Future<void> showCustomFontSizeDialog() async {
       return;
     }
 
-    final controller = TextEditingController();
+    final currentLink = quillController.getSelectionStyle().attributes[Attribute.link.key]?.value?.toString() ?? '';
+    var urlValue = currentLink;
 
     final url = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(_ribbonLabel('Insert Hyperlink')),
+        title: Text(_t(currentLink.isEmpty ? 'হাইপারলিংক যোগ করুন' : 'হাইপারলিংক সম্পাদনা', currentLink.isEmpty ? 'Insert Hyperlink' : 'Edit Hyperlink')),
         content: TextField(
-          controller: controller,
           autofocus: true,
+          onChanged: (value) => urlValue = value,
           keyboardType: TextInputType.url,
           decoration: InputDecoration(
             hintText: 'https://example.com',
@@ -2846,6 +4107,11 @@ Future<void> showCustomFontSizeDialog() async {
           ),
         ),
         actions: [
+          if (currentLink.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, '__REMOVE_LINK__'),
+              child: Text(_t('লিংক সরান', 'Remove link')),
+            ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: Text(_ribbonLabel('Cancel')),
@@ -2853,16 +4119,22 @@ Future<void> showCustomFontSizeDialog() async {
           TextButton(
             onPressed: () => Navigator.pop(
               dialogContext,
-              controller.text.trim(),
+              urlValue.trim(),
             ),
-            child: Text(_ribbonLabel('Insert')),
+            child: Text(_ribbonLabel(currentLink.isEmpty ? 'Insert' : 'Save')),
           ),
         ],
       ),
     );
 
-    controller.dispose();
-
+    if (url == '__REMOVE_LINK__') {
+      quillController.formatText(
+        selection.start,
+        selection.end - selection.start,
+        Attribute.clone(Attribute.link, null),
+      );
+      return;
+    }
     if (url == null || url.isEmpty) return;
 
     final parsedUrl = Uri.tryParse(url);
@@ -2887,6 +4159,19 @@ Future<void> showCustomFontSizeDialog() async {
     );
   }
   
+  void removeHyperlink() {
+    final selection = quillController.selection;
+    if (selection.isCollapsed) {
+      _showMessage(_t('লিংক সরাতে লিংকের লেখা নির্বাচন করুন।', 'Select linked text to remove its hyperlink.'));
+      return;
+    }
+    quillController.formatText(
+      selection.start,
+      selection.end - selection.start,
+      Attribute.clone(Attribute.link, null),
+    );
+    _showMessage(_t('হাইপারলিংক সরানো হয়েছে।', 'Hyperlink removed.'));
+  }
   Widget buildInsertRibbon() {
     final now = DateTime.now();
     final currentDate =
@@ -2919,28 +4204,43 @@ Future<void> showCustomFontSizeDialog() async {
             label: Text(_t('ছবি', 'Image')),
           ),
           ElevatedButton.icon(
+            onPressed: insertWriterShape,
+            icon: const Icon(Icons.category),
+            label: Text(_t('Shape', 'Shape')),
+          ),
+          ElevatedButton.icon(
             onPressed: insertWriterPageBreak,
             icon: const Icon(Icons.insert_page_break),
             label: Text(_t('পৃষ্ঠা বিরতি', 'Page Break')),
+          ),
+          ElevatedButton.icon(
+            onPressed: insertWriterPageNumber,
+            icon: const Icon(Icons.format_list_numbered),
+            label: Text(_t('পৃষ্ঠা নম্বর', 'Page Number')),
           ),
           ElevatedButton.icon(
             onPressed: insertHyperlink,
             icon: const Icon(Icons.link),
             label: Text(_t('হাইপারলিংক', 'Hyperlink')),
           ),
+          ElevatedButton.icon(
+            onPressed: removeHyperlink,
+            icon: const Icon(Icons.link_off),
+            label: Text(_t('লিংক সরান', 'Remove Link')),
+          ),
           PopupMenuButton<String>(
             tooltip: _t('প্রতীক যোগ করুন', 'Insert Symbol'),
             onSelected: insertTextAtSelection,
-            itemBuilder: (context) => const [
-              PopupMenuItem(value: '©', child: Text('©  Copyright')),
-              PopupMenuItem(value: '®', child: Text('®  Registered')),
-              PopupMenuItem(value: '™', child: Text('™  Trademark')),
-              PopupMenuItem(value: '₹', child: Text('₹  Rupee')),
-              PopupMenuItem(value: '৳', child: Text('৳  Taka')),
-              PopupMenuItem(value: '°', child: Text('°  Degree')),
-              PopupMenuItem(value: '±', child: Text('±  Plus Minus')),
-              PopupMenuItem(value: '∞', child: Text('∞  Infinity')),
-              PopupMenuItem(value: '✓', child: Text('✓  Check')),
+            itemBuilder: (context) => [
+              PopupMenuItem(value: '©', child: Text('©  ${_t('কপিরাইট', 'Copyright')}')),
+              PopupMenuItem(value: '®', child: Text('®  ${_t('নিবন্ধিত', 'Registered')}')),
+              PopupMenuItem(value: '™', child: Text('™  ${_t('ট্রেডমার্ক', 'Trademark')}')),
+              PopupMenuItem(value: '₹', child: Text('₹  ${_t('রুপি', 'Rupee')}')),
+              PopupMenuItem(value: '৳', child: Text('৳  ${_t('টাকা', 'Taka')}')),
+              PopupMenuItem(value: '°', child: Text('°  ${_t('ডিগ্রি', 'Degree')}')),
+              PopupMenuItem(value: '±', child: Text('±  ${_t('যোগ-বিয়োগ', 'Plus Minus')}')),
+              PopupMenuItem(value: '∞', child: Text('∞  ${_t('অসীম', 'Infinity')}')),
+              PopupMenuItem(value: '✓', child: Text('✓  ${_t('টিকচিহ্ন', 'Check')}')),
             ],
             child: Chip(
               avatar: const Icon(Icons.functions),
@@ -2952,6 +4252,48 @@ Future<void> showCustomFontSizeDialog() async {
     );
   }
 
+  Future<void> editWriterImageAltText(String imagePath) async {
+    final controller = TextEditingController(
+      text: writerImageAltTexts[imagePath] ?? '',
+    );
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_t('ছবির বিকল্প বর্ণনা', 'Image alt text')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLines: 3,
+          maxLength: 250,
+          decoration: InputDecoration(
+            hintText: _t('ছবিটি কী দেখায় সংক্ষেপে লিখুন', 'Describe what the image communicates'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(_t('বাতিল', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: Text(_t('সংরক্ষণ', 'Save')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (result == null || !mounted) return;
+    setState(() {
+      if (result.isEmpty) {
+        writerImageAltTexts.remove(imagePath);
+      } else {
+        writerImageAltTexts[imagePath] = result;
+      }
+    });
+    await saveDocument();
+    _showMessage(_t('ছবির বিকল্প বর্ণনা সংরক্ষিত হয়েছে।', 'Image alt text saved.'));
+  }
+
   void insertWriterPageBreak() {
     final selection = quillController.selection;
     final start = selection.start;
@@ -2961,6 +4303,180 @@ Future<void> showCustomFontSizeDialog() async {
       length,
       BlockEmbed.custom(const WriterPageBreakEmbed()),
       TextSelection.collapsed(offset: start + 1),
+    );
+    scheduleSave();
+  }
+
+  void alignWriterImage(int documentOffset, String alignment) {
+    if (!['left', 'center', 'right'].contains(alignment)) return;
+    final documentLength = quillController.document.length;
+    if (documentLength < 2) return;
+    final lineOffset = (documentOffset + 1)
+        .clamp(0, documentLength - 1)
+        .toInt();
+    final attribute = Attribute.fromKeyValue('align', alignment);
+    if (attribute == null) return;
+    quillController.formatText(lineOffset, 1, attribute);
+    scheduleSave();
+  }
+  Future<void> editWriterImage(String imagePath, int originalOffset) async {
+    final replacementPath = await WriterImageEditDialog.show(
+      context,
+      imagePath: imagePath,
+      isBangla: widget.isBangla,
+    );
+    if (replacementPath == null) return;
+    if (!mounted) {
+      if (replacementPath != imagePath) {
+        try {
+          await File(replacementPath).delete();
+        } catch (_) {}
+      }
+      return;
+    }
+    try {
+      final replacementSize = await File(replacementPath).length();
+      if (replacementSize <= 0 ||
+          replacementSize > WriterDocumentBackupService.maxImageBytes) {
+        if (replacementPath != imagePath) {
+          try {
+            await File(replacementPath).delete();
+          } catch (_) {}
+        }
+        _showMessage(_t(
+          'সম্পাদিত ছবির ফাইল ১৫ MB সীমা অতিক্রম করেছে।',
+          'Edited image exceeds the 15 MB portable backup limit.',
+        ));
+        return;
+      }
+    } catch (error) {
+      if (replacementPath != imagePath) {
+        try {
+          await File(replacementPath).delete();
+        } catch (_) {}
+      }
+      _showMessage(_t(
+        'সম্পাদিত ছবির ফাইল পড়া যায়নি: $error',
+        'Could not read edited image: $error',
+      ));
+      return;
+    }
+    // The document may have changed while the image editor was open. Match
+    // the original image nearest to its captured embed offset so repeated
+    // uses of the same image path do not accidentally edit the first copy.
+    var documentOffset = 0;
+    int? matchingOffset;
+    var nearestDistance = 0x7fffffff;
+    for (final operation in quillController.document.toDelta().toJson()) {
+      final insert = operation['insert'];
+      if (insert is Map && insert['image'] == imagePath) {
+        final distance = (documentOffset - originalOffset).abs();
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          matchingOffset = documentOffset;
+        }
+      }
+      documentOffset += insert is String ? insert.length : 1;
+    }
+
+    if (matchingOffset != null) {
+      final existingAltText = writerImageAltTexts[imagePath];
+      if (existingAltText != null && existingAltText.isNotEmpty) {
+        writerImageAltTexts[replacementPath] = existingAltText;
+      }
+      quillController.replaceText(
+        matchingOffset,
+        1,
+        BlockEmbed.image(replacementPath),
+        TextSelection.collapsed(offset: matchingOffset + 1),
+      );
+      scheduleSave();
+      _showMessage(_t(
+        'ছবির Crop ও Resize প্রয়োগ হয়েছে।',
+        'Image crop and resize applied.',
+      ));
+      return;
+    }
+
+    if (replacementPath != imagePath) {
+      try {
+        await File(replacementPath).delete();
+      } catch (_) {}
+    }
+  }
+
+  Future<void> insertWriterPageNumber() async {
+    if (footerText.contains('{page}')) {
+      _showMessage(_t(
+        'ফুটারে পৃষ্ঠা নম্বর আগে থেকেই আছে।',
+        'Page numbering is already enabled in the footer.',
+      ));
+      return;
+    }
+
+    final pageNumber = widget.isBangla
+        ? 'পৃষ্ঠা {page} / {pages}'
+        : 'Page {page} of {pages}';
+    final existingFooter = footerText.trim();
+    setState(() {
+      footerText = existingFooter.isEmpty
+          ? pageNumber
+          : '$existingFooter  •  $pageNumber';
+    });
+
+    await saveDocument(rethrowOnError: true);
+    if (!mounted) return;
+    _showMessage(_t(
+      'সব পাতার জন্য পৃষ্ঠা নম্বর যোগ হয়েছে।',
+      'Page numbers were added to the document footer.',
+    ));
+  }
+
+  Future<void> insertWriterShape() async {
+    final data = await showWriterShapeEditor(
+      context,
+      isBangla: widget.isBangla,
+    );
+    if (data == null || !mounted) return;
+    final selection = quillController.selection;
+    final start = selection.start;
+    quillController.replaceText(
+      start,
+      selection.end - selection.start,
+      BlockEmbed.custom(WriterShapeEmbed.fromData(data)),
+      TextSelection.collapsed(offset: start + 1),
+    );
+    scheduleSave();
+  }
+
+  Future<void> editWriterShape(String raw, int originalOffset) async {
+    final existing = WriterShapeEmbed.decode(raw);
+    final data = await showWriterShapeEditor(
+      context,
+      isBangla: widget.isBangla,
+      initial: existing,
+    );
+    if (data == null || !mounted) return;
+    var offset = 0;
+    int? matchingOffset;
+    var nearestDistance = 0x7fffffff;
+    for (final operation in quillController.document.toDelta().toJson()) {
+      final insert = operation['insert'];
+      if (insert is Map && insert[WriterShapeEmbed.embedType] == raw) {
+        final distance = (offset - originalOffset).abs();
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          matchingOffset = offset;
+        }
+      }
+      offset += insert is String ? insert.length : 1;
+    }
+    if (matchingOffset == null) return;
+    quillController.replaceText(
+      matchingOffset,
+      1,
+      BlockEmbed.custom(WriterShapeEmbed.fromData(data)),
+      TextSelection.collapsed(offset: matchingOffset + 1),
     );
     scheduleSave();
   }
@@ -2986,8 +4502,6 @@ Future<void> showCustomFontSizeDialog() async {
   
   
 Future<void> insertWriterImage() async {
-  final selection = quillController.selection;
-
   try {
     final pickedFile = await FilePicker.pickFile(
       type: FileType.image,
@@ -3032,7 +4546,46 @@ Future<void> insertWriterImage() async {
       return;
     }
 
-    final bytes = await pickedFile.readAsBytes();
+    var bytes = await pickedFile.readAsBytes();
+    final isPng = bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47 &&
+        bytes[4] == 0x0D &&
+        bytes[5] == 0x0A &&
+        bytes[6] == 0x1A &&
+        bytes[7] == 0x0A;
+    final isJpeg = bytes.length >= 3 &&
+        bytes[0] == 0xFF &&
+        bytes[1] == 0xD8 &&
+        bytes[2] == 0xFF;
+    var storedExtension = isPng ? 'png' : isJpeg ? 'jpg' : 'png';
+    if (!isPng && !isJpeg) {
+      final codec = await ui.instantiateImageCodec(bytes);
+      try {
+        final frame = await codec.getNextFrame();
+        try {
+          final pngData = await frame.image.toByteData(
+            format: ui.ImageByteFormat.png,
+          );
+          if (pngData == null) {
+            throw const FormatException('Image could not be converted to PNG.');
+          }
+          bytes = pngData.buffer.asUint8List();
+          storedExtension = 'png';
+        } finally {
+          frame.image.dispose();
+        }
+      } finally {
+        codec.dispose();
+      }
+    }
+    if (bytes.length > WriterDocumentBackupService.maxImageBytes) {
+      throw const FormatException(
+        'Converted image exceeds the 15 MB portable backup limit.',
+      );
+    }
 
     if (!mounted) return;
 
@@ -3050,12 +4603,25 @@ Future<void> insertWriterImage() async {
     final savedImage = File(
       '${imageDirectory.path}/'
       'offynex_${DateTime.now().microsecondsSinceEpoch}.'
-      '$extension',
+      '$storedExtension',
     );
 
     await savedImage.writeAsBytes(bytes, flush: true);
-    if (!mounted) return;
+    if (!mounted) {
+      try {
+        await savedImage.delete();
+      } catch (_) {}
+      return;
+    }
 
+    // The file picker and disk I/O are asynchronous. Read the current
+    // selection only after they finish so the image is inserted at the
+    // user's latest caret/selection rather than a stale pre-picker offset.
+    final selection = quillController.selection;
+    if (!selection.isValid) {
+      await savedImage.delete();
+      return;
+    }
     final start = selection.start;
     final length = selection.end - selection.start;
 
@@ -3111,6 +4677,18 @@ Future<void> insertWriterImage() async {
   void dispose() {
     saveTimer?.cancel();
 
+    // The recovery-only view must never persist its temporary empty editor,
+    // including through the final save normally performed during disposal.
+    if (_documentContentBlocked) {
+      _pageTransformController.dispose();
+      editorFocusNode.dispose();
+      titleFocusNode.dispose();
+      titleController.dispose();
+      quillController.dispose();
+      super.dispose();
+      return;
+    }
+
     final title = titleController.text;
     final content = quillController.document.toDelta().toJson();
     final pageLayout = _pageLayoutToJson();
@@ -3119,6 +4697,10 @@ Future<void> insertWriterImage() async {
     final id = widget.document['id'];
 
     quillController.removeListener(onEditorChanged);
+    final documentSubscription = _documentChangeSubscription;
+    if (documentSubscription != null) {
+      unawaited(documentSubscription.cancel());
+    }
 
     // আগের Save শেষ হওয়ার পর সর্বশেষ লেখা সংরক্ষণ হবে।
     saveQueue = saveQueue
@@ -3147,12 +4729,48 @@ Future<void> insertWriterImage() async {
 
     _pageTransformController.dispose();
     editorFocusNode.dispose();
+    titleFocusNode.dispose();
     titleController.dispose();
     quillController.dispose();
 
     super.dispose();
   }
     
+
+  Widget _buildDocumentRecoveryView() {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.lock_outline, size: 48, color: OFFYNEXTheme.blue),
+              const SizedBox(height: 16),
+              Text(
+                _t('ডকুমেন্টের মূল ডেটা সুরক্ষিত রাখা হয়েছে', 'Original document data has been protected'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: OFFYNEXTheme.ink),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                _t('সংরক্ষিত লেখার ফরম্যাট পড়া যায়নি। ভুল করে খালি ডকুমেন্ট সংরক্ষণ করে মূল লেখা মুছে যাওয়া ঠেকাতে এই ডকুমেন্টে সম্পাদনা ও AutoSave বন্ধ আছে। Writer তালিকায় ফিরে Backup Export করুন।', 'The saved content format could not be read. Editing and autosave are disabled so an empty document cannot overwrite your original writing. Return to the Writer library and export a backup.'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13, height: 1.55, color: OFFYNEXTheme.muted),
+              ),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.arrow_back),
+                label: Text(_t('Writer তালিকায় ফিরুন', 'Return to Writer library')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -3168,6 +4786,8 @@ Future<void> insertWriterImage() async {
         elevation: 0,
         title: TextField(
           controller: titleController,
+          focusNode: titleFocusNode,
+          enabled: !_documentContentBlocked,
           onChanged: (_) => scheduleSave(),
           maxLines: 1,
           textInputAction: TextInputAction.done,
@@ -3185,12 +4805,12 @@ Future<void> insertWriterImage() async {
           ),
         ),
         actions: [
-          IconButton(tooltip: _t('সব নির্বাচন', 'Select all'), onPressed: selectAllText, icon: const Icon(Icons.select_all)),
-          IconButton(tooltip: _t('সংরক্ষণ', 'Save'), onPressed: () => saveDocument(), icon: const Icon(Icons.save_outlined)),
-          IconButton(tooltip: _t('ডকুমেন্ট খালি করুন', 'Clear document'), onPressed: clearDocument, icon: const Icon(Icons.delete_outline)),
+          IconButton(tooltip: _t('সব নির্বাচন', 'Select all'), onPressed: _documentContentBlocked ? null : selectAllText, icon: const Icon(Icons.select_all)),
+          IconButton(tooltip: _t('সংরক্ষণ', 'Save'), onPressed: _documentContentBlocked ? null : () => saveDocument(), icon: const Icon(Icons.save_outlined)),
+          IconButton(tooltip: _t('ডকুমেন্ট খালি করুন', 'Clear document'), onPressed: _documentContentBlocked ? null : clearDocument, icon: const Icon(Icons.delete_outline)),
           IconButton(
              tooltip: _t('ফোকাস মোড', 'Focus mode'),
-             onPressed: () {
+             onPressed: _documentContentBlocked ? null : () {
                setState(() => focusMode = !focusMode);
                scheduleSave();
              },
@@ -3198,7 +4818,9 @@ Future<void> insertWriterImage() async {
            ),
         ],
       ),
-      body: Column(
+      body: _documentContentBlocked
+          ? _buildDocumentRecoveryView()
+          : Column(
         children: [
           if (!focusMode) Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3212,6 +4834,7 @@ Future<void> insertWriterImage() async {
                   alignment: Alignment.centerLeft,
                   child: TextField(
                     controller: titleController,
+                    focusNode: titleFocusNode,
                     onChanged: (_) => scheduleSave(),
                     maxLines: 1,
                     textInputAction: TextInputAction.done,
@@ -3259,6 +4882,7 @@ Future<void> insertWriterImage() async {
                         showListNumbers: true,
                         showListBullets: true,
                         showIndent: true,
+                        showLineHeightButton: true,
                         showUndo: true,
                         showRedo: true,
                       ),
@@ -3334,82 +4958,130 @@ Future<void> insertWriterImage() async {
                   1,
                   page.height - (marginTop + marginBottom) * 96,
                 ).toDouble();
-                final contentHeight = WriterContentMetrics.estimateHeight(
-                  delta: quillController.document.toDelta().toJson(),
+                // Use measured Flutter line metrics for the visual page count.
+                // The canonical Quill Delta remains untouched; this projection
+                // does not yet replace Quill's continuous editing surface.
+                final measuredPageLayout = _measuredPageLayoutFor(
                   maxWidth: pageContentWidth,
                   pageContentHeight: pageContentHeight,
                   textDirection: Directionality.of(context),
                 );
-                final estimatedPageCount = math.max(
-                  1,
-                  (contentHeight / pageContentHeight).ceil(),
-                );
+                final estimatedPageCount = measuredPageLayout.pageCount;
                 final documentCanvasHeight =
                     displayHeight * estimatedPageCount;
 
-                return InteractiveViewer(
-                  transformationController: _pageTransformController,
-                  minScale: 0.5,
-                  maxScale: 4.0,
-                  constrained: false,
-                  panEnabled: true,
-                  scaleEnabled: true,
-                  boundaryMargin: const EdgeInsets.all(120),
-                  alignment: Alignment.topCenter,
-                  clipBehavior: Clip.hardEdge,
-                  onInteractionEnd: _handlePageInteractionEnd,
+                return SingleChildScrollView(
+                  physics: const ClampingScrollPhysics(),
+                  padding: const EdgeInsets.only(bottom: 24),
                   child: SizedBox(
-                    width: math.max(availableWidth, displayWidth),
                     height: documentCanvasHeight + 24,
-                    child: Center(
-                      child: Container(
-                        key: const ValueKey('writer-page-canvas'),
-                        width: displayWidth,
-                        height: documentCanvasHeight,
-                        margin: const EdgeInsets.symmetric(vertical: 12),
-                        child: Stack(
-                          children: [
-                              Positioned.fill(
-                                child: CustomPaint(
-                                  painter: _WriterPagesPainter(
-                                    pageWidth: displayWidth,
-                                    pageHeight: displayHeight,
-                                    pageCount: estimatedPageCount,
-                                    pageColor: Color(pageBackgroundColorValue),
-                                    showBorder: showPageBorder,
-                                  ),
-                                ),
-                              ),
-                              Positioned.fill(
-                                child: Padding(
-                                  padding: EdgeInsets.fromLTRB(
-                                    marginLeft * 96 * scale,
-                                    marginTop * 96 * scale,
-                                    marginRight * 96 * scale,
-                                    marginBottom * 96 * scale,
-                                  ),
-                                  child: QuillEditor.basic(
-                                    controller: quillController,
-                                    focusNode: editorFocusNode,
-                                    config: QuillEditorConfig(
-                                      expands: true,
-                                      padding: EdgeInsets.zero,
-                                      placeholder: _t('এখানে আপনার লেখা শুরু করুন...', 'Start writing here...'),
-                                      embedBuilders: [
-                                        WriterTableEmbedBuilder(
-                                          onEdit: editWriterTable,
-                                          isBangla: widget.isBangla,
-                                        ),
-                                        WriterImageEmbedBuilder(),
-                                        WriterPageBreakEmbedBuilder(),
-                                      ],
+                    child: InteractiveViewer(
+                      transformationController: _pageTransformController,
+                    minScale: 0.5,
+                    maxScale: 4.0,
+                    constrained: false,
+                    panEnabled: true,
+                    scaleEnabled: true,
+                    boundaryMargin: const EdgeInsets.all(120),
+                    alignment: Alignment.topCenter,
+                    clipBehavior: Clip.hardEdge,
+                    onInteractionEnd: _handlePageInteractionEnd,
+                    child: SizedBox(
+                      width: math.max(availableWidth, displayWidth),
+                      height: documentCanvasHeight + 24,
+                      child: Center(
+                        child: Container(
+                          key: const ValueKey('writer-page-canvas'),
+                          width: displayWidth,
+                          height: documentCanvasHeight,
+                          // Keep the first document controls inside the
+                          // visible phone viewport; the page shadow remains
+                          // painted by the canvas painter.
+                          margin: EdgeInsets.zero,
+                          child: Stack(
+                            children: [
+                                Positioned.fill(
+                                  child: CustomPaint(
+                                    painter: _WriterPagesPainter(
+                                      pageWidth: displayWidth,
+                                      pageHeight: displayHeight,
+                                      pageCount: estimatedPageCount,
+                                      pageColor: Color(pageBackgroundColorValue),
+                                      showBorder: showPageBorder,
                                     ),
                                   ),
                                 ),
-                              ),
-                          ],
+                                Positioned.fill(
+                                  child: Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      marginLeft * 96 * scale,
+                                      marginTop * 96 * scale,
+                                      marginRight * 96 * scale,
+                                      marginBottom * 96 * scale,
+                                    ),
+                                    child: Listener(
+                                      // Quill handles caret placement and selection;
+                                      // this non-gesture listener catches taps on
+                                      // blank page space as well as the placeholder.
+                                      behavior: HitTestBehavior.translucent,
+                                      onPointerDown: (event) {
+                                        _pagePointerDownPosition = event.position;
+                                        _pagePointerMoved = false;
+                                      },
+                                      onPointerMove: (event) {
+                                        final start = _pagePointerDownPosition;
+                                        if (start != null &&
+                                            (event.position - start).distance > 8) {
+                                          _pagePointerMoved = true;
+                                        }
+                                      },
+                                      onPointerUp: (_) {
+                                        final shouldFocusEditor = !_pagePointerMoved;
+                                        _pagePointerDownPosition = null;
+                                        _pagePointerMoved = false;
+                                        if (shouldFocusEditor) {
+                                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                                            _focusEditorAndShowKeyboard();
+                                          });
+                                        }
+                                      },
+                                      onPointerCancel: (_) {
+                                        _pagePointerDownPosition = null;
+                                        _pagePointerMoved = false;
+                                      },
+                                      child: QuillEditor.basic(
+                                        controller: quillController,
+                                        focusNode: editorFocusNode,
+                                        config: QuillEditorConfig(
+                                          editorKey: _writerEditorKey,
+                                          expands: true,
+                                          padding: EdgeInsets.zero,
+                                          placeholder: _t('এখানে আপনার লেখা শুরু করুন...', 'Start writing here...'),
+                                          embedBuilders: [
+                                            WriterTableEmbedBuilder(
+                                              onEdit: editWriterTable,
+                                              isBangla: widget.isBangla,
+                                            ),
+                                            WriterImageEmbedBuilder(
+                                              onEditImage: editWriterImage,
+                                              onAlignImage: alignWriterImage,
+                                              onEditAltText: editWriterImageAltText,
+                                              altTextForImage: (path) => writerImageAltTexts[path],
+                                            isBangla: widget.isBangla,
+                                            ),
+                                            WriterShapeEmbedBuilder(onEdit: editWriterShape, isBangla: widget.isBangla),
+                                            WriterPageBreakEmbedBuilder(isBangla: widget.isBangla),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
+                    ),
                     ),
                   ),
                 );
@@ -3608,6 +5280,11 @@ class _WriterPrintPreviewScreen extends StatefulWidget {
     Map<String, dynamic>,
     int,
   ) onEditTable;
+  final Future<void> Function(String imagePath, int documentOffset) onEditImage;
+  final void Function(int documentOffset, String alignment) onAlignImage;
+  final Future<void> Function(String imagePath) onEditImageAltText;
+  final Future<void> Function(String raw, int documentOffset) onEditShape;
+  final Map<String, String> imageAltTexts;
 
   const _WriterPrintPreviewScreen({
     required this.fileName,
@@ -3618,6 +5295,11 @@ class _WriterPrintPreviewScreen extends StatefulWidget {
     required this.isBangla,
     required this.onSave,
     required this.onEditTable,
+    required this.onEditImage,
+    required this.onAlignImage,
+    required this.onEditImageAltText,
+    required this.onEditShape,
+    required this.imageAltTexts,
   });
 
   @override
@@ -3752,8 +5434,15 @@ class _WriterPrintPreviewScreenState
                             onEdit: widget.onEditTable,
                             isBangla: widget.isBangla,
                           ),
-                          WriterImageEmbedBuilder(),
-                          WriterPageBreakEmbedBuilder(),
+                          WriterImageEmbedBuilder(
+                            onEditImage: widget.onEditImage,
+                            onAlignImage: widget.onAlignImage,
+                            onEditAltText: widget.onEditImageAltText,
+                            altTextForImage: (path) => widget.imageAltTexts[path],
+                            isBangla: widget.isBangla,
+                          ),
+                          WriterShapeEmbedBuilder(onEdit: widget.onEditShape, isBangla: widget.isBangla),
+                          WriterPageBreakEmbedBuilder(isBangla: widget.isBangla),
                         ],
                       ),
                     ),
@@ -3777,6 +5466,20 @@ class _WriterPrintPreviewScreenState
 }
 
 class WriterImageEmbedBuilder extends EmbedBuilder {
+  WriterImageEmbedBuilder({
+    this.onEditImage,
+    this.onAlignImage,
+    this.onEditAltText,
+    this.altTextForImage,
+    required this.isBangla,
+  });
+
+  final Future<void> Function(String imagePath, int documentOffset)? onEditImage;
+  final void Function(int documentOffset, String alignment)? onAlignImage;
+  final Future<void> Function(String imagePath)? onEditAltText;
+  final String? Function(String imagePath)? altTextForImage;
+  final bool isBangla;
+
   @override
   String get key => BlockEmbed.imageType;
 
@@ -3785,45 +5488,106 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
     BuildContext context,
     EmbedContext embedContext,
   ) {
-    final imagePath =
-        embedContext.node.value.data as String;
+    final imagePath = embedContext.node.value.data as String;
+    final altText = altTextForImage?.call(imagePath)?.trim() ?? '';
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: GestureDetector(
-        onTap: () {
-          showDialog(
-            context: context,
-            builder: (dialogContext) {
-              return Dialog(
-                child: InteractiveViewer(
-                  child: Image.file(
-                    File(imagePath),
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) {
-                      return const Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text('ছবি পাওয়া যায়নি।'),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : double.infinity;
+
+        Widget image({required bool preview}) => Image.file(
+              File(imagePath),
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) {
+                return preview
+                    ? Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(isBangla ? 'ছবি পাওয়া যায়নি।' : 'Image not found.'),
+                      )
+                    : const Icon(Icons.broken_image, size: 60);
+              },
+            );
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth),
+            child: Stack(
+              alignment: Alignment.topRight,
+              children: [
+                Semantics(
+                  image: true,
+                  label: altText,
+                  child: GestureDetector(
+                    onTap: () {
+                      showDialog(
+                        context: context,
+                        builder: (dialogContext) => Dialog(
+                          child: InteractiveViewer(
+                            child: image(preview: true),
+                          ),
+                        ),
                       );
                     },
+                    child: image(preview: false),
                   ),
                 ),
-              );
-            },
-          );
-        },
-        child: Image.file(
-          File(imagePath),
-          fit: BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) {
-            return const Icon(
-              Icons.broken_image,
-              size: 60,
-            );
-          },
-        ),
-      ),
+                if (onEditImage != null || onEditAltText != null)
+                  Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Material(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (onAlignImage != null)
+                            PopupMenuButton<String>(
+                              key: const ValueKey('writer-image-alignment-menu'),
+                              tooltip: isBangla ? 'ছবির অবস্থান' : 'Image alignment',
+                              icon: const Icon(Icons.format_align_center, color: Colors.white),
+                              onSelected: (alignment) => onAlignImage!(
+                                embedContext.node.documentOffset,
+                                alignment,
+                              ),
+                              itemBuilder: (context) => [
+                                PopupMenuItem(value: 'left', child: Text(isBangla ? 'বামে' : 'Align left')),
+                                PopupMenuItem(value: 'center', child: Text(isBangla ? 'মাঝখানে' : 'Align center')),
+                                PopupMenuItem(value: 'right', child: Text(isBangla ? 'ডানে' : 'Align right')),
+                              ],
+                            ),
+                          if (onEditImage != null)
+                            IconButton(
+                              key: const ValueKey('writer-image-edit-button'),
+                              tooltip: isBangla ? 'ছবি সম্পাদনা' : 'Edit image',
+                              visualDensity: VisualDensity.compact,
+                              color: Colors.white,
+                              icon: const Icon(Icons.tune),
+                              onPressed: () => onEditImage!(
+                                imagePath,
+                                embedContext.node.documentOffset,
+                              ),
+                            ),
+                          if (onEditAltText != null)
+                            IconButton(
+                              key: const ValueKey('writer-image-alt-text-button'),
+                              tooltip: isBangla ? 'ছবির বিকল্প লেখা সম্পাদনা' : 'Edit image alt text',
+                              visualDensity: VisualDensity.compact,
+                              color: Colors.white,
+                              icon: const Icon(Icons.closed_caption_outlined),
+                              onPressed: () => onEditAltText!(imagePath),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
-
