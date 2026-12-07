@@ -1751,3 +1751,7 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - DOCX run highlight and shading colors are imported into Writer text-background formatting.
 - Import now rejects nested and merged tables, oversized table dimensions/cells, unsupported image formats, and unsupported rich headers/footers rather than silently flattening or truncating them.
 - DOCX/ODT/PDF export validates saved table payloads against the same bounds before generating output.
+
+### Autosave ordering refinement — 2026-12-08
+- Added monotonically increasing Writer save revisions. Older queued saves can no longer mark the document as saved after a newer edit has already been scheduled; stale save failures no longer overwrite the latest save status.
+- This complements the existing serialized save queue and debounced word-count/page-metric work.
