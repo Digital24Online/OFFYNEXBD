@@ -3426,6 +3426,7 @@ Future<void> showCustomFontSizeDialog() async {
       final result = await scanner.scanDocument();
       if (!mounted) return;
       final imagePaths = result.images ?? const <String>[];
+      if (imagePaths.isEmpty && result.pdf == null) return;
       final pageTexts = <String>[];
       var skippedPages = 0;
       File scannerFile(String uriOrPath) {
