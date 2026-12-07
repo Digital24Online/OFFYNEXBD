@@ -1129,7 +1129,7 @@ class WriterDocxExportService {
     final halfPoints = (cssPixels * 1.5).round().clamp(1, 3276);
     final sizeProperties =
         '<w:sz w:val="$halfPoints"/><w:szCs w:val="$halfPoints"/>';
-    final selfClosing = RegExp(r'<w:rPr\\b[^>]*/>');
+    final selfClosing = RegExp(r'<w:rPr\b[^>]*/>');
     final selfClosingMatch = selfClosing.firstMatch(runXml);
     if (selfClosingMatch != null) {
       return runXml.replaceRange(
@@ -1138,10 +1138,10 @@ class WriterDocxExportService {
         '<w:rPr>$sizeProperties</w:rPr>',
       );
     }
-    final runProperties = RegExp(r'<w:rPr\\b[^>]*>');
+    final runProperties = RegExp(r'<w:rPr\b[^>]*>');
     final existingProperties = runProperties.firstMatch(runXml);
     if (existingProperties == null) {
-      final runStart = RegExp(r'<w:r\\b[^>]*>').firstMatch(runXml);
+      final runStart = RegExp(r'<w:r\b[^>]*>').firstMatch(runXml);
       if (runStart == null) return runXml;
       return runXml.replaceRange(
         runStart.end,
@@ -1153,7 +1153,7 @@ class WriterDocxExportService {
     if (propertiesEnd < 0) return runXml;
     var properties = runXml.substring(existingProperties.end, propertiesEnd);
     properties = properties.replaceAll(
-      RegExp(r'<w:sz(?:Cs)?\\b[^>]*/>|<w:sz(?:Cs)?\\b[^>]*>[^<]*</w:sz(?:Cs)?>'),
+      RegExp(r'<w:sz(?:Cs)?\b[^>]*/>|<w:sz(?:Cs)?\\b[^>]*>[^<]*</w:sz(?:Cs)?>'),
       '',
     );
     properties = '$sizeProperties$properties';
