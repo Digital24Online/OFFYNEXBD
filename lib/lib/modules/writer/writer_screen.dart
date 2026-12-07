@@ -3403,10 +3403,16 @@ Future<void> showCustomFontSizeDialog() async {
       final imagePaths = result.images ?? const <String>[];
       final pageTexts = <String>[];
       var skippedPages = 0;
+      File scannerFile(String uriOrPath) {
+        final uri = Uri.tryParse(uriOrPath);
+        return uri != null && uri.scheme == 'file'
+            ? File.fromUri(uri)
+            : File(uriOrPath);
+      }
 
       for (var index = 0; index < imagePaths.length; index++) {
         final imagePath = imagePaths[index];
-        final imageFile = File(imagePath);
+        final imageFile = scannerFile(imagePath);
         if (!await imageFile.exists()) {
           skippedPages++;
           continue;
@@ -3440,7 +3446,7 @@ Future<void> showCustomFontSizeDialog() async {
 
       final scannedPdf = result.pdf;
       if (importedDelta.isEmpty && scannedPdf != null) {
-        final pdfFile = File(scannedPdf.uri);
+        final pdfFile = scannerFile(scannedPdf.uri);
         if (await pdfFile.exists()) {
           final pdfLength = await pdfFile.length();
           if (pdfLength > 0 &&
@@ -3475,8 +3481,8 @@ Future<void> showCustomFontSizeDialog() async {
           delta: importedDelta,
           title: 'Scanned Document',
           format: skippedPages > 0
-              ? 'Document Scan + OCR (partial)'
-              : 'Document Scan + OCR',
+              ? 'Document Scan + OCR (partial, $pageCount pages)'
+              : 'Document Scan + OCR ($pageCount pages)',
         ),
       );
       if (skippedPages > 0 && mounted) {
@@ -3493,7 +3499,11 @@ Future<void> showCustomFontSizeDialog() async {
         ));
       }
     } finally {
-      await scanner.close();
+      try {
+        await scanner.close();
+      } catch (_) {
+        // Preserve the scan/import result if native scanner cleanup fails.
+      }
     }
   }
 
