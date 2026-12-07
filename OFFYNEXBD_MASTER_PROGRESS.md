@@ -1720,3 +1720,10 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - Added Home-ribbon paragraph indent controls and localized additional Writer reference, review, revision, save, print, import and export feedback.
 - Source commits are on `main`; this is implementation progress only. Analyze, tests, signing-key checks, CI, Android release build and APK signature/package verification were intentionally not run in this batch, as directed.
 - Still open under the Writer contract: true content-aware multi-page editing (the current editor remains one continuous Quill document with painted page backgrounds), full DOCX/ODT merged-cell and section/header/footer fidelity, user font import/management, genuine Bangla spellcheck, richer table-cell formatting, image sizing/alignment controls, large-document stress/recovery acceptance, and physical-device/Word/LibreOffice/printer visual checks. Do not claim Writer complete until these implementation gaps and the required acceptance gates have evidence.
+
+### Follow-up Writer performance and command refinements — 2026-12-07
+- Added Home-ribbon increase/decrease paragraph indentation controls, with bounded indent levels.
+- Debounced word-count recalculation and cached content-height estimates between edits so long documents do not trigger full-document metrics work on every keystroke/rebuild.
+- Removed the duplicate PDF import action from Insert; PDF import remains in File, while image OCR and scanning remain in Insert.
+- Extended Bangla/English localization for citation, review, revision, print and image feedback.
+- Scanner implementation currently uses the Android-only Google ML Kit document scanner. iOS scanner parity, desktop scanner parity, and manual device checks remain pending; no cross-platform scanner claim is made.
