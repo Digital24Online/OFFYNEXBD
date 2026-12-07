@@ -2668,3 +2668,10 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Added a DOCX import regression for document-default paragraph spacing and alignment when the paragraph has no explicit paragraph style.
 - ODT font-face references without a matching declaration retain the declared face name rather than silently dropping the font attribute.
 - Regression source remains unexecuted per the current instruction.
+
+
+## Writer PDF/print named Bengali font selection — 2026-12-07
+
+- PDF/print font selection now recognizes imported `Noto Serif Bengali` and `Noto Sans Bengali` names and maps them to the corresponding bundled Bengali OpenType fonts when no user-imported exact font is registered.
+- Generic `serif` and `sans-serif` choices now apply consistently to Latin-only and Bengali runs; registered user fonts still take precedence by exact family name.
+- Added PDF export/extraction coverage for both named Noto Bengali families. The test source has not been run.
