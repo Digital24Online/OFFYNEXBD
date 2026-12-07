@@ -372,6 +372,15 @@ class WriterDocumentFormatService {
         throw FormatException('DOCX $referenceName part is missing, empty or exceeds 2 MB.');
       }
       final xml = XmlDocument.parse(utf8.decode(_fileBytes(file)));
+      const unsupportedElements = {'tbl', 'drawing', 'pict', 'hyperlink', 'fldSimple', 'instrText'};
+      if (xml.descendants.whereType<XmlElement>().any(
+        (element) => unsupportedElements.contains(element.name.local),
+      )) {
+        throw FormatException('DOCX $referenceName contains tables, images, links or dynamic fields that Writer cannot preserve in its plain-text header/footer model.');
+      }
+      if (_descendants(xml, 'rPr').any((properties) => _elementChildren(properties).isNotEmpty)) {
+        throw FormatException('DOCX $referenceName contains formatted runs that Writer cannot preserve in its plain-text header/footer model.');
+      }
       return _descendants(xml, 'p')
           .map(_plainText)
           .where((line) => line.isNotEmpty)
