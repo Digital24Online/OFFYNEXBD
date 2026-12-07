@@ -1780,3 +1780,6 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 ### Table data preservation refinement — 2026-12-08
 - Writer table editor and renderer no longer silently clip saved tables to 20 rows, 10 columns or 20,000 characters per cell. Unsupported/oversized legacy table payloads display a clear non-destructive warning and disable editing rather than rewriting the data as a truncated table.
 - New table cell inputs enforce the 20,000-character limit, aligned with import/export validation.
+
+### Table layout metric alignment — 2026-12-08
+- Writer's continuous-page height estimator now uses the same non-truncating table limits as the table renderer and exports. Oversized or malformed table payloads reserve a bounded warning area rather than estimating from only the first 20 rows/10 columns.
