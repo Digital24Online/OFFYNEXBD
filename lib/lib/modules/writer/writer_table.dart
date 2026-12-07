@@ -11,6 +11,21 @@ String _writerTableCellText(Object? value) {
   return text;
 }
 
+List<List<String>> _writerTableRows(Object? rawRows) {
+  if (rawRows == null) return <List<String>>[];
+  if (rawRows is! List || rawRows.length > 20) {
+    throw const FormatException('Writer table exceeds the 20-row limit.');
+  }
+  return rawRows.map<List<String>>((row) {
+    if (row is List && row.length > 10) {
+      throw const FormatException('Writer table exceeds the 10-column limit.');
+    }
+    return row is List
+        ? row.map(_writerTableCellText).toList(growable: false)
+        : <String>[_writerTableCellText(row)];
+  }).toList(growable: false);
+}
+
 /// Custom Quill block for Writer tables.
 /// Keep this type unchanged so previously saved table blocks remain readable.
 class WriterTableBlockEmbed extends CustomBlockEmbed {
@@ -31,7 +46,7 @@ class WriterTableBlockEmbed extends CustomBlockEmbed {
     } catch (_) {
       // Keep malformed/older table data from crashing the editor.
     }
-    return <String, dynamic>{'rows': <List<String>>[]};
+    return <String, dynamic>{'rows': <List<String>>[], 'invalid': true};
   }
 }
 
@@ -395,14 +410,17 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
     }
 
     final rawRows = data['rows'];
-    final rows = rawRows is List
-        ? rawRows.take(20).map<List<String>>((row) {
-            if (row is List) {
-              return row.take(10).map(_writerTableCellText).toList();
-            }
-            return <String>[_writerTableCellText(row)];
-          }).toList()
-        : <List<String>>[];
+    List<List<String>> rows = <List<String>>[];
+    String? tableError;
+    if (data['invalid'] == true) {
+      tableError = _t('টেবিলের ডেটা পড়া যাচ্ছে না; মূল ডেটা অপরিবর্তিত রাখা হয়েছে।', 'Table data is unreadable; the original data is preserved.');
+    } else {
+      try {
+        rows = _writerTableRows(rawRows);
+      } on FormatException {
+        tableError = _t('টেবিলের আকার বা সেলের লেখা সীমার বেশি; ডেটা না কেটে সম্পাদনা বন্ধ।', 'Table dimensions or cell text exceed supported limits; editing is disabled to avoid truncation.');
+      }
+    }
     final columnCount = rows.fold<int>(
       1,
       (count, row) => row.length > count ? row.length : count,
@@ -429,7 +447,7 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
           Align(
             alignment: Alignment.centerRight,
             child: TextButton.icon(
-              onPressed: embedContext.readOnly
+              onPressed: embedContext.readOnly || tableError != null
                   ? null
                   : () => onEdit(
                         context,
@@ -440,7 +458,9 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
               label: Text(_t('টেবিল সম্পাদনা', 'Edit Table')),
             ),
           ),
-          if (rows.isEmpty)
+          if (tableError != null)
+            Text(tableError!)
+          else if (rows.isEmpty)
             Text(_t('টেবিল খালি', 'Empty table'))
           else
             SingleChildScrollView(
