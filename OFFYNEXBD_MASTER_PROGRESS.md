@@ -2874,3 +2874,4 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Writer reference year validation accepts Bengali numerals and normalizes them before storage; author/title/note/caption/comment/bookmark inputs have explicit size ceilings.
 - Writer inline images now use a display-resolution decode width capped at 4,096 pixels (while retaining original source files for editing/export), reducing repeated full-resolution image decoding during normal page editing.
 - Extracted page-field expansion into a pure WriterPageFields utility and added regression coverage for English/Bengali page-number formatting and unknown-field preservation.
+- Writer's 10,000-document library ceiling is now enforced before new-document creation and backup import; all document-title editing fields enforce the same 500-character limit as the storage codec.
