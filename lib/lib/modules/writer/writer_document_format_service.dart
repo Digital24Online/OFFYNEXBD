@@ -391,24 +391,30 @@ class WriterDocumentFormatService {
     if (spacing != null) {
       double? twipsAsPoints(String key) {
         final value = double.tryParse(_attribute(spacing, key) ?? '');
-        if (value == null || !value.isFinite || value <= 0) return null;
+        if (value == null || !value.isFinite || value < 0) return null;
         return (value / 20).clamp(0.0, 240.0).toDouble();
       }
       final before = twipsAsPoints('before');
       final after = twipsAsPoints('after');
-      if (before != null && before > 0) result['spaceBefore'] = before;
-      if (after != null && after > 0) result['spaceAfter'] = after;
+      if (before != null) result['spaceBefore'] = before;
+      if (after != null) result['spaceAfter'] = after;
       final line = double.tryParse(_attribute(spacing, 'line') ?? '');
       final lineRule = _attribute(spacing, 'lineRule');
       if (line != null && line.isFinite && line > 0 &&
           (lineRule == null || lineRule == 'auto')) {
-        final factor = (line / 240).clamp(0.75, 3.0).toDouble();
-        if ((factor - 1.0).abs() > 0.01) result['lineHeight'] = factor;
+        result['lineHeight'] = (line / 240).clamp(0.75, 3.0).toDouble();
       }
     }
     final jc = _firstChild(props, 'jc');
     final align = jc == null ? null : _attribute(jc, 'val');
-    const aligns = {'center': 'center', 'right': 'right', 'both': 'justify'};
+    const aligns = {
+      'left': 'left',
+      'start': 'left',
+      'center': 'center',
+      'right': 'right',
+      'end': 'right',
+      'both': 'justify',
+    };
     if (aligns.containsKey(align)) result['align'] = aligns[align];
     final numbering = _firstChild(props, 'numPr');
     final numIdElement = numbering == null ? null : _firstChild(numbering, 'numId');
@@ -431,9 +437,8 @@ class WriterDocumentFormatService {
       final leftTwips = int.tryParse(
         indentation == null ? '' : (_attribute(indentation, 'left') ?? ''),
       );
-      if (leftTwips != null && leftTwips > 0) {
-        final indentLevel = (leftTwips / 270).round().clamp(0, 8).toInt();
-        if (indentLevel > 0) result['indent'] = indentLevel;
+      if (leftTwips != null && leftTwips >= 0) {
+        result['indent'] = (leftTwips / 270).round().clamp(0, 8).toInt();
       }
     }
     return result;
