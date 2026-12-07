@@ -477,6 +477,11 @@ class WriterDocumentFormatService {
   }
 
   static List<List<String>> _docxTable(XmlElement table) {
+    if (_descendants(table, 'tbl').isNotEmpty) {
+      throw const FormatException(
+        'Nested DOCX tables are not supported yet. Import is stopped rather than flattening nested cell content.',
+      );
+    }
     for (final cell in _descendants(table, 'tc')) {
       final properties = _firstChild(cell, 'tcPr');
       final columnSpan = properties == null ? null : _firstChild(properties, 'gridSpan');
@@ -712,6 +717,11 @@ class WriterDocumentFormatService {
   }
 
   static List<List<String>> _odtTable(XmlElement table) {
+    if (_descendants(table, 'table').isNotEmpty) {
+      throw const FormatException(
+        'Nested ODT tables are not supported yet. Import is stopped rather than flattening nested cell content.',
+      );
+    }
     final rows = <List<String>>[];
     final sourceRows = _descendants(table, 'table-row').toList(growable: false);
     if (sourceRows.length > 20) {
