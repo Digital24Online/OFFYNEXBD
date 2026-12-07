@@ -205,6 +205,30 @@ void main() {
       expect(projection.pageIndexForOffset(firstLine.length + 1), 1);
     });
 
+    test('rejects same-length Delta with changed operation boundaries', () {
+      final layout = WriterAutomaticPageLayout.fromDelta(
+        delta: [
+          {'insert': 'original text\n'},
+        ],
+        maxWidth: 300,
+        pageContentHeight: 300,
+      );
+
+      // The total UTF-16 length is unchanged, but the original operation has
+      // been split. A projection must not silently map fragments to the wrong
+      // source operation merely because the document lengths happen to match.
+      expect(
+        () => WriterPageProjection.fromMeasuredLayout(
+          delta: [
+            {'insert': 'original'},
+            {'insert': ' text\n'},
+          ],
+          layout: layout,
+        ),
+        throwsStateError,
+      );
+    });
+
     test('does not mutate source Delta operations', () {
       final operation = <String, dynamic>{'insert': 'keep me'};
       final delta = [operation];
