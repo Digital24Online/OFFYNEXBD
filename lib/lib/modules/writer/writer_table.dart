@@ -268,7 +268,8 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
       content: SizedBox(
         width: (MediaQuery.sizeOf(context).width * 0.88).clamp(280.0, 720.0),
         height: (MediaQuery.sizeOf(context).height * 0.62).clamp(260.0, 620.0),
-        child: Column(
+        child: initializationError == null
+            ? Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Wrap(
@@ -341,7 +342,16 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
               ),
             ),
           ],
-        ),
+        )
+            : Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    initializationError!,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
       ),
       actions: [
         TextButton(
@@ -349,7 +359,7 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
           child: Text(_t('বাতিল', 'Cancel')),
         ),
         FilledButton.icon(
-          onPressed: saveTable,
+          onPressed: initializationError == null ? saveTable : null,
           icon: const Icon(Icons.check),
           label: Text(_t('টেবিল প্রয়োগ', 'Apply Table')),
         ),
