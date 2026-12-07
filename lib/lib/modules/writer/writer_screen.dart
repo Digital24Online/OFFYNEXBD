@@ -178,6 +178,8 @@ class _WriterScreenState extends State<WriterScreen> {
   }
 
   Future<void> importDocuments() async {
+    List<Map<String, dynamic>>? extractedArchiveDocuments;
+    Directory? importedImageDirectory;
     if (isDataBlocked) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(_t('মূল ডেটা সুরক্ষার জন্য Import বন্ধ রাখা হয়েছে।', 'Writer library is damaged. Import is blocked to protect the original data.'))),
@@ -189,25 +191,21 @@ class _WriterScreenState extends State<WriterScreen> {
         type: FileType.custom,
         allowedExtensions: const ['offynex', 'zip', 'json'],
       );
-      if (picked == null) return;
-      if (!mounted) return;
+      if (picked == null || !mounted) return;
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
       if (bytes.isEmpty || bytes.length > WriterDocumentBackupService.maxArchiveBytes) {
         throw const FormatException('Writer archive must be between 1 byte and 25 MB.');
       }
       final appDirectory = await getApplicationSupportDirectory();
-      final imported = (picked.extension?.toLowerCase() == 'json')
+      final imageDirectory = Directory('\${appDirectory.path}/offynexbd_images');
+      final isJson = picked.extension?.toLowerCase() == 'json';
+      final preview = isJson
           ? WriterDocumentCodec.decode(utf8.decode(bytes, allowMalformed: false))
-          : await WriterDocumentBackupService.importArchive(
-              bytes,
-              imageDirectory: Directory('${appDirectory.path}/offynexbd_images'),
-            );
-      if (!mounted) return;
-      await _validateImportedWriterImages(imported);
+          : WriterDocumentBackupService.inspectArchive(bytes);
       if (!mounted) return;
       final existingIds = documents.map((item) => item['id']?.toString()).toSet();
-      final additions = imported
+      final additionsPreview = preview
           .where((item) => !existingIds.contains(item['id']))
           .toList(growable: false);
       final yes = await showDialog<bool>(
@@ -215,7 +213,7 @@ class _WriterScreenState extends State<WriterScreen> {
         builder: (dialogContext) => AlertDialog(
           title: Text(_t('Writer ডকুমেন্ট Import করবেন?', 'Import Writer documents?')),
           content: Text(
-            '${imported.length} documents found. ${additions.length} are new. Existing documents with the same ID will be kept unchanged.',
+            '\${preview.length} documents found. \${additionsPreview.length} are new. Existing documents with the same ID will be kept unchanged.',
           ),
           actions: [
             TextButton(
@@ -230,20 +228,55 @@ class _WriterScreenState extends State<WriterScreen> {
         ),
       );
       if (yes != true || !mounted) return;
-      if (additions.isEmpty) {
+      if (additionsPreview.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(_t('Import করার মতো নতুন Writer ডকুমেন্ট নেই।', 'No new Writer documents to import.'))),
         );
         return;
       }
+      final imported = isJson
+          ? preview
+          : await WriterDocumentBackupService.importArchive(
+              bytes,
+              imageDirectory: imageDirectory,
+            );
+      if (!isJson) {
+        extractedArchiveDocuments = imported;
+        importedImageDirectory = imageDirectory;
+      }
+      if (!mounted) {
+        if (extractedArchiveDocuments != null && importedImageDirectory != null) {
+          await WriterDocumentBackupService.cleanupImportedAssets(
+            extractedArchiveDocuments!,
+            imageDirectory: importedImageDirectory!,
+          );
+        }
+        return;
+      }
+      await _validateImportedWriterImages(imported);
+      final additions = imported
+          .where((item) => !existingIds.contains(item['id']))
+          .toList(growable: false);
       final updated = [...documents, ...additions];
       await storeDocuments(updated);
+      extractedArchiveDocuments = null;
+      importedImageDirectory = null;
       if (!mounted) return;
       setState(() => documents = updated);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_t('${additions.length}টি Writer ডকুমেন্ট Import হয়েছে।', '${additions.length} Writer documents imported.'))),
+        SnackBar(content: Text(_t('\${additions.length}টি Writer ডকুমেন্ট Import হয়েছে।', '\${additions.length} Writer documents imported.'))),
       );
     } catch (e) {
+      if (extractedArchiveDocuments != null && importedImageDirectory != null) {
+        try {
+          await WriterDocumentBackupService.cleanupImportedAssets(
+            extractedArchiveDocuments!,
+            imageDirectory: importedImageDirectory!,
+          );
+        } catch (_) {
+          // Preserve the original import failure.
+        }
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(_t('Writer Import ব্যর্থ হয়েছে: $e', 'Writer import failed: $e'))),
