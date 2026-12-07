@@ -2802,3 +2802,6 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Android scan OCR now counts pages that return an empty recognition result as skipped/partial pages, rather than silently omitting them from the partial-import count.
 - Source commits: `5660df2cd315332e2253dd76c76f74c38a0b30b4`, `b01f2176b29c65847400bde7db0b615c0cad5d73`, `40a255c18341e3e55a8c613debb36dfabdc8aeea`, `768b82e93cc20fd3446ad319d706be9980cfa07f`, `fcfeee21cc4c05ea3d50519f6b2843c5bd810598`, and `a1b2164d6750408a56617e545e6311fb1ef7ac85`. Test-source commits: `58e06a312d2c27a4a8d909f464a0c4498c28cf40` and `2a5a4dd96a6b208728652d1f9309de21e7628dff`.
 - Analyze, Tests, signing-key verification, CI, Android Release Build, APK Signature verification and APK Package verification remain intentionally unrun under the current instruction.
+
+
+- Additional export-memory hardening: PDF, DOCX and ODT exporters now check the on-disk image length before reading image bytes into memory. This ensures legacy/imported image paths cannot bypass the 15 MB pre-read ceiling. Source commits: `f78cca31feef5c69ba36d8e1c2944e1999439cfc`, `1f930b4382e8b2b18ed14fc4d91cdf990062fd88`, and `72b2ed18760088bb6ade19ba06489f4326ea34ea`.
