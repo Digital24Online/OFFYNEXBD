@@ -54,6 +54,7 @@ class WriterPdfExportService {
           : attributes['strike'] == true
               ? pw.TextDecoration.lineThrough
               : null;
+      final backgroundColor = _parseColor(attributes['background']?.toString());
       return pw.TextStyle(
         font: fontFor(attributes, text),
         fontFallback: _containsBangla(text) ? [latinFont] : const [],
@@ -65,6 +66,9 @@ class WriterPdfExportService {
             ? pw.FontStyle.italic
             : pw.FontStyle.normal,
         color: _parseColor(attributes['color']?.toString()) ?? PdfColors.black,
+        background: backgroundColor == null
+            ? null
+            : pw.BoxDecoration(color: backgroundColor),
         decoration: decoration,
       );
     }
