@@ -103,6 +103,15 @@ class WriterDocumentFormatService {
     for (final child in _elementChildren(body)) {
       if (child.name.local == 'p') {
         await _appendDocxParagraph(child, _docxParagraphAttributes(child, numberingFormats), delta, saveImage, relationships, imageAltTexts);
+        if (_docxParagraphStartsNewSection(child)) {
+          final lastInsert = delta.isEmpty ? null : delta.last['insert'];
+          final alreadyHasPageBreak = lastInsert is Map &&
+              lastInsert.containsKey(WriterPageBreakEmbed.embedType);
+          if (!alreadyHasPageBreak) {
+            delta.add({'insert': {WriterPageBreakEmbed.embedType: 'page'}});
+            delta.add({'insert': '\n'});
+          }
+        }
       } else if (child.name.local == 'tbl') {
         final tableData = _docxTable(child);
         final rows = tableData['rows'] as List<List<String>>;
@@ -216,6 +225,19 @@ class WriterDocumentFormatService {
       result[numId] = resolved;
     }
     return result;
+  }
+
+  /// Section properties attached to a paragraph terminate the current
+  /// section. Writer currently has one page-layout profile per document, so
+  /// preserve the section boundary as a page break instead of silently
+  /// concatenating the following section onto the same page.
+  static bool _docxParagraphStartsNewSection(XmlElement paragraph) {
+    final properties = _firstChild(paragraph, 'pPr');
+    final section = properties == null ? null : _firstChild(properties, 'sectPr');
+    if (section == null) return false;
+    final type = _firstChild(section, 'type');
+    final value = type == null ? null : _attribute(type, 'val');
+    return value != 'continuous';
   }
 
   static Map<String, dynamic> _docxParagraphAttributes(
