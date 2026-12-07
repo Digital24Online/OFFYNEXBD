@@ -2561,3 +2561,11 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Added a widget regression test that opens an invalid Delta for an existing document, disposes the recovery-only editor, and asserts the original library JSON remains byte-for-byte unchanged. Test source commit: `e3353f54a2eb2d9f5a5ed546ae6a8e530ea9b02f`.
 - This is a source/test-authoring correction only. The new regression test has not been run. Analyze, automated test execution, CI, signing, release build, APK signature and package checks are intentionally outside this work tranche and are not claimed as verified.
 - The main Writer completion blockers remain: true page-by-page editing, image wrap/anchoring, advanced paragraph/section/column layout, dynamic references/native notes, durable review workflows, spellcheck/navigation, and physical-device plus DOCX/ODT/PDF interoperability acceptance.
+
+
+## Writer paragraph before/after spacing controls — 2026-12-07 (source and regression test authored; execution pending)
+
+- Added Home ribbon controls for paragraph spacing before and after, with 0/6/12/18/24/36 pt choices and Bangla/English labels.
+- The controls write the existing `spaceBefore` / `spaceAfter` Delta attributes already consumed by the automatic page measurement, PDF exporter, DOCX exporter and ODT format service; no new document schema or migration was introduced.
+- Source commit: `58021f72c40adf7604f0be0e2337e26cc37a686e`; regression-test source commit: `86ac5792972366de04132fbb10d38c3615adb516`.
+- The regression test is authored but not run. Analyze, test execution, CI, signing and APK verification remain outside this tranche.
