@@ -2846,3 +2846,5 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Added regression cases for non-finite numbers, impossible/non-canonical dates, duplicate/empty choice options, oversized Forms definitions, fractional worksheet dimensions, invalid workbook cells, and malformed CSV quoting.
 - Tests were authored/updated but deliberately not run, as instructed. Analyze, Tests, Signing Key verification, CI, Android Release Build, APK Signature verification and APK Package verification remain excluded and were not run.
 - These changes improve source-level validation and data integrity; they do not complete the unimplemented production AI backend, authenticated cloud synchronization, full Slides/PPTX parity, or end-to-end platform/print acceptance.
+
+- Additional workbook integrity guard: reject case-normalized duplicate cell, style, and dropdown-validation keys (for example A1/a1) instead of silently overwriting one entry; regression tests added.
