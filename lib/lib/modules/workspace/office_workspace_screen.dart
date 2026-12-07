@@ -44,6 +44,7 @@ class OfficeWorkspaceScreen extends StatefulWidget {
 }
 
 class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
+  static const int _maxFormsResponseArchiveBytes = 25 * 1024 * 1024;
   static const _modules = <String, (String, String, IconData)>{
     'Slides': ('স্লাইডস', 'Presentations', Icons.slideshow_rounded),
     'Fonts': ('ফন্টস', 'Font library', Icons.font_download_rounded),
@@ -1125,9 +1126,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     if (raw == null) return <Map<String, dynamic>>[];
 
     try {
+      if (utf8.encode(raw).length > _maxFormsResponseArchiveBytes) {
+        throw const FormatException('Forms response archive exceeds the 25 MB limit.');
+      }
       final decoded = jsonDecode(raw);
-      if (decoded is! List) {
-        throw const FormatException('Forms response archive must be a list.');
+      if (decoded is! List || decoded.length > FormsResponseCsvCodec.maxResponses) {
+        throw const FormatException('Forms response archive must contain at most 100,000 responses.');
       }
       final ids = <String>{};
       return decoded.map((item) {
@@ -1148,13 +1152,17 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             formTitle is! String ||
             submittedAt is! String ||
             DateTime.tryParse(submittedAt) == null ||
-            answers is! List) {
+            answers is! List ||
+            answers.length > FormsQuestionCodec.maxQuestions) {
           throw const FormatException('Forms response entry has invalid fields.');
         }
         for (final answer in answers) {
           if (answer is! Map ||
               answer['question'] is! String ||
-              answer['answer'] is! String) {
+              (answer['question'] as String).trim().isEmpty ||
+              (answer['question'] as String).length > FormsQuestionCodec.maxLabelLength ||
+              answer['answer'] is! String ||
+              (answer['answer'] as String).length > 100000) {
             throw const FormatException('Forms response contains an invalid answer.');
           }
         }
@@ -1213,6 +1221,16 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     final prefs = await SharedPreferences.getInstance();
     final responses = await _readFormResponses();
     if (responses == null) return;
+    if (responses.length >= FormsResponseCsvCodec.maxResponses) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_bn
+              ? 'সর্বোচ্চ ১,০০,০০০টি উত্তর সংরক্ষণ করা যাবে।'
+              : 'The local Forms archive has reached its 100,000-response limit.'),
+        ));
+      }
+      return;
+    }
     responses.add({
       'id': DateTime.now().microsecondsSinceEpoch.toString(),
       'formId': form['id']?.toString() ?? '',
@@ -1220,7 +1238,18 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       'submittedAt': DateTime.now().toIso8601String(),
       'answers': answers,
     });
-    final saved = await prefs.setString('offynex_forms_responses_v1', jsonEncode(responses));
+    final encoded = jsonEncode(responses);
+    if (utf8.encode(encoded).length > _maxFormsResponseArchiveBytes) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_bn
+              ? 'উত্তরের আর্কাইভ ২৫ MB সীমা ছাড়িয়ে গেছে; পুরোনো ডেটা অপরিবর্তিত আছে।'
+              : 'The 25 MB Forms archive limit was reached; existing responses remain unchanged.'),
+        ));
+      }
+      return;
+    }
+    final saved = await prefs.setString('offynex_forms_responses_v1', encoded);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(saved
