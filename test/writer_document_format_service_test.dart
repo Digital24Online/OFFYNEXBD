@@ -886,4 +886,36 @@ void main() {
     expect((paragraph['attributes'] as Map)['spaceAfter'], 6.0);
   });
 
+  test('DOCX import preserves superscript and subscript run formatting', () async {
+    final bytes = makeZip({
+      'word/document.xml': '''
+        <w:document xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:body>
+            <w:p>
+              <w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:t>super</w:t></w:r>
+              <w:r><w:rPr><w:vertAlign w:val="subscript"/></w:rPr><w:t>sub</w:t></w:r>
+            </w:p>
+            <w:sectPr/>
+          </w:body>
+        </w:document>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-script-format-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'docx',
+      imageDirectory: directory,
+      title: 'Script formatting.docx',
+    );
+    final superRun = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'super',
+    );
+    final subRun = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'sub',
+    );
+    expect(superRun['attributes'], containsPair('script', 'super'));
+    expect(subRun['attributes'], containsPair('script', 'sub'));
+  });
+
 }
