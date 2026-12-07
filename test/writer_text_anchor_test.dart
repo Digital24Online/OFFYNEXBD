@@ -47,7 +47,7 @@ void main() {
       final anchor = WriterTextAnchor.capture(
         original,
         start: 7,
-        end: 24,
+        end: 23,
         maxSelectedLength: 6,
       );
       expect(anchor['selectedText'], 'import');
