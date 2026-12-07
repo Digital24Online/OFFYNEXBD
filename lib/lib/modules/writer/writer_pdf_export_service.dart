@@ -262,9 +262,9 @@ class WriterPdfExportService {
     final columns = rows.fold<int>(
       1, (maximum, row) => row.length > maximum ? row.length : maximum,
     );
-    final borderColor = _parseIntColor(data['borderColor']) ?? PdfColors.grey;
+    final borderColor = _parseIntColor(decoded['borderColor']) ?? PdfColors.grey;
     final backgroundColor =
-        _parseIntColor(data['backgroundColor']) ?? PdfColors.white;
+        _parseIntColor(decoded['backgroundColor']) ?? PdfColors.white;
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(vertical: 8),
       child: pw.Table(
