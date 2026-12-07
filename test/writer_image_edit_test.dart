@@ -5,6 +5,30 @@ import 'package:offynexbd/lib/modules/writer/writer_image_edit_dialog.dart';
 
 void main() {
   group('Writer image edit input limits', () {
+    test('accepts dimensions at the 40-megapixel limit', () {
+      expect(
+        () => WriterImageEditDialog.validateSourceDimensions(8000, 5000),
+        returnsNormally,
+      );
+    });
+
+    test('rejects zero, negative and over-limit image dimensions', () {
+      for (final dimensions in [
+        (0, 1),
+        (1, 0),
+        (-1, 10),
+        (8001, 5000),
+      ]) {
+        expect(
+          () => WriterImageEditDialog.validateSourceDimensions(
+            dimensions.$1,
+            dimensions.$2,
+          ),
+          throwsA(isA<FormatException>()),
+        );
+      }
+    });
+
     late Directory temporaryDirectory;
 
     setUp(() async {
