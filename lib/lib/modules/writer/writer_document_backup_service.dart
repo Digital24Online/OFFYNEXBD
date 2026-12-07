@@ -67,13 +67,13 @@ class WriterDocumentBackupService {
               if (imageLength <= 0 || imageLength > maxImageBytes) {
                 throw const FormatException('Writer image is empty or exceeds the 15 MB limit.');
               }
-              final bytes = await image.readAsBytes();
-              if (bytes.length != imageLength) {
-                throw FileSystemException('Writer image changed while being backed up: $path');
-              }
               expandedBytes += imageLength;
               if (expandedBytes > maxExpandedBytes) {
                 throw const FormatException('Writer backup expands beyond the 60 MB safety limit.');
+              }
+              final bytes = await image.readAsBytes();
+              if (bytes.length != imageLength) {
+                throw FileSystemException('Writer image changed while being backed up: $path');
               }
               final extension = _safeExtension(path);
               final archivePath = 'images/image_${++assetIndex}.$extension';
