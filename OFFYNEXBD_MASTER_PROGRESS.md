@@ -1744,3 +1744,10 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - DOCX import now explicitly rejects notes, comments, dynamic fields, text boxes and embedded objects that the current document model cannot preserve. DOCX/ODT rich header/footer content that cannot be represented as plain text is rejected instead of silently flattened.
 - Writer image and explicit page-break error/marker labels now follow the selected Bangla/English UI language.
 - No Analyze, automated test, signing, CI or Android/APK verification was run.
+
+### Rich-text interchange refinements — 2026-12-08
+- DOCX and ODT import now preserve common paragraph alignment and approximate indentation in the Writer paragraph model.
+- DOCX and ODT paragraph-level page-break-before directives are converted into Writer's explicit page-break embed.
+- DOCX run highlight and shading colors are imported into Writer text-background formatting.
+- Import now rejects nested and merged tables, oversized table dimensions/cells, unsupported image formats, and unsupported rich headers/footers rather than silently flattening or truncating them.
+- DOCX/ODT/PDF export validates saved table payloads against the same bounds before generating output.
