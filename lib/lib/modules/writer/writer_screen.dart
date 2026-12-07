@@ -2465,9 +2465,9 @@ Future<void> showCustomFontSizeDialog() async {
       if (lineEnd < 0) break;
       final lineAttributes =
           quillController.document.collectStyle(lineEnd, 1).attributes;
-      final currentStyle = lineAttributes['style']?.value?.toString() ?? '';
+      final existingStyle = lineAttributes['style']?.value?.toString() ?? '';
       final encodedStyle = encodeWriterParagraphMetrics(
-        lineAttributes.map((key, value) => MapEntry(key, value.value)),
+        {'style': existingStyle},
         {key: points.toDouble()},
       );
       final attribute = Attribute.fromKeyValue('style', encodedStyle);
