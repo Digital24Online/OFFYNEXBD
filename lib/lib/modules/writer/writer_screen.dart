@@ -3097,7 +3097,7 @@ void _insertRecognizedText(String text, {required String sourceLabel}) {
   final selection = quillController.selection;
   final start = selection.start;
   final length = selection.end - selection.start;
-  final insertion = '\\n$cleaned\\n';
+  final insertion = '\n$cleaned\n';
   quillController.replaceText(start, length, insertion,
       TextSelection.collapsed(offset: start + insertion.length));
   _showMessage(_t('$sourceLabel থেকে লেখা যুক্ত হয়েছে।', 'Text extracted from $sourceLabel and inserted.'));
