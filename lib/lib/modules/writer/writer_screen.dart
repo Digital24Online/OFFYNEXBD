@@ -1740,7 +1740,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       'Page Border': 'পৃষ্ঠার বর্ডার', 'Capture revisions': 'সংশোধন সংরক্ষণ',
       'Custom Size': 'নিজস্ব সাইজ', 'Undo': 'পূর্বাবস্থা', 'Redo': 'পুনরায় করুন',
       'Align Left': 'বামে সাজান', 'Center': 'মাঝখানে সাজান', 'Align Right': 'ডানে সাজান',
-      'Justify': 'দুই পাশে সমান', 'Bullets': 'বুলেট', 'Numbering': 'নম্বর', 'Bold': 'গাঢ়', 'Italic': 'তির্যক',
+      'Justify': 'দুই পাশে সমান', 'Bullets': 'বুলেট', 'Numbering': 'নম্বর', 'Increase Indent': 'ইনডেন্ট বাড়ান', 'Decrease Indent': 'ইনডেন্ট কমান', 'Bold': 'গাঢ়', 'Italic': 'তির্যক',
       'Underline': 'নিচে দাগ', 'Strikethrough': 'মাঝে দাগ',
       'Red Text': 'লাল লেখা', 'Yellow Highlight': 'হলুদ হাইলাইট',
       'Save': 'সংরক্ষণ',
@@ -2009,6 +2009,15 @@ Future<void> showCustomFontSizeDialog() async {
     );
   }
 
+  void changeParagraphIndent(int delta) {
+    final rawIndent = quillController.getSelectionStyle().attributes['indent']?.value;
+    final currentIndent = int.tryParse(rawIndent?.toString() ?? '') ?? 0;
+    final nextIndent = (currentIndent + delta).clamp(0, 8);
+    quillController.formatSelection(
+      Attribute.fromKeyValue('indent', nextIndent.toString()),
+    );
+  }
+
   Widget buildHomeRibbon() {
   const fontFamilies = <String, String>{
     'Noto Sans Bengali': 'sans-serif',
@@ -2161,6 +2170,20 @@ Future<void> showCustomFontSizeDialog() async {
           tooltip: _ribbonLabel('Numbering'),
           onPressed: () => quillController.formatSelection(Attribute.ol),
           icon: const Icon(Icons.format_list_numbered),
+        ),
+        IconButton(
+          key: const ValueKey('writer-home-indent-decrease'),
+          visualDensity: VisualDensity.compact,
+          tooltip: _ribbonLabel('Decrease Indent'),
+          onPressed: () => changeParagraphIndent(-1),
+          icon: const Icon(Icons.format_indent_decrease),
+        ),
+        IconButton(
+          key: const ValueKey('writer-home-indent-increase'),
+          visualDensity: VisualDensity.compact,
+          tooltip: _ribbonLabel('Increase Indent'),
+          onPressed: () => changeParagraphIndent(1),
+          icon: const Icon(Icons.format_indent_increase),
         ),
 
         // Bold
