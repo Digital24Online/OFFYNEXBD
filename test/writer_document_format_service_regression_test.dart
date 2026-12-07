@@ -429,4 +429,47 @@ void main() {
     expect(await temp.list().length, 1);
   });
 
+  test('DOCX import preserves uniform table border, cell fill and header row styles', () async {
+    final archive = Archive();
+    const documentXml = '''
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:tbl>
+      <w:tblPr><w:tblBorders>
+        <w:top w:val="single" w:color="123456"/>
+        <w:left w:val="single" w:color="123456"/>
+        <w:bottom w:val="single" w:color="123456"/>
+        <w:right w:val="single" w:color="123456"/>
+      </w:tblBorders></w:tblPr>
+      <w:tr><w:trPr><w:tblHeader/></w:trPr>
+        <w:tc><w:tcPr><w:shd w:fill="E0F0FF"/></w:tcPr><w:p><w:r><w:t>Header A</w:t></w:r></w:p></w:tc>
+        <w:tc><w:tcPr><w:shd w:fill="E0F0FF"/></w:tcPr><w:p><w:r><w:t>Header B</w:t></w:r></w:p></w:tc>
+      </w:tr>
+      <w:tr>
+        <w:tc><w:tcPr><w:shd w:fill="E0F0FF"/></w:tcPr><w:p><w:r><w:t>Cell A</w:t></w:r></w:p></w:tc>
+        <w:tc><w:tcPr><w:shd w:fill="E0F0FF"/></w:tcPr><w:p><w:r><w:t>Cell B</w:t></w:r></w:p></w:tc>
+      </w:tr>
+    </w:tbl>
+    <w:sectPr/>
+  </w:body>
+</w:document>''';
+    final data = utf8.encode(documentXml);
+    archive.addFile(ArchiveFile('word/document.xml', data.length, data));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+      extension: 'docx',
+      imageDirectory: temp,
+      title: 'table-styles.docx',
+    );
+    final operation = imported.delta.firstWhere(
+      (item) => item['insert'] is Map && (item['insert'] as Map).containsKey('offynexbd-writer-table'),
+    );
+    final table = jsonDecode(
+      (operation['insert'] as Map)['offynexbd-writer-table'] as String,
+    ) as Map<String, dynamic>;
+    expect(table['borderColor'], 0xFF123456);
+    expect(table['backgroundColor'], 0xFFE0F0FF);
+    expect(table['headerRow'], isTrue);
+  });
+
 }
