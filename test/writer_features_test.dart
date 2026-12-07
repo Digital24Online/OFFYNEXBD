@@ -170,6 +170,45 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Writer Home applies paragraph spacing before and after', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Document'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Home'));
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+
+    final before = find.byKey(const ValueKey('writer-home-space-before'));
+    final after = find.byKey(const ValueKey('writer-home-space-after'));
+    expect(before, findsOneWidget);
+    expect(after, findsOneWidget);
+
+    await tester.ensureVisible(before);
+    await tester.tap(before);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('18 pt'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(after);
+    await tester.tap(after);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('12 pt'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(EditableText).last, 'Paragraph spacing text');
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+
+    final preferences = await SharedPreferences.getInstance();
+    final saved = preferences.getString('offynex_writer_documents');
+    expect(saved, isNotNull);
+    expect(saved, contains('"spaceBefore":18'));
+    expect(saved, contains('"spaceAfter":12'));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Writer table editor follows Bangla and English language settings', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
