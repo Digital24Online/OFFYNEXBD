@@ -3503,7 +3503,8 @@ Future<void> showCustomFontSizeDialog() async {
         );
       }
 
-      final pageCount = scannedPdf?.pageCount ?? imagePaths.length;
+      final reportedPageCount = scannedPdf?.pageCount ?? 0;
+      final pageCount = reportedPageCount > 0 ? reportedPageCount : imagePaths.length;
       if (scannedPdfFile != null &&
           await scannedPdfFile.exists() &&
           await scannedPdfFile.length() <= PdfToDocumentService.maxPdfBytes) {
