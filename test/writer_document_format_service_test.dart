@@ -984,7 +984,7 @@ void main() {
       'word/styles.xml': '''
         <w:styles xmlns:w="urn:schemas-microsoft-com:office:word">
           <w:style w:type="paragraph" w:styleId="BaseParagraph">
-            <w:pPr><w:spacing w:after="240"/></w:pPr>
+            <w:pPr><w:spacing w:after="240"/><w:ind w:left="540"/></w:pPr>
             <w:rPr><w:b/><w:color w:val="123456"/></w:rPr>
           </w:style>
           <w:style w:type="paragraph" w:styleId="ChildParagraph">
@@ -1010,6 +1010,15 @@ void main() {
                 <w:t>Inherited DOCX style</w:t>
               </w:r>
             </w:p>
+            <w:p>
+              <w:pPr>
+                <w:pStyle w:val="ChildParagraph"/>
+                <w:spacing w:after="0"/>
+                <w:jc w:val="left"/>
+                <w:ind w:left="0"/>
+              </w:pPr>
+              <w:r><w:t>Reset DOCX paragraph style</w:t></w:r>
+            </w:p>
             <w:sectPr/>
           </w:body>
         </w:document>
@@ -1033,6 +1042,12 @@ void main() {
     final paragraph = paragraphBlock(imported, 'Inherited DOCX style');
     expect((paragraph['attributes'] as Map)['align'], 'center');
     expect((paragraph['attributes'] as Map)['spaceAfter'], 12.0);
+    expect((paragraph['attributes'] as Map)['indent'], 2);
+
+    final resetParagraph = paragraphBlock(imported, 'Reset DOCX paragraph style');
+    expect((resetParagraph['attributes'] as Map)['align'], 'left');
+    expect((resetParagraph['attributes'] as Map)['spaceAfter'], 0.0);
+    expect((resetParagraph['attributes'] as Map)['indent'], 0);
   });
 
   test('DOCX import applies the default paragraph style when no pStyle is present', () async {
