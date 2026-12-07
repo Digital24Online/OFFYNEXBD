@@ -739,6 +739,10 @@ void main() {
               style:parent-style-name="BaseText">
               <style:text-properties fo:font-style="italic"/>
             </style:style>
+            <style:style style:name="ResetText" style:family="text"
+              style:parent-style-name="BaseText">
+              <style:text-properties fo:font-weight="normal" fo:font-style="normal"/>
+            </style:style>
             <style:style style:name="ChildParagraph" style:family="paragraph"
               style:parent-style-name="BaseParagraph">
               <style:paragraph-properties fo:margin-bottom="12pt"/>
@@ -747,6 +751,7 @@ void main() {
           <office:body><office:text>
             <text:p text:style-name="ChildParagraph">
               <text:span text:style-name="ChildText">Inherited formatting</text:span>
+              <text:span text:style-name="ResetText">Reset formatting</text:span>
             </text:p>
           </office:text></office:body>
         </office:document-content>
@@ -767,6 +772,11 @@ void main() {
     expect(run['attributes'], containsPair('bold', true));
     expect(run['attributes'], containsPair('italic', true));
     expect(run['attributes'], containsPair('color', '#123456'));
+    final resetRun = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Reset formatting',
+    );
+    expect(resetRun['attributes'], containsPair('bold', false));
+    expect(resetRun['attributes'], containsPair('italic', false));
     final paragraph = paragraphBlock(imported, 'Inherited formatting');
     expect((paragraph['attributes'] as Map)['indent'], 2);
     expect((paragraph['attributes'] as Map)['spaceAfter'], 12.0);
