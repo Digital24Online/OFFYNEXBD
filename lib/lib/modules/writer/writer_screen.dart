@@ -3772,7 +3772,7 @@ Future<void> insertWriterImage() async {
                                           onEdit: editWriterTable,
                                           isBangla: widget.isBangla,
                                         ),
-                                        WriterImageEmbedBuilder(),
+                                        WriterImageEmbedBuilder(isBangla: widget.isBangla),
                                         WriterPageBreakEmbedBuilder(isBangla: widget.isBangla),
                                       ],
                                     ),
@@ -4139,7 +4139,7 @@ class _WriterPrintPreviewScreenState
                             onEdit: widget.onEditTable,
                             isBangla: widget.isBangla,
                           ),
-                          WriterImageEmbedBuilder(),
+                          WriterImageEmbedBuilder(isBangla: widget.isBangla),
                           WriterPageBreakEmbedBuilder(isBangla: widget.isBangla),
                         ],
                       ),
@@ -4164,6 +4164,10 @@ class _WriterPrintPreviewScreenState
 }
 
 class WriterImageEmbedBuilder extends EmbedBuilder {
+  const WriterImageEmbedBuilder({this.isBangla = false});
+
+  final bool isBangla;
+
   @override
   String get key => BlockEmbed.imageType;
 
@@ -4188,9 +4192,9 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
                     File(imagePath),
                     fit: BoxFit.contain,
                     errorBuilder: (context, error, stackTrace) {
-                      return const Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text(_t('ছবি পাওয়া যায়নি।', 'Image not found.')),
+                      return Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(isBangla ? 'ছবি পাওয়া যায়নি।' : 'Image not found.'),
                       );
                     },
                   ),
