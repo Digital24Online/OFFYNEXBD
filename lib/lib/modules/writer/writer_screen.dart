@@ -3337,6 +3337,7 @@ Future<void> scanWriterDocument() async {
 
 Future<void> insertWriterImage() async {
   final selection = quillController.selection;
+  File? createdImage;
 
   try {
     final pickedFile = await FilePicker.pickFile(
@@ -3397,14 +3398,17 @@ Future<void> insertWriterImage() async {
     await imageDirectory.create(recursive: true);
     if (!mounted) return;
 
-    final savedImage = File(
+    createdImage = File(
       '${imageDirectory.path}/'
       'offynex_${DateTime.now().microsecondsSinceEpoch}.'
       '$extension',
     );
 
-    await savedImage.writeAsBytes(bytes, flush: true);
-    if (!mounted) return;
+    await createdImage!.writeAsBytes(bytes, flush: true);
+    if (!mounted) {
+      await createdImage!.delete();
+      return;
+    }
 
     final start = selection.start;
     final length = selection.end - selection.start;
@@ -3412,7 +3416,7 @@ Future<void> insertWriterImage() async {
     quillController.replaceText(
       start,
       length,
-      BlockEmbed.image(savedImage.path),
+      BlockEmbed.image(createdImage!.path),
       TextSelection.collapsed(offset: start + 1),
     );
 
@@ -3424,6 +3428,13 @@ Future<void> insertWriterImage() async {
       );
     }
   } catch (error) {
+    if (createdImage != null) {
+      try {
+        if (await createdImage!.exists()) await createdImage!.delete();
+      } on FileSystemException {
+        // Preserve the original image-insertion error.
+      }
+    }
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
