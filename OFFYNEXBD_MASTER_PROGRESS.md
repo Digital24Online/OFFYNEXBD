@@ -2687,3 +2687,9 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 
 - ODT paragraph styles now preserve `fo:break-before="page"` and `fo:break-after="page"` as canonical Writer page-break embeds, including inherited named/automatic paragraph styles and list paragraphs. A leading break is suppressed at document start to avoid an accidental blank first page.
 - Added an ODT import regression covering both break-before and break-after.
+
+
+## Writer font-size point/pixel round-trip correction — 2026-12-07
+
+- Normalized Writer font-size storage as CSS pixels (points × 4/3): DOCX `w:sz` and ODT `fo:font-size` imports now convert points back to pixels; DOCX HTML export emits the stored CSS pixel size; ODT export converts pixels back to points. PDF already converts stored pixels to points.
+- Added DOCX and ODT import/export size-conversion regressions to prevent 25% size drift across round-trips.
