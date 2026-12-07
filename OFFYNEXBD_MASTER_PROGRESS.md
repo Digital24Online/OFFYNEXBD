@@ -2882,3 +2882,4 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Page header/footer placeholder expansion is covered by a standalone testable helper for Bengali and English numeral rendering; the live painter uses explicit finite double geometry.
 - Writer library creation, rename and delete actions now surface persistence failures instead of leaving uncaught asynchronous errors; in-memory document lists remain unchanged when the underlying save fails.
 - Writer library serialization now encodes the complete validated record set once for JSON-safety and aggregate-size checks, avoiding repeated per-document serialization allocations; added a regression for unsupported non-JSON metadata.
+- Writer autosave failures now surface one actionable error message per failure streak, while successful persistence clears the notification latch; print-triggered saves continue to use the print flow's own error handling to avoid duplicate alerts.
