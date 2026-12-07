@@ -17,12 +17,17 @@ class WriterDocumentCodec {
     DateTime? createdAt,
   }) {
     final safe = _validate(documents);
-    final encoded = const JsonEncoder.withIndent('  ').convert({
-      'format': format,
-      'version': version,
-      'createdAt': (createdAt ?? DateTime.now()).toIso8601String(),
-      'documents': safe,
-    });
+    late final String encoded;
+    try {
+      encoded = const JsonEncoder.withIndent('  ').convert({
+        'format': format,
+        'version': version,
+        'createdAt': (createdAt ?? DateTime.now()).toIso8601String(),
+        'documents': safe,
+      });
+    } on JsonUnsupportedObjectError {
+      throw const FormatException('Writer document contains unsupported data.');
+    }
     if (utf8.encode(encoded).length > maxArchiveBytes) {
       throw const FormatException('Writer archive exceeds the 25 MB limit.');
     }
