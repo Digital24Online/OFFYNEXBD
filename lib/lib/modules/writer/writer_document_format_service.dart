@@ -819,8 +819,8 @@ class WriterDocumentFormatService {
             : (marginLeft / 0.1875).round().clamp(0, 8).toInt();
         localStyles[name] = {
           if (props != null) ..._odtTextAttributes(props),
-          if (spaceBefore != null && spaceBefore > 0) 'spaceBefore': spaceBefore,
-          if (spaceAfter != null && spaceAfter > 0) 'spaceAfter': spaceAfter,
+          if (spaceBefore != null) 'spaceBefore': spaceBefore,
+          if (spaceAfter != null) 'spaceAfter': spaceAfter,
           if (lineHeightFactor != null && lineHeightFactor > 0)
             'lineHeight': lineHeightFactor.clamp(0.75, 3.0),
           if (graphicProps != null) ...{
@@ -828,7 +828,7 @@ class WriterDocumentFormatService {
             '_writerStrokeColor': _attribute(graphicProps, 'stroke-color'),
             '_writerStrokeWidth': _attribute(graphicProps, 'stroke-width'),
           },
-          if (indent != null && indent > 0) '_writerParagraphIndent': indent,
+          if (indent != null) '_writerParagraphIndent': indent,
         };
         final parentName = _attribute(style, 'parent-style-name');
         if (parentName != null && parentName.isNotEmpty) {
