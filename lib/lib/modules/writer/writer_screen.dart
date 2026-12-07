@@ -904,6 +904,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       'pageLayout': pageLayout,
       'imageAltTexts': Map<String, String>.from(writerImageAltTexts),
       'bookmarks': writerBookmarks.map((item) => Map<String, dynamic>.from(item)).toList(),
+      'comments': writerComments.map((item) => Map<String, dynamic>.from(item)).toList(),
+      'citations': writerCitations.map((item) => Map<String, dynamic>.from(item)).toList(),
       'headerText': headerText,
       'footerText': footerText,
     };
@@ -987,6 +989,20 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       final rawBookmarks = revision['bookmarks'];
       if (rawBookmarks is List) {
         writerBookmarks = rawBookmarks
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
+      }
+      final rawComments = revision['comments'];
+      if (rawComments is List) {
+        writerComments = rawComments
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
+      }
+      final rawCitations = revision['citations'];
+      if (rawCitations is List) {
+        writerCitations = rawCitations
             .whereType<Map>()
             .map((item) => Map<String, dynamic>.from(item))
             .toList();
