@@ -12,6 +12,7 @@ import 'writer_shapes.dart';
 import 'writer_page_break.dart';
 import 'writer_note_position.dart';
 import 'writer_text_anchor.dart';
+import 'writer_page_fields.dart';
 import 'writer_pdf_export_service.dart';
 import 'writer_document_codec.dart';
 import 'writer_document_backup_service.dart';
@@ -5668,20 +5669,18 @@ class _WriterPagesPainter extends CustomPainter {
       canvas.drawRect(rect, fill);
       if (showBorder) canvas.drawRect(rect, border);
 
-      String displayNumber(int number) => isBangla
-          ? number.toString().replaceAllMapped(
-              RegExp(r'\d'),
-              (match) => '০১২৩৪৫৬৭৮৯'[int.parse(match.group(0)!)],
-            )
-          : number.toString();
-      final pageNumber = displayNumber(index + 1);
-      final totalPages = displayNumber(pageCount);
-      final header = headerText
-          .replaceAll('{page}', pageNumber)
-          .replaceAll('{pages}', totalPages);
-      final footer = footerText
-          .replaceAll('{page}', pageNumber)
-          .replaceAll('{pages}', totalPages);
+      final header = WriterPageFields.resolve(
+        headerText,
+        page: index + 1,
+        pages: pageCount,
+        isBangla: isBangla,
+      );
+      final footer = WriterPageFields.resolve(
+        footerText,
+        page: index + 1,
+        pages: pageCount,
+        isBangla: isBangla,
+      );
       final fontHeight = 11 * scale;
       final headerY = pageTop +
           math.max(2.0, marginTop * 96 * scale - fontHeight - 3 * scale);
