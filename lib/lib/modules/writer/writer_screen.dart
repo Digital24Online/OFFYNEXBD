@@ -1342,13 +1342,45 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     // instead of inserting a duplicate. Only remove a block whose following
     // lines match the dotted-leader/page-number format generated below.
     final currentPlainText = quillController.document.toPlainText();
-    final tocMarker = '\\n\\n$tocTitle\\n';
+    final tocMarker = '\n\n$tocTitle\n';
     final existingTocStart = currentPlainText.lastIndexOf(tocMarker);
     if (existingTocStart >= 0) {
       var cursor = existingTocStart + tocMarker.length;
       var existingTocEnd = cursor;
       var entryCount = 0;
-      final tocEntryPattern = RegExp(r'^\\s*.+\\s\\.{3,}\\s[0-9০-৯]+
+      final tocEntryPattern = RegExp(r'^\s*.+\s\.{3,}\s[0-9০-৯]+');
+      while (cursor < currentPlainText.length) {
+        final lineEnd = currentPlainText.indexOf('\n', cursor);
+        if (lineEnd < 0) break;
+        final line = currentPlainText.substring(cursor, lineEnd);
+        final match = tocEntryPattern.firstMatch(line);
+        if (match == null || match.group(0) != line) break;
+        entryCount++;
+        existingTocEnd = lineEnd + 1;
+        cursor = lineEnd + 1;
+      }
+      if (entryCount > 0) {
+        final removedLength = existingTocEnd - existingTocStart;
+        for (var index = 0; index < headings.length; index++) {
+          final heading = headings[index];
+          if (heading.offset >= existingTocEnd) {
+            headings[index] = (
+              text: heading.text,
+              level: heading.level,
+              offset: heading.offset - removedLength,
+            );
+          }
+        }
+        quillController.replaceText(
+          existingTocStart,
+          removedLength,
+          '',
+          TextSelection.collapsed(offset: existingTocStart),
+        );
+        insertionOffset = existingTocStart;
+        replacedExistingContents = true;
+      }
+    }
     String buildContents(
       WriterAutomaticPageLayout layout,
       int insertedLength,
