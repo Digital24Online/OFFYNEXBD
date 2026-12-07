@@ -41,7 +41,15 @@ class WriterImageEditDialog extends StatefulWidget {
     int rotationQuarterTurns = 0,
     bool flipHorizontal = false,
     bool flipVertical = false,
+    double brightness = 0,
+    double contrast = 1,
   }) async {
+    if (!brightness.isFinite || brightness < -0.5 || brightness > 0.5) {
+      throw ArgumentError.value(brightness, 'brightness');
+    }
+    if (!contrast.isFinite || contrast < 0.5 || contrast > 1.5) {
+      throw ArgumentError.value(contrast, 'contrast');
+    }
     if (!cropFraction.isFinite || cropFraction < 0 || cropFraction > 0.3) {
       throw ArgumentError.value(cropFraction, 'cropFraction');
     }
@@ -123,7 +131,14 @@ class WriterImageEditDialog extends StatefulWidget {
         source,
         sourceRect,
         ui.Rect.fromLTWH(0, 0, targetWidth.toDouble(), targetHeight.toDouble()),
-        ui.Paint()..filterQuality = ui.FilterQuality.high,
+        ui.Paint()
+          ..filterQuality = ui.FilterQuality.high
+          ..colorFilter = ui.ColorFilter.matrix([
+            contrast, 0, 0, 0, 128 * (1 - contrast) + brightness * 255,
+            0, contrast, 0, 0, 128 * (1 - contrast) + brightness * 255,
+            0, 0, contrast, 0, 128 * (1 - contrast) + brightness * 255,
+            0, 0, 0, 1, 0,
+          ]),
       );
       final outputImage = await recorder
           .endRecording()
@@ -170,7 +185,19 @@ class WriterImageEditDialog extends StatefulWidget {
 class _WriterImageEditDialogState extends State<WriterImageEditDialog> {
   double _cropFraction = 0;
   double _scale = 1;
+  double _brightness = 0;
+  double _contrast = 1;
   int _rotationQuarterTurns = 0;
+
+  List<double> get _colorMatrix {
+    final offset = 128 * (1 - _contrast) + _brightness * 255;
+    return [
+      _contrast, 0, 0, 0, offset,
+      0, _contrast, 0, 0, offset,
+      0, 0, _contrast, 0, offset,
+      0, 0, 0, 1, 0,
+    ];
+  }
   bool _flipHorizontal = false;
   bool _flipVertical = false;
   bool _working = false;
@@ -192,6 +219,8 @@ class _WriterImageEditDialogState extends State<WriterImageEditDialog> {
         rotationQuarterTurns: _rotationQuarterTurns,
         flipHorizontal: _flipHorizontal,
         flipVertical: _flipVertical,
+        brightness: _brightness,
+        contrast: _contrast,
       );
       if (!mounted) return;
       Navigator.of(context).pop(path);
@@ -217,15 +246,18 @@ class _WriterImageEditDialogState extends State<WriterImageEditDialog> {
             children: [
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 220),
-                child: RotatedBox(
-                  key: const ValueKey('writer-image-rotation-preview'),
-                  quarterTurns: _rotationQuarterTurns,
-                  child: Image.file(
-                    File(widget.imagePath),
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const Icon(
-                      Icons.broken_image,
-                      size: 64,
+                child: ColorFiltered(
+                  colorFilter: ui.ColorFilter.matrix(_colorMatrix),
+                  child: RotatedBox(
+                    key: const ValueKey('writer-image-rotation-preview'),
+                    quarterTurns: _rotationQuarterTurns,
+                    child: Image.file(
+                      File(widget.imagePath),
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const Icon(
+                        Icons.broken_image,
+                        size: 64,
+                      ),
                     ),
                   ),
                 ),
@@ -281,6 +313,34 @@ class _WriterImageEditDialogState extends State<WriterImageEditDialog> {
                         : (value) => setState(() => _flipVertical = value),
                   ),
                 ],
+              ),
+              Text(_t(
+                'উজ্জ্বলতা: ${(_brightness * 100).round()}%',
+                'Brightness: ${(_brightness * 100).round()}%',
+              )),
+              Slider(
+                key: const ValueKey('writer-image-brightness-slider'),
+                value: _brightness,
+                min: -0.5,
+                max: 0.5,
+                divisions: 20,
+                onChanged: _working
+                    ? null
+                    : (value) => setState(() => _brightness = value),
+              ),
+              Text(_t(
+                'কনট্রাস্ট: ${(_contrast * 100).round()}%',
+                'Contrast: ${(_contrast * 100).round()}%',
+              )),
+              Slider(
+                key: const ValueKey('writer-image-contrast-slider'),
+                value: _contrast,
+                min: 0.5,
+                max: 1.5,
+                divisions: 20,
+                onChanged: _working
+                    ? null
+                    : (value) => setState(() => _contrast = value),
               ),
               Text(_t(
                 'Resize — মূল আকারের ${(_scale * 100).round()}%',
