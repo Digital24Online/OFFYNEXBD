@@ -4259,15 +4259,21 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
             },
           );
         },
-        child: Image.file(
-          File(imagePath),
-          fit: BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) {
-            return const Icon(
-              Icons.broken_image,
-              size: 60,
-            );
-          },
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width * 0.85,
+            maxHeight: 600,
+          ),
+          child: Image.file(
+            File(imagePath),
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) {
+              return const Icon(
+                Icons.broken_image,
+                size: 60,
+              );
+            },
+          ),
         ),
       ),
     );
