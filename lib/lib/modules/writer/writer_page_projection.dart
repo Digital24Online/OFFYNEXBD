@@ -148,7 +148,9 @@ class WriterPageProjection {
     required WriterAutomaticPageLayout layout,
   }) {
     var sourceLength = 0;
+    final sourceOperationOffsets = <int>[];
     for (final operation in delta) {
+      sourceOperationOffsets.add(sourceLength);
       final insert = operation['insert'];
       if (insert is String) {
         sourceLength += insert.length;
@@ -170,14 +172,21 @@ class WriterPageProjection {
             fragment.sourceOperationIndex >= delta.length) {
           throw StateError('Writer page fragment references a missing Delta operation.');
         }
+        if (fragment.pageIndex != page.pageIndex) {
+          throw StateError('Writer page fragment belongs to a different page.');
+        }
         final source = delta[fragment.sourceOperationIndex];
         final insert = source['insert'];
+        final sourceOperationOffset =
+            sourceOperationOffsets[fragment.sourceOperationIndex];
         Map<String, dynamic> projected;
         if (fragment.kind == 'text') {
           if (insert is! String ||
               fragment.sourceTextStart < 0 ||
               fragment.sourceTextEnd > insert.length ||
-              fragment.sourceTextEnd <= fragment.sourceTextStart) {
+              fragment.sourceTextEnd <= fragment.sourceTextStart ||
+              fragment.documentOffset !=
+                  sourceOperationOffset + fragment.sourceTextStart) {
             throw StateError('Writer text fragment has an invalid source range.');
           }
           projected = <String, dynamic>{
@@ -191,8 +200,24 @@ class WriterPageProjection {
               ),
           };
         } else {
-          if (insert is! Map || fragment.documentLength != 1) {
+          if (insert is! Map ||
+              fragment.documentLength != 1 ||
+              fragment.documentOffset != sourceOperationOffset ||
+              fragment.sourceTextStart != 0 ||
+              fragment.sourceTextEnd != 1) {
             throw StateError('Writer embed fragment has an invalid source operation.');
+          }
+          final expectedKind = insert.containsKey('offynexbd-writer-page-break')
+              ? 'pageBreak'
+              : insert.containsKey('image')
+                  ? 'image'
+                  : insert.containsKey('offynexbd-writer-table')
+                      ? 'table'
+                      : insert.containsKey('offynexbd-writer-shape')
+                          ? 'shape'
+                          : 'embed';
+          if (fragment.kind != expectedKind) {
+            throw StateError('Writer embed fragment kind does not match its source operation.');
           }
           projected = Map<String, dynamic>.from(source);
         }
