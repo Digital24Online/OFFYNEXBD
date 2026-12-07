@@ -312,6 +312,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Writer refreshes an existing table of contents without duplicating it across language modes', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(
+      WriterEditorScreen(
+        document: {
+          'id': 'toc-refresh-test',
+          'title': 'TOC refresh',
+          'content': [
+            {'insert': 'Heading One\\n', 'attributes': {'header': 1}},
+            {'insert': '\\n\\nTable of Contents\\nHeading One ........ 1\\n'},
+          ],
+        },
+        isBangla: false,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('References'));
+    await tester.tap(find.text('References'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Table of Contents'));
+    await tester.tap(find.text('Table of Contents'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Table of Contents'));
+    await tester.pumpAndSettle();
+
+    final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    final text = editor.controller.document.toPlainText();
+    expect('Table of Contents'.allMatches(text).length, 1);
+    expect('Heading One'.allMatches(text).length, 2);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('Writer table editor follows Bangla and English language settings', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
