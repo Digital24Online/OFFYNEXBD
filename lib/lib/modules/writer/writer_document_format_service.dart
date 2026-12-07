@@ -411,7 +411,10 @@ class WriterDocumentFormatService {
         throw FormatException('DOCX $referenceName part is missing, empty or exceeds 2 MB.');
       }
       final xml = XmlDocument.parse(utf8.decode(_fileBytes(file)));
-      const unsupportedElements = {'tbl', 'drawing', 'pict', 'hyperlink', 'fldSimple', 'instrText'};
+      const unsupportedElements = {
+        'tbl', 'drawing', 'pict', 'hyperlink', 'fldSimple', 'instrText',
+        'tab', 'br', 'cr',
+      };
       if (xml.descendants.whereType<XmlElement>().any(
         (element) => unsupportedElements.contains(element.name.local),
       )) {
@@ -483,10 +486,13 @@ class WriterDocumentFormatService {
     String readPart(String name) {
       final part = _firstChild(master, name);
       if (part == null) return '';
-      const unsupported = {'table', 'image', 'a', 'span', 'list'};
+      const unsupported = {
+        'table', 'image', 'a', 'span', 'list', 's', 'tab', 'line-break',
+        'page-number', 'page-count', 'date', 'time',
+      };
       if (part.descendants.whereType<XmlElement>().any(
         (element) => unsupported.contains(element.name.local),
-      )) {
+      ) || _descendants(part, 'p').any((paragraph) => _attribute(paragraph, 'style-name') != null)) {
         throw FormatException('ODT $name contains rich content that Writer cannot preserve in its plain-text header/footer model.');
       }
       return _descendants(part, 'p').map(_plainText).join('\n');
