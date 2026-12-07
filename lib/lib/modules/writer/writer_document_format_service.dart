@@ -560,18 +560,29 @@ class WriterDocumentFormatService {
       if (name == 'line-break') { _addText(delta, '\n', attrs); return; }
       if (name == 'image') {
         final href = _attribute(node, 'href');
-        if (href != null && !href.startsWith('/') && !href.contains('..')) {
-          final image = archive.findFile(href);
-          if (image != null) {
-            final data = _fileBytes(image);
-            if (data.isNotEmpty && data.length <= maxImageBytes) {
-              final ext = _safeImageExtension(href);
-              final path = '${imageDirectory.path}/odt_${DateTime.now().microsecondsSinceEpoch}_${nextImage()}.$ext';
-              await File(path).writeAsBytes(data, flush: true);
-              delta.add({'insert': {'image': path}});
-            }
-          }
+        if (href == null || href.trim().isEmpty ||
+            href.startsWith('/') || href.contains('..') ||
+            Uri.tryParse(href)?.hasScheme == true) {
+          throw const FormatException('ODT contains an unsafe or unsupported image path.');
         }
+        final extension = href.split('.').last.toLowerCase().split('?').first;
+        if (!const {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'}.contains(extension)) {
+          throw FormatException('ODT image format is not supported: $extension');
+        }
+        final image = archive.findFile(href);
+        if (image == null) {
+          throw FormatException('ODT image asset is missing: $href');
+        }
+        if (image.size <= 0 || image.size > maxImageBytes) {
+          throw FormatException('ODT image is empty or exceeds the 15 MB limit: $href');
+        }
+        final data = _fileBytes(image);
+        if (data.isEmpty || data.length != image.size) {
+          throw FormatException('ODT image asset is unreadable: $href');
+        }
+        final path = '${imageDirectory.path}/odt_${DateTime.now().microsecondsSinceEpoch}_${nextImage()}.$extension';
+        await File(path).writeAsBytes(data, flush: true);
+        delta.add({'insert': {'image': path}});
         return;
       }
       for (final child in node.children) { await walk(child, attrs); }
