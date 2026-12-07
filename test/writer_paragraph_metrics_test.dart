@@ -36,6 +36,24 @@ void main() {
       expect(writerParagraphMetric(updated, 'spaceAfter'), 24.0);
     });
 
+    test('registered style attribute applies paragraph spacing to a line terminator', () {
+      final document = Document.fromJson([
+        {'insert': 'Paragraph\\n'},
+      ]);
+      final encodedStyle = encodeWriterParagraphMetrics(
+        const <String, dynamic>{},
+        const <String, dynamic>{'spaceBefore': 18.0},
+      );
+      final attribute = Attribute.fromKeyValue('style', encodedStyle);
+      expect(attribute, isNotNull);
+      document.format('Paragraph'.length, 1, attribute!);
+      final operations = document.toDelta().toJson();
+      final paragraph = operations.firstWhere(
+        (operation) => operation['insert'] == 'Paragraph\\n',
+      );
+      final attributes = paragraph['attributes'] as Map<String, dynamic>;
+      expect(writerParagraphMetric(attributes, 'spaceBefore'), 18.0);
+    });
     test('metadata survives a real Quill Document JSON round-trip', () {
       final attributes = normalizeWriterParagraphAttributes({
         'spaceBefore': 14.0,
