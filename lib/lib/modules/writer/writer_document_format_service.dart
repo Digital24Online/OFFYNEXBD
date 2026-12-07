@@ -966,7 +966,11 @@ class WriterDocumentFormatService {
           appendOdtPageBreak();
         }
       } else if (child.name.local == 'list') {
-        final listKind = _odtListKind(stylesFile, _attribute(child, 'style-name'));
+        final listKind = _odtListKind(
+          stylesFile,
+          _attribute(child, 'style-name'),
+          contentDocument: content,
+        );
         for (final item in _elementChildren(child).where((e) => e.name.local == 'list-item')) {
           for (final p in _elementChildren(item).where((e) => e.name.local == 'p' || e.name.local == 'h')) {
             final block = <String, dynamic>{'list': listKind};
@@ -1171,18 +1175,28 @@ class WriterDocumentFormatService {
     for (final child in paragraph.children) { await walk(child, defaultTextStyle); }
   }
 
-  static String _odtListKind(ArchiveFile? stylesFile, String? styleName) {
-    if (stylesFile == null || styleName == null) return 'bullet';
-    try {
-      final document = XmlDocument.parse(utf8.decode(_fileBytes(stylesFile)));
+  static String _odtListKind(
+    ArchiveFile? stylesFile,
+    String? styleName, {
+    XmlDocument? contentDocument,
+  }) {
+    if (styleName == null) return 'bullet';
+    final documents = <XmlDocument>[];
+    if (stylesFile != null) {
+      try {
+        documents.add(XmlDocument.parse(utf8.decode(_fileBytes(stylesFile))));
+      } catch (_) {
+        // Continue to content.xml automatic list styles if styles.xml is damaged.
+      }
+    }
+    if (contentDocument != null) documents.add(contentDocument);
+    for (final document in documents) {
       for (final listStyle in _descendants(document, 'list-style')) {
         if (_attribute(listStyle, 'name') != styleName) continue;
         return _firstDescendant(listStyle, 'list-level-style-number') == null
             ? 'bullet'
             : 'ordered';
       }
-    } catch (_) {
-      return 'bullet';
     }
     return 'bullet';
   }
