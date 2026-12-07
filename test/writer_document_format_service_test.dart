@@ -969,4 +969,60 @@ void main() {
     expect(styles, contains('style:text-position="sub 58%"'));
   });
 
+  test('DOCX import resolves inherited paragraph and character styles', () async {
+    final bytes = makeZip({
+      'word/styles.xml': '''
+        <w:styles xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:style w:type="paragraph" w:styleId="BaseParagraph">
+            <w:pPr><w:spacing w:after="240"/></w:pPr>
+            <w:rPr><w:b/><w:color w:val="123456"/></w:rPr>
+          </w:style>
+          <w:style w:type="paragraph" w:styleId="ChildParagraph">
+            <w:basedOn w:val="BaseParagraph"/>
+            <w:pPr><w:jc w:val="center"/></w:pPr>
+          </w:style>
+          <w:style w:type="character" w:styleId="BaseCharacter">
+            <w:rPr><w:i/></w:rPr>
+          </w:style>
+          <w:style w:type="character" w:styleId="ChildCharacter">
+            <w:basedOn w:val="BaseCharacter"/>
+            <w:rPr><w:u w:val="single"/></w:rPr>
+          </w:style>
+        </w:styles>
+      ''',
+      'word/document.xml': '''
+        <w:document xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:body>
+            <w:p>
+              <w:pPr><w:pStyle w:val="ChildParagraph"/></w:pPr>
+              <w:r>
+                <w:rPr><w:rStyle w:val="ChildCharacter"/></w:rPr>
+                <w:t>Inherited DOCX style</w:t>
+              </w:r>
+            </w:p>
+            <w:sectPr/>
+          </w:body>
+        </w:document>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-inherited-style-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'docx',
+      imageDirectory: directory,
+      title: 'Inherited styles.docx',
+    );
+    final run = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Inherited DOCX style',
+    );
+    expect(run['attributes'], containsPair('bold', true));
+    expect(run['attributes'], containsPair('italic', true));
+    expect(run['attributes'], containsPair('underline', true));
+    expect(run['attributes'], containsPair('color', '#123456'));
+    final paragraph = paragraphBlock(imported, 'Inherited DOCX style');
+    expect((paragraph['attributes'] as Map)['align'], 'center');
+    expect((paragraph['attributes'] as Map)['spaceAfter'], 12.0);
+  });
+
 }
