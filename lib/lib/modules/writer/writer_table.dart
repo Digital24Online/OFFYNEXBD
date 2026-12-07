@@ -116,6 +116,9 @@ class WriterTableCellTextTransfer {
 /// Keep this type unchanged so previously saved table blocks remain readable.
 class WriterTableBlockEmbed extends CustomBlockEmbed {
   static const String embedType = 'offynexbd-writer-table';
+  static const int maxRows = 100;
+  static const int maxColumns = 50;
+  static const int maxCellCharacters = 100000;
 
   const WriterTableBlockEmbed(String value) : super(embedType, value);
 
@@ -588,7 +591,21 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
 
   int get columnCount => cells.isEmpty ? 1 : cells.first.length;
 
+  void _showTableLimitMessage({required bool rows}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(rows
+            ? _t('একটি টেবিলে সর্বোচ্চ ১০০টি সারি রাখা যাবে।', 'A Writer table can contain at most 100 rows.')
+            : _t('একটি টেবিলে সর্বোচ্চ ৫০টি কলাম রাখা যাবে।', 'A Writer table can contain at most 50 columns.')),
+      ),
+    );
+  }
+
   void addRow() {
+    if (cells.length >= WriterTableBlockEmbed.maxRows) {
+      _showTableLimitMessage(rows: true);
+      return;
+    }
     setState(() {
       merges = WriterTableBlockEmbed.insertRowInMerges(
         merges, rowCount: cells.length, columnCount: columnCount, index: cells.length,
@@ -599,6 +616,10 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   }
 
   void insertRowBefore() {
+    if (cells.length >= WriterTableBlockEmbed.maxRows) {
+      _showTableLimitMessage(rows: true);
+      return;
+    }
     setState(() {
       final index = selectedRow.clamp(0, cells.length).toInt();
       merges = WriterTableBlockEmbed.insertRowInMerges(
@@ -613,6 +634,10 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   }
 
   void insertRowAfter() {
+    if (cells.length >= WriterTableBlockEmbed.maxRows) {
+      _showTableLimitMessage(rows: true);
+      return;
+    }
     setState(() {
       final index = (selectedRow + 1).clamp(0, cells.length).toInt();
       merges = WriterTableBlockEmbed.insertRowInMerges(
@@ -654,6 +679,10 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   }
 
   void addColumn() {
+    if (columnCount >= WriterTableBlockEmbed.maxColumns) {
+      _showTableLimitMessage(rows: false);
+      return;
+    }
     setState(() {
       merges = WriterTableBlockEmbed.insertColumnInMerges(
         merges, rowCount: cells.length, columnCount: columnCount, index: columnCount,
@@ -666,6 +695,10 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   }
 
   void insertColumnBefore() {
+    if (columnCount >= WriterTableBlockEmbed.maxColumns) {
+      _showTableLimitMessage(rows: false);
+      return;
+    }
     setState(() {
       final index = selectedColumn.clamp(0, columnCount).toInt();
       merges = WriterTableBlockEmbed.insertColumnInMerges(
@@ -682,6 +715,10 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   }
 
   void insertColumnAfter() {
+    if (columnCount >= WriterTableBlockEmbed.maxColumns) {
+      _showTableLimitMessage(rows: false);
+      return;
+    }
     setState(() {
       final index = (selectedColumn + 1).clamp(0, columnCount).toInt();
       merges = WriterTableBlockEmbed.insertColumnInMerges(
