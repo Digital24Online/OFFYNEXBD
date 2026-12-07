@@ -2612,6 +2612,6 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 ## Writer navigation pane and bookmark access — 2026-12-07 (source and regression test authored; execution pending)
 
 - Added a View → Navigation Pane command that lists Heading 1–6 entries with indentation and jumps the editor caret to the selected heading.
-- Wired the existing persistent bookmark manager into the View ribbon; the bookmark list can now be opened and existing saved bookmarks can be navigated to or deleted from the UI.
-- Source commits: `0cc79dba32f32d7b35e0be5eae95b623faa5f8a6` and `022ce11d303f5877fc445d2d8b712c3672184d69` (safe integer selection offset); widget regression-test commit: `7f3a07eb748a5650b69d9033cd17fb66ac27bbd8`.
+- Wired the existing bookmark workflow end-to-end in the View ribbon: add/update a named bookmark at the current selection, open the bookmark list, navigate to a bookmark, or delete one. Bookmark anchors continue to use nearby text recovery after edits.
+- Source commits: `0cc79dba32f32d7b35e0be5eae95b623faa5f8a6`, `022ce11d303f5877fc445d2d8b712c3672184d69` (safe integer selection offset), and `1b5fc378c88427211e5888598b27556e4b6eef2f` (wire Add Bookmark). Widget regression-test commits: `7f3a07eb748a5650b69d9033cd17fb66ac27bbd8` and `82fc5e36a4f3f25f19206eddf866e42e135e7585` (bookmark create/navigate flow).
 - Test source is authored but not run. This is heading/bookmark navigation only; it does not provide spelling/grammar proofing or cross-reference field updates.
