@@ -161,6 +161,15 @@ void main() {
     );
   });
 
+  test('Writer document codec rejects non-JSON metadata', () {
+    expect(
+      () => WriterDocumentCodec.validateLibraryRecords([
+        {'id': 'unsupported-meta', 'title': 'Invalid metadata', 'content': '', 'writerMeta': {'bad': Object()}},
+      ]),
+      throwsFormatException,
+    );
+  });
+
   test('Writer document codec enforces the 25 MB archive limit', () {
     final largeText = ''.padRight(WriterDocumentCodec.maxArchiveBytes, 'x');
     expect(
