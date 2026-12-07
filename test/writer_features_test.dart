@@ -346,6 +346,46 @@ void main() {
     expect('Heading One'.allMatches(text).length, 2);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('Writer View navigation pane jumps to document headings and exposes bookmarks', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(
+      WriterEditorScreen(
+        document: {
+          'id': 'navigation-test',
+          'title': 'Navigation test',
+          'content': [
+            {'insert': 'Heading One\\n', 'attributes': {'header': 1}},
+            {'insert': 'Heading Two\\n', 'attributes': {'header': 2}},
+          ],
+        },
+        isBangla: false,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('View'));
+    await tester.tap(find.text('View'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Navigation Pane'));
+    await tester.tap(find.text('Navigation Pane'));
+    await tester.pumpAndSettle();
+    expect(find.text('Heading One'), findsOneWidget);
+    expect(find.text('Heading Two'), findsOneWidget);
+    await tester.tap(find.text('Heading Two'));
+    await tester.pumpAndSettle();
+
+    final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    expect(editor.controller.selection.extentOffset, 12);
+
+    await tester.ensureVisible(find.text('View'));
+    await tester.tap(find.text('View'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Bookmarks'));
+    await tester.tap(find.text('Bookmarks'));
+    await tester.pumpAndSettle();
+    expect(find.text('No bookmarks yet.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('Writer table editor follows Bangla and English language settings', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
