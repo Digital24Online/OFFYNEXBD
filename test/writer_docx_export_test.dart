@@ -148,4 +148,26 @@ void main() {
     expect(document, contains('<w:br w:type="page"/>'));
     expect(document, isNot(contains('OFFYNEXBD_WRITER_PAGE_BREAK')));
   });
+  test('DOCX export writes Writer table border and cell-fill colors', () async {
+    final bytes = await WriterDocxExportService.build(
+      title: 'Styled table',
+      delta: [
+        {
+          'insert': {
+            'offynexbd-writer-table': jsonEncode({
+              'rows': [['Heading', 'Value'], ['A', 'B']],
+              'headerRow': true,
+              'borderColor': 0xFF123456,
+              'backgroundColor': 0xFFE0F0FF,
+            }),
+          },
+        },
+      ],
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final document = utf8.decode(archive.findFile('word/document.xml')!.readBytes()!);
+    expect(document, contains('123456'));
+    expect(document, contains('E0F0FF'));
+  });
+
 }
