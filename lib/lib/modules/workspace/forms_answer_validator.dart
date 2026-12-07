@@ -19,6 +19,9 @@ class FormsAnswerValidator {
     required bool required,
     List<String>? allowedValues,
   }) {
+    if (!const {'text', 'email', 'number', 'date', 'choice'}.contains(type)) {
+      return typeError;
+    }
     final normalized = value.trim();
     if (normalized.length > maxAnswerLength) return lengthError;
     if (required && normalized.isEmpty) return requiredError;
