@@ -57,7 +57,7 @@ class WriterPdfExportService {
       final backgroundColor = _parseColor(attributes['background']?.toString());
       return pw.TextStyle(
         font: fontFor(attributes, text),
-        fontFallback: _containsBangla(text) ? [latinFont] : const [],
+        fontFallback: [latinFont],
         fontSize: size,
         fontWeight: attributes['bold'] == true
             ? pw.FontWeight.bold
