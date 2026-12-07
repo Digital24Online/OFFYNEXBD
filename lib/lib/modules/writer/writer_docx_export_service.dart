@@ -44,6 +44,7 @@ class WriterDocxExportService {
     final listTags = <String>[];
     final listItemOpen = <bool>[];
     var pageBreakCount = 0;
+    final pageBreakToken = DateTime.now().microsecondsSinceEpoch;
 
     void closeDeepestListLevel() {
       if (listTags.isEmpty) return;
@@ -141,7 +142,7 @@ class WriterDocxExportService {
         } else if (insert.containsKey(WriterPageBreakEmbed.embedType)) {
           closeAllLists();
           if (line.isNotEmpty) flushLine(const <String, dynamic>{});
-          html.write('<p>OFFYNEXBD_WRITER_PAGE_BREAK_${pageBreakCount++}</p>');
+          html.write('<p>OFFYNEXBD_WRITER_PAGE_BREAK_${pageBreakToken}_${pageBreakCount++}</p>');
         } else if (insert.containsKey('offynexbd-writer-table')) {
           html.write(line.toString());
           line.clear();
@@ -248,7 +249,7 @@ class WriterDocxExportService {
         '</w:sectPr>';
     var documentXml = utf8.decode(files['word/document.xml'] ?? <int>[]);
     for (var index = 0; index < pageBreakCount; index++) {
-      final marker = 'OFFYNEXBD_WRITER_PAGE_BREAK_$index';
+      final marker = 'OFFYNEXBD_WRITER_PAGE_BREAK_${pageBreakToken}_$index';
       final markerPattern = RegExp('<w:t(?: [^>]*)?>${RegExp.escape(marker)}</w:t>');
       if (!markerPattern.hasMatch(documentXml)) {
         throw StateError('DOCX page break marker $index was not found.');
