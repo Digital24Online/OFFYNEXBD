@@ -283,7 +283,16 @@ class _WriterScreenState extends State<WriterScreen> {
     };
 
     final updated = [...documents, document];
-    await storeDocuments(updated);
+    try {
+      await storeDocuments(updated);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_t('Writer ডেটা সংরক্ষণ করা যায়নি: $error', 'Writer data could not be saved: $error'))),
+        );
+      }
+      return;
+    }
 
     if (!mounted) return;
     setState(() => documents = updated);
@@ -353,7 +362,16 @@ class _WriterScreenState extends State<WriterScreen> {
       return item;
     }).toList();
 
-    await storeDocuments(updated);
+    try {
+      await storeDocuments(updated);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_t('Writer ডেটা সংরক্ষণ করা যায়নি: $error', 'Writer data could not be saved: $error'))),
+        );
+      }
+      return;
+    }
     if (!mounted) return;
     setState(() => documents = updated);
   }
@@ -388,7 +406,16 @@ class _WriterScreenState extends State<WriterScreen> {
         .where((item) => item['id'] != document['id'])
         .toList();
 
-    await storeDocuments(updated);
+    try {
+      await storeDocuments(updated);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_t('Writer ডেটা সংরক্ষণ করা যায়নি: $error', 'Writer data could not be saved: $error'))),
+        );
+      }
+      return;
+    }
     if (!mounted) return;
     setState(() => documents = updated);
   }
