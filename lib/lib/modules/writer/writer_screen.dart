@@ -804,7 +804,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     await Clipboard.setData(ClipboardData(
       text: quillController.document.toPlainText(),
     ));
-    _showMessage('ডকুমেন্টের লেখা কপি হয়েছে।');
+    _showMessage(_t('ডকুমেন্টের লেখা কপি হয়েছে।', 'Document text copied.'));
   }
 
   Future<void> showDocumentInfo() async {
@@ -876,9 +876,9 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         title: Text(_ribbonLabel('Insert Citation')),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: author, decoration: const InputDecoration(labelText: 'Author / লেখক')),
-            TextField(controller: title, decoration: const InputDecoration(labelText: 'Title / শিরোনাম')),
-            TextField(controller: year, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Year / সাল')),
+            TextField(controller: author, decoration: const InputDecoration(labelText: _t('লেখক', 'Author'))),
+            TextField(controller: title, decoration: const InputDecoration(labelText: _t('শিরোনাম', 'Title'))),
+            TextField(controller: year, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: _t('সাল', 'Year'))),
           ]),
         ),
         actions: [
@@ -952,9 +952,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                               context: context,
                               builder: (confirmContext) => AlertDialog(
                                 title: Text(_ribbonLabel('Remove citation source?')),
-                                content: const Text(
-                                  'উৎসটি তালিকা ও ভবিষ্যৎ Bibliography থেকে বাদ যাবে। ডকুমেন্টের আগে বসানো citation text মুছবে না।',
-                                ),
+                                content: Text(_t('উৎসটি তালিকা ও ভবিষ্যৎ Bibliography থেকে বাদ যাবে। ডকুমেন্টের আগে বসানো citation text মুছবে না।', 'This removes the source from the list and future bibliographies; existing citation text in the document will remain.')),
                                 actions: [
                                   TextButton(
                                     onPressed: () => Navigator.pop(confirmContext, false),
@@ -1187,7 +1185,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     });
     scheduleSave();
     setState(() {});
-    _showMessage('মন্তব্য সংরক্ষিত হয়েছে।');
+    _showMessage(_t('মন্তব্য সংরক্ষিত হয়েছে।', 'Comment saved.'));
   }
 
   Future<void> showReviewComments() async {
@@ -1410,7 +1408,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
                       return ListTile(
                         title: Text(
-                          date.isEmpty ? 'তারিখ নেই' : date,
+                          date.isEmpty ? _t('তারিখ নেই', 'No date') : date,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1477,10 +1475,10 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                               if (dialogContext.mounted) {
                                 Navigator.pop(dialogContext);
                               }
-                              _showMessage('পুরোনো সংস্করণ ফিরিয়ে আনা হয়েছে।');
+                              _showMessage(_t('পুরোনো সংস্করণ ফিরিয়ে আনা হয়েছে।', 'Previous version restored.'));
                             } catch (_) {
                               _showMessage(
-                                'এই Revision খোলা যায়নি; বর্তমান লেখা অপরিবর্তিত আছে।',
+                                _t('এই Revision খোলা যায়নি; বর্তমান লেখা অপরিবর্তিত আছে।', 'This revision could not be opened; the current document remains unchanged.'),
                               );
                             }
                           }
@@ -1493,9 +1491,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                               context: context,
                               builder: (confirmContext) => AlertDialog(
                                 title: Text(_ribbonLabel('Delete snapshot?')),
-                                content: const Text(
-                                  'এই Revision স্থায়ীভাবে মুছে যাবে।',
-                                ),
+                                content: Text(_t('এই Revision স্থায়ীভাবে মুছে যাবে।', 'This revision will be permanently deleted.')),
                                 actions: [
                                   TextButton(
                                     onPressed: () => Navigator.pop(
@@ -1535,9 +1531,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                     context: context,
                     builder: (confirmContext) => AlertDialog(
                       title: Text(_ribbonLabel('Clear revision history?')),
-                      content: const Text(
-                        'সব সংরক্ষিত Revision মুছে যাবে। ডকুমেন্টের বর্তমান লেখা মুছবে না।',
-                      ),
+                      content: Text(_t('সব সংরক্ষিত Revision মুছে যাবে। ডকুমেন্টের বর্তমান লেখা মুছবে না।', 'All saved revisions will be deleted. The current document text will not be affected.')),
                       actions: [
                         TextButton(
                           onPressed: () =>
@@ -2582,7 +2576,7 @@ Future<void> showCustomFontSizeDialog() async {
         onLayout: _buildWriterPdf,
       );
     } catch (error) {
-      if (mounted) _showMessage('প্রিন্ট তৈরি করা যায়নি: $error');
+      if (mounted) _showMessage(_t('প্রিন্ট তৈরি করা যায়নি: $error', 'Could not print document: $error'));
     }
   }
 
@@ -2768,9 +2762,7 @@ Future<void> showCustomFontSizeDialog() async {
                 decoration: InputDecoration(labelText: _ribbonLabel('Right')),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'প্রতিটি মার্জিন ০.২৫ থেকে ২.৫০ ইঞ্চির মধ্যে দিন।',
-              ),
+              Text(_t('প্রতিটি মার্জিন ০.২৫ থেকে ২.৫০ ইঞ্চির মধ্যে দিন।', 'Enter each margin between 0.25 and 2.50 inches.')),
             ],
           ),
         ),
@@ -4179,7 +4171,7 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
                     errorBuilder: (context, error, stackTrace) {
                       return const Padding(
                         padding: EdgeInsets.all(24),
-                        child: Text('ছবি পাওয়া যায়নি।'),
+                        child: Text(_t('ছবি পাওয়া যায়নি।', 'Image not found.')),
                       );
                     },
                   ),
