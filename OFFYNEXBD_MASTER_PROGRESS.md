@@ -2853,3 +2853,4 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Database row count is now checked again at the final save boundary, preventing manual additions from creating an archive that the next load would reject.
 - Forms and Database validators now reject unsupported field types even when an optional value is blank; regression coverage added.
 - Database recovery-copy failures are now handled without masking the original data, and the 100,000-row ceiling is enforced before manual row creation and CSV import as well as at persistence.
+- Portable backup import/export now validates actual image signatures and decoded pixel dimensions (including GIF signature handling) and validates scan PDF headers before packaging/restoring assets; malformed content cannot pass solely by using a permitted filename extension. The portable-backup fixture now uses a real 1×1 PNG and includes malformed-image regression coverage.
