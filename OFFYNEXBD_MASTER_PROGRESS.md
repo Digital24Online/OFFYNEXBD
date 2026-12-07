@@ -2567,7 +2567,7 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 
 - Added Home ribbon controls for paragraph spacing before and after, with 0/6/12/18/24/36 pt choices and Bangla/English labels.
 - The controls write the existing `spaceBefore` / `spaceAfter` Delta attributes already consumed by the automatic page measurement, PDF exporter, DOCX exporter and ODT format service; no new document schema or migration was introduced.
-- Source commit: `58021f72c40adf7604f0be0e2337e26cc37a686e`; regression-test source commit: `86ac5792972366de04132fbb10d38c3615adb516`.
+- Source commits: `58021f72c40adf7604f0be0e2337e26cc37a686e` (initial controls), `6512780530bd60305b38964fb9c7143a69efac60` (write spacing through registered Quill style metadata), and `c6b0aa745e42d7f058931233ff0660a12afe5e06` (apply spacing to paragraph terminators while preserving existing style); regression-test source commit: `86ac5792972366de04132fbb10d38c3615adb516`.
 - The regression test is authored but not run. Analyze, test execution, CI, signing and APK verification remain outside this tranche.
 
 
@@ -2595,7 +2595,7 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 
 ## Writer table-of-contents refresh — 2026-12-07 (source and regression test authored; execution pending)
 
-- Re-running References → Table of Contents now detects and replaces an existing generated TOC block rather than inserting a duplicate. Existing heading offsets after the replaced block are adjusted before recalculating page numbers.
+- Re-running References → Table of Contents now detects and replaces an existing generated TOC block rather than inserting a duplicate. Existing heading offsets after the replaced block are adjusted before recalculating page numbers. The accidental duplicated/corrupt tail appended to the large Writer screen source during earlier edits was removed at the verified end of `WriterImageEmbedBuilder`; the resulting source now contains one declaration of each top-level Writer screen/dialog/painter/embed class. Repair commit: `87b32cf92ae43ad3c3fd1b322d4125dd16ba3d40`.
 - Refresh recognizes both Bangla and English generated TOC titles, so changing the UI language does not create a second copy of the contents list.
 - Source commits: `c9544dd9bde842d5a1f72bbe10cf4c8c201eca54` (initial refresh implementation), `5a7bfb29963ede951e6ab5e26f587d965c40a790` (repair block boundaries/pattern matching), and `8758e1d6b5e055997b90f29fe2f0f0c30f9a138c` (cross-language refresh detection).
 - Regression test source commits: `8a3f37e1ce1927a92a9d1bf4a384ecebe4c1a34d` (test case) and `1056bfd7b582f00807fa63daf73d03a511f43c39` (correct Quill Delta newline fixture) and `cef86dc336151438fc4b0405d1e65829639a2655` (verify Bangla-to-English TOC refresh). Test is authored but not run; Analyze/test/CI/build/signature/package checks remain excluded.
