@@ -3103,6 +3103,31 @@ void _insertRecognizedText(String text, {required String sourceLabel}) {
   _showMessage(_t('$sourceLabel থেকে লেখা যুক্ত হয়েছে।', 'Text extracted from $sourceLabel and inserted.'));
 }
 
+Future<String> _recognizePdfPages(Uint8List pdfBytes) async {
+  final appDirectory = await getApplicationSupportDirectory();
+  final ocrDirectory = Directory('${appDirectory.path}/offynexbd_ocr');
+  await ocrDirectory.create(recursive: true);
+  final recognized = <String>[];
+  var pageIndex = 0;
+  await for (final page in Printing.raster(pdfBytes, dpi: 150)) {
+    if (pageIndex >= 20) break;
+    final imageBytes = await page.toPng();
+    final image = File('${ocrDirectory.path}/pdf_page_${DateTime.now().microsecondsSinceEpoch}_$pageIndex.png');
+    try {
+      await image.writeAsBytes(imageBytes, flush: true);
+      final text = await _recognizeWriterImage(image.path);
+      if (text.trim().isNotEmpty) {
+        recognized.add('--- ${_t('পৃষ্ঠা', 'Page')} ${pageIndex + 1} ---\\n$text');
+      }
+    } finally {
+      if (await image.exists()) await image.delete();
+    }
+    pageIndex++;
+    if (!mounted) break;
+  }
+  return recognized.join('\\n\\n');
+}
+
 Future<void> importPdfAsText() async {
   try {
     final picked = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['pdf']);
@@ -3128,10 +3153,19 @@ Future<void> importPdfAsText() async {
     await saveDocument(rethrowOnError: true);
     final bytes = await picked.readAsBytes();
     if (!mounted) return;
-    final extracted = BanglaPdfExtractor.extract(bytes).text;
+    var extracted = BanglaPdfExtractor.extract(bytes).text;
     if (extracted.trim().isEmpty) {
-      _showMessage(_t('PDF-এ নির্বাচনযোগ্য লেখা পাওয়া যায়নি। স্ক্যান করা PDF হলে স্ক্যান ব্যবহার করুন।',
-          'No selectable text was found. Use Scan for image-only PDFs.'));
+      if (Platform.isWindows) {
+        _showMessage(_t('এই Windows সংস্করণে স্ক্যান করা PDF-এর OCR উপলব্ধ নয়।',
+            'OCR for scanned PDFs is not available in this Windows build.'));
+        return;
+      }
+      extracted = await _recognizePdfPages(bytes);
+    }
+    if (!mounted) return;
+    if (extracted.trim().isEmpty) {
+      _showMessage(_t('PDF থেকে কোনো লেখা শনাক্ত করা যায়নি।',
+          'No readable text could be extracted from the PDF.'));
       return;
     }
     _insertRecognizedText(extracted, sourceLabel: 'PDF');
