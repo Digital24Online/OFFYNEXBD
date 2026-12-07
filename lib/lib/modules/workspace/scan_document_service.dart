@@ -234,6 +234,9 @@ class ScanDocumentService {
       throw const FormatException('Scan PDF is empty or exceeds the 50 MB limit.');
     }
     final pdfBytes = await sourcePdf.readAsBytes();
+    if (pdfBytes.length != pdfSize) {
+      throw const FileSystemException('The captured scan PDF changed while being read.');
+    }
     validateCapturedPdf(pdfBytes, pdf.pageCount);
 
     // Save the PDF before OCR so recognition failures cannot discard the scan.
