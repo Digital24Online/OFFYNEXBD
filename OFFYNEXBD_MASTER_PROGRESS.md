@@ -2583,3 +2583,11 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Footnote and endnote body labels now follow the selected language (`পাদটীকা` / `শেষটীকা` or `Footnote` / `Endnote`). Bangla mode uses Bangla digits for note numbering and superscript markers; existing English and Bangla note labels are both recognized when continuing numbering.
 - Source commit: `7a401bf88402f47d67c281c13d1a8fe4fad30b23`; regression-test source commit: `042cc7228c6388baa29aea1bed36b4ab6fbaee57`.
 - Regression test is authored but not run. These remain text-based notes rather than native page-bottom footnote/end-of-document note regions; native note layout and DOCX/ODT/PDF parity remain open.
+
+
+## Writer review-comment resolution workflow — 2026-12-07 (source and regression test authored; execution pending)
+
+- Added persistent Open/Resolved state to document review comments. Reviewers can mark a comment resolved or reopen it without deleting it; status is shown in the comments list and saved with the existing Writer metadata.
+- Existing comments without a `resolved` field remain Open by default, preserving compatibility with older documents.
+- Source commit: `4dc23d6561b2083430b44631b3499b551f5fea8b`; widget regression-test commit: `d90f62c0bfb58d293c861260962f18befb406994`.
+- The regression test is authored but not run. Analyze/test/CI/release/signing/APK checks remain explicitly excluded from this work tranche.
