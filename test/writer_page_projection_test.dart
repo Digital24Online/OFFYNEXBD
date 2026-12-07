@@ -287,5 +287,37 @@ void main() {
       }
     });
 
+    test('rejects unsupported and multi-key Delta inserts before projection', () {
+      expect(
+        () => WriterPageProjection.fromDelta([
+          {'insert': 42},
+        ]),
+        throwsFormatException,
+      );
+      expect(
+        () => WriterPageProjection.fromDelta([
+          {'insert': {'image': 'a.png', 'offynexbd-writer-shape': '{}'}},
+        ]),
+        throwsFormatException,
+      );
+    });
+
+    test('measured projection rejects multi-key embed payloads', () {
+      final layout = WriterAutomaticPageLayout.fromDelta(
+        delta: [{'insert': {'image': 'a.png'}}],
+        maxWidth: 200,
+        pageContentHeight: 200,
+      );
+      expect(
+        () => WriterPageProjection.fromMeasuredLayout(
+          delta: [
+            {'insert': {'image': 'a.png', 'offynexbd-writer-shape': '{}'}},
+          ],
+          layout: layout,
+        ),
+        throwsFormatException,
+      );
+    });
+
   });
 }
