@@ -4596,6 +4596,16 @@ Future<void> showCustomFontSizeDialog() async {
         BlockEmbed.image(replacementPath),
         TextSelection.collapsed(offset: matchingOffset + 1),
       );
+      final oldPathStillUsed = quillController.document
+          .toDelta()
+          .toJson()
+          .any((operation) {
+        final insert = operation['insert'];
+        return insert is Map && insert['image'] == imagePath;
+      });
+      if (!oldPathStillUsed) {
+        writerImageAltTexts.remove(imagePath);
+      }
       scheduleSave();
       _showMessage(_t(
         'ছবির Crop ও Resize প্রয়োগ হয়েছে।',
