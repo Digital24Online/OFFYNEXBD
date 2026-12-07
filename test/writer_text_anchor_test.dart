@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:offynexbd/lib/lib/modules/writer/writer_text_anchor.dart';
+import 'package:offynexbd/lib/modules/writer/writer_text_anchor.dart';
 
 void main() {
   group('WriterTextAnchor', () {
