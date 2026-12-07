@@ -205,6 +205,29 @@ void main() {
       expect(projection.pageIndexForOffset(firstLine.length + 1), 1);
     });
 
+    test('rejects same-length Delta with changed operation boundaries', () {
+      final layout = WriterAutomaticPageLayout.fromDelta(
+        delta: [
+          {'insert': 'original text\n'},
+        ],
+        maxWidth: 300,
+        pageContentHeight: 300,
+      );
+
+      // Equal total length is insufficient: every fragment must still map
+      // to the same source operation and UTF-16 offset as the measured Delta.
+      expect(
+        () => WriterPageProjection.fromMeasuredLayout(
+          delta: [
+            {'insert': 'original'},
+            {'insert': ' text\n'},
+          ],
+          layout: layout,
+        ),
+        throwsStateError,
+      );
+    });
+
     test('does not mutate source Delta operations', () {
       final operation = <String, dynamic>{'insert': 'keep me'};
       final delta = [operation];
