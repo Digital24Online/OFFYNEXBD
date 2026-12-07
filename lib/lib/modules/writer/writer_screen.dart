@@ -1503,7 +1503,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   Future<void> showReviewComments() async {
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refreshDialog) => AlertDialog(
         title: Text(_ribbonLabel('Document Comments')),
         content: SizedBox(
           width: 420,
@@ -1525,8 +1526,11 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                           if (selectedText.isNotEmpty)
                             '“$selectedText”',
                           if (createdAt.isNotEmpty) createdAt,
+                          (item['resolved'] == true)
+                              ? _t('অবস্থা: সমাধান হয়েছে', 'Status: Resolved')
+                              : _t('অবস্থা: খোলা', 'Status: Open'),
                         ].join('\n'),
-                        maxLines: 3,
+                        maxLines: 4,
                         overflow: TextOverflow.ellipsis,
                       ),
                       onTap: () {
@@ -1572,14 +1576,40 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                         editorFocusNode.requestFocus();
                         Navigator.pop(dialogContext);
                       },
-                      trailing: IconButton(
-                        tooltip: _ribbonLabel('Delete comment'),
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () {
-                          setState(() => writerComments.removeAt(index));
-                          scheduleSave();
-                          Navigator.pop(dialogContext);
-                        },
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            key: ValueKey('writer-comment-resolve-$index'),
+                            tooltip: item['resolved'] == true
+                                ? _t('আবার খুলুন', 'Reopen comment')
+                                : _t('সমাধান হিসেবে চিহ্নিত করুন', 'Mark as resolved'),
+                            icon: Icon(
+                              item['resolved'] == true
+                                  ? Icons.check_circle
+                                  : Icons.radio_button_unchecked,
+                              color: item['resolved'] == true
+                                  ? Colors.green
+                                  : null,
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                item['resolved'] = item['resolved'] != true;
+                              });
+                              scheduleSave();
+                              refreshDialog(() {});
+                            },
+                          ),
+                          IconButton(
+                            tooltip: _ribbonLabel('Delete comment'),
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () {
+                              setState(() => writerComments.removeAt(index));
+                              scheduleSave();
+                              refreshDialog(() {});
+                            },
+                          ),
+                        ],
                       ),
                     );
                   },
@@ -1591,6 +1621,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
             child: Text(_ribbonLabel('Close')),
           ),
         ],
+      ),
       ),
     );
   }
