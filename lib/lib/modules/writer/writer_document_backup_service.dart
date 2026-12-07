@@ -170,8 +170,13 @@ class WriterDocumentBackupService {
             }
             if (!extracted.containsKey(archivePath)) {
               final file = archive.findFile(archivePath);
-              final data = file?.readBytes();
-              if (data == null || data.isEmpty || data.length > maxImageBytes) {
+              if (file == null || file.size <= 0 || file.size > maxImageBytes) {
+                throw const FormatException(
+                  'Writer backup image is missing or invalid.',
+                );
+              }
+              final data = file.readBytes();
+              if (data == null || data.length != file.size) {
                 throw const FormatException(
                   'Writer backup image is missing or invalid.',
                 );
