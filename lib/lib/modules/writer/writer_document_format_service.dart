@@ -33,13 +33,60 @@ class WriterDocumentFormatService {
     if (bytes.isEmpty || bytes.length > maxInputBytes) {
       throw const FormatException('Document file is empty or exceeds 25 MB.');
     }
-    switch (extension.toLowerCase().replaceFirst('.', '')) {
-      case 'docx':
-        return _importDocx(bytes, imageDirectory, title);
-      case 'odt':
-        return _importOdt(bytes, imageDirectory, title);
-      default:
-        throw const FormatException('Only DOCX and ODT files are supported.');
+    final format = extension.toLowerCase().replaceFirst('.', '');
+    if (format != 'docx' && format != 'odt') {
+      throw const FormatException('Only DOCX and ODT files are supported.');
+    }
+    await imageDirectory.create(recursive: true);
+    final stagingDirectory = Directory(
+      '${imageDirectory.path}/.writer_import_${DateTime.now().microsecondsSinceEpoch}',
+    );
+    await stagingDirectory.create();
+    final committedImages = <File>[];
+    try {
+      final imported = format == 'docx'
+          ? await _importDocx(bytes, stagingDirectory, title)
+          : await _importOdt(bytes, stagingDirectory, title);
+      final delta = imported.delta.map((operation) {
+        return Map<String, dynamic>.from(operation);
+      }).toList(growable: false);
+      var imageIndex = 0;
+      for (final operation in delta) {
+        final insert = operation['insert'];
+        if (insert is! Map || insert['image'] is! String) continue;
+        final source = File(insert['image'] as String);
+        if (!await source.exists()) {
+          throw const FormatException('Imported document image disappeared before commit.');
+        }
+        final extension = source.path.split('.').last.toLowerCase();
+        final target = File(
+          '${imageDirectory.path}/writer_import_${DateTime.now().microsecondsSinceEpoch}_${imageIndex++}.$extension',
+        );
+        await source.rename(target.path);
+        committedImages.add(target);
+        operation['insert'] = {'image': target.path};
+      }
+      return WriterImportedDocument(
+        delta: delta,
+        title: imported.title,
+        format: imported.format,
+        pageLayout: imported.pageLayout,
+        headerText: imported.headerText,
+        footerText: imported.footerText,
+      );
+    } catch (_) {
+      for (final file in committedImages.reversed) {
+        try {
+          if (await file.exists()) await file.delete();
+        } on FileSystemException {
+          // Preserve the original import failure.
+        }
+      }
+      rethrow;
+    } finally {
+      if (await stagingDirectory.exists()) {
+        await stagingDirectory.delete(recursive: true);
+      }
     }
   }
 
