@@ -652,8 +652,11 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   void scheduleSave() {
     saveTimer?.cancel();
 
-    if (mounted && isSaved) {
-      setState(() => isSaved = false);
+    if (mounted && (isSaved || hasSaveError)) {
+      setState(() {
+        isSaved = false;
+        hasSaveError = false;
+      });
     }
 
     saveTimer = Timer(
