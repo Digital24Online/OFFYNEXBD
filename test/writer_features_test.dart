@@ -405,7 +405,7 @@ void main() {
           'id': 'bibliography-refresh-test',
           'title': 'Bibliography refresh',
           'content': [
-            {'insert': 'Introduction\\n\\nReferences\\nAda Lovelace (1843). Notes on the Analytical Engine.\\n'},
+            {'insert': 'Introduction\\n\\nReferences\\nAda Lovelace (1843). Outdated bibliography title.\\n'},
           ],
           'writerMeta': {
             'citations': [
@@ -436,6 +436,7 @@ void main() {
     expect('তথ্যসূত্র'.allMatches(text).length, 1);
     expect('References'.allMatches(text), isEmpty);
     expect('Ada Lovelace (1843). Notes on the Analytical Engine.'.allMatches(text).length, 1);
+    expect(text, isNot(contains('Outdated bibliography title')));
     expect(tester.takeException(), isNull);
   });
   testWidgets('Writer table editor follows Bangla and English language settings', (tester) async {
