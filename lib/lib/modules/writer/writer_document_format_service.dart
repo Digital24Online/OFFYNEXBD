@@ -99,6 +99,19 @@ class WriterDocumentFormatService {
     final document = XmlDocument.parse(utf8.decode(_fileBytes(file)));
     final body = _firstDescendant(document, 'body');
     if (body == null) throw const FormatException('DOCX body is missing.');
+    const unsupportedDocxElements = {
+      'footnoteReference', 'endnoteReference', 'commentRangeStart',
+      'commentRangeEnd', 'commentReference', 'fldSimple', 'instrText',
+      'fldChar', 'altChunk', 'oleObject', 'object', 'txbxContent',
+      'subDoc', 'sym',
+    };
+    if (document.descendants.whereType<XmlElement>().any(
+      (element) => unsupportedDocxElements.contains(element.name.local),
+    )) {
+      throw const FormatException(
+        'This DOCX contains fields, notes, comments, text boxes or embedded objects that Writer cannot preserve yet. Import is stopped to prevent silent loss.',
+      );
+    }
 
     final sections = _descendants(body, 'sectPr').toList(growable: false);
     if (sections.length > 1) {
@@ -542,6 +555,17 @@ class WriterDocumentFormatService {
     final content = XmlDocument.parse(utf8.decode(_fileBytes(file)));
     final body = _firstDescendant(content, 'text');
     if (body == null) throw const FormatException('ODT text body is missing.');
+    const unsupportedOdtElements = {
+      'section', 'note', 'annotation', 'bookmark-start', 'bookmark-end',
+      'reference-mark', 'page-number', 'page-count', 'date', 'time',
+    };
+    if (content.descendants.whereType<XmlElement>().any(
+      (element) => unsupportedOdtElements.contains(element.name.local),
+    )) {
+      throw const FormatException(
+        'This ODT contains sections, notes, annotations, bookmarks or dynamic fields that Writer cannot preserve yet. Import is stopped to prevent silent loss.',
+      );
+    }
 
     final styles = <String, Map<String, dynamic>>{};
     final stylesFile = archive.findFile('styles.xml');
