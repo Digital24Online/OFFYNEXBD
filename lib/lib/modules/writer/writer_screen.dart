@@ -1338,57 +1338,59 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     var insertionOffset = quillController.selection.end;
     var replacedExistingContents = false;
 
-    // Re-running the References command refreshes the generated contents
-    // instead of inserting a duplicate. Only remove a block whose following
-    // lines match the dotted-leader/page-number format generated below.
+    // Re-running the References command refreshes all prior generated TOCs
+    // instead of leaving duplicates behind. Only remove blocks whose entries
+    // match the dotted-leader/page-number format generated below.
     final currentPlainText = quillController.document.toPlainText();
     const tocMarkers = ['\n\nসূচিপত্র\n', '\n\nTable of Contents\n'];
-    var existingTocStart = -1;
-    var existingTocMarker = '';
+    final tocEntryPattern = RegExp(r'^\s*.+\s\.{3,}\s[0-9০-৯]+');
+    final existingTocBlocks = <({int start, int end})>[];
     for (final marker in tocMarkers) {
-      final candidate = currentPlainText.lastIndexOf(marker);
-      if (candidate > existingTocStart) {
-        existingTocStart = candidate;
-        existingTocMarker = marker;
-      }
-    }
-    if (existingTocStart >= 0) {
-      var cursor = existingTocStart + existingTocMarker.length;
-      var existingTocEnd = cursor;
-      var entryCount = 0;
-      final tocEntryPattern = RegExp(r'^\s*.+\s\.{3,}\s[0-9০-৯]+');
-      while (cursor < currentPlainText.length) {
-        final lineEnd = currentPlainText.indexOf('\n', cursor);
-        if (lineEnd < 0) break;
-        final line = currentPlainText.substring(cursor, lineEnd);
-        final match = tocEntryPattern.firstMatch(line);
-        if (match == null || match.group(0) != line) break;
-        entryCount++;
-        existingTocEnd = lineEnd + 1;
-        cursor = lineEnd + 1;
-      }
-      if (entryCount > 0) {
-        final removedLength = existingTocEnd - existingTocStart;
-        for (var index = 0; index < headings.length; index++) {
-          final heading = headings[index];
-          if (heading.offset >= existingTocEnd) {
-            headings[index] = (
-              text: heading.text,
-              level: heading.level,
-              offset: heading.offset - removedLength,
-            );
-          }
+      var searchFrom = 0;
+      while (searchFrom < currentPlainText.length) {
+        final candidate = currentPlainText.indexOf(marker, searchFrom);
+        if (candidate < 0) break;
+        var cursor = candidate + marker.length;
+        var blockEnd = cursor;
+        var entryCount = 0;
+        while (cursor < currentPlainText.length) {
+          final lineEnd = currentPlainText.indexOf('\n', cursor);
+          if (lineEnd < 0) break;
+          final line = currentPlainText.substring(cursor, lineEnd);
+          final match = tocEntryPattern.firstMatch(line);
+          if (match == null || match.group(0) != line) break;
+          entryCount++;
+          blockEnd = lineEnd + 1;
+          cursor = lineEnd + 1;
         }
-        quillController.replaceText(
-          existingTocStart,
-          removedLength,
-          '',
-          TextSelection.collapsed(offset: existingTocStart),
-        );
-        insertionOffset = existingTocStart;
-        replacedExistingContents = true;
+        if (entryCount > 0) {
+          existingTocBlocks.add((start: candidate, end: blockEnd));
+        }
+        searchFrom = candidate + marker.length;
       }
     }
+    existingTocBlocks.sort((a, b) => b.start.compareTo(a.start));
+    for (final block in existingTocBlocks) {
+      final removedLength = block.end - block.start;
+      for (var index = 0; index < headings.length; index++) {
+        final heading = headings[index];
+        if (heading.offset >= block.end) {
+          headings[index] = (
+            text: heading.text,
+            level: heading.level,
+            offset: heading.offset - removedLength,
+          );
+        }
+      }
+      quillController.replaceText(
+        block.start,
+        removedLength,
+        '',
+        TextSelection.collapsed(offset: block.start),
+      );
+      if (block.start < insertionOffset) insertionOffset = block.start;
+    }
+    replacedExistingContents = existingTocBlocks.isNotEmpty;
     String buildContents(
       WriterAutomaticPageLayout layout,
       int insertedLength,
