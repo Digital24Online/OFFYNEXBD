@@ -20,6 +20,10 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
+import 'package:bangla_pdf/extract.dart';
+import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
+import 'package:tesseract_ocr/tesseract_ocr.dart';
+import 'package:tesseract_ocr/ocr_engine_config.dart';
 import '../../theme/offynex_theme.dart';
 
 const String documentsKey = 'offynex_writer_documents';
@@ -2941,6 +2945,21 @@ Future<void> showCustomFontSizeDialog() async {
             label: Text(_t('তারিখ', 'Date')),
           ),
           ElevatedButton.icon(
+            onPressed: importPdfAsText,
+            icon: const Icon(Icons.picture_as_pdf),
+            label: Text(_t('PDF থেকে লেখা', 'PDF to Text')),
+          ),
+          ElevatedButton.icon(
+            onPressed: importImageAsText,
+            icon: const Icon(Icons.document_scanner_outlined),
+            label: Text(_t('ছবি থেকে লেখা', 'Image to Text')),
+          ),
+          ElevatedButton.icon(
+            onPressed: scanWriterDocument,
+            icon: const Icon(Icons.scanner),
+            label: Text(_t('স্ক্যান', 'Scan')),
+          ),
+          ElevatedButton.icon(
             onPressed: insertWriterTable,
             icon: const Icon(Icons.table_chart),
             label: Text(_t('টেবিল', 'Table')),
@@ -3017,6 +3036,153 @@ Future<void> showCustomFontSizeDialog() async {
   }
   
   
+Future<String> _recognizeWriterImage(String imagePath) async {
+  return TesseractOcr.extractText(
+    imagePath,
+    config: OCRConfig(
+      language: 'ben+eng',
+      engine: OCREngine.tesseract,
+      options: const {'preserve_interword_spaces': '1'},
+    ),
+  );
+}
+
+void _insertRecognizedText(String text, {required String sourceLabel}) {
+  final cleaned = text.replaceAll('\\r\\n', '\\n').replaceAll('\\r', '\\n').trim();
+  if (cleaned.isEmpty) {
+    _showMessage(_t('কোনো পাঠ্য শনাক্ত করা যায়নি।', 'No readable text was detected.'));
+    return;
+  }
+  final selection = quillController.selection;
+  final start = selection.start;
+  final length = selection.end - selection.start;
+  final insertion = '\\n$cleaned\\n';
+  quillController.replaceText(start, length, insertion,
+      TextSelection.collapsed(offset: start + insertion.length));
+  _showMessage(_t('$sourceLabel থেকে লেখা যুক্ত হয়েছে।', 'Text extracted from $sourceLabel and inserted.'));
+}
+
+Future<void> importPdfAsText() async {
+  try {
+    final picked = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['pdf']);
+    if (picked == null || !mounted) return;
+    final size = picked.lengthSync() ?? await picked.length() ?? 0;
+    if (size <= 0 || size > WriterDocumentFormatService.maxInputBytes) {
+      _showMessage(_t('PDF খালি অথবা ২৫ MB-এর বেশি।', 'PDF is empty or exceeds 25 MB.'));
+      return;
+    }
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_t('PDF থেকে লেখা আনুন', 'Extract text from PDF')),
+        content: Text(_t('PDF-এর নির্বাচনযোগ্য লেখা বর্তমান ডকুমেন্টে যুক্ত হবে। স্ক্যান করা PDF-এর জন্য স্ক্যান অপশন ব্যবহার করুন।',
+            'Selectable PDF text will be inserted into the current document. Use Scan for image-only PDFs.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(_t('বাতিল', 'Cancel'))),
+          ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(_t('চালু করুন', 'Continue'))),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    await saveDocument(rethrowOnError: true);
+    final bytes = await picked.readAsBytes();
+    if (!mounted) return;
+    final extracted = BanglaPdfExtractor.extract(bytes).text;
+    if (extracted.trim().isEmpty) {
+      _showMessage(_t('PDF-এ নির্বাচনযোগ্য লেখা পাওয়া যায়নি। স্ক্যান করা PDF হলে স্ক্যান ব্যবহার করুন।',
+          'No selectable text was found. Use Scan for image-only PDFs.'));
+      return;
+    }
+    _insertRecognizedText(extracted, sourceLabel: 'PDF');
+  } catch (error) {
+    if (mounted) _showMessage(_t('PDF থেকে লেখা আনা যায়নি: $error', 'Could not extract PDF text: $error'));
+  }
+}
+
+Future<void> importImageAsText() async {
+  try {
+    final picked = await FilePicker.pickFile(type: FileType.image);
+    if (picked == null || !mounted) return;
+    final size = picked.lengthSync() ?? await picked.length() ?? 0;
+    if (size <= 0 || size > 15 * 1024 * 1024) {
+      _showMessage(_t('ছবি খালি অথবা ১৫ MB-এর বেশি।', 'Image is empty or exceeds 15 MB.'));
+      return;
+    }
+    await saveDocument(rethrowOnError: true);
+    final bytes = await picked.readAsBytes();
+    if (!mounted) return;
+    final directory = await getApplicationSupportDirectory();
+    final ocrDirectory = Directory('${directory.path}/offynexbd_ocr');
+    await ocrDirectory.create(recursive: true);
+    final extension = (picked.extension ?? 'png').toLowerCase();
+    if (!const {'jpg', 'jpeg', 'png', 'webp', 'bmp', 'tif', 'tiff'}.contains(extension)) {
+      _showMessage(_t('এই ছবির ফরম্যাট OCR-এর জন্য সমর্থিত নয়।', 'This image format is not supported for OCR.'));
+      return;
+    }
+    final image = File('${ocrDirectory.path}/ocr_${DateTime.now().microsecondsSinceEpoch}.$extension');
+    await image.writeAsBytes(bytes, flush: true);
+    if (!mounted) return;
+    final text = await _recognizeWriterImage(image.path);
+    if (!mounted) return;
+    _insertRecognizedText(text, sourceLabel: 'ছবি / Image');
+  } catch (error) {
+    if (mounted) _showMessage(_t('ছবি থেকে লেখা শনাক্ত করা যায়নি: $error', 'Could not recognize text from image: $error'));
+  }
+}
+
+Future<void> scanWriterDocument() async {
+  if (!Platform.isAndroid) {
+    _showMessage(_t('ডকুমেন্ট স্ক্যানার বর্তমানে Android-এ উপলব্ধ।', 'Document scanning is currently available on Android.'));
+    return;
+  }
+  final scanner = DocumentScanner(
+    options: DocumentScannerOptions(
+      documentFormats: const {DocumentFormat.jpeg, DocumentFormat.pdf},
+      mode: ScannerMode.full,
+      pageLimit: 20,
+      isGalleryImport: true,
+    ),
+  );
+  try {
+    final result = await scanner.scanDocument();
+    if (!mounted) return;
+    if (result.images.isEmpty) {
+      _showMessage(_t('স্ক্যান করা ছবি পাওয়া যায়নি।', 'No scanned page images were returned.'));
+      return;
+    }
+    await saveDocument(rethrowOnError: true);
+    final recognized = <String>[];
+    for (var index = 0; index < result.images.length; index++) {
+      final text = await _recognizeWriterImage(result.images[index]);
+      if (text.trim().isNotEmpty) {
+        recognized.add('--- ${_t('পৃষ্ঠা', 'Page')} ${index + 1} ---\\n$text');
+      }
+      if (!mounted) return;
+    }
+    if (recognized.isNotEmpty) {
+      _insertRecognizedText(recognized.join('\\n\\n'), sourceLabel: _t('স্ক্যান', 'scan'));
+    } else {
+      _showMessage(_t('স্ক্যান সম্পন্ন, কিন্তু কোনো লেখা শনাক্ত হয়নি।', 'Scan completed, but no text could be recognized.'));
+    }
+    final pdfUri = result.pdf?.uri;
+    if (pdfUri != null && pdfUri.isNotEmpty) {
+      final source = File.fromUri(Uri.parse(pdfUri));
+      if (await source.exists()) {
+        final appDirectory = await getApplicationSupportDirectory();
+        final scanDirectory = Directory('${appDirectory.path}/offynexbd_scans');
+        await scanDirectory.create(recursive: true);
+        final target = File('${scanDirectory.path}/OFFYNEXBD_Scan_${DateTime.now().microsecondsSinceEpoch}.pdf');
+        await source.copy(target.path);
+        if (mounted) _showMessage(_t('স্ক্যানের PDF কপি সংরক্ষিত: ${target.path}', 'Scanned PDF saved: ${target.path}'));
+      }
+    }
+  } catch (error) {
+    if (mounted) _showMessage(_t('ডকুমেন্ট স্ক্যান ব্যর্থ হয়েছে: $error', 'Document scan failed: $error'));
+  } finally {
+    await scanner.close();
+  }
+}
+
 Future<void> insertWriterImage() async {
   final selection = quillController.selection;
 
