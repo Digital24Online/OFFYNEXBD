@@ -3039,11 +3039,6 @@ Future<void> showCustomFontSizeDialog() async {
             label: Text(_t('তারিখ', 'Date')),
           ),
           ElevatedButton.icon(
-            onPressed: importPdfAsText,
-            icon: const Icon(Icons.picture_as_pdf),
-            label: Text(_t('PDF থেকে লেখা', 'PDF to Text')),
-          ),
-          ElevatedButton.icon(
             onPressed: importImageAsText,
             icon: const Icon(Icons.document_scanner_outlined),
             label: Text(_t('ছবি থেকে লেখা', 'Image to Text')),
