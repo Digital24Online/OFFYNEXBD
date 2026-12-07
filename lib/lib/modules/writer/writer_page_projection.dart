@@ -108,6 +108,12 @@ class WriterPageProjection {
     for (var index = 0; index < delta.length; index++) {
       final source = delta[index];
       final rawInsert = source['insert'];
+      if (rawInsert is! String && rawInsert is! Map) {
+        throw const FormatException('Writer Delta contains an unsupported insert.');
+      }
+      if (rawInsert is Map && rawInsert.length != 1) {
+        throw const FormatException('Writer Delta embeds must contain exactly one type key.');
+      }
       final isBreak = rawInsert is Map &&
           rawInsert.containsKey('offynexbd-writer-page-break');
       final length = rawInsert is String ? rawInsert.length : 1;
@@ -154,8 +160,10 @@ class WriterPageProjection {
       final insert = operation['insert'];
       if (insert is String) {
         sourceLength += insert.length;
-      } else if (insert is Map) {
+      } else if (insert is Map && insert.length == 1) {
         sourceLength++;
+      } else if (insert is Map) {
+        throw const FormatException('Writer Delta embeds must contain exactly one type key.');
       } else {
         throw const FormatException('Writer Delta contains an unsupported insert.');
       }
