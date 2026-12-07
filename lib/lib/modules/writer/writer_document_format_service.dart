@@ -1524,10 +1524,11 @@ class WriterDocumentFormatService {
         flushParagraph();
         final source = File(insert['image'] as String);
         if (!await source.exists()) throw StateError('Writer image is missing: ${source.path}');
-        final data = await source.readAsBytes();
-        if (data.isEmpty || data.length > maxImageBytes) {
+        final sourceLength = await source.length();
+        if (sourceLength <= 0 || sourceLength > maxImageBytes) {
           throw const FormatException('Image exceeds 15 MB.');
         }
+        final data = await source.readAsBytes();
         final sourceExtension = _safeImageExtension(source.path);
         if (sourceExtension.isEmpty) {
           throw FormatException('Unsupported ODT image format: ${source.path}');
