@@ -319,5 +319,39 @@ void main() {
       );
     });
 
+    test('maps page-local selection offsets back to canonical document offsets', () {
+      final delta = <Map<String, dynamic>>[
+        {'insert': 'A paragraph long enough to wrap across visual pages.\n'},
+        {'insert': {'offynexbd-writer-page-break': 'page'}},
+      ];
+      final layout = WriterAutomaticPageLayout.fromDelta(
+        delta: delta,
+        maxWidth: 72,
+        pageContentHeight: 30,
+      );
+      final projection = WriterPageProjection.fromMeasuredLayout(
+        delta: delta,
+        layout: layout,
+      );
+
+      for (var pageIndex = 0; pageIndex < projection.pageCount; pageIndex++) {
+        final page = projection.pages[pageIndex];
+        expect(
+          projection.documentOffsetForPageOffset(pageIndex, 0),
+          page.startOffset,
+        );
+        final location = projection.locationForPageOffset(pageIndex, 0);
+        expect(location.pageIndex, pageIndex);
+        expect(location.pageOffset, 0);
+      }
+      expect(
+        () => projection.documentOffsetForPageOffset(
+          projection.pageCount,
+          0,
+        ),
+        throwsRangeError,
+      );
+    });
+
   });
 }
