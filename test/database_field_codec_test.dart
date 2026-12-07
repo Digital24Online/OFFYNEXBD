@@ -49,6 +49,11 @@ void main() {
     expect(DatabaseFieldCodec.isValueValid(fields[4], 'Finance'), isFalse);
   });
 
+  test('rejects unsupported field types even when the value is empty', () {
+    const invalid = DatabaseField(name: 'Unknown', type: 'currency', required: false);
+    expect(DatabaseFieldCodec.isValueValid(invalid, ''), isFalse);
+  });
+
   test('rejects empty and excessive field definitions', () {
     expect(() => DatabaseFieldCodec.parse(' , '), throwsFormatException);
     expect(
