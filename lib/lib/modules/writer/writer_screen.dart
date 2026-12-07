@@ -2521,6 +2521,9 @@ Future<void> showCustomFontSizeDialog() async {
     try {
       await saveDocument(rethrowOnError: true);
       final bytes = await _buildWriterPdf(_selectedPdfFormat);
+      if (bytes.isEmpty || bytes.length > 100 * 1024 * 1024) {
+        throw const FormatException('Generated PDF is empty or exceeds the 100 MB export limit.');
+      }
       if (!mounted) return;
       final rawName = titleController.text.trim().isEmpty
           ? 'OFFYNEXBD-Document'
