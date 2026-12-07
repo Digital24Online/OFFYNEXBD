@@ -146,6 +146,27 @@ void main() {
     );
   });
 
+  test('Writer document codec bounds IDs, titles and the stored library', () {
+    expect(
+      () => WriterDocumentCodec.validateLibraryRecords([
+        {'id': 'x' * 129, 'title': 'Title', 'content': ''},
+      ]),
+      throwsFormatException,
+    );
+    expect(
+      () => WriterDocumentCodec.validateLibraryRecords([
+        {'id': 'title-limit', 'title': 'x' * 501, 'content': ''},
+      ]),
+      throwsFormatException,
+    );
+    expect(
+      () => WriterDocumentCodec.validateLibraryRecords([
+        {'id': 'library-limit', 'title': 'Large', 'content': 'x' * 26214400},
+      ]),
+      throwsFormatException,
+    );
+  });
+
   test('Writer document codec enforces the 25 MB archive limit', () {
     final largeText = ''.padRight(WriterDocumentCodec.maxArchiveBytes, 'x');
     expect(
