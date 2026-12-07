@@ -331,4 +331,54 @@ void main() {
     expect(paragraph['attributes']['indent'], 2);
   });
 
+  test('failed DOCX and ODT image imports remove all staged files', () async {
+    final docxArchive = Archive();
+    const docxXml = '''
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+ xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+ xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+  <w:body><w:p><w:r><w:drawing><a:blip r:embed="rImage"/></w:drawing></w:r></w:p><w:sectPr/></w:body>
+</w:document>''';
+    const rels = '''
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rImage" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/missing.png"/>
+</Relationships>''';
+    final docxBytes = utf8.encode(docxXml);
+    final relBytes = utf8.encode(rels);
+    docxArchive.addFile(ArchiveFile('word/document.xml', docxBytes.length, docxBytes));
+    docxArchive.addFile(ArchiveFile('word/_rels/document.xml.rels', relBytes.length, relBytes));
+    await expectLater(
+      WriterDocumentFormatService.importFile(
+        bytes: Uint8List.fromList(ZipEncoder().encodeBytes(docxArchive)),
+        extension: 'docx',
+        imageDirectory: temp,
+        title: 'missing-image.docx',
+      ),
+      throwsA(isA<FormatException>()),
+    );
+    expect(await temp.list().toList(), isEmpty);
+
+    final odtArchive = Archive();
+    const odtXml = '''
+<office:document-content
+ xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text"
+ xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+ xmlns:xlink="http://www.w3.org/1999/xlink">
+ <office:body><office:text><text:p><draw:image xlink:href="Pictures/missing.png"/></text:p></office:text></office:body>
+</office:document-content>''';
+    final odtBytes = utf8.encode(odtXml);
+    odtArchive.addFile(ArchiveFile('content.xml', odtBytes.length, odtBytes));
+    await expectLater(
+      WriterDocumentFormatService.importFile(
+        bytes: Uint8List.fromList(ZipEncoder().encodeBytes(odtArchive)),
+        extension: 'odt',
+        imageDirectory: temp,
+        title: 'missing-image.odt',
+      ),
+      throwsA(isA<FormatException>()),
+    );
+    expect(await temp.list().toList(), isEmpty);
+  });
+
 }
