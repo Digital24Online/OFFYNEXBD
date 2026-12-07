@@ -2149,7 +2149,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     final safeOffset = selectedOffset.clamp(
       0,
       math.max(0, quillController.document.length - 1),
-    );
+    ).toInt();
     quillController.updateSelection(
       TextSelection.collapsed(offset: safeOffset),
       ChangeSource.local,
