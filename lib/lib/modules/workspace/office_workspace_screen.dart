@@ -1030,7 +1030,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       } catch (error) {
         final recoveryKey =
             'offynex_database_rows_recovery_${DateTime.now().microsecondsSinceEpoch}';
-        final preserved = await prefs.setString(recoveryKey, raw);
+        var preserved = false;
+        try {
+          preserved = await prefs.setString(recoveryKey, raw);
+        } catch (_) {
+          preserved = false;
+        }
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(preserved
