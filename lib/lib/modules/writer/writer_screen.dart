@@ -3513,7 +3513,18 @@ Future<void> insertWriterImage() async {
         ),
         actions: [
           IconButton(tooltip: _t('সব নির্বাচন', 'Select all'), onPressed: selectAllText, icon: const Icon(Icons.select_all)),
-          IconButton(tooltip: _t('সংরক্ষণ', 'Save'), onPressed: () => saveDocument(), icon: const Icon(Icons.save_outlined)),
+          IconButton(
+            tooltip: _t('সংরক্ষণ', 'Save'),
+            onPressed: () async {
+              try {
+                await saveDocument(rethrowOnError: true);
+                _showMessage(_t('সংরক্ষণ সম্পন্ন।', 'Document saved successfully.'));
+              } catch (error) {
+                _showMessage(_t('সংরক্ষণ ব্যর্থ হয়েছে: $error', 'Save failed: $error'));
+              }
+            },
+            icon: const Icon(Icons.save_outlined),
+          ),
           IconButton(tooltip: _t('ডকুমেন্ট খালি করুন', 'Clear document'), onPressed: clearDocument, icon: const Icon(Icons.delete_outline)),
           IconButton(
              tooltip: _t('ফোকাস মোড', 'Focus mode'),
