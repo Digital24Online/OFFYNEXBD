@@ -477,9 +477,17 @@ class WriterDocumentFormatService {
   }
 
   static List<List<String>> _docxTable(XmlElement table) {
-    // Expand Word gridSpan cells into their logical grid positions. The
-    // current Writer table embed cannot draw merged cells yet, but retaining
-    // blank span slots prevents subsequent columns from shifting left.
+    for (final cell in _descendants(table, 'tc')) {
+      final properties = _firstChild(cell, 'tcPr');
+      final columnSpan = properties == null ? null : _firstChild(properties, 'gridSpan');
+      final span = int.tryParse(_attribute(columnSpan ?? XmlElement(XmlName('gridSpan')), 'val') ?? '1') ?? 1;
+      final verticalMerge = properties == null ? null : _firstChild(properties, 'vMerge');
+      if (span > 1 || verticalMerge != null) {
+        throw const FormatException(
+          'This DOCX table contains merged cells. Writer cannot preserve merged-cell structure yet, so import is stopped rather than flattening the table.',
+        );
+      }
+    }
     final rows = <List<String>>[];
     for (final row in _elementChildren(table).where((e) => e.name.local == 'tr')) {
       if (rows.length >= 20) break;
@@ -487,14 +495,7 @@ class WriterDocumentFormatService {
       for (final cell in _elementChildren(row).where((e) => e.name.local == 'tc')) {
         if (cells.length >= 10) break;
         final value = _descendants(cell, 'p').map(_plainText).join('\n');
-        final properties = _firstChild(cell, 'tcPr');
-        final spanNode = properties == null ? null : _firstChild(properties, 'gridSpan');
-        final span = (int.tryParse(spanNode == null ? '1' : _attribute(spanNode, 'val') ?? '1') ?? 1)
-            .clamp(1, 10 - cells.length).toInt();
         cells.add(value);
-        for (var index = 1; index < span; index++) {
-          cells.add('');
-        }
       }
       if (cells.isNotEmpty) rows.add(cells);
     }
@@ -703,12 +704,19 @@ class WriterDocumentFormatService {
       if (rows.length >= 20) break;
       final cells = <String>[];
       for (final cell in _elementChildren(row).where((e) => e.name.local == 'table-cell' || e.name.local == 'covered-table-cell')) {
+        if (cell.name.local == 'covered-table-cell' ||
+            _attribute(cell, 'number-columns-spanned') != null ||
+            _attribute(cell, 'number-rows-spanned') != null) {
+          throw const FormatException(
+            'This ODT table contains merged cells. Writer cannot preserve merged-cell structure yet, so import is stopped rather than flattening the table.',
+          );
+        }
         if (cells.length >= 10) break;
         final value = _descendants(cell, 'p').map(_plainText).join('\n');
         final repeated = (int.tryParse(_attribute(cell, 'number-columns-repeated') ?? '1') ?? 1)
             .clamp(1, 10 - cells.length).toInt();
         for (var index = 0; index < repeated; index++) {
-          cells.add(cell.name.local == 'covered-table-cell' ? '' : value);
+          cells.add(value);
         }
       }
       if (cells.isEmpty) continue;
