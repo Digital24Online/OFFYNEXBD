@@ -1195,4 +1195,43 @@ void main() {
     expect((paragraph['attributes'] as Map)['align'], 'center');
   });
 
+  test('ODT import preserves paragraph page-break-before and page-break-after', () async {
+    final bytes = makeZip({
+      'content.xml': '''
+        <office:document-content
+          xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+          xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+          xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+          xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+          <office:automatic-styles>
+            <style:style style:name="BreakAfter" style:family="paragraph">
+              <style:paragraph-properties fo:break-after="page"/>
+            </style:style>
+            <style:style style:name="BreakBefore" style:family="paragraph">
+              <style:paragraph-properties fo:break-before="page"/>
+            </style:style>
+          </office:automatic-styles>
+          <office:body><office:text>
+            <text:p text:style-name="BreakAfter">First section</text:p>
+            <text:p>Middle section</text:p>
+            <text:p text:style-name="BreakBefore">Last section</text:p>
+          </office:text></office:body>
+        </office:document-content>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-section-breaks-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'odt',
+      imageDirectory: directory,
+      title: 'Section breaks.odt',
+    );
+    final pageBreaks = imported.delta.where((operation) {
+      final insert = operation['insert'];
+      return insert is Map && insert.containsKey(WriterPageBreakEmbed.embedType);
+    }).toList();
+    expect(pageBreaks, hasLength(2));
+  });
+
 }
