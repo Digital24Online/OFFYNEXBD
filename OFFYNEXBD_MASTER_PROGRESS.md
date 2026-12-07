@@ -2790,3 +2790,5 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - PNG/JPEG and converted image formats all pass the same decoded-dimension guard before being persisted; compressed files up to the existing 15 MB limit cannot bypass the 40-megapixel source ceiling.
 - Shared the dimension validator with the non-destructive image editor so insertion and editing use one consistent boundary rule.
 - Added boundary regression coverage for exactly 40 megapixels and invalid/over-limit dimensions. Tests have not been run, per the requested exclusion of Analyze/Tests/build verification.
+
+- Image editor output now enforces the same 15 MB portable-image ceiling before writing. It commits the completed PNG via a same-directory temporary file and rename; failed writes clean up partial output rather than leaving orphaned files.
