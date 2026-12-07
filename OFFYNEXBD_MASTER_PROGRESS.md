@@ -2629,3 +2629,16 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Added image-block alignment choices (left, center, right) to the image embed action controls. The command formats the image's paragraph terminator in the canonical Quill Delta, so alignment persists through document save/reload and is available in both the main editor and Print Preview edit mode.
 - This is paragraph alignment for block images only; it does not implement floating anchors, inline positioning, width/height layout metadata or text wrapping.
 - Source commits: `ecb9e0cf6f88cdaa78e804a7ae156d40c6154b0d` (alignment UI and callbacks) and `6f182d661ad26e961478cfe76e000ffa8df936f6` (remove a second malformed duplicate tail exposed during the large-file update); widget regression-test commit: `41963ae7c1a9144617af15bd77b7716a7935e267`. Test is authored but not run.
+
+
+## Writer import fidelity and measured-page source coverage — 2026-12-07
+
+- Hardened measured-page projection so fragments must form an exact, contiguous partition of each page's canonical UTF-16 source range. Text fragment length must equal its source substring length; gaps, overlaps, page escape and incomplete page coverage are rejected before a page projection can be used.
+- Added a per-page source-coverage regression for mixed Bangla text, image embeds and multi-page wrapping.
+- DOCX import now resolves paragraph and character style inheritance from `word/styles.xml`, including the default paragraph style and document-level `docDefaults/rPrDefault`. Explicit direct `off` values for bold/italic/underline/strike and baseline vertical alignment override inherited formatting instead of leaving stale parent styling.
+- DOCX section properties with non-continuous section type are retained as explicit page-break embeds; DOCX superscript/subscript run attributes are imported.
+- ODT import resolves named style inheritance across package-level `styles.xml` and `content.xml` automatic styles, applies default text/paragraph styles, and honors explicit normal/off overrides. ODT superscript/subscript positions are preserved through import/export.
+- Added source-level regressions for page coverage, DOCX document defaults and explicit style overrides, inherited paragraph/character styles, section boundaries, script formatting, and ODT style inheritance/defaults/script round-trip.
+- Changes are on Draft PR #15, branch `writer/completion-hardening-20261207`, based on the current Writer completion branch. Regression tests are authored only; they have not been run.
+- Still open: independent page-by-page editing (the current editor remains one continuous Quill surface), floating image anchors/text wrapping and persisted image dimensions, section-specific page layouts/columns, native footnote/endnote regions, live TOC/citation fields, durable tracked changes and range-anchored comments, Bangla spellcheck/font manager, rich table-cell formatting, full DOCX/ODT/PDF visual fidelity, and physical-device/printer/interoperability acceptance.
+- Per current instruction, Analyze, Tests, signing-key verification, CI, Android release build, APK signature verification and APK package verification remain intentionally unrun. No completion or verification claim is made.
