@@ -2598,4 +2598,4 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Re-running References → Table of Contents now detects and replaces an existing generated TOC block rather than inserting a duplicate. Existing heading offsets after the replaced block are adjusted before recalculating page numbers.
 - Refresh recognizes both Bangla and English generated TOC titles, so changing the UI language does not create a second copy of the contents list.
 - Source commits: `c9544dd9bde842d5a1f72bbe10cf4c8c201eca54` (initial refresh implementation), `5a7bfb29963ede951e6ab5e26f587d965c40a790` (repair block boundaries/pattern matching), and `8758e1d6b5e055997b90f29fe2f0f0c30f9a138c` (cross-language refresh detection).
-- Regression test source commit: `8a3f37e1ce1927a92a9d1bf4a384ecebe4c1a34d`. Test is authored but not run; Analyze/test/CI/build/signature/package checks remain excluded.
+- Regression test source commits: `8a3f37e1ce1927a92a9d1bf4a384ecebe4c1a34d` (test case) and `1056bfd7b582f00807fa63daf73d03a511f43c39` (correct Quill Delta newline fixture). Test is authored but not run; Analyze/test/CI/build/signature/package checks remain excluded.
