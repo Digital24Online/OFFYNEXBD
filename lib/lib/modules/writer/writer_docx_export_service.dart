@@ -334,29 +334,34 @@ class WriterDocxExportService {
   }
 
   static String _tableHtml(String raw) {
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map || decoded['rows'] is! List) return '';
-      final rows = (decoded['rows'] as List).take(20).toList(growable: false);
-      if (rows.isEmpty) return '';
-      final html = StringBuffer('<table border="1">');
-      for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
-        final row = rows[rowIndex];
-        if (row is! List) continue;
-        html.write('<tr>');
-        for (final cell in row.take(10)) {
-          final tag = rowIndex == 0 && decoded['headerRow'] == true ? 'th' : 'td';
-          final value = cell?.toString() ?? '';
-          final bounded = value.length > 20000 ? value.substring(0, 20000) : value;
-          html.write('<$tag>${_escape(bounded)}</$tag>');
-        }
-        html.write('</tr>');
-      }
-      html.write('</table>');
-      return html.toString();
-    } catch (_) {
-      return '<p>[Table data unavailable]</p>';
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map || decoded['rows'] is! List) {
+      throw const FormatException('Writer table data is malformed.');
     }
+    final rows = decoded['rows'] as List;
+    if (rows.length > 20) {
+      throw const FormatException('Writer table exceeds the 20-row DOCX export limit.');
+    }
+    if (rows.isEmpty) return '';
+    final html = StringBuffer('<table border="1">');
+    for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+      final row = rows[rowIndex];
+      if (row is! List || row.length > 10) {
+        throw const FormatException('Writer table exceeds the 10-column DOCX export limit or has an invalid row.');
+      }
+      html.write('<tr>');
+      for (final cell in row) {
+        final tag = rowIndex == 0 && decoded['headerRow'] == true ? 'th' : 'td';
+        final value = cell?.toString() ?? '';
+        if (value.length > 20000) {
+          throw const FormatException('Writer table cell exceeds the 20,000-character DOCX export limit.');
+        }
+        html.write('<$tag>${_escape(value)}</$tag>');
+      }
+      html.write('</tr>');
+    }
+    html.write('</table>');
+    return html.toString();
   }
 
   static String _escape(String value) => value
