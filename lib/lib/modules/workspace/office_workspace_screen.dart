@@ -45,6 +45,7 @@ class OfficeWorkspaceScreen extends StatefulWidget {
 
 class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
   static const int _maxFormsResponseArchiveBytes = 25 * 1024 * 1024;
+  static const int _maxDatabaseRowsArchiveBytes = 25 * 1024 * 1024;
   static const _modules = <String, (String, String, IconData)>{
     'Slides': ('স্লাইডস', 'Presentations', Icons.slideshow_rounded),
     'Fonts': ('ফন্টস', 'Font library', Icons.font_download_rounded),
@@ -982,6 +983,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     final allRows = <String, dynamic>{};
     if (raw != null) {
       try {
+        if (utf8.encode(raw).length > _maxDatabaseRowsArchiveBytes) {
+          throw const FormatException('Database row archive exceeds the 25 MB limit.');
+        }
         final decoded = jsonDecode(raw);
         if (decoded is! Map) {
           throw const FormatException('Database store must be an object.');
@@ -992,6 +996,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             throw const FormatException('Invalid database table row collection.');
           }
           final rowIds = <String>{};
+          if ((entry.value as List).length > DatabaseRowsCsvCodec.maxRows) {
+            throw const FormatException('A Database table exceeds the 100,000-row limit.');
+          }
           final rows = <Map<String, dynamic>>[];
           for (final item in entry.value as List) {
             if (item is! Map) {
@@ -1005,7 +1012,11 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             }
             final safeValues = <String, String>{};
             for (final value in values.entries) {
-              if (value.key is! String || value.value is! String) {
+              if (value.key is! String ||
+                  (value.key as String).trim().isEmpty ||
+                  (value.key as String).length > 120 ||
+                  value.value is! String ||
+                  (value.value as String).length > DatabaseFieldCodec.maxValueLength) {
                 throw const FormatException('Database row fields must contain text values.');
               }
               safeValues[value.key as String] = value.value as String;
@@ -1049,7 +1060,16 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     );
     if (updated == null || !mounted) return;
     allRows[tableId] = updated;
-    final saved = await prefs.setString(storageKey, jsonEncode(allRows));
+    final encodedRows = jsonEncode(allRows);
+    if (utf8.encode(encodedRows).length > _maxDatabaseRowsArchiveBytes) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn
+            ? 'Database ডেটা ২৫ MB সীমা ছাড়িয়েছে; আগের ডেটা অপরিবর্তিত আছে।'
+            : 'Database data exceeds the 25 MB limit; the previous data remains unchanged.'),
+      ));
+      return;
+    }
+    final saved = await prefs.setString(storageKey, encodedRows);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(saved
