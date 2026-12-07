@@ -5956,9 +5956,17 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
         final maxWidth = constraints.hasBoundedWidth
             ? constraints.maxWidth
             : double.infinity;
+        final decodeWidth = maxWidth.isFinite && maxWidth > 0
+            ? (maxWidth * MediaQuery.devicePixelRatioOf(context))
+                .ceil()
+                .clamp(1, 4096)
+                .toInt()
+            : null;
 
         Widget image({required bool preview}) => Image.file(
               File(imagePath),
+              cacheWidth: preview ? null : decodeWidth,
+              filterQuality: FilterQuality.medium,
               fit: BoxFit.contain,
               errorBuilder: (context, error, stackTrace) {
                 return preview
