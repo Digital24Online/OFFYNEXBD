@@ -1736,3 +1736,11 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - DOCX/ODT export now rejects unsupported image formats and bounds DOCX image payloads to 15 MB rather than relabeling unsupported image bytes as PNG.
 - Fixed Writer image-embed error localization so the embed builder receives the selected Bangla/English language; localized explicit page-break markers as well.
 - These are source-level safety and data-preservation improvements. They do not close the remaining true multi-page editor, section/header/footer fidelity, merged-cell, user-font management, spellcheck, image sizing/alignment or manual visual acceptance gaps.
+
+### Interchange validation and data-loss prevention — 2026-12-08 (continued)
+- DOCX/ODT import now rejects merged and nested tables instead of flattening them into misleading text grids. Table dimensions and cell text are checked against Writer's 20-row, 10-column and 20,000-character limits; oversized input is rejected rather than truncated.
+- DOCX, ODT and PDF export now validate table payloads and reject malformed/oversized tables instead of silently exporting partial rows or cells.
+- PDF export now validates embedded image size before reading and embedding image bytes.
+- DOCX import now explicitly rejects notes, comments, dynamic fields, text boxes and embedded objects that the current document model cannot preserve. DOCX/ODT rich header/footer content that cannot be represented as plain text is rejected instead of silently flattened.
+- Writer image and explicit page-break error/marker labels now follow the selected Bangla/English UI language.
+- No Analyze, automated test, signing, CI or Android/APK verification was run.
