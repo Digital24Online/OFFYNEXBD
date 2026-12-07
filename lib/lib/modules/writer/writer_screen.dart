@@ -1846,11 +1846,32 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
     if (confirm != true) return;
 
+    final previousDelta = quillController.document.toDelta().toJson();
     quillController.clear();
     updateWordCount('');
-    await saveDocument();
-
-    if (mounted) setState(() {});
+    try {
+      await saveDocument(rethrowOnError: true);
+      if (mounted) {
+        setState(() {});
+        _showMessage(_t('ডকুমেন্ট খালি করা হয়েছে।', 'Document cleared and saved.'));
+      }
+    } catch (error) {
+      if (!mounted) return;
+      try {
+        final restored = Document.fromJson(
+          previousDelta.map((item) => Map<String, dynamic>.from(item as Map)).toList(),
+        );
+        quillController.document = restored;
+        quillController.updateSelection(
+          TextSelection.collapsed(offset: restored.length - 1),
+          ChangeSource.local,
+        );
+        updateWordCount(restored.toPlainText());
+      } catch (_) {
+        // Keep the editor usable even if a legacy snapshot cannot be restored.
+      }
+      _showMessage(_t('সংরক্ষণ ব্যর্থ হয়েছে; ডকুমেন্টের আগের লেখা ফিরিয়ে আনার চেষ্টা করা হয়েছে: $error', 'Save failed; the previous document content was restored where possible: $error'));
+    }
   }
 
   Widget buildRibbonTabs() {
