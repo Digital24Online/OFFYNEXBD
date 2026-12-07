@@ -84,6 +84,10 @@ void main() {
         {'insert': '\n'},
         {'insert': mixedText, 'attributes': {'bold': true}},
         {'insert': '\n'},
+        {'insert': 'Noto Serif Bengali বাংলা', 'attributes': {'font': 'Noto Serif Bengali'}},
+        {'insert': '\n'},
+        {'insert': 'Noto Sans Bengali বাংলা', 'attributes': {'font': 'Noto Sans Bengali'}},
+        {'insert': '\n'},
       ],
       sansFontData: sans,
       serifFontData: serif,
@@ -99,6 +103,8 @@ void main() {
     expect(extracted, contains(complexBangla));
     expect(extracted, contains(englishText));
     expect(extracted, contains(mixedText));
+    expect(extracted, contains('Noto Serif Bengali বাংলা'));
+    expect(extracted, contains('Noto Sans Bengali বাংলা'));
     expect(extracted, contains('ক্ষ্ম'));
     expect(extracted, isNot(contains('ঊহমষরংয')));
   });
