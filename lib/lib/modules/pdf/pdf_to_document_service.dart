@@ -46,11 +46,23 @@ class PdfToDocumentService {
     }
   }
 
-  static Future<void> validateImageBytes(Uint8List bytes) async {
+  static Future<void> validateImageBytes(
+    Uint8List bytes, {
+    String? sourceName,
+  }) async {
     if (bytes.isEmpty || bytes.length > maxImageBytes) {
       throw const FormatException('PDF image is empty or exceeds 30 MB.');
     }
-    final codec = await ui.instantiateImageCodec(bytes);
+    ui.Codec codec;
+    try {
+      codec = await ui.instantiateImageCodec(bytes);
+    } catch (_) {
+      // Flutter's image codec does not decode TIFF on every platform; keep
+      // the explicitly supported TIFF-to-Tesseract path working.
+      final extension = sourceName?.split('.').last.toLowerCase();
+      if (extension == 'tif' || extension == 'tiff') return;
+      rethrow;
+    }
     try {
       validateImageDimensions(codec.width, codec.height);
     } finally {
@@ -320,7 +332,7 @@ class PdfToDocumentService {
     if (imageBytes.length > maxImageBytes) {
       throw const FormatException('ছবির সর্বোচ্চ সাইজ ৩০ MB।');
     }
-    await validateImageBytes(imageBytes);
+    await validateImageBytes(imageBytes, sourceName: sourceName);
     if (Platform.isWindows) {
       throw UnsupportedError(
         'এই Windows সংস্করণে OCR ইঞ্জিন এখনো যুক্ত হয়নি।',
@@ -373,7 +385,7 @@ class PdfToDocumentService {
       if (bytes.isEmpty || bytes.length > maxImageBytes) continue;
       final extension = _imageExtensionFromSignature(bytes);
       if (extension == null) continue;
-      await validateImageBytes(bytes);
+      await validateImageBytes(bytes, sourceName: 'image.$extension');
       final file = File(
         '${temp.path}/offynex_ocr_${DateTime.now().microsecondsSinceEpoch}_$i.$extension',
       );
