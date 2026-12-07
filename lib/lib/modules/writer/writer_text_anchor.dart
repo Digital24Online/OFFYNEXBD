@@ -20,8 +20,10 @@ class WriterTextAnchor {
     required int start,
     required int end,
     int contextLength = 32,
+    int maxSelectedLength = 2048,
   }) {
-    if (contextLength < 0 || contextLength > 256) {
+    if (contextLength < 0 || contextLength > 256 ||
+        maxSelectedLength < 0 || maxSelectedLength > 10000) {
       throw ArgumentError.value(contextLength, 'contextLength');
     }
     var safeStart = _safeBoundary(text, start, forward: false);
@@ -44,7 +46,11 @@ class WriterTextAnchor {
     return <String, dynamic>{
       'startOffset': safeStart,
       'endOffset': safeEnd,
-      'selectedText': text.substring(safeStart, safeEnd),
+      'selectedText': text.substring(
+        safeStart,
+        safeStart + (safeEnd - safeStart).clamp(0, maxSelectedLength).toInt(),
+      ),
+      'selectedLength': safeEnd - safeStart,
       'anchorPrefix': text.substring(prefixStart, safeStart),
       'anchorSuffix': text.substring(safeEnd, suffixEnd),
     };
@@ -56,6 +62,7 @@ class WriterTextAnchor {
     String selectedText = '',
     String prefix = '',
     String suffix = '',
+    int? selectedLength,
   }) {
     final maximum = text.length;
     final preferred = storedOffset.clamp(0, maximum).toInt();
@@ -103,12 +110,18 @@ class WriterTextAnchor {
     if (selectedText.isNotEmpty) {
       var searchFrom = 0;
       var foundAny = false;
+      final rangeLength = selectedLength ?? selectedText.length;
       while (searchFrom <= text.length - selectedText.length) {
         final found = text.indexOf(selectedText, searchFrom);
         if (found < 0) break;
+        if (rangeLength < selectedText.length ||
+            found + rangeLength > text.length) {
+          searchFrom = found + 1;
+          continue;
+        }
         foundAny = true;
         final before = text.substring(0, found);
-        final after = text.substring(found + selectedText.length);
+        final after = text.substring(found + rangeLength);
         consider(
           found,
           matchingPrefixSuffix(prefix, before),
