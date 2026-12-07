@@ -171,6 +171,9 @@ class WriterPageProjection {
     if (sourceLength != layout.documentLength) {
       throw ArgumentError('Measured page layout does not match the source Delta.');
     }
+    if (layout.pages.isEmpty) {
+      throw StateError('Writer measured layout must contain at least one page.');
+    }
 
     final projectedPages = <WriterProjectedPage>[];
     var previousPageEnd = 0;
@@ -266,6 +269,9 @@ class WriterPageProjection {
         throw StateError('Writer page fragments do not cover the complete page range.');
       }
       previousPageEnd = page.endOffset;
+    }
+    if (previousPageEnd != layout.documentLength) {
+      throw StateError('Writer measured pages do not cover the complete document.');
     }
 
     return WriterPageProjection._(
