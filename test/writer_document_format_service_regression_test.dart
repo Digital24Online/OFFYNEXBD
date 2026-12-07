@@ -254,4 +254,81 @@ void main() {
     );
     expect(temp.listSync(), isEmpty);
   });
+  test('DOCX import preserves paragraph alignment, indentation, highlight and page-break-before', () async {
+    final archive = Archive();
+    const documentXml = '''
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p>
+      <w:pPr><w:pageBreakBefore/><w:jc w:val="center"/><w:ind w:left="720"/></w:pPr>
+      <w:r><w:rPr><w:highlight w:val="yellow"/></w:rPr><w:t>Highlighted text</w:t></w:r>
+    </w:p>
+    <w:sectPr/>
+  </w:body>
+</w:document>''';
+    final data = utf8.encode(documentXml);
+    archive.addFile(ArchiveFile('word/document.xml', data.length, data));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+      extension: 'docx',
+      imageDirectory: temp,
+      title: 'paragraph.docx',
+    );
+    expect(
+      imported.delta.first['insert'],
+      contains('offynexbd-writer-page-break'),
+    );
+    final textOperation = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Highlighted text',
+    );
+    expect((textOperation['attributes'] as Map)['background'], '#FFFF00');
+    final paragraph = imported.delta.firstWhere(
+      (operation) => operation['insert'] == '\n' &&
+          (operation['attributes'] as Map?)?['align'] == 'center',
+    );
+    expect(paragraph['attributes']['indent'], 2);
+  });
+
+  test('ODT import preserves paragraph alignment, indentation and page-break-before', () async {
+    final archive = Archive();
+    const contentXml = '''
+<office:document-content
+  xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+  xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">
+  <office:body><office:text>
+    <text:p text:style-name="CenteredPage">Paragraph text</text:p>
+  </office:text></office:body>
+</office:document-content>''';
+    const stylesXml = '''
+<office:document-styles
+  xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+  xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+  xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+  <office:styles>
+    <style:style style:name="CenteredPage" style:family="paragraph">
+      <style:paragraph-properties fo:text-align="center" fo:margin-left="1.27cm" fo:break-before="page"/>
+    </style:style>
+  </office:styles>
+</office:document-styles>''';
+    final contentBytes = utf8.encode(contentXml);
+    final styleBytes = utf8.encode(stylesXml);
+    archive.addFile(ArchiveFile('content.xml', contentBytes.length, contentBytes));
+    archive.addFile(ArchiveFile('styles.xml', styleBytes.length, styleBytes));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+      extension: 'odt',
+      imageDirectory: temp,
+      title: 'paragraph.odt',
+    );
+    expect(
+      imported.delta.first['insert'],
+      contains('offynexbd-writer-page-break'),
+    );
+    final paragraph = imported.delta.firstWhere(
+      (operation) => operation['insert'] == '\n',
+    );
+    expect(paragraph['attributes']['align'], 'center');
+    expect(paragraph['attributes']['indent'], 2);
+  });
+
 }
