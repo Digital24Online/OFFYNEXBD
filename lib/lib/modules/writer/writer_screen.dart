@@ -3048,7 +3048,7 @@ Future<String> _recognizeWriterImage(String imagePath) async {
 }
 
 void _insertRecognizedText(String text, {required String sourceLabel}) {
-  final cleaned = text.replaceAll('\\r\\n', '\\n').replaceAll('\\r', '\\n').trim();
+  final cleaned = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n').trim();
   if (cleaned.isEmpty) {
     _showMessage(_t('কোনো পাঠ্য শনাক্ত করা যায়নি।', 'No readable text was detected.'));
     return;
@@ -3155,12 +3155,12 @@ Future<void> scanWriterDocument() async {
     for (var index = 0; index < result.images.length; index++) {
       final text = await _recognizeWriterImage(result.images[index]);
       if (text.trim().isNotEmpty) {
-        recognized.add('--- ${_t('পৃষ্ঠা', 'Page')} ${index + 1} ---\\n$text');
+        recognized.add('--- ${_t('পৃষ্ঠা', 'Page')} ${index + 1} ---\n$text');
       }
       if (!mounted) return;
     }
     if (recognized.isNotEmpty) {
-      _insertRecognizedText(recognized.join('\\n\\n'), sourceLabel: _t('স্ক্যান', 'scan'));
+      _insertRecognizedText(recognized.join('\n\n'), sourceLabel: _t('স্ক্যান', 'scan'));
     } else {
       _showMessage(_t('স্ক্যান সম্পন্ন, কিন্তু কোনো লেখা শনাক্ত হয়নি।', 'Scan completed, but no text could be recognized.'));
     }
