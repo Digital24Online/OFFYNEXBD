@@ -1060,6 +1060,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       ),
     );
     if (updated == null || !mounted) return;
+    if (updated.length > DatabaseRowsCsvCodec.maxRows) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn
+            ? 'একটি টেবিলে সর্বোচ্চ ১,০০,০০০টি Row রাখা যাবে।'
+            : 'A table can contain at most 100,000 rows.'),
+      ));
+      return;
+    }
     allRows[tableId] = updated;
     final encodedRows = jsonEncode(allRows);
     if (utf8.encode(encodedRows).length > _maxDatabaseRowsArchiveBytes) {
