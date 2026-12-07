@@ -568,6 +568,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   String selectedFontSize = '16';
   List<String> importedFontFamilies = const [];
   bool isSaved = true;
+  bool _saveFailureNotified = false;
   bool _documentContentBlocked = false;
   Future<void> saveQueue = Future.value();
   int _saveRequestRevision = 0;
@@ -898,12 +899,19 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           await storeDocuments(documents);
 
           if (mounted && requestRevision == _saveRequestRevision) {
-            setState(() => isSaved = true);
+            setState(() {
+              isSaved = true;
+              _saveFailureNotified = false;
+            });
           }
         })
         .catchError((Object error) {
           if (mounted && requestRevision == _saveRequestRevision) {
             setState(() => isSaved = false);
+            if (!rethrowOnError && !_saveFailureNotified) {
+              _saveFailureNotified = true;
+              _showMessage(_t('Writer ডকুমেন্ট সংরক্ষণ করা যায়নি: $error', 'Writer document could not be saved: $error'));
+            }
           }
           if (rethrowOnError) throw error;
         });
