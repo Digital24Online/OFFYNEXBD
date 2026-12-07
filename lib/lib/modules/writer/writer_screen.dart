@@ -319,7 +319,6 @@ class _WriterScreenState extends State<WriterScreen> {
           autofocus: true,
           maxLength: WriterDocumentCodec.maxDocumentTitleLength,
           initialValue: titleValue,
-          maxLength: WriterDocumentCodec.maxDocumentTitleLength,
           onChanged: (value) => titleValue = value,
           decoration: InputDecoration(
             hintText: _t('ডকুমেন্টের নাম', 'Document name'),
@@ -5159,6 +5158,7 @@ Future<void> insertWriterImage() async {
           enabled: !_documentContentBlocked,
           onChanged: (_) => scheduleSave(),
           maxLines: 1,
+          maxLength: WriterDocumentCodec.maxDocumentTitleLength,
           textInputAction: TextInputAction.done,
           style: const TextStyle(
             color: Colors.white,
@@ -5168,6 +5168,7 @@ Future<void> insertWriterImage() async {
           decoration: InputDecoration(
             isDense: true,
             border: InputBorder.none,
+            counterText: '',
             hintText: _t('ডকুমেন্টের নাম', 'Document name'),
             hintStyle: const TextStyle(color: Colors.white70, fontSize: 14),
             contentPadding: const EdgeInsets.symmetric(vertical: 5),
@@ -5206,6 +5207,7 @@ Future<void> insertWriterImage() async {
                     focusNode: titleFocusNode,
                     onChanged: (_) => scheduleSave(),
                     maxLines: 1,
+                    maxLength: WriterDocumentCodec.maxDocumentTitleLength,
                     textInputAction: TextInputAction.done,
                     style: const TextStyle(
                       color: Colors.white,
@@ -5215,6 +5217,7 @@ Future<void> insertWriterImage() async {
                     decoration: InputDecoration(
                       isDense: true,
                       border: InputBorder.none,
+                      counterText: '',
                       hintText: _t('ডকুমেন্টের নাম', 'Document name'),
                       hintStyle: const TextStyle(
                         color: Colors.white70,
