@@ -1342,10 +1342,18 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     // instead of inserting a duplicate. Only remove a block whose following
     // lines match the dotted-leader/page-number format generated below.
     final currentPlainText = quillController.document.toPlainText();
-    final tocMarker = '\n\n$tocTitle\n';
-    final existingTocStart = currentPlainText.lastIndexOf(tocMarker);
+    const tocMarkers = ['\n\nসূচিপত্র\n', '\n\nTable of Contents\n'];
+    var existingTocStart = -1;
+    var existingTocMarker = '';
+    for (final marker in tocMarkers) {
+      final candidate = currentPlainText.lastIndexOf(marker);
+      if (candidate > existingTocStart) {
+        existingTocStart = candidate;
+        existingTocMarker = marker;
+      }
+    }
     if (existingTocStart >= 0) {
-      var cursor = existingTocStart + tocMarker.length;
+      var cursor = existingTocStart + existingTocMarker.length;
       var existingTocEnd = cursor;
       var entryCount = 0;
       final tocEntryPattern = RegExp(r'^\s*.+\s\.{3,}\s[0-9০-৯]+');
