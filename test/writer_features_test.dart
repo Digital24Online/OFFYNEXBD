@@ -322,7 +322,7 @@ void main() {
           'title': 'TOC refresh',
           'content': [
             {'insert': 'Heading One\n', 'attributes': {'header': 1}},
-            {'insert': '\n\nTable of Contents\nHeading One ........ 1\n'},
+            {'insert': '\n\nসূচিপত্র\nHeading One ........ ১\n'},
           ],
         },
         isBangla: false,
@@ -342,6 +342,7 @@ void main() {
     final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
     final text = editor.controller.document.toPlainText();
     expect('Table of Contents'.allMatches(text).length, 1);
+    expect('সূচিপত্র'.allMatches(text), isEmpty);
     expect('Heading One'.allMatches(text).length, 2);
     expect(tester.takeException(), isNull);
   });
