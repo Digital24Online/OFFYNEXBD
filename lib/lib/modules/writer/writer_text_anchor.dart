@@ -203,30 +203,40 @@ class WriterTextAnchor {
     } else {
       if (prefix.isNotEmpty) {
         var searchFrom = 0;
-        while (searchFrom <= text.length - prefix.length) {
+        var candidates = 0;
+        while (searchFrom <= text.length - prefix.length &&
+            candidates < 4096) {
           final found = text.indexOf(prefix, searchFrom);
           if (found < 0) break;
           final candidate = found + prefix.length;
-          final after = text.substring(candidate);
+          final afterEnd = (candidate + suffix.length)
+              .clamp(candidate, text.length)
+              .toInt();
+          final after = text.substring(candidate, afterEnd);
           consider(
             candidate,
             prefix.length,
             matchingSuffixPrefix(suffix, after),
           );
+          candidates++;
           searchFrom = found + 1;
         }
       }
       if (suffix.isNotEmpty) {
         var searchFrom = 0;
-        while (searchFrom <= text.length - suffix.length) {
+        var candidates = 0;
+        while (searchFrom <= text.length - suffix.length &&
+            candidates < 4096) {
           final found = text.indexOf(suffix, searchFrom);
           if (found < 0) break;
-          final before = text.substring(0, found);
+          final beforeStart = (found - prefix.length).clamp(0, found).toInt();
+          final before = text.substring(beforeStart, found);
           consider(
             found,
             matchingPrefixSuffix(prefix, before),
             suffix.length,
           );
+          candidates++;
           searchFrom = found + 1;
         }
       }
