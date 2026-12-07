@@ -120,4 +120,35 @@ void main() {
     }
   });
 
+  test('duplicate-only backup images are cleaned while shared new-document assets remain', () async {
+    final source = await Directory.systemTemp.createTemp('writer-backup-duplicates-source-');
+    final target = await Directory.systemTemp.createTemp('writer-backup-duplicates-target-');
+    try {
+      final first = File('${source.path}/first.png');
+      final second = File('${source.path}/second.png');
+      await first.writeAsBytes([1, 2, 3]);
+      await second.writeAsBytes([4, 5, 6]);
+      final bytes = await WriterDocumentBackupService.exportArchive([
+        {'id': 'new-document', 'title': 'New', 'content': [{'insert': {'image': first.path}}]},
+        {'id': 'duplicate-document', 'title': 'Duplicate', 'content': [{'insert': {'image': second.path}}]},
+      ], imageDirectory: source);
+      final imported = await WriterDocumentBackupService.importArchive(
+        bytes,
+        imageDirectory: target,
+      );
+      final retainedPath = ((imported[0]['content'] as List).first as Map)['insert']['image'] as String;
+      final duplicatePath = ((imported[1]['content'] as List).first as Map)['insert']['image'] as String;
+      await WriterDocumentBackupService.cleanupImportedAssets(
+        imported,
+        imageDirectory: target,
+        preserveDocuments: [imported.first],
+      );
+      expect(await File(retainedPath).exists(), isTrue);
+      expect(await File(duplicatePath).exists(), isFalse);
+    } finally {
+      await source.delete(recursive: true);
+      await target.delete(recursive: true);
+    }
+  });
+
 }
