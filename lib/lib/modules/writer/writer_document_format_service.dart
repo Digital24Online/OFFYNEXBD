@@ -812,7 +812,10 @@ class WriterDocumentFormatService {
         if (!await source.exists()) throw StateError('Writer image is missing: ${source.path}');
         final data = await source.readAsBytes();
         if (data.isEmpty || data.length > maxImageBytes) throw const FormatException('Image exceeds 15 MB.');
-        final ext = _safeImageExtension(source.path);
+        final ext = source.path.split('.').last.toLowerCase();
+        if (!const {'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'}.contains(ext)) {
+          throw FormatException('Writer image format is not supported for ODT export: $ext');
+        }
         final name = 'Pictures/image_${imageIndex++}.$ext';
         imageFiles.add(ArchiveFile(name, data.length, data));
         manifestImages.add('<manifest:file-entry manifest:full-path="$name" manifest:media-type="${_imageMime(ext)}"/>');
