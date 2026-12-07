@@ -53,6 +53,11 @@ void main() {
       );
     });
 
+    test('rejects oversized legacy labels and source definitions', () {
+      expect(() => FormsQuestionCodec.parse(List.filled(201, 'x').join()), throwsFormatException);
+      expect(() => FormsQuestionCodec.parse(List.filled(100001, 'x').join()), throwsFormatException);
+    });
+
     test('limits forms to 100 questions', () {
       expect(
         () => FormsQuestionCodec.parse(List.filled(101, 'Question').join('\n')),
