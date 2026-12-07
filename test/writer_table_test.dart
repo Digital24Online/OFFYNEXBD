@@ -3,6 +3,28 @@ import 'package:material_ui/material_ui.dart';
 import 'package:offynexbd/lib/modules/writer/writer_table.dart';
 
 void main() {
+  group('Writer table editing limits', () {
+    test('exposes bounded rows, columns and cell text while retaining legacy data', () {
+      expect(WriterTableBlockEmbed.maxRows, 100);
+      expect(WriterTableBlockEmbed.maxColumns, 50);
+      expect(WriterTableBlockEmbed.maxCellCharacters, 100000);
+      final legacy = <String, dynamic>{
+        'rows': <List<String>>[
+          List<String>.filled(51, 'legacy'),
+        ],
+      };
+      expect(
+        WriterTableBlockEmbed.normalizedMerges(
+          legacy,
+          rowCount: 1,
+          columnCount: 51,
+        ),
+        isEmpty,
+      );
+      expect((legacy['rows'] as List).single, hasLength(51));
+    });
+  });
+
   group('Writer table header-row metadata', () {
     test('defaults older tables to a header row', () {
       expect(
