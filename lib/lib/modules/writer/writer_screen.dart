@@ -3332,52 +3332,77 @@ Future<void> showCustomFontSizeDialog() async {
 
   Future<void> importWriterImageAsText() async {
     try {
-      final picked = await FilePicker.pickFile(type: FileType.image);
-      if (picked == null || !mounted) return;
-      final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
-      if (!mounted) return;
-      if (fileSize <= 0 || fileSize > PdfToDocumentService.maxImageBytes) {
-        _showMessage(_t('ছবির ফাইল খালি অথবা ৩০ MB-এর বেশি।', 'Image is empty or exceeds 30 MB.'));
-        return;
-      }
-      if (!PdfToDocumentService.isSupportedImageName(picked.name)) {
+      final selection = await FilePicker.pickFiles(
+        type: FileType.image,
+        allowMultiple: true,
+      );
+      if (selection == null || selection.files.isEmpty || !mounted) return;
+      if (selection.files.length > 100) {
         _showMessage(_t(
-          'JPG, PNG, WEBP, BMP বা TIFF ছবি নির্বাচন করুন।',
-          'Choose a JPG, PNG, WEBP, BMP or TIFF image.',
+          'একসাথে সর্বোচ্চ ১০০টি পৃষ্ঠা নির্বাচন করা যাবে।',
+          'Choose up to 100 scanned pages at a time.',
         ));
         return;
       }
       if (!await _confirmWriterImport('Image OCR')) return;
       await saveDocument(rethrowOnError: true);
-      final bytes = await picked.readAsBytes();
-      if (!mounted) return;
-      final recognized = await PdfToDocumentService.recognizeImageBytes(
-        bytes,
-        sourceName: picked.name,
-      );
-      if (!mounted) return;
-      if (recognized.trim().isEmpty) {
-        throw const FormatException('No readable text was found in this image.');
+
+      final pageTexts = <String>[];
+      var skippedPages = 0;
+      for (var index = 0; index < selection.files.length; index++) {
+        final picked = selection.files[index];
+        final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
+        if (fileSize <= 0 ||
+            fileSize > PdfToDocumentService.maxImageBytes ||
+            !PdfToDocumentService.isSupportedImageName(picked.name)) {
+          skippedPages++;
+          continue;
+        }
+        try {
+          final bytes = await picked.readAsBytes();
+          final recognized = await PdfToDocumentService.recognizeImageBytes(
+            bytes,
+            sourceName: picked.name,
+          );
+          if (recognized.trim().isNotEmpty) {
+            pageTexts.add(recognized.trim());
+          } else {
+            skippedPages++;
+          }
+        } catch (_) {
+          skippedPages++;
+        }
+        if (!mounted) return;
       }
-      final title = picked.name.replaceFirst(RegExp(r'\.[^.]+$'), '').trim();
+
+      final recognizedText = pageTexts.join('\n\n').trim();
+      if (recognizedText.isEmpty) {
+        throw const FormatException(
+          'ছবি থেকে কোনো লেখা শনাক্ত হয়নি। পরিষ্কার ও সোজা ছবি ব্যবহার করুন।',
+        );
+      }
+      final title = selection.files.first.name
+          .replaceFirst(RegExp(r'\.[^.]+$'), '')
+          .trim();
       await _saveImportedWriterDocument(
         WriterImportedDocument(
-          delta: <Map<String, dynamic>>[
-            {'insert': '${recognized.trimRight()}\n'},
-          ],
+          delta: PdfToDocumentService.plainTextToDelta(recognizedText),
           title: title.isEmpty ? 'Image Import' : title,
-          format: 'Image OCR',
+          format: skippedPages > 0
+              ? 'Image OCR (partial)'
+              : 'Image OCR (${pageTexts.length} pages)',
         ),
       );
     } catch (error) {
       if (mounted) {
         _showMessage(_t(
           'ছবি থেকে লেখা উদ্ধার করা যায়নি: $error',
-          'Could not extract text from image: $error',
+          'Could not extract text from image(s): $error',
         ));
       }
     }
   }
+
   Future<void> scanWriterDocument() async {
     if (!Platform.isAndroid) {
       _showMessage(_t(
