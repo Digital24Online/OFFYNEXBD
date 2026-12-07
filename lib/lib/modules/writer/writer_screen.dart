@@ -5699,12 +5699,14 @@ class _WriterPagesPainter extends CustomPainter {
         isBangla: isBangla,
       );
       final fontHeight = 11 * scale;
-      final headerY = pageTop +
-          math.max(2.0, marginTop * 96 * scale - fontHeight - 3 * scale);
-      final footerY = pageTop +
+      final headerY = (pageTop +
+          math.max(2.0, marginTop * 96 * scale - fontHeight - 3 * scale))
+          .toDouble();
+      final footerY = (pageTop +
           pageHeight -
           math.max(2.0, marginBottom * 96 * scale) +
-          3 * scale;
+          3 * scale)
+          .toDouble();
       _paintPageText(
         canvas,
         value: header,
