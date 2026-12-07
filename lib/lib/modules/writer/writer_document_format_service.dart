@@ -379,14 +379,27 @@ class WriterDocumentFormatService {
         final d = (entry.value[0] - short).abs() + (entry.value[1] - long).abs();
         if (d < distance) { distance = d; closest = entry.key; }
       }
+      if (distance > 0.15) {
+        throw const FormatException('DOCX uses a custom page size that Writer cannot represent exactly.');
+      }
       defaults['pageSize'] = closest;
       defaults['orientation'] = landscape ? 'Landscape' : 'Portrait';
     }
     final margins = _firstChild(section, 'pgMar');
     if (margins != null) {
       for (final key in ['top', 'bottom', 'left', 'right']) {
-        final value = double.tryParse(_attribute(margins, key) ?? '');
-        if (value != null && value.isFinite) defaults[key] = (value / 1440).clamp(0.25, 2.5);
+        final rawValue = _attribute(margins, key);
+        final value = rawValue == null ? null : double.tryParse(rawValue);
+        if (rawValue != null && (value == null || !value.isFinite)) {
+          throw FormatException('DOCX has an invalid $key page margin.');
+        }
+        if (value != null) {
+          final inches = value / 1440;
+          if (inches < 0.25 || inches > 2.5) {
+            throw FormatException('DOCX $key margin is outside Writer’s supported 0.25–2.50 inch range.');
+          }
+          defaults[key] = inches;
+        }
       }
     }
     return defaults;
@@ -474,14 +487,26 @@ class WriterDocumentFormatService {
           final d = (entry.value[0] - short).abs() + (entry.value[1] - long).abs();
           if (d < distance) { distance = d; closest = entry.key; }
         }
+        if (distance > 0.15) {
+          throw const FormatException('ODT uses a custom page size that Writer cannot represent exactly.');
+        }
         defaults['pageSize'] = closest;
         defaults['orientation'] = landscape ? 'Landscape' : 'Portrait';
       }
       for (final pair in const {'top': 'margin-top', 'bottom': 'margin-bottom', 'left': 'margin-left', 'right': 'margin-right'}.entries) {
-        final value = _lengthInches(_attribute(props, pair.value));
-        if (value != null) defaults[pair.key] = value.clamp(0.25, 2.5);
+        final rawValue = _attribute(props, pair.value);
+        final value = _lengthInches(rawValue);
+        if (rawValue != null && value == null) {
+          throw FormatException('ODT has an invalid ${pair.key} page margin.');
+        }
+        if (value != null) {
+          if (value < 0.25 || value > 2.5) {
+            throw FormatException('ODT ${pair.key} margin is outside Writer’s supported 0.25–2.50 inch range.');
+          }
+          defaults[pair.key] = value;
+        }
       }
-    } catch (_) {}
+    }
     return defaults;
   }
 
