@@ -100,13 +100,13 @@ class WriterDocumentCodec {
           }
         }
       }
-      try {
-        jsonEncode(document);
-      } on JsonUnsupportedObjectError {
-        throw const FormatException('Writer document contains unsupported data.');
-      }
     }
-    final encodedLibrary = jsonEncode(documents);
+    late final String encodedLibrary;
+    try {
+      encodedLibrary = jsonEncode(documents);
+    } on JsonUnsupportedObjectError {
+      throw const FormatException('Writer document contains unsupported data.');
+    }
     if (utf8.encode(encodedLibrary).length > maxArchiveBytes) {
       throw const FormatException('Writer library exceeds the 25 MB storage limit.');
     }
