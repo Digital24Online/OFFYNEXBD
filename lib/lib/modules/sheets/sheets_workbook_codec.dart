@@ -128,6 +128,9 @@ class SheetsWorkbookCodec {
     }
     final rows = rowsValue.toInt();
     final columns = columnsValue.toInt();
+    if (rowsValue != rows || columnsValue != columns) {
+      throw const FormatException('Worksheet dimensions must be whole numbers.');
+    }
     SheetsWorkbookLimits.validate(rows, columns);
     if (rows < 1 || columns < 1) {
       throw const FormatException('Worksheet dimensions must be positive.');
@@ -321,6 +324,9 @@ class SheetsWorkbookCodec {
     if (utf8.encode(encoded).length > maxWorkbookBytes) {
       throw const FormatException('Sheets workbook exceeds the 20 MB limit.');
     }
+    // Validate the serialized representation with the same strict decoder used
+    // for imports. This prevents saving a workbook that cannot be reopened.
+    decode(encoded);
     return encoded;
   }
 }
