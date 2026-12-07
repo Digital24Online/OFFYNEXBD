@@ -322,7 +322,7 @@ void main() {
           'title': 'TOC refresh',
           'content': [
             {'insert': 'Heading One\n', 'attributes': {'header': 1}},
-            {'insert': '\n\nসূচিপত্র\nHeading One ........ ১\n'},
+            {'insert': '\n\nসূচিপত্র\nHeading One ........ ১\n\n\nTable of Contents\nHeading One ........ 1\n'},
           ],
         },
         isBangla: false,
