@@ -30,8 +30,8 @@ class WriterDocumentFormatService {
   static const int maxExpandedBytes = 60 * 1024 * 1024;
   static const int maxEntries = 2000;
   static const int maxImageBytes = 15 * 1024 * 1024;
-  static const int maxImportedTableRows = 100;
-  static const int maxImportedTableColumns = 50;
+  static const int maxImportedTableRows = WriterTableBlockEmbed.maxRows;
+  static const int maxImportedTableColumns = WriterTableBlockEmbed.maxColumns;
 
   static Future<WriterImportedDocument> importFile({
     required Uint8List bytes,
