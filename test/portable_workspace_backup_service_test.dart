@@ -24,7 +24,10 @@ void main() {
     try {
       final image = File('${sourceImages.path}/photo.png');
       final scan = File('${sourceScans.path}/scan.pdf');
-      await image.writeAsBytes([137, 80, 78, 71, 13, 10, 26, 10, 1, 2]);
+      final imageBytes = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jp2sAAAAASUVORK5CYII=',
+      );
+      await image.writeAsBytes(imageBytes);
       await scan.writeAsBytes([37, 80, 68, 70, 45, 49, 46, 55, 1, 2]);
       final source = <String, Object?>{
         'offynex_writer_documents': jsonEncode([
@@ -110,6 +113,32 @@ void main() {
       final archive = Archive()
         ..addFile(ArchiveFile('manifest.json', manifest.length, manifest))
         ..addFile(ArchiveFile('writer-images/asset_1.pdf', 3, [1, 2, 3]));
+      await expectLater(
+        PortableWorkspaceBackupService.importArchive(
+          Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+          writerImageDirectory: Directory('${root.path}/images'),
+          scanDirectory: Directory('${root.path}/scans'),
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
+
+  test('portable backup rejects malformed image bytes with a valid image extension', () async {
+    final root = await Directory.systemTemp.createTemp('offynex-portable-image-bytes-');
+    try {
+      final manifest = utf8.encode(WorkspaceBackupCodec.encode({}));
+      final archive = Archive()
+        ..addFile(ArchiveFile('manifest.json', manifest.length, manifest))
+        ..addFile(
+          ArchiveFile(
+            'writer-images/asset_1.png',
+            10,
+            [137, 80, 78, 71, 13, 10, 26, 10, 1, 2],
+          ),
+        );
       await expectLater(
         PortableWorkspaceBackupService.importArchive(
           Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
