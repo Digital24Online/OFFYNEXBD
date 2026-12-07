@@ -171,6 +171,22 @@ void main() {
       expect(PdfToDocumentService.hasValidImageSignature(bmp, 'scan.webp'), isFalse);
     });
 
+    test('PDF embedded image dimension guard rejects invalid and oversized images', () {
+      expect(
+        () => PdfToDocumentService.validateImageDimensions(8000, 5000),
+        returnsNormally,
+      );
+      for (final dimensions in [(0, 1), (1, 0), (-1, 10), (8001, 5000)]) {
+        expect(
+          () => PdfToDocumentService.validateImageDimensions(
+            dimensions.$1,
+            dimensions.$2,
+          ),
+          throwsA(isA<FormatException>()),
+        );
+      }
+    });
+
     test('validates PDF page bounds and DOCX ZIP signatures', () {
       expect(() => PdfToDocumentService.validatePageCount(1), returnsNormally);
       expect(() => PdfToDocumentService.validatePageCount(1000), returnsNormally);
