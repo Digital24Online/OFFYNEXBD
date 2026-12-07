@@ -2196,6 +2196,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           ]),
         ),
         _ribbonButton(Icons.subject, 'Navigation Pane', showDocumentNavigationPane),
+        _ribbonButton(Icons.bookmark_add_outlined, 'Add Bookmark', addWriterBookmark),
         _ribbonButton(Icons.bookmark_outline, 'Bookmarks', showWriterBookmarks),
         FilterChip(label: Text(_t('রুলার', 'Ruler')), selected: showRuler, onSelected: (v) { setState(() => showRuler = v); scheduleSave(); }),
         FilterChip(label: Text(_t('পৃষ্ঠার বর্ডার', 'Page Border')), selected: showPageBorder, onSelected: (v) { setState(() => showPageBorder = v); scheduleSave(); }),
@@ -2228,6 +2229,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   String _ribbonLabel(String english) {
     const translations = <String, String>{
       'Navigation Pane': 'নেভিগেশন প্যান',
+      'Add Bookmark': 'বুকমার্ক যোগ করুন',
       'Bookmarks': 'বুকমার্ক',
       'Page Color': 'পৃষ্ঠার রং', 'White': 'সাদা', 'Ivory': 'আইভরি',
       'Light Blue': 'হালকা নীল', 'Light Gray': 'হালকা ধূসর',
