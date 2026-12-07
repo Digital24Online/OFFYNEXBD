@@ -2792,3 +2792,13 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Added boundary regression coverage for exactly 40 megapixels and invalid/over-limit dimensions. Tests have not been run, per the requested exclusion of Analyze/Tests/build verification.
 
 - Image editor output now enforces the same 15 MB portable-image ceiling before writing. It commits the completed PNG via a same-directory temporary file and rename; failed writes clean up partial output rather than leaving orphaned files.
+
+
+## Writer export and recovery hardening — 2026-12-07
+
+- PDF and DOCX export now independently validate decoded image dimensions against the 40-megapixel ceiling. This protects older/imported documents that may bypass the current Writer image-insertion guard; PDF validates PNG/JPEG too rather than trusting file signatures.
+- Added regression source coverage for the exact 40-megapixel boundary and invalid/over-limit dimensions in both export services. Tests are authored only and were not run.
+- Writer backup import now registers each extraction target for rollback cleanup before writing bytes, so a failed/partial disk write is also eligible for cleanup.
+- Android scan OCR now counts pages that return an empty recognition result as skipped/partial pages, rather than silently omitting them from the partial-import count.
+- Source commits: `5660df2cd315332e2253dd76c76f74c38a0b30b4`, `b01f2176b29c65847400bde7db0b615c0cad5d73`, `40a255c18341e3e55a8c613debb36dfabdc8aeea`, `768b82e93cc20fd3446ad319d706be9980cfa07f`, `fcfeee21cc4c05ea3d50519f6b2843c5bd810598`, and `a1b2164d6750408a56617e545e6311fb1ef7ac85`. Test-source commits: `58e06a312d2c27a4a8d909f464a0c4498c28cf40` and `2a5a4dd96a6b208728652d1f9309de21e7628dff`.
+- Analyze, Tests, signing-key verification, CI, Android Release Build, APK Signature verification and APK Package verification remain intentionally unrun under the current instruction.
