@@ -1760,3 +1760,9 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - Updated the existing table-import regression expectations to match the new safe behavior: merged DOCX/ODT cells are rejected rather than represented as misleading blank grid cells; repeated unmerged ODT rows/columns remain supported.
 - Added regression cases for DOCX/ODT paragraph alignment, indentation and page-break-before; DOCX highlight import; and cleanup of staged image files when DOCX/ODT import fails.
 - These test sources were updated but not executed, as requested.
+
+### Writer backup import transaction refinement — 2026-12-08
+- Added side-effect-free backup inspection: the manifest and every image asset are validated before the confirmation dialog, without extracting files.
+- Writer backup images are extracted only after the user confirms and there are new document IDs to add.
+- If validation/storage fails or the editor is disposed after extraction, newly imported backup images are rolled back. Assets used only by duplicate document IDs are cleaned up while assets shared with newly added documents are retained.
+- Added regression coverage that backup inspection does not extract images before confirmation. Tests remain unexecuted.
