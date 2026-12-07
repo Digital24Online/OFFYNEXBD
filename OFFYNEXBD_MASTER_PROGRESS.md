@@ -2568,7 +2568,7 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Added Home ribbon controls for paragraph spacing before and after, with 0/6/12/18/24/36 pt choices and Bangla/English labels.
 - The controls write the existing `spaceBefore` / `spaceAfter` Delta attributes already consumed by the automatic page measurement, PDF exporter, DOCX exporter and ODT format service; no new document schema or migration was introduced.
 - Source commits: `58021f72c40adf7604f0be0e2337e26cc37a686e` (initial controls), `6512780530bd60305b38964fb9c7143a69efac60` (write spacing through registered Quill style metadata), and `c6b0aa745e42d7f058931233ff0660a12afe5e06` (apply spacing to paragraph terminators while preserving existing style) and `b44644865c6a323ea9bb31ffc0ef31eaf23ea64d` (normalize selected offsets to integers); regression-test source commit: `86ac5792972366de04132fbb10d38c3615adb516`.
-- The regression test is authored but not run. Analyze, test execution, CI, signing and APK verification remain outside this tranche.
+- Widget regression test commit: `86ac5792972366de04132fbb10d38c3615adb516`; Quill registered-style/line-terminator application test commit: `2341b836c6e1a09f5748acb57f7429b8dfb657b4`. Both are authored but not run. Analyze, test execution, CI, signing and APK verification remain outside this tranche.
 
 
 ## Writer Bangla figure-caption localization — 2026-12-07 (source and regression test authored; execution pending)
