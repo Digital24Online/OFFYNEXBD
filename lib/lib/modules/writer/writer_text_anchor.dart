@@ -43,12 +43,17 @@ class WriterTextAnchor {
       (safeEnd + contextLength).clamp(0, text.length).toInt(),
       forward: true,
     );
+    final selectedExcerptEnd = _safeBoundary(
+      text,
+      safeStart + (safeEnd - safeStart).clamp(0, maxSelectedLength).toInt(),
+      forward: false,
+    );
     return <String, dynamic>{
       'startOffset': safeStart,
       'endOffset': safeEnd,
       'selectedText': text.substring(
         safeStart,
-        safeStart + (safeEnd - safeStart).clamp(0, maxSelectedLength).toInt(),
+        selectedExcerptEnd,
       ),
       'selectedLength': safeEnd - safeStart,
       'anchorPrefix': text.substring(prefixStart, safeStart),
