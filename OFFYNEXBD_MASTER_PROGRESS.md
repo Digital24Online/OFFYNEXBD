@@ -2700,3 +2700,9 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - DOCX import now reads `w:szCs` before `w:sz` for complex-script run sizing, and continues to prioritize `w:rFonts/@w:cs` for Bengali typefaces.
 - ODT import now recognizes `fo:font-size-complex`, `style:font-name-complex`, and `fo:font-family-complex` before Latin-only font properties.
 - Updated DOCX/ODT import fixtures to exercise the complex-script properties directly; tests remain unexecuted.
+
+
+## Writer complex-script font-size export preservation — 2026-12-07
+
+- ODT export now writes the normalized point size to both `fo:font-size` and `fo:font-size-complex`, retaining consistent Bengali complex-script sizing.
+- Added an ODT export regression for the complex-script font-size attribute.
