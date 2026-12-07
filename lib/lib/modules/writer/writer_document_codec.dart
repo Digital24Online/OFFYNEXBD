@@ -9,6 +9,8 @@ class WriterDocumentCodec {
   static const version = 1;
   static const maxDocuments = 10000;
   static const int maxArchiveBytes = 25 * 1024 * 1024;
+  static const int maxDocumentIdLength = 128;
+  static const int maxDocumentTitleLength = 500;
 
   static String encode(
     List<Map<String, dynamic>> documents, {
@@ -64,9 +66,11 @@ class WriterDocumentCodec {
       final content = document['content'];
       if (id is! String ||
           id.trim().isEmpty ||
+          id.length > maxDocumentIdLength ||
           !ids.add(id) ||
           title is! String ||
           title.trim().isEmpty ||
+          title.length > maxDocumentTitleLength ||
           (content is! String && content is! List)) {
         throw const FormatException('Invalid Writer document record.');
       }
@@ -101,6 +105,10 @@ class WriterDocumentCodec {
       } on JsonUnsupportedObjectError {
         throw const FormatException('Writer document contains unsupported data.');
       }
+    }
+    final encodedLibrary = jsonEncode(documents);
+    if (utf8.encode(encodedLibrary).length > maxArchiveBytes) {
+      throw const FormatException('Writer library exceeds the 25 MB storage limit.');
     }
     return documents;
   }
