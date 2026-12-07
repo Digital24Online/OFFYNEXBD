@@ -1802,3 +1802,6 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 
 ### DOCX table style regression coverage — 2026-12-08
 - Added a DOCX export regression case for emitted table border and cell-fill colors, alongside the DOCX import table-style case and ODT table style round-trip case. These tests are source updates only and remain unexecuted.
+
+### Writer status bar refinement — 2026-12-08
+- Added an estimated page count beside the word count in the Writer status bar, derived from the cached content-height and current page-content height. It is explicitly labeled as an estimate, not an exact pagination guarantee.
