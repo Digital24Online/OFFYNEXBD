@@ -5,7 +5,10 @@ import 'package:flutter_quill/flutter_quill.dart';
 
 String _writerTableCellText(Object? value) {
   final text = value?.toString() ?? '';
-  return text.length > 20000 ? text.substring(0, 20000) : text;
+  if (text.length > 20000) {
+    throw const FormatException('Writer table cell exceeds the 20,000-character limit.');
+  }
+  return text;
 }
 
 /// Custom Quill block for Writer tables.
@@ -69,6 +72,7 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   String _t(String bn, String en) => widget.isBangla ? bn : en;
   int borderColor = 0xFF333333;
   int backgroundColor = 0xFFFFFFFF;
+  String? initializationError;
 
   @override
   void initState() {
@@ -83,19 +87,37 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
 
     final rawRows = data?['rows'];
     if (rawRows is List && rawRows.isNotEmpty) {
-      final values = rawRows.take(20).map<List<String>>((row) {
-        if (row is List) {
-          return row.take(10).map(_writerTableCellText).toList();
+      if (rawRows.length > 20) {
+        initializationError = _t(
+          'এই টেবিলে ২০টির বেশি সারি আছে; ডেটা না কেটে সম্পাদনা বন্ধ রাখা হয়েছে।',
+          'This table exceeds 20 rows. Editing is disabled to avoid truncating data.',
+        );
+        cells = _createEmptyCells();
+        return;
+      }
+      final values = <List<String>>[];
+      for (final row in rawRows) {
+        if (row is List && row.length > 10) {
+          initializationError = _t(
+            'এই টেবিলে ১০টির বেশি কলাম আছে; ডেটা না কেটে সম্পাদনা বন্ধ রাখা হয়েছে।',
+            'This table exceeds 10 columns. Editing is disabled to avoid truncating data.',
+          );
+          break;
         }
-        return <String>[_writerTableCellText(row)];
-      }).toList();
-
+        final rowValues = row is List
+            ? row.map(_writerTableCellText).toList(growable: false)
+            : <String>[_writerTableCellText(row)];
+        values.add(rowValues);
+      }
+      if (initializationError != null) {
+        cells = _createEmptyCells();
+        return;
+      }
       final columnCount = values.fold<int>(
         1,
         (count, row) => row.length > count ? row.length : count,
-      ).clamp(1, 10).toInt();
-
-      cells = values.take(20).map<List<TextEditingController>>((row) {
+      );
+      cells = values.map<List<TextEditingController>>((row) {
         return List.generate(
           columnCount,
           (index) => TextEditingController(
