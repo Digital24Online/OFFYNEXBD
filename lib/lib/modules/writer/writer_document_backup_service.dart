@@ -65,6 +65,7 @@ class WriterDocumentBackupService {
   }
 
   static Future<Uint8List> exportArchive(
+    List<Map<String, dynamic>> documents, {
     required Directory imageDirectory,
   }) async {
     final portable = jsonDecode(jsonEncode(documents)) as List;
