@@ -1410,8 +1410,17 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
     final plainText = quillController.document.toPlainText();
     final figureCount =
-        RegExp(r'Figure\s+\d+:').allMatches(plainText).length;
-    insertTextAtSelection('\nFigure ${figureCount + 1}: $caption\n');
+        RegExp(r'(?:Figure|চিত্র)\s+\d+:').allMatches(plainText).length;
+    final nextNumber = figureCount + 1;
+    const banglaDigits = '০১২৩৪৫৬৭৮৯';
+    final displayNumber = widget.isBangla
+        ? nextNumber.toString().replaceAllMapped(
+            RegExp(r'\d'),
+            (match) => banglaDigits[int.parse(match.group(0)!)],
+          )
+        : nextNumber.toString();
+    final figureLabel = widget.isBangla ? 'চিত্র' : 'Figure';
+    insertTextAtSelection('\n$figureLabel $displayNumber: $caption\n');
     scheduleSave();
   }
 
