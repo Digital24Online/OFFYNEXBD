@@ -1020,6 +1020,18 @@ void main() {
     expect(styles, contains('svg:font-family="\'সোলাইমানলিপি\'"'));
     expect(styles, contains('fo:font-size="16.00pt"'));
     expect(styles, contains('fo:font-size-complex="16.00pt"'));
+
+    final reimported = await WriterDocumentFormatService.importFile(
+      bytes: exported,
+      extension: 'odt',
+      imageDirectory: directory,
+      title: 'Bengali font round trip.odt',
+    );
+    final importedRun = reimported.delta.firstWhere(
+      (operation) => operation['insert'] == 'বাংলা টাইপফেস',
+    );
+    expect(importedRun['attributes'], containsPair('font', 'সোলাইমানলিপি'));
+    expect(importedRun['attributes'], containsPair('size', '21.33'));
   });
 
   test('DOCX import resolves inherited paragraph and character styles', () async {
