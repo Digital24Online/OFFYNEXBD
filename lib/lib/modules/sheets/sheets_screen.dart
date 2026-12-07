@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:excel_community/excel_community.dart' as xlsx;
 import 'package:file_picker/file_picker.dart';
+import '../workspace/zip_archive_guard.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -1424,6 +1425,11 @@ class _SheetsScreenState extends State<SheetsScreen> {
         throw const FileSystemException('The XLSX file changed while being read.');
       }
       SheetsWorkbookLimits.validateImportBytes(bytes.length);
+      ZipArchiveGuard.validate(
+        bytes,
+        maxEntries: 2000,
+        maxExpandedBytes: 100 * 1024 * 1024,
+      );
       final sourceWorkbook = xlsx.Excel.decodeBytes(bytes);
       final names = sourceWorkbook.tables.keys.toList(growable: false);
       if (names.isEmpty) throw const FormatException('Workbook has no worksheets.');
