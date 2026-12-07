@@ -354,8 +354,8 @@ void main() {
           'id': 'navigation-test',
           'title': 'Navigation test',
           'content': [
-            {'insert': 'Heading One\\n', 'attributes': {'header': 1}},
-            {'insert': 'Heading Two\\n', 'attributes': {'header': 2}},
+            {'insert': 'Heading One\n', 'attributes': {'header': 1}},
+            {'insert': 'Heading Two\n', 'attributes': {'header': 2}},
           ],
         },
         isBangla: false,
@@ -405,7 +405,7 @@ void main() {
           'id': 'bibliography-refresh-test',
           'title': 'Bibliography refresh',
           'content': [
-            {'insert': 'Introduction\\n\\nReferences\\nAda Lovelace (1843). Outdated bibliography title.\\n'},
+            {'insert': 'Introduction\n\nReferences\nAda Lovelace (1843). Outdated bibliography title.\n'},
           ],
           'writerMeta': {
             'citations': [
@@ -447,7 +447,7 @@ void main() {
           'id': 'markdown-navigation-test',
           'title': 'Markdown navigation',
           'content': [
-            {'insert': '# Intro\\n## Details\\n'},
+            {'insert': '# Intro\n## Details\n'},
           ],
         },
         isBangla: false,
