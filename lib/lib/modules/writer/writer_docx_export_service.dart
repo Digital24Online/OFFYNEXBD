@@ -307,15 +307,25 @@ class WriterDocxExportService {
       final attributes = operation['attributes'];
       if (insert is! String || attributes is! Map) continue;
       final rawFont = attributes['font']?.toString().trim() ?? '';
-      if (rawFont.isEmpty) continue;
-      final font = rawFont == 'serif'
-          ? 'Noto Serif Bengali'
-          : rawFont == 'sans-serif'
-              ? 'Noto Sans Bengali'
-              : _safeFontFamily(rawFont);
-      if (font == null || font.isEmpty) continue;
+      final font = rawFont.isEmpty
+          ? null
+          : rawFont == 'serif'
+              ? 'Noto Serif Bengali'
+              : rawFont == 'sans-serif'
+                  ? 'Noto Sans Bengali'
+                  : _safeFontFamily(rawFont);
+      final rawSize = double.tryParse(attributes['size']?.toString() ?? '');
+      final size = rawSize != null && rawSize.isFinite &&
+              rawSize >= 8 && rawSize <= 96
+          ? rawSize.toStringAsFixed(2)
+          : null;
+      if ((font == null || font.isEmpty) && size == null) continue;
       for (final part in insert.split('\n').where((part) => part.isNotEmpty)) {
-        fontSegments.add(_WriterFontSegment(part, font));
+        fontSegments.add(_WriterFontSegment(
+          part,
+          font: font,
+          size: size,
+        ));
       }
     }
     final noWrapTableIndexes = <int>[];
@@ -1061,10 +1071,14 @@ class WriterDocxExportService {
           final runStart = runStarts[runIndex];
           final runEnd = runStart + runTexts[runIndex].length;
           if (runTexts[runIndex].isEmpty || runEnd <= start || runStart >= end) continue;
-          replacements[runIndex] = _setRunFont(
-            runs[runIndex].group(0)!,
-            segment.font,
-          );
+          var runXml = replacements[runIndex] ?? runs[runIndex].group(0)!;
+          if (segment.font != null) {
+            runXml = _setRunFont(runXml, segment.font!);
+          }
+          if (segment.size != null) {
+            runXml = _setRunSize(runXml, segment.size!);
+          }
+          replacements[runIndex] = runXml;
         }
         pending[fontIndex] = false;
       }
@@ -1104,6 +1118,48 @@ class WriterDocxExportService {
     return runXml.replaceRange(existingProperties.end, propertiesEnd, properties);
   }
 
+  /// Writes the Quill CSS-pixel font size as Word half-points for both
+  /// Latin and complex-script runs, keeping Bengali sizes identical.
+  static String _setRunSize(String runXml, String size) {
+    final cssPixels = double.tryParse(size);
+    if (cssPixels == null || !cssPixels.isFinite ||
+        cssPixels < 8 || cssPixels > 96) {
+      return runXml;
+    }
+    final halfPoints = (cssPixels * 1.5).round().clamp(1, 3276);
+    final sizeProperties =
+        '<w:sz w:val="$halfPoints"/><w:szCs w:val="$halfPoints"/>';
+    final selfClosing = RegExp(r'<w:rPr\\b[^>]*/>');
+    final selfClosingMatch = selfClosing.firstMatch(runXml);
+    if (selfClosingMatch != null) {
+      return runXml.replaceRange(
+        selfClosingMatch.start,
+        selfClosingMatch.end,
+        '<w:rPr>$sizeProperties</w:rPr>',
+      );
+    }
+    final runProperties = RegExp(r'<w:rPr\\b[^>]*>');
+    final existingProperties = runProperties.firstMatch(runXml);
+    if (existingProperties == null) {
+      final runStart = RegExp(r'<w:r\\b[^>]*>').firstMatch(runXml);
+      if (runStart == null) return runXml;
+      return runXml.replaceRange(
+        runStart.end,
+        runStart.end,
+        '<w:rPr>$sizeProperties</w:rPr>',
+      );
+    }
+    final propertiesEnd = runXml.indexOf('</w:rPr>', existingProperties.end);
+    if (propertiesEnd < 0) return runXml;
+    var properties = runXml.substring(existingProperties.end, propertiesEnd);
+    properties = properties.replaceAll(
+      RegExp(r'<w:sz(?:Cs)?\\b[^>]*/>|<w:sz(?:Cs)?\\b[^>]*>[^<]*</w:sz(?:Cs)?>'),
+      '',
+    );
+    properties = '$sizeProperties$properties';
+    return runXml.replaceRange(existingProperties.end, propertiesEnd, properties);
+  }
+
   static String _decodeXmlText(String value) => value
       .replaceAll('&lt;', '<')
       .replaceAll('&gt;', '>')
@@ -1128,9 +1184,14 @@ class _WriterEmbeddedImage {
 }
 
 class _WriterFontSegment {
-  const _WriterFontSegment(this.text, this.font);
+  const _WriterFontSegment({
+    required this.text,
+    this.font,
+    this.size,
+  });
   final String text;
-  final String font;
+  final String? font;
+  final String? size;
 }
 
 class _WriterParagraphSegment {
