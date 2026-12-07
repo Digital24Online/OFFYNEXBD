@@ -59,6 +59,14 @@ class _DatabaseRowsDialogState extends State<DatabaseRowsDialog> {
   }
 
   Future<void> _editRow({Map<String, dynamic>? row}) async {
+    if (row == null && _rows.length >= DatabaseRowsCsvCodec.maxRows) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(widget.isBangla
+            ? 'একটি টেবিলে সর্বোচ্চ ১,০০,০০০টি Row রাখা যাবে।'
+            : 'A table can contain at most 100,000 rows.'),
+      ));
+      return;
+    }
     final stored = row?['values'];
     final values = stored is Map
         ? Map<String, String>.from(stored.map(
@@ -138,6 +146,9 @@ class _DatabaseRowsDialogState extends State<DatabaseRowsDialog> {
       }
       final imported = DatabaseRowsCsvCodec.decode(bytes, expectedFields: widget.fields);
       if (imported.isEmpty) throw const FormatException('CSV contains no data rows.');
+      if (_rows.length + imported.length > DatabaseRowsCsvCodec.maxRows) {
+        throw const FormatException('Import would exceed the 100,000-row table limit.');
+      }
       for (var rowIndex = 0; rowIndex < imported.length; rowIndex++) {
         final values = imported[rowIndex]['values'] as Map;
         for (final field in widget.schema) {
