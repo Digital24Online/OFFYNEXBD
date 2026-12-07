@@ -3041,7 +3041,7 @@ Future<String> _recognizeWriterImage(String imagePath) async {
     imagePath,
     config: OCRConfig(
       language: 'ben+eng',
-      engine: OCREngine.tesseract,
+      engine: OCREngine.defaultEngine,
       options: const {'preserve_interword_spaces': '1'},
     ),
   );
@@ -3124,7 +3124,7 @@ Future<void> importImageAsText() async {
     if (!mounted) return;
     final text = await _recognizeWriterImage(image.path);
     if (!mounted) return;
-    _insertRecognizedText(text, sourceLabel: 'ছবি / Image');
+    _insertRecognizedText(text, sourceLabel: _t('ছবি', 'image'));
   } catch (error) {
     if (mounted) _showMessage(_t('ছবি থেকে লেখা শনাক্ত করা যায়নি: $error', 'Could not recognize text from image: $error'));
   }
@@ -3168,12 +3168,20 @@ Future<void> scanWriterDocument() async {
     if (pdfUri != null && pdfUri.isNotEmpty) {
       final source = File.fromUri(Uri.parse(pdfUri));
       if (await source.exists()) {
-        final appDirectory = await getApplicationSupportDirectory();
-        final scanDirectory = Directory('${appDirectory.path}/offynexbd_scans');
-        await scanDirectory.create(recursive: true);
-        final target = File('${scanDirectory.path}/OFFYNEXBD_Scan_${DateTime.now().microsecondsSinceEpoch}.pdf');
-        await source.copy(target.path);
-        if (mounted) _showMessage(_t('স্ক্যানের PDF কপি সংরক্ষিত: ${target.path}', 'Scanned PDF saved: ${target.path}'));
+        final pdfBytes = await source.readAsBytes();
+        if (pdfBytes.isNotEmpty && pdfBytes.length <= 100 * 1024 * 1024) {
+          final savedPath = await FilePicker.saveFile(
+            fileName: 'OFFYNEXBD-Scan-${DateTime.now().millisecondsSinceEpoch}.pdf',
+            bytes: pdfBytes,
+            mimeType: 'application/pdf',
+            dialogTitle: _t('স্ক্যান PDF সংরক্ষণ', 'Save scanned PDF'),
+          );
+          if (savedPath != null && mounted) {
+            _showMessage(_t('স্ক্যানের PDF সংরক্ষণ সম্পন্ন।', 'Scanned PDF saved successfully.'));
+          }
+        } else if (mounted) {
+          _showMessage(_t('স্ক্যান PDF ১০০ MB সীমা অতিক্রম করেছে।', 'Scanned PDF exceeds the 100 MB export limit.'));
+        }
       }
     }
   } catch (error) {
