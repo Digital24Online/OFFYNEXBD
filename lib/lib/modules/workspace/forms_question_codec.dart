@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// Backward-compatible parser for Forms questions.
 ///
 /// Legacy lines remain optional short-text questions. New forms may use:
