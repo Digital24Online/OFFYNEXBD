@@ -204,9 +204,16 @@ class WriterDocumentFormatService {
         }
         await _appendDocxParagraph(child, _docxParagraphAttributes(child, numberingFormats), delta, saveImage, relationships);
       } else if (child.name.local == 'tbl') {
-        final rows = _docxTable(child);
-        if (rows.isNotEmpty) {
-          delta.add({'insert': {'offynexbd-writer-table': jsonEncode({'rows': rows, 'headerRow': true, 'version': 1})}});
+        final table = _docxTable(child);
+        if (table.rows.isNotEmpty) {
+          final data = <String, dynamic>{
+            'rows': table.rows,
+            'headerRow': table.headerRow,
+            'version': 1,
+            if (table.borderColor != null) 'borderColor': table.borderColor,
+            if (table.backgroundColor != null) 'backgroundColor': table.backgroundColor,
+          };
+          delta.add({'insert': {'offynexbd-writer-table': jsonEncode(data)}});
           delta.add({'insert': '\n'});
         }
       }
@@ -554,7 +561,12 @@ class WriterDocumentFormatService {
     return result;
   }
 
-  static List<List<String>> _docxTable(XmlElement table) {
+  static ({
+    List<List<String>> rows,
+    int? borderColor,
+    int? backgroundColor,
+    bool headerRow,
+  }) _docxTable(XmlElement table) {
     if (_descendants(table, 'tbl').isNotEmpty) {
       throw const FormatException(
         'Nested DOCX tables are not supported yet. Import is stopped rather than flattening nested cell content.',
@@ -571,6 +583,23 @@ class WriterDocumentFormatService {
         );
       }
     }
+    int? borderColor;
+    int? backgroundColor;
+    final tableProperties = _firstChild(table, 'tblPr');
+    final borders = tableProperties == null ? null : _firstChild(tableProperties, 'tblBorders');
+    if (borders != null) {
+      for (final border in _elementChildren(borders)) {
+        final value = _attribute(border, 'val');
+        if (value == 'nil' || value == 'none') continue;
+        final color = _parseDocxHexColor(_attribute(border, 'color'));
+        if (color != null) {
+          if (borderColor != null && borderColor != color) {
+            throw const FormatException('DOCX table uses different border colors that Writer cannot represent uniformly.');
+          }
+          borderColor = color;
+        }
+      }
+    }
     final rows = <List<String>>[];
     final sourceRows = _elementChildren(table)
         .where((element) => element.name.local == 'tr')
@@ -578,7 +607,13 @@ class WriterDocumentFormatService {
     if (sourceRows.length > 20) {
       throw const FormatException('DOCX table exceeds Writer’s 20-row limit.');
     }
-    for (final row in sourceRows) {
+    var headerRow = false;
+    for (var rowIndex = 0; rowIndex < sourceRows.length; rowIndex++) {
+      final row = sourceRows[rowIndex];
+      final rowProperties = _firstChild(row, 'trPr');
+      if (rowIndex == 0 && rowProperties != null && _firstChild(rowProperties, 'tblHeader') != null) {
+        headerRow = true;
+      }
       final sourceCells = _elementChildren(row)
           .where((element) => element.name.local == 'tc')
           .toList(growable: false);
@@ -587,6 +622,15 @@ class WriterDocumentFormatService {
       }
       final cells = <String>[];
       for (final cell in sourceCells) {
+        final properties = _firstChild(cell, 'tcPr');
+        final shading = properties == null ? null : _firstChild(properties, 'shd');
+        final fill = shading == null ? null : _parseDocxHexColor(_attribute(shading, 'fill'));
+        if (fill != null) {
+          if (backgroundColor != null && backgroundColor != fill) {
+            throw const FormatException('DOCX table uses different cell fills that Writer cannot represent uniformly.');
+          }
+          backgroundColor = fill;
+        }
         final value = _descendants(cell, 'p').map(_plainText).join('\n');
         if (value.length > 20000) {
           throw const FormatException('DOCX table cell exceeds Writer’s 20,000-character limit.');
@@ -595,7 +639,19 @@ class WriterDocumentFormatService {
       }
       if (cells.isNotEmpty) rows.add(cells);
     }
-    return rows;
+    return (
+      rows: rows,
+      borderColor: borderColor,
+      backgroundColor: backgroundColor,
+      headerRow: headerRow,
+    );
+  }
+
+  static int? _parseDocxHexColor(String? value) {
+    if (value == null || value.toLowerCase() == 'auto') return null;
+    final match = RegExp(r'^#?([0-9A-Fa-f]{6})$').firstMatch(value.trim());
+    if (match == null) return null;
+    return 0xFF000000 | int.parse(match.group(1)!, radix: 16);
   }
 
   static Future<WriterImportedDocument> _importOdt(
