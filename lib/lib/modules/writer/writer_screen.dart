@@ -5375,6 +5375,7 @@ Future<void> insertWriterImage() async {
                                       headerText: headerText,
                                       footerText: footerText,
                                       textDirection: Directionality.of(context),
+                                      isBangla: widget.isBangla,
                                     ),
                                   ),
                                 ),
@@ -5597,6 +5598,7 @@ class _WriterPagesPainter extends CustomPainter {
   final String headerText;
   final String footerText;
   final TextDirection textDirection;
+  final bool isBangla;
 
   const _WriterPagesPainter({
     required this.pageWidth,
@@ -5612,6 +5614,7 @@ class _WriterPagesPainter extends CustomPainter {
     required this.headerText,
     required this.footerText,
     required this.textDirection,
+    required this.isBangla,
   });
 
   void _paintPageText(
@@ -5667,14 +5670,20 @@ class _WriterPagesPainter extends CustomPainter {
       canvas.drawRect(rect, fill);
       if (showBorder) canvas.drawRect(rect, border);
 
-      final pageNumber = index + 1;
-      final totalPages = pageCount;
+      String displayNumber(int number) => isBangla
+          ? number.toString().replaceAllMapped(
+              RegExp(r'\d'),
+              (match) => '০১২৩৪৫৬৭৮৯'[int.parse(match.group(0)!)],
+            )
+          : number.toString();
+      final pageNumber = displayNumber(index + 1);
+      final totalPages = displayNumber(pageCount);
       final header = headerText
-          .replaceAll('{page}', pageNumber.toString())
-          .replaceAll('{pages}', totalPages.toString());
+          .replaceAll('{page}', pageNumber)
+          .replaceAll('{pages}', totalPages);
       final footer = footerText
-          .replaceAll('{page}', pageNumber.toString())
-          .replaceAll('{pages}', totalPages.toString());
+          .replaceAll('{page}', pageNumber)
+          .replaceAll('{pages}', totalPages);
       final fontHeight = 11 * scale;
       final headerY = pageTop +
           math.max(2.0, marginTop * 96 * scale - fontHeight - 3 * scale);
@@ -5715,7 +5724,8 @@ class _WriterPagesPainter extends CustomPainter {
         marginRight != oldDelegate.marginRight ||
         headerText != oldDelegate.headerText ||
         footerText != oldDelegate.footerText ||
-        textDirection != oldDelegate.textDirection;
+        textDirection != oldDelegate.textDirection ||
+        isBangla != oldDelegate.isBangla;
   }
 }
 
