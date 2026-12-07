@@ -3477,6 +3477,7 @@ Future<void> showCustomFontSizeDialog() async {
             onEditTable: editWriterTable,
             onEditImage: editWriterImage,
             onEditImageAltText: editWriterImageAltText,
+            onAlignImage: alignWriterImage,
             onEditShape: editWriterShape,
             // Keep the live map so preview edits persist with the document.
             imageAltTexts: writerImageAltTexts,
@@ -4306,6 +4307,18 @@ Future<void> showCustomFontSizeDialog() async {
     scheduleSave();
   }
 
+  void alignWriterImage(int documentOffset, String alignment) {
+    if (!['left', 'center', 'right'].contains(alignment)) return;
+    final documentLength = quillController.document.length;
+    if (documentLength < 2) return;
+    final lineOffset = (documentOffset + 1)
+        .clamp(0, documentLength - 1)
+        .toInt();
+    final attribute = Attribute.fromKeyValue('align', alignment);
+    if (attribute == null) return;
+    quillController.formatText(lineOffset, 1, attribute);
+    scheduleSave();
+  }
   Future<void> editWriterImage(String imagePath, int originalOffset) async {
     final replacementPath = await WriterImageEditDialog.show(
       context,
@@ -5051,6 +5064,7 @@ Future<void> insertWriterImage() async {
                                             ),
                                             WriterImageEmbedBuilder(
                                               onEditImage: editWriterImage,
+                                              onAlignImage: alignWriterImage,
                                               onEditAltText: editWriterImageAltText,
                                               altTextForImage: (path) => writerImageAltTexts[path],
                                             isBangla: widget.isBangla,
@@ -5267,6 +5281,7 @@ class _WriterPrintPreviewScreen extends StatefulWidget {
     int,
   ) onEditTable;
   final Future<void> Function(String imagePath, int documentOffset) onEditImage;
+  final void Function(int documentOffset, String alignment) onAlignImage;
   final Future<void> Function(String imagePath) onEditImageAltText;
   final Future<void> Function(String raw, int documentOffset) onEditShape;
   final Map<String, String> imageAltTexts;
@@ -5281,6 +5296,7 @@ class _WriterPrintPreviewScreen extends StatefulWidget {
     required this.onSave,
     required this.onEditTable,
     required this.onEditImage,
+    required this.onAlignImage,
     required this.onEditImageAltText,
     required this.onEditShape,
     required this.imageAltTexts,
@@ -5420,6 +5436,7 @@ class _WriterPrintPreviewScreenState
                           ),
                           WriterImageEmbedBuilder(
                             onEditImage: widget.onEditImage,
+                            onAlignImage: widget.onAlignImage,
                             onEditAltText: widget.onEditImageAltText,
                             altTextForImage: (path) => widget.imageAltTexts[path],
                             isBangla: widget.isBangla,
@@ -5451,12 +5468,14 @@ class _WriterPrintPreviewScreenState
 class WriterImageEmbedBuilder extends EmbedBuilder {
   WriterImageEmbedBuilder({
     this.onEditImage,
+    this.onAlignImage,
     this.onEditAltText,
     this.altTextForImage,
     required this.isBangla,
   });
 
   final Future<void> Function(String imagePath, int documentOffset)? onEditImage;
+  final void Function(int documentOffset, String alignment)? onAlignImage;
   final Future<void> Function(String imagePath)? onEditAltText;
   final String? Function(String imagePath)? altTextForImage;
   final bool isBangla;
@@ -5524,6 +5543,21 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (onAlignImage != null)
+                            PopupMenuButton<String>(
+                              key: const ValueKey('writer-image-alignment-menu'),
+                              tooltip: isBangla ? 'ছবির অবস্থান' : 'Image alignment',
+                              icon: const Icon(Icons.format_align_center, color: Colors.white),
+                              onSelected: (alignment) => onAlignImage!(
+                                embedContext.node.documentOffset,
+                                alignment,
+                              ),
+                              itemBuilder: (context) => [
+                                PopupMenuItem(value: 'left', child: Text(isBangla ? 'বামে' : 'Align left')),
+                                PopupMenuItem(value: 'center', child: Text(isBangla ? 'মাঝখানে' : 'Align center')),
+                                PopupMenuItem(value: 'right', child: Text(isBangla ? 'ডানে' : 'Align right')),
+                              ],
+                            ),
                           if (onEditImage != null)
                             IconButton(
                               key: const ValueKey('writer-image-edit-button'),
