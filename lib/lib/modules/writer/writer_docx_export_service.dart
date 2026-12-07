@@ -1004,9 +1004,9 @@ class WriterDocxExportService {
   static String? _safeFontFamily(String raw) {
     final value = raw.trim();
     if (value.isEmpty || value.length > 128) return null;
-    const forbidden = <String>{';', '"', "'", r'\', '<', '>', '{', '}', ':', '(', ')'};
+    const forbidden = <String>{';', '"', "'", '<', '>', '{', '}', ':', '(', ')'};
     for (final unit in value.codeUnits) {
-      if (unit < 0x20 || unit == 0x7f ||
+      if (unit < 0x20 || unit == 0x7f || unit == 0x5c ||
           forbidden.contains(String.fromCharCode(unit))) {
         return null;
       }
