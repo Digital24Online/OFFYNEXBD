@@ -1799,3 +1799,6 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 
 ### Page orientation normalization — 2026-12-08
 - DOCX/ODT page-size matching now sorts physical width/height independently of the orientation flag, so landscape documents with reversed dimension metadata are matched against the correct supported preset.
+
+### DOCX table style regression coverage — 2026-12-08
+- Added a DOCX export regression case for emitted table border and cell-fill colors, alongside the DOCX import table-style case and ODT table style round-trip case. These tests are source updates only and remain unexecuted.
