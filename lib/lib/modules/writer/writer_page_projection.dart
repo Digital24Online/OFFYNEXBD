@@ -165,9 +165,25 @@ class WriterPageProjection {
     }
 
     final projectedPages = <WriterProjectedPage>[];
-    for (final page in layout.pages) {
+    var previousPageEnd = 0;
+    for (var pageIndex = 0; pageIndex < layout.pages.length; pageIndex++) {
+      final page = layout.pages[pageIndex];
+      if (page.pageIndex != pageIndex ||
+          page.startOffset != previousPageEnd ||
+          page.endOffset < page.startOffset ||
+          page.endOffset > layout.documentLength) {
+        throw StateError('Writer measured page ranges are not contiguous and ordered.');
+      }
+      var previousFragmentEnd = page.startOffset;
       final operations = <WriterPageProjectionOperation>[];
       for (final fragment in page.fragments) {
+        final fragmentEnd = fragment.documentOffset + fragment.documentLength;
+        if (fragment.documentOffset < previousFragmentEnd ||
+            fragment.documentOffset < page.startOffset ||
+            fragmentEnd > page.endOffset) {
+          throw StateError('Writer page fragments overlap or escape their page range.');
+        }
+        previousFragmentEnd = fragmentEnd;
         if (fragment.sourceOperationIndex < 0 ||
             fragment.sourceOperationIndex >= delta.length) {
           throw StateError('Writer page fragment references a missing Delta operation.');
@@ -237,6 +253,7 @@ class WriterPageProjection {
         endsWithExplicitBreak: page.fragments.isNotEmpty &&
             page.fragments.last.kind == 'pageBreak',
       ));
+      previousPageEnd = page.endOffset;
     }
 
     return WriterPageProjection._(
