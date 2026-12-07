@@ -375,5 +375,28 @@ void main() {
       );
     });
 
+    test('rejects stale layouts when only text formatting changes', () {
+      final measuredDelta = <Map<String, dynamic>>[
+        {'insert': 'Same source text', 'attributes': {'size': '16'}},
+        {'insert': '\n'},
+      ];
+      final editedDelta = <Map<String, dynamic>>[
+        {'insert': 'Same source text', 'attributes': {'size': '24'}},
+        {'insert': '\n'},
+      ];
+      final layout = WriterAutomaticPageLayout.fromDelta(
+        delta: measuredDelta,
+        maxWidth: 120,
+        pageContentHeight: 80,
+      );
+      expect(
+        () => WriterPageProjection.fromMeasuredLayout(
+          delta: editedDelta,
+          layout: layout,
+        ),
+        throwsArgumentError,
+      );
+    });
+
   });
 }
