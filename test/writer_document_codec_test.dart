@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/writer/writer_document_codec.dart';
 import 'package:offynexbd/lib/modules/writer/writer_page_break.dart';
@@ -22,6 +24,11 @@ void main() {
       },
     },
   ];
+
+  test('Writer local library serialization preserves complete records', () {
+    final encoded = WriterDocumentCodec.encodeLibraryRecords(documents);
+    expect(jsonDecode(encoded), documents);
+  });
 
   test('Writer document codec preserves full document content and metadata', () {
     final encoded = WriterDocumentCodec.encode(
