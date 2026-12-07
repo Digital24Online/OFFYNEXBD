@@ -899,7 +899,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
   void insertBibliography() {
     if (writerCitations.isEmpty) {
-      _showMessage('আগে Insert Citation থেকে উদ্ধৃতি যোগ করুন।');
+      _showMessage(_t('আগে Insert Citation থেকে উদ্ধৃতি যোগ করুন।', 'Add a citation from Insert Citation first.'));
       return;
     }
     final sortedSources = List<Map<String, dynamic>>.from(writerCitations)
@@ -917,7 +917,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       });
     final lines = sortedSources.map((item) =>
       '${item['author']} (${item['year']}). ${item['title']}.').join('\n');
-    insertTextAtSelection('\n\nReferences\n$lines\n');
+    insertTextAtSelection('\n\n\${_t('তথ্যসূত্র', 'References')}\n$lines\n');
     scheduleSave();
   }
 
@@ -930,7 +930,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           content: SizedBox(
             width: 460,
             child: writerCitations.isEmpty
-                ? const Text('এখনো কোনো Citation Source যোগ করা হয়নি।')
+                ? Text(_t('এখনো কোনো Citation Source যোগ করা হয়নি।', 'No citation sources have been added yet.'))
                 : ListView.separated(
                     shrinkWrap: true,
                     itemCount: writerCitations.length,
@@ -1000,7 +1000,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           minLines: 2,
           maxLines: 5,
           decoration: InputDecoration(
-            hintText: 'নোট লিখুন',
+            hintText: _t('নোট লিখুন', 'Enter a note'),
             labelText: _t('নোট', 'Note'),
           ),
         ),
@@ -1083,7 +1083,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     }
 
     if (headings.isEmpty) {
-      _showMessage('সূচিপত্র তৈরির আগে Heading 1/2/3 ব্যবহার করুন।');
+      _showMessage(_t('সূচিপত্র তৈরির আগে Heading 1/2/3 ব্যবহার করুন।', 'Apply Heading 1/2/3 before creating a table of contents.'));
       return;
     }
 
@@ -1092,7 +1092,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         .entries
         .map((entry) => '${entry.key + 1}. ${entry.value}')
         .join('\n');
-    insertTextAtSelection('\n\nTable of Contents\n$contents\n');
+    insertTextAtSelection('\n\n\${_t('সূচিপত্র', 'Table of Contents')}\n$contents\n');
     scheduleSave();
   }
 
@@ -1149,7 +1149,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           children: [
             if (selectedText.isNotEmpty)
               Text(
-                'নির্বাচিত লেখা: $selectedText',
+                _t('নির্বাচিত লেখা: $selectedText', 'Selected text: $selectedText'),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -1198,7 +1198,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         content: SizedBox(
           width: 420,
           child: writerComments.isEmpty
-              ? const Text('এখনো কোনো মন্তব্য নেই।')
+              ? Text(_t('এখনো কোনো মন্তব্য নেই।', 'There are no comments yet.'))
               : ListView.builder(
                   shrinkWrap: true,
                   itemCount: writerComments.length,
@@ -1342,7 +1342,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     }
 
     if (matches.isEmpty) {
-      _showMessage('লেখাটি পাওয়া যায়নি।');
+      _showMessage(_t('লেখাটি পাওয়া যায়নি।', 'Text was not found.'));
       return;
     }
 
@@ -1373,7 +1373,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         replacement,
         TextSelection.collapsed(offset: found + replacement.length),
       );
-      _showMessage('একটি জায়গায় পরিবর্তন হয়েছে।');
+      _showMessage(_t('একটি জায়গায় পরিবর্তন হয়েছে।', 'One occurrence was replaced.'));
       return;
     }
 
@@ -1385,7 +1385,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         TextSelection.collapsed(offset: found + replacement.length),
       );
     }
-    _showMessage('${matches.length}টি জায়গায় পরিবর্তন হয়েছে।');
+    _showMessage(_t('${matches.length}টি জায়গায় পরিবর্তন হয়েছে।', '${matches.length} occurrences were replaced.'));
   }
 
   Future<void> showRevisionHistory() async {
@@ -1397,9 +1397,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           content: SizedBox(
             width: 420,
             child: writerRevisions.isEmpty
-                ? const Text(
-                    'Revision সংরক্ষণ চালু করুন; এরপর Save হলে snapshot তৈরি হবে।',
-                  )
+                ? Text(_t('Revision সংরক্ষণ চালু করুন; এরপর Save হলে snapshot তৈরি হবে.', 'Enable revision snapshots; a snapshot will be created on the next save.'))
                 : ListView.builder(
                     shrinkWrap: true,
                     itemCount: writerRevisions.length,
@@ -1426,9 +1424,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                             context: context,
                             builder: (confirmContext) => AlertDialog(
                               title: Text(_ribbonLabel('Restore this snapshot?')),
-                              content: const Text(
-                                'বর্তমান লেখা প্রতিস্থাপিত হবে।',
-                              ),
+                              content: Text(_t('বর্তমান লেখা প্রতিস্থাপিত হবে।', 'The current document text will be replaced.')),
                               actions: [
                                 TextButton(
                                   onPressed: () => Navigator.pop(
@@ -1877,7 +1873,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_ribbonLabel('Clear document?')),
-        content: const Text('সব লেখা মুছে ফেলতে চান?'),
+        content: Text(_t('সব লেখা মুছে ফেলতে চান?', 'Do you want to clear all text?')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
