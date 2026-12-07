@@ -438,17 +438,21 @@ class WriterDocumentFormatService {
 
   static (String, String) _odtHeaderFooter(ArchiveFile? stylesFile) {
     if (stylesFile == null) return ('', '');
-    try {
-      final doc = XmlDocument.parse(utf8.decode(_fileBytes(stylesFile)));
-      final master = _firstDescendant(doc, 'master-page');
-      if (master == null) return ('', '');
-      final header = _firstChild(master, 'header');
-      final footer = _firstChild(master, 'footer');
-      return (
-        header == null ? '' : _descendants(header, 'p').map(_plainText).join('\n'),
-        footer == null ? '' : _descendants(footer, 'p').map(_plainText).join('\n'),
-      );
-    } catch (_) { return ('', ''); }
+    final doc = XmlDocument.parse(utf8.decode(_fileBytes(stylesFile)));
+    final master = _firstDescendant(doc, 'master-page');
+    if (master == null) return ('', '');
+    String readPart(String name) {
+      final part = _firstChild(master, name);
+      if (part == null) return '';
+      const unsupported = {'table', 'image', 'a', 'span', 'list'};
+      if (part.descendants.whereType<XmlElement>().any(
+        (element) => unsupported.contains(element.name.local),
+      )) {
+        throw FormatException('ODT $name contains rich content that Writer cannot preserve in its plain-text header/footer model.');
+      }
+      return _descendants(part, 'p').map(_plainText).join('\n');
+    }
+    return (readPart('header'), readPart('footer'));
   }
 
   static bool _isOn(XmlElement? element) {
