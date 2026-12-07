@@ -1714,6 +1714,7 @@ ${manifestImages.join('\n')}
       bytes,
       maxEntries: maxEntries,
       maxExpandedBytes: maxExpandedBytes,
+      maxEntryBytes: maxExpandedBytes,
     );
     final archive = ZipDecoder().decodeBytes(bytes, verify: true);
     if (archive.files.isEmpty || archive.files.length > maxEntries) throw const FormatException('Invalid document archive entry count.');
