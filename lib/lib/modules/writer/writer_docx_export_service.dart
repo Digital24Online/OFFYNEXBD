@@ -344,7 +344,15 @@ class WriterDocxExportService {
       throw const FormatException('Writer table exceeds the 20-row DOCX export limit.');
     }
     if (rows.isEmpty) return '';
-    final html = StringBuffer('<table border="1">');
+    String colorHex(Object? value, String fallback) {
+      if (value is! int) return fallback;
+      return (value & 0x00FFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
+    }
+    final borderHex = colorHex(decoded['borderColor'], '333333');
+    final backgroundHex = colorHex(decoded['backgroundColor'], 'FFFFFF');
+    final html = StringBuffer(
+      '<table border="1" bordercolor="#$borderHex" style="border-collapse:collapse;border:1px solid #$borderHex">',
+    );
     for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
       final row = rows[rowIndex];
       if (row is! List || row.length > 10) {
@@ -357,7 +365,9 @@ class WriterDocxExportService {
         if (value.length > 20000) {
           throw const FormatException('Writer table cell exceeds the 20,000-character DOCX export limit.');
         }
-        html.write('<$tag>${_escape(value)}</$tag>');
+        html.write(
+          '<$tag bgcolor="#$backgroundHex" style="border:1px solid #$borderHex;background-color:#$backgroundHex;padding:4px">${_escape(value)}</$tag>',
+        );
       }
       html.write('</tr>');
     }
