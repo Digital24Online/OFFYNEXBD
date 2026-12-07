@@ -1009,6 +1009,7 @@ void main() {
     final styles = utf8.decode(archive.findFile('styles.xml')!.readBytes()!);
     expect(styles, contains('fo:font-family="সোলাইমানলিপি"'));
     expect(styles, contains('fo:font-size="16.00pt"'));
+    expect(styles, contains('fo:font-size-complex="16.00pt"'));
   });
 
   test('DOCX import resolves inherited paragraph and character styles', () async {
