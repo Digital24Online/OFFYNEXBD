@@ -74,7 +74,7 @@ class WriterAutomaticPageLayout {
     var second = 0x9e3779b9;
     for (final unit in encoded.codeUnits) {
       first = ((first ^ unit) * 0x01000193) & 0xffffffff;
-      second = ((second + unit) * 0x85ebca6b) & 0xffffffff;
+      second = ((second + unit) * 0x1b873593) & 0xffffffff;
     }
     return '$first:$second:${delta.length}';
   }
