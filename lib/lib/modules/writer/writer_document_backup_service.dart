@@ -36,7 +36,35 @@ class WriterDocumentBackupService {
   static void _validateArchiveEntries(Archive archive) {
     final names = <String>{};
     var manifestCount = 0;
-    final imageName = RegExp(r'^image_\\d+\\.(png|jpg|jpeg|webp|gif|bmp)    List<Map<String, dynamic>> documents, {
+    final imageName = RegExp(r'^image_[0-9]+\.(png|jpg|jpeg|webp|gif|bmp)');
+    for (final file in archive.files) {
+      final name = file.name;
+      if (!names.add(name)) {
+        throw const FormatException('Writer backup contains duplicate archive paths.');
+      }
+      if (name == 'manifest.json') {
+        manifestCount++;
+        continue;
+      }
+      if (!name.startsWith('images/')) {
+        throw const FormatException('Writer backup contains an unsafe archive entry.');
+      }
+      final filename = name.substring('images/'.length);
+      if (filename.contains('/') ||
+          filename.contains(String.fromCharCode(92)) ||
+          filename.contains('..') ||
+          imageName.firstMatch(filename)?.group(0) != filename ||
+          file.size <= 0 ||
+          file.size > maxImageBytes) {
+        throw const FormatException('Writer backup contains an invalid image entry.');
+      }
+    }
+    if (manifestCount != 1) {
+      throw const FormatException('Writer backup must contain exactly one manifest.');
+    }
+  }
+
+  static Future<Uint8List> exportArchive(
     required Directory imageDirectory,
   }) async {
     final portable = jsonDecode(jsonEncode(documents)) as List;
