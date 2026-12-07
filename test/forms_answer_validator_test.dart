@@ -76,12 +76,14 @@ void main() {
     });
 
     test('rejects unsupported field types', () {
-      expect(
-        FormsAnswerValidator.validate(
-          type: 'unknown', value: 'anything', required: false,
-        ),
-        FormsAnswerValidator.typeError,
-      );
+      for (final value in ['', 'anything']) {
+        expect(
+          FormsAnswerValidator.validate(
+            type: 'unknown', value: value, required: false,
+          ),
+          FormsAnswerValidator.typeError,
+        );
+      }
     });
 
     test('requires a real calendar date in ISO format', () {
