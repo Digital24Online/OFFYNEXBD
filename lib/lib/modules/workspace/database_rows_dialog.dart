@@ -126,8 +126,15 @@ class _DatabaseRowsDialogState extends State<DatabaseRowsDialog> {
         allowedExtensions: const ['csv'],
       );
       if (picked == null || !mounted) return;
+      final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
+      if (fileSize <= 0 || fileSize > DatabaseRowsCsvCodec.maxBytes) {
+        throw const FormatException('CSV must be between 1 byte and 10 MB.');
+      }
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
+      if (bytes.length != fileSize) {
+        throw const FileSystemException('The CSV file changed while being read.');
+      }
       final imported = DatabaseRowsCsvCodec.decode(bytes, expectedFields: widget.fields);
       if (imported.isEmpty) throw const FormatException('CSV contains no data rows.');
       for (var rowIndex = 0; rowIndex < imported.length; rowIndex++) {
