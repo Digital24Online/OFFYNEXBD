@@ -1604,6 +1604,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         _ribbonButton(Icons.info_outline, 'Document Info', showDocumentInfo),
         _ribbonButton(Icons.article_outlined, 'Header / Footer', editHeaderFooter),
         _ribbonButton(Icons.file_open_outlined, 'Import DOCX / ODT', importWriterDocument),
+        _ribbonButton(Icons.picture_as_pdf, 'Import PDF Text', importPdfAsText),
         _ribbonButton(Icons.description_outlined, 'Export DOCX', exportDocx),
         _ribbonButton(Icons.file_download_outlined, 'Export ODT', exportOdt),
         _ribbonButton(Icons.delete_outline, 'Clear', clearDocument),
