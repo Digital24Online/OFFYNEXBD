@@ -2607,3 +2607,11 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Existing crop, resize, rotate and horizontal/vertical flip behavior is retained.
 - Source commit: `dc64fdaea5335106483fcdbaf1d556d0983dd96a`; widget regression-test commit: `ba8186469f17d48f08c2c1626207083b5e10f2bd`; pixel-level source-preservation and range-validation test commit: `d5fce68530de9b5a9e84d6b94acca1108ee5b2d9`.
 - The new regression test is authored but not run. Analyze/test/CI/release/signing/APK checks remain excluded from this tranche.
+
+
+## Writer navigation pane and bookmark access — 2026-12-07 (source and regression test authored; execution pending)
+
+- Added a View → Navigation Pane command that lists Heading 1–6 entries with indentation and jumps the editor caret to the selected heading.
+- Wired the existing persistent bookmark manager into the View ribbon; the bookmark list can now be opened and existing saved bookmarks can be navigated to or deleted from the UI.
+- Source commits: `0cc79dba32f32d7b35e0be5eae95b623faa5f8a6` and `022ce11d303f5877fc445d2d8b712c3672184d69` (safe integer selection offset); widget regression-test commit: `7f3a07eb748a5650b69d9033cd17fb66ac27bbd8`.
+- Test source is authored but not run. This is heading/bookmark navigation only; it does not provide spelling/grammar proofing or cross-reference field updates.
