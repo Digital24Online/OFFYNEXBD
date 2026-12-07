@@ -2750,3 +2750,10 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Expanded Image to Text from single-image selection to multi-select (up to 100 pages), processing images in selection order and combining recognized page text into one Writer document.
 - Invalid/oversized images and per-page OCR failures are skipped without discarding successfully recognized pages; partial extraction is marked in the imported document format.
 - This provides multi-page gallery-based OCR on iOS/desktop as a fallback while native auto-capture scanning remains Android-only.
+
+
+## Writer DOCX complex-script font-size export — 2026-12-07
+
+- DOCX export now post-processes each matching text run to write both `w:sz` and `w:szCs` from the canonical CSS-pixel font size, so Bengali complex-script glyphs do not fall back to a different inherited size.
+- The same run-format repair path now preserves font-family and size attributes together when both are present.
+- Added an export regression asserting both Word size properties.
