@@ -2653,3 +2653,10 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Added regressions for DOCX and ODT explicit zero/reset overrides, document-default run formatting, and named Bengali font preservation. Tests remain authored but unexecuted.
 - A malformed duplicate tail that had been appended after the Writer format service class was removed; the source was re-fetched and duplicate top-level service helper declarations were checked by source inspection. No Analyze or test execution was performed.
 - The current source work remains on Draft PR #15. True independent page-by-page editing and all remaining Writer acceptance gaps remain open.
+
+
+## Writer Unicode font export preservation — 2026-12-07
+
+- DOCX export no longer strips non-ASCII characters from named font families before building CSS/Word run properties. A bounded Unicode-safe family validator now rejects control/CSS-injection characters while preserving Bengali typeface names in `w:rFonts`.
+- ODT export likewise retains Unicode font-family names in `fo:font-family` attributes instead of filtering them to ASCII.
+- Added DOCX and ODT export regression cases for a Bengali-script font family name. Tests remain authored and have not been executed.
