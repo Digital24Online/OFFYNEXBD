@@ -84,9 +84,9 @@ Future<void> storeDocuments(
   if (writerLibraryDataBlocked) {
     throw StateError('Writer library is damaged; original data is protected from overwrite.');
   }
-  final validated = WriterDocumentCodec.validateLibraryRecords(documents);
+  final serialized = WriterDocumentCodec.encodeLibraryRecords(documents);
   final prefs = await SharedPreferences.getInstance();
-  final saved = await prefs.setString(documentsKey, jsonEncode(validated));
+  final saved = await prefs.setString(documentsKey, serialized);
   if (!saved) throw StateError('Writer library could not be saved.');
 }
 
