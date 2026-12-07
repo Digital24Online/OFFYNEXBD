@@ -1,10 +1,10 @@
-import '../workspace/zip_archive_guard.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 
+import '../workspace/zip_archive_guard.dart';
 import 'writer_document_codec.dart';
 
 /// Portable Writer backup: document records plus every referenced local image.
