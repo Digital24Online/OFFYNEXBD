@@ -60,8 +60,23 @@ class WriterImageEditDialog extends StatefulWidget {
       throw ArgumentError.value(rotationQuarterTurns, 'rotationQuarterTurns');
     }
 
-    final sourceBytes = await File(imagePath).readAsBytes();
+    final sourceFile = File(imagePath);
+    final sourceLength = await sourceFile.length();
+    if (sourceLength <= 0 || sourceLength > 15 * 1024 * 1024) {
+      throw const FormatException(
+        'Writer source image is empty or exceeds the 15 MB image limit.',
+      );
+    }
+    final sourceBytes = await sourceFile.readAsBytes();
     final codec = await ui.instantiateImageCodec(sourceBytes);
+    if (codec.width <= 0 ||
+        codec.height <= 0 ||
+        codec.width * codec.height > 40 * 1000 * 1000) {
+      codec.dispose();
+      throw const FormatException(
+        'Writer source image dimensions exceed the 40-megapixel editing limit.',
+      );
+    }
     final frame = await codec.getNextFrame();
     final decodedSource = frame.image;
     ui.Image? rotatedSource;
@@ -124,7 +139,10 @@ class WriterImageEditDialog extends StatefulWidget {
       // preserved even when a very large source reaches the output limits.
       final outputScale = math.min(
         scale,
-        math.min(4096 / sourceRect.width, 8192 / sourceRect.height),
+        math.min(
+          math.min(4096 / sourceRect.width, 8192 / sourceRect.height),
+          math.sqrt(24 * 1000 * 1000 / (sourceRect.width * sourceRect.height)),
+        ),
       );
       final targetWidth = (sourceRect.width * outputScale).round().clamp(1, 4096).toInt();
       final targetHeight = (sourceRect.height * outputScale).round().clamp(1, 8192).toInt();
