@@ -84,7 +84,7 @@ class ZipArchiveGuard {
       final recordLength = _centralHeaderBytes + nameLength + extraLength + commentLength;
 
       if (recordLength > centralEnd - cursor ||
-          (flags & 0x0001) != 0 ||
+          (flags & 0x0041) != 0 ||
           startDisk != 0 ||
           compressedSize == 0xFFFFFFFF ||
           uncompressedSize == 0xFFFFFFFF ||
