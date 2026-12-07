@@ -198,7 +198,7 @@ class _WriterScreenState extends State<WriterScreen> {
         throw const FormatException('Writer archive must be between 1 byte and 25 MB.');
       }
       final appDirectory = await getApplicationSupportDirectory();
-      final imageDirectory = Directory('\${appDirectory.path}/offynexbd_images');
+      final imageDirectory = Directory('${appDirectory.path}/offynexbd_images');
       final isJson = picked.extension?.toLowerCase() == 'json';
       final preview = isJson
           ? WriterDocumentCodec.decode(utf8.decode(bytes, allowMalformed: false))
@@ -213,7 +213,7 @@ class _WriterScreenState extends State<WriterScreen> {
         builder: (dialogContext) => AlertDialog(
           title: Text(_t('Writer ডকুমেন্ট Import করবেন?', 'Import Writer documents?')),
           content: Text(
-            '\${preview.length} documents found. \${additionsPreview.length} are new. Existing documents with the same ID will be kept unchanged.',
+            '${preview.length} documents found. ${additionsPreview.length} are new. Existing documents with the same ID will be kept unchanged.',
           ),
           actions: [
             TextButton(
@@ -264,7 +264,7 @@ class _WriterScreenState extends State<WriterScreen> {
       if (!mounted) return;
       setState(() => documents = updated);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_t('\${additions.length}টি Writer ডকুমেন্ট Import হয়েছে।', '\${additions.length} Writer documents imported.'))),
+        SnackBar(content: Text(_t('${additions.length}টি Writer ডকুমেন্ট Import হয়েছে।', '${additions.length} Writer documents imported.'))),
       );
     } catch (e) {
       if (extractedArchiveDocuments != null && importedImageDirectory != null) {
