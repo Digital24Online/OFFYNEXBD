@@ -747,12 +747,17 @@ void main() {
               style:parent-style-name="BaseParagraph">
               <style:paragraph-properties fo:margin-bottom="12pt"/>
             </style:style>
+            <style:style style:name="ResetParagraph" style:family="paragraph"
+              style:parent-style-name="BaseParagraph">
+              <style:paragraph-properties fo:margin-left="0cm" fo:margin-bottom="0pt"/>
+            </style:style>
           </office:automatic-styles>
           <office:body><office:text>
             <text:p text:style-name="ChildParagraph">
               <text:span text:style-name="ChildText">Inherited formatting</text:span>
               <text:span text:style-name="ResetText">Reset formatting</text:span>
             </text:p>
+            <text:p text:style-name="ResetParagraph">Reset paragraph metrics</text:p>
           </office:text></office:body>
         </office:document-content>
       ''',
@@ -780,6 +785,9 @@ void main() {
     final paragraph = paragraphBlock(imported, 'Inherited formatting');
     expect((paragraph['attributes'] as Map)['indent'], 2);
     expect((paragraph['attributes'] as Map)['spaceAfter'], 12.0);
+    final resetParagraph = paragraphBlock(imported, 'Reset paragraph metrics');
+    expect((resetParagraph['attributes'] as Map)['indent'], 0);
+    expect((resetParagraph['attributes'] as Map)['spaceAfter'], 0.0);
   });
 
   test('DOCX import preserves next-page section boundaries', () async {
