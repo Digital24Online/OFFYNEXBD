@@ -1,4 +1,3 @@
-import '../workspace/zip_archive_guard.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -6,10 +5,12 @@ import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
 import 'package:xml/xml.dart';
+
+import '../workspace/zip_archive_guard.dart';
 import 'writer_page_break.dart';
-import 'writer_table.dart';
-import 'writer_shapes.dart';
 import 'writer_paragraph_metrics.dart';
+import 'writer_shapes.dart';
+import 'writer_table.dart';
 
 class WriterImportedDocument {
   const WriterImportedDocument({required this.delta, required this.title, required this.format, this.pageLayout, this.headerText = '', this.footerText = '', this.imageAltTexts = const <String, String>{}});
