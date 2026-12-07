@@ -2832,3 +2832,6 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 
 
 - Writer-backup archive audit: import now requires exactly one manifest, unique archive paths and only bounded `images/image_N.<supported-format>` assets before extracting any image. Added a regression for unexpected archive entries and verified the export method signature/source block after the edit. Source commits: `37366737e8e3be1d6e05e387ddc6dd465d910b82`, `444a31d3b33145e2d82c5889563671290292e4f0`, and `ddbd72f3deb8d68143af9a7fe1c6072a1f3351e8`; test commit: `f2a7501bd8d4d59c3f892800a3a80c121a81bacd`. Tests remain unexecuted.
+
+
+- Compatibility/repair follow-up: DOCX/ODT image normalization now separates the 40 MP rejection path from legacy undecodable-image fallback, preserving backward compatibility for older malformed payloads without allowing valid oversized images through. Writer backup archive validation was repaired and source re-fetched to confirm one complete class/export/import implementation with no duplicated trailing source fragment. Commits: `75be06d3061c0c7c92b9e4f4940b91bdc49589dd`, `6c37f4f4e2aaae22ee2d4c7d0c3a4cb1c2ef5346`, and `ddbd72f3deb8d68143af9a7fe1c6072a1f3351e8`.
