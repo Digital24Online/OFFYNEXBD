@@ -3141,8 +3141,8 @@ Future<void> importPdfAsText() async {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_t('PDF থেকে লেখা আনুন', 'Extract text from PDF')),
-        content: Text(_t('PDF-এর নির্বাচনযোগ্য লেখা বর্তমান ডকুমেন্টে যুক্ত হবে। স্ক্যান করা PDF-এর জন্য স্ক্যান অপশন ব্যবহার করুন।',
-            'Selectable PDF text will be inserted into the current document. Use Scan for image-only PDFs.')),
+        content: Text(_t('PDF-এর লেখা বর্তমান ডকুমেন্টে যুক্ত হবে। স্ক্যান করা PDF হলে সর্বোচ্চ ২০ পৃষ্ঠা OCR করে লেখা আনার চেষ্টা করা হবে।',
+            'PDF text will be inserted into the current document. Image-only PDFs will be OCR-processed for up to 20 pages.')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(_t('বাতিল', 'Cancel'))),
           ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(_t('চালু করুন', 'Continue'))),
