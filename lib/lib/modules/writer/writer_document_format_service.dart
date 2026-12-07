@@ -99,10 +99,39 @@ class WriterDocumentFormatService {
     }
 
     final numberingFormats = _docxNumberingFormats(archive);
+    final styleDefinitions = _docxStyleDefinitions(archive, numberingFormats);
     final delta = <Map<String, dynamic>>[];
     for (final child in _elementChildren(body)) {
       if (child.name.local == 'p') {
-        await _appendDocxParagraph(child, _docxParagraphAttributes(child, numberingFormats), delta, saveImage, relationships, imageAltTexts);
+        final paragraphProperties = _firstChild(child, 'pPr');
+        final paragraphStyleElement = paragraphProperties == null
+            ? null
+            : _firstChild(paragraphProperties, 'pStyle');
+        final paragraphStyleId = paragraphStyleElement == null
+            ? null
+            : _attribute(paragraphStyleElement, 'val');
+        final resolvedParagraphStyle = paragraphStyleId == null
+            ? styleDefinitions['__default_paragraph__']
+            : styleDefinitions[paragraphStyleId];
+        final inheritedParagraph = resolvedParagraphStyle?['paragraph'];
+        final paragraphAttributes = <String, dynamic>{
+          if (inheritedParagraph is Map) ...Map<String, dynamic>.from(inheritedParagraph),
+          ..._docxParagraphAttributes(child, numberingFormats),
+        };
+        final inheritedRun = resolvedParagraphStyle?['run'];
+        final baseRunAttributes = inheritedRun is Map
+            ? Map<String, dynamic>.from(inheritedRun)
+            : <String, dynamic>{};
+        await _appendDocxParagraph(
+          child,
+          paragraphAttributes,
+          delta,
+          saveImage,
+          relationships,
+          imageAltTexts,
+          baseRunAttributes: baseRunAttributes,
+          characterStyles: styleDefinitions,
+        );
         if (_docxParagraphStartsNewSection(child)) {
           final lastInsert = delta.isEmpty ? null : delta.last['insert'];
           final alreadyHasPageBreak = lastInsert is Map &&
@@ -140,8 +169,10 @@ class WriterDocumentFormatService {
     List<Map<String, dynamic>> delta,
     Future<String?> Function(String) saveImage,
     Map<String, String> relationships,
-    Map<String, String> imageAltTexts,
-  ) async {
+    Map<String, String> imageAltTexts, {
+    required Map<String, dynamic> baseRunAttributes,
+    required Map<String, Map<String, dynamic>> characterStyles,
+  }) async {
     Future<void> walk(XmlNode node, Map<String, dynamic> attrs) async {
       if (node is! XmlElement) return;
       final name = node.name.local;
@@ -161,7 +192,22 @@ class WriterDocumentFormatService {
         return;
       }
       if (name == 'r') {
-        final runAttrs = <String, dynamic>{...attrs, ..._docxRunAttributes(_firstChild(node, 'rPr'))};
+        final runProperties = _firstChild(node, 'rPr');
+        final characterStyleElement = runProperties == null
+            ? null
+            : _firstChild(runProperties, 'rStyle');
+        final characterStyleId = characterStyleElement == null
+            ? null
+            : _attribute(characterStyleElement, 'val');
+        final resolvedCharacterStyle = characterStyleId == null
+            ? null
+            : characterStyles[characterStyleId]?['run'];
+        final runAttrs = <String, dynamic>{
+          ...attrs,
+          if (resolvedCharacterStyle is Map)
+            ...Map<String, dynamic>.from(resolvedCharacterStyle),
+          ..._docxRunAttributes(runProperties),
+        };
         for (final child in node.children) { await walk(child, runAttrs); }
         return;
       }
@@ -189,6 +235,84 @@ class WriterDocumentFormatService {
     final defaultTextStyle = styles['__writer_default_text__'] ?? const <String, dynamic>{};
     for (final child in paragraph.children) { await walk(child, defaultTextStyle); }
     delta.add({'insert': '\n', if (block.isNotEmpty) 'attributes': block});
+  }
+
+  /// Resolves Word paragraph/character style inheritance before applying
+  /// direct paragraph and run properties. This prevents common DOCX styles
+  /// (for example Normal, Heading and named character styles) from losing
+  /// formatting merely because it is stored in styles.xml rather than runs.
+  static Map<String, Map<String, dynamic>> _docxStyleDefinitions(
+    Archive archive,
+    Map<String, Map<int, String>> numberingFormats,
+  ) {
+    final file = archive.findFile('word/styles.xml');
+    if (file == null) return const {};
+    final document = XmlDocument.parse(utf8.decode(_fileBytes(file)));
+    final raw = <String, Map<String, dynamic>>{};
+    String? defaultParagraphId;
+    for (final style in _descendants(document, 'style')) {
+      final id = _attribute(style, 'styleId');
+      if (id == null || id.isEmpty) continue;
+      final type = _attribute(style, 'type');
+      final paragraph = type == 'paragraph'
+          ? _docxParagraphAttributes(style, numberingFormats)
+          : <String, dynamic>{};
+      final heading = RegExp(r'^heading([1-6])$', caseSensitive: false).firstMatch(id);
+      if (heading != null) paragraph['header'] = int.parse(heading.group(1)!);
+      final run = _docxRunAttributes(_firstChild(style, 'rPr'));
+      final basedOn = _firstChild(style, 'basedOn');
+      raw[id] = {
+        'paragraph': paragraph,
+        'run': run,
+        'parent': basedOn == null ? null : _attribute(basedOn, 'val'),
+        'type': type,
+      };
+      if (type == 'paragraph' && _attribute(style, 'default') == '1') {
+        defaultParagraphId = id;
+      }
+    }
+
+    final resolved = <String, Map<String, dynamic>>{};
+    final resolving = <String>{};
+    Map<String, dynamic> resolve(String id) {
+      final cached = resolved[id];
+      if (cached != null) return cached;
+      final own = raw[id];
+      if (own == null) return const <String, dynamic>{};
+      if (!resolving.add(id)) {
+        return <String, dynamic>{
+          'paragraph': Map<String, dynamic>.from(own['paragraph'] as Map),
+          'run': Map<String, dynamic>.from(own['run'] as Map),
+        };
+      }
+      final parentId = own['parent']?.toString();
+      final parent = parentId == null ? const <String, dynamic>{} : resolve(parentId);
+      final parentParagraph = parent['paragraph'];
+      final parentRun = parent['run'];
+      final ownParagraph = own['paragraph'];
+      final ownRun = own['run'];
+      final result = <String, dynamic>{
+        'paragraph': <String, dynamic>{
+          if (parentParagraph is Map) ...Map<String, dynamic>.from(parentParagraph),
+          if (ownParagraph is Map) ...Map<String, dynamic>.from(ownParagraph),
+        },
+        'run': <String, dynamic>{
+          if (parentRun is Map) ...Map<String, dynamic>.from(parentRun),
+          if (ownRun is Map) ...Map<String, dynamic>.from(ownRun),
+        },
+      };
+      resolving.remove(id);
+      resolved[id] = result;
+      return result;
+    }
+
+    for (final id in raw.keys) {
+      resolved[id] = resolve(id);
+    }
+    if (defaultParagraphId != null) {
+      resolved['__default_paragraph__'] = resolved[defaultParagraphId]!;
+    }
+    return resolved;
   }
 
   static Map<String, Map<int, String>> _docxNumberingFormats(Archive archive) {
@@ -943,7 +1067,7 @@ class WriterDocumentFormatService {
       }
       for (final child in node.children) { await walk(child, attrs); }
     }
-    for (final child in paragraph.children) { await walk(child, const <String, dynamic>{}); }
+    for (final child in paragraph.children) { await walk(child, baseRunAttributes); }
   }
 
   static String _odtListKind(ArchiveFile? stylesFile, String? styleName) {
