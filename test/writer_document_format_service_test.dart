@@ -918,4 +918,55 @@ void main() {
     expect(subRun['attributes'], containsPair('script', 'sub'));
   });
 
+  test('ODT import and export preserve superscript and subscript text positions', () async {
+    final bytes = makeZip({
+      'content.xml': '''
+        <office:document-content
+          xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+          xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+          xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">
+          <office:automatic-styles>
+            <style:style style:name="T_Super" style:family="text">
+              <style:text-properties style:text-position="super 58%"/>
+            </style:style>
+            <style:style style:name="T_Sub" style:family="text">
+              <style:text-properties style:text-position="sub 58%"/>
+            </style:style>
+          </office:automatic-styles>
+          <office:body><office:text><text:p>
+            <text:span text:style-name="T_Super">super</text:span>
+            <text:span text:style-name="T_Sub">sub</text:span>
+          </text:p></office:text></office:body>
+        </office:document-content>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-script-format-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'odt',
+      imageDirectory: directory,
+      title: 'Script formatting.odt',
+    );
+    final superRun = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'super',
+    );
+    final subRun = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'sub',
+    );
+    expect(superRun['attributes'], containsPair('script', 'super'));
+    expect(subRun['attributes'], containsPair('script', 'sub'));
+
+    final exported = await WriterDocumentFormatService.exportOdt(
+      title: 'Script formatting',
+      delta: imported.delta,
+      imageDirectory: directory,
+      pageLayout: const {},
+    );
+    final archive = ZipDecoder().decodeBytes(exported);
+    final styles = utf8.decode(archive.findFile('styles.xml')!.readBytes()!);
+    expect(styles, contains('style:text-position="super 58%"'));
+    expect(styles, contains('style:text-position="sub 58%"'));
+  });
+
 }
