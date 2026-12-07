@@ -1238,4 +1238,34 @@ void main() {
     expect(pageBreaks, hasLength(2));
   });
 
+  test('DOCX import preserves explicit page-break run elements', () async {
+    final bytes = makeZip({
+      'word/document.xml': '''
+        <w:document xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:body>
+            <w:p>
+              <w:r><w:t>Before break</w:t></w:r>
+              <w:r><w:br w:type="page"/></w:r>
+              <w:r><w:t>After break</w:t></w:r>
+            </w:p>
+            <w:sectPr/>
+          </w:body>
+        </w:document>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-explicit-break-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'docx',
+      imageDirectory: directory,
+      title: 'Explicit page break.docx',
+    );
+    final pageBreaks = imported.delta.where((operation) {
+      final insert = operation['insert'];
+      return insert is Map && insert.containsKey(WriterPageBreakEmbed.embedType);
+    }).toList();
+    expect(pageBreaks, hasLength(1));
+  });
+
 }
