@@ -353,5 +353,27 @@ void main() {
       );
     });
 
+    test('rejects stale layouts when same-length source text changes', () {
+      final measuredDelta = <Map<String, dynamic>>[
+        {'insert': 'MMMM glyph widths change page wrapping.\n'},
+      ];
+      final editedDelta = <Map<String, dynamic>>[
+        {'insert': 'iiii glyph widths change page wrapping.\n'},
+      ];
+      final layout = WriterAutomaticPageLayout.fromDelta(
+        delta: measuredDelta,
+        maxWidth: 90,
+        pageContentHeight: 48,
+      );
+
+      expect(
+        () => WriterPageProjection.fromMeasuredLayout(
+          delta: editedDelta,
+          layout: layout,
+        ),
+        throwsArgumentError,
+      );
+    });
+
   });
 }
