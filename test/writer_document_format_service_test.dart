@@ -1016,6 +1016,8 @@ void main() {
     final archive = ZipDecoder().decodeBytes(exported);
     final styles = utf8.decode(archive.findFile('styles.xml')!.readBytes()!);
     expect(styles, contains('fo:font-family="সোলাইমানলিপি"'));
+    expect(styles, contains('style:font-name-complex="OFFYNEX_Font1"'));
+    expect(styles, contains('svg:font-family="\'সোলাইমানলিপি\'"'));
     expect(styles, contains('fo:font-size="16.00pt"'));
     expect(styles, contains('fo:font-size-complex="16.00pt"'));
   });
