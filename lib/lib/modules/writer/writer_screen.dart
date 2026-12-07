@@ -1543,7 +1543,14 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
   
   Widget buildFileRibbon() => _ribbonPanel([
-        _ribbonButton(Icons.save, 'Save', () async { await saveDocument(); _showMessage('সংরক্ষণ সম্পন্ন।'); }),
+        _ribbonButton(Icons.save, 'Save', () async {
+          try {
+            await saveDocument(rethrowOnError: true);
+            _showMessage(_t('সংরক্ষণ সম্পন্ন।', 'Document saved successfully.'));
+          } catch (error) {
+            _showMessage(_t('সংরক্ষণ ব্যর্থ হয়েছে: $error', 'Save failed: $error'));
+          }
+        }),
         _ribbonButton(Icons.preview_outlined, 'Print Preview', openPrintPreview),
         _ribbonButton(Icons.print_outlined, 'Print', printDocument),
         _ribbonButton(Icons.drive_file_rename_outline, 'Rename', renameCurrentDocument),
@@ -2272,7 +2279,7 @@ Future<void> showCustomFontSizeDialog() async {
         ),
       );
       if (confirm != true || !mounted) return;
-      await saveDocument();
+      await saveDocument(rethrowOnError: true);
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
       final appDirectory = await getApplicationSupportDirectory();
@@ -2333,7 +2340,7 @@ Future<void> showCustomFontSizeDialog() async {
 
   Future<void> exportOdt() async {
     try {
-      await saveDocument();
+      await saveDocument(rethrowOnError: true);
       final appDirectory = await getApplicationSupportDirectory();
       final delta = quillController.document.toDelta().toJson()
           .map((item) => Map<String, dynamic>.from(item as Map))
@@ -2366,7 +2373,7 @@ Future<void> showCustomFontSizeDialog() async {
 
   Future<void> exportDocx() async {
     try {
-      await saveDocument();
+      await saveDocument(rethrowOnError: true);
       final delta = quillController.document.toDelta().toJson()
           .map((item) => Map<String, dynamic>.from(item as Map))
           .toList();
@@ -2412,7 +2419,7 @@ Future<void> showCustomFontSizeDialog() async {
       headerText = result[0];
       footerText = result[1];
     });
-    await saveDocument();
+    await saveDocument(rethrowOnError: true);
     _showMessage(_t('Header ও Footer সংরক্ষিত হয়েছে।', 'Header and footer saved.'));
   }
 
