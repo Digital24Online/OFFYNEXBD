@@ -14,6 +14,15 @@ import 'writer_paragraph_metrics.dart';
 /// Converts supported OFFYNEX Writer Quill content into a real DOCX file.
 /// Images are embedded as bytes; device-local file paths are never exported.
 class WriterDocxExportService {
+  static const int _maxImagePixels = 40 * 1000 * 1000;
+
+  static void validateImageDimensions(int width, int height) {
+    if (width <= 0 || height <= 0 || width > _maxImagePixels ~/ height) {
+      throw const FormatException(
+        'Writer images must not exceed 40 megapixels for DOCX export.',
+      );
+    }
+  }
   static String? _imageExtensionFromBytes(List<int> bytes) {
     if (bytes.length >= 8 &&
         bytes[0] == 0x89 &&
@@ -267,13 +276,7 @@ class WriterDocxExportService {
             Uint8List.fromList(bytes),
           );
           try {
-            if (dimensionCodec.width <= 0 ||
-                dimensionCodec.height <= 0 ||
-                dimensionCodec.width > 40 * 1000 * 1000 ~/ dimensionCodec.height) {
-              throw const FormatException(
-                'Writer images must not exceed 40 megapixels for DOCX export.',
-              );
-            }
+            validateImageDimensions(dimensionCodec.width, dimensionCodec.height);
           } finally {
             dimensionCodec.dispose();
           }
