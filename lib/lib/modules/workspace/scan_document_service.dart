@@ -129,6 +129,11 @@ class ScanDocumentService {
     List<({String name, Uint8List bytes})> images,
   ) async {
     validateImportedImages(images);
+    // Enforce decoded-pixel limits before the PDF renderer or OCR engine
+    // allocates image surfaces; compressed byte limits alone are insufficient.
+    for (final image in images) {
+      await PdfToDocumentService.validateImageBytes(image.bytes);
+    }
 
     final document = pw.Document();
     for (final image in images) {
