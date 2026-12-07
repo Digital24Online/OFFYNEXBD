@@ -264,11 +264,12 @@ class WriterDocxExportService {
           final path = insert['image']?.toString() ?? '';
           final file = File(path);
           if (!await file.exists()) throw StateError('Writer image file is missing: $path');
-          var bytes = await file.readAsBytes();
-          if (bytes.isEmpty) throw StateError('Writer image is empty: $path');
-          if (bytes.length > 15 * 1024 * 1024) {
+          final imageLength = await file.length();
+          if (imageLength <= 0) throw StateError('Writer image is empty: $path');
+          if (imageLength > 15 * 1024 * 1024) {
             throw const FormatException('Writer image exceeds 15 MB.');
           }
+          var bytes = await file.readAsBytes();
           // Backups and older documents can contain images that did not
           // pass through the current Writer insertion guard. Re-check decoded
           // dimensions before DOCX embeds their compressed bytes.
