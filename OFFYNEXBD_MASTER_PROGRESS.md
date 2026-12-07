@@ -2576,3 +2576,10 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Figure captions now use `চিত্র ১:`, `চিত্র ২:` etc. in Bangla mode and retain `Figure 1:` etc. in English mode. Existing Bangla and English captions are both counted, so numbering continues across language changes.
 - Source commit: `42b0fe512cba9b20444918af432557563eade573`; regression-test source commit: `d63606a657c261a6684c51f38ee11a48e47c9d09`.
 - The bilingual regression test is authored but not run. No Analyze/test/CI/build/signature/package verification is claimed.
+
+
+## Writer Bangla footnote/endnote localization — 2026-12-07 (source and regression test authored; execution pending)
+
+- Footnote and endnote body labels now follow the selected language (`পাদটীকা` / `শেষটীকা` or `Footnote` / `Endnote`). Bangla mode uses Bangla digits for note numbering and superscript markers; existing English and Bangla note labels are both recognized when continuing numbering.
+- Source commit: `7a401bf88402f47d67c281c13d1a8fe4fad30b23`; regression-test source commit: `042cc7228c6388baa29aea1bed36b4ab6fbaee57`.
+- Regression test is authored but not run. These remain text-based notes rather than native page-bottom footnote/end-of-document note regions; native note layout and DOCX/ODT/PDF parity remain open.
