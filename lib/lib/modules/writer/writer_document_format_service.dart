@@ -636,7 +636,7 @@ class WriterDocumentFormatService {
     for (var rowIndex = 0; rowIndex < sourceRows.length; rowIndex++) {
       final row = sourceRows[rowIndex];
       final rowProperties = _firstChild(row, 'trPr');
-      if (rowIndex == 0 && rowProperties != null && _firstChild(rowProperties, 'tblHeader') != null) {
+      if (rowIndex == 0 && rowProperties != null && _isOn(_firstChild(rowProperties, 'tblHeader'))) {
         headerRow = true;
       }
       final sourceCells = _elementChildren(row)
