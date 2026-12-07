@@ -2768,3 +2768,8 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 
 - ODT export now emits package-level `office:font-face-decls` for each used font and references the generated face from both `style:font-name` and `style:font-name-complex`, while retaining the Unicode `fo:font-family` value.
 - This closes the ODT round-trip gap for Bengali complex-script font-face names; the regression checks the declaration, complex-script reference and Unicode family.
+
+
+## Writer ODT Unicode complex-script font round-trip regression — 2026-12-07
+
+- Extended the ODT Unicode font export regression to re-import the generated package and assert that the Bengali-script font family and point size return to the original Writer Delta values.
