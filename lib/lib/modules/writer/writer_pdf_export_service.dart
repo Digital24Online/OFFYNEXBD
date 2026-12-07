@@ -13,20 +13,35 @@ import 'writer_shapes.dart';
 
 /// Builds Writer print/PDF output with HarfBuzz-compatible OpenType Bengali shaping.
 class WriterPdfExportService {
+  static const int _maxImagePixels = 40 * 1000 * 1000;
+
   static Future<Uint8List> _pdfSafeImageBytes(Uint8List bytes) async {
     final isPng = bytes.length >= 8 &&
         bytes[0] == 0x89 &&
         bytes[1] == 0x50 &&
         bytes[2] == 0x4E &&
-        bytes[3] == 0x47;
+        bytes[3] == 0x47 &&
+        bytes[4] == 0x0D &&
+        bytes[5] == 0x0A &&
+        bytes[6] == 0x1A &&
+        bytes[7] == 0x0A;
     final isJpeg = bytes.length >= 3 &&
         bytes[0] == 0xFF &&
         bytes[1] == 0xD8 &&
         bytes[2] == 0xFF;
-    if (isPng || isJpeg) return bytes;
 
+    // Imported or legacy documents can bypass the image-insertion guard.
+    // Validate decoded dimensions at the export boundary as well.
     final codec = await ui.instantiateImageCodec(bytes);
     try {
+      if (codec.width <= 0 ||
+          codec.height <= 0 ||
+          codec.width > _maxImagePixels ~/ codec.height) {
+        throw const FormatException(
+          'Writer images must not exceed 40 megapixels for PDF export.',
+        );
+      }
+      if (isPng || isJpeg) return bytes;
       final frame = await codec.getNextFrame();
       try {
         final pngData = await frame.image.toByteData(
@@ -35,7 +50,11 @@ class WriterPdfExportService {
         if (pngData == null) {
           throw const FormatException('Image could not be converted for PDF export.');
         }
-        return pngData.buffer.asUint8List();
+        final result = pngData.buffer.asUint8List();
+        if (result.length > 15 * 1024 * 1024) {
+          throw const FormatException('Converted PDF image exceeds 15 MB.');
+        }
+        return result;
       } finally {
         frame.image.dispose();
       }
