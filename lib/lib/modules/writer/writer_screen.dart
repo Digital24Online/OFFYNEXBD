@@ -5367,6 +5367,14 @@ Future<void> insertWriterImage() async {
                                       pageCount: estimatedPageCount,
                                       pageColor: Color(pageBackgroundColorValue),
                                       showBorder: showPageBorder,
+                                      scale: scale,
+                                      marginTop: marginTop,
+                                      marginBottom: marginBottom,
+                                      marginLeft: marginLeft,
+                                      marginRight: marginRight,
+                                      headerText: headerText,
+                                      footerText: footerText,
+                                      textDirection: Directionality.of(context),
                                     ),
                                   ),
                                 ),
@@ -5581,6 +5589,14 @@ class _WriterPagesPainter extends CustomPainter {
   final int pageCount;
   final Color pageColor;
   final bool showBorder;
+  final double scale;
+  final double marginTop;
+  final double marginBottom;
+  final double marginLeft;
+  final double marginRight;
+  final String headerText;
+  final String footerText;
+  final TextDirection textDirection;
 
   const _WriterPagesPainter({
     required this.pageWidth,
@@ -5588,7 +5604,45 @@ class _WriterPagesPainter extends CustomPainter {
     required this.pageCount,
     required this.pageColor,
     required this.showBorder,
+    required this.scale,
+    required this.marginTop,
+    required this.marginBottom,
+    required this.marginLeft,
+    required this.marginRight,
+    required this.headerText,
+    required this.footerText,
+    required this.textDirection,
   });
+
+  void _paintPageText(
+    Canvas canvas, {
+    required String value,
+    required double x,
+    required double y,
+    required double maxWidth,
+    required Color color,
+  }) {
+    if (value.trim().isEmpty || maxWidth <= 0) return;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: value,
+        style: TextStyle(
+          color: color,
+          fontSize: 9 * scale,
+          fontWeight: FontWeight.w400,
+        ),
+      ),
+      textDirection: textDirection,
+      maxLines: 1,
+      ellipsis: '…',
+    );
+    try {
+      painter.layout(maxWidth: maxWidth);
+      painter.paint(canvas, Offset(x, y));
+    } finally {
+      painter.dispose();
+    }
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -5599,20 +5653,51 @@ class _WriterPagesPainter extends CustomPainter {
       ..color = const Color(0xFFD9E0EA)
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke;
+    final horizontalInset = marginLeft * 96 * scale;
+    final contentWidth = math.max(
+      1.0,
+      pageWidth - (marginLeft + marginRight) * 96 * scale,
+    ).toDouble();
 
     for (var index = 0; index < pageCount; index++) {
-      final rect = Rect.fromLTWH(
-        0,
-        index * pageHeight,
-        pageWidth,
-        pageHeight,
-      );
+      final pageTop = index * pageHeight;
+      final rect = Rect.fromLTWH(0, pageTop, pageWidth, pageHeight);
       final path = Path()..addRect(rect);
       canvas.drawShadow(path, const Color(0x33000000), 3, true);
       canvas.drawRect(rect, fill);
-      if (showBorder) {
-        canvas.drawRect(rect, border);
-      }
+      if (showBorder) canvas.drawRect(rect, border);
+
+      final pageNumber = index + 1;
+      final totalPages = pageCount;
+      final header = headerText
+          .replaceAll('{page}', pageNumber.toString())
+          .replaceAll('{pages}', totalPages.toString());
+      final footer = footerText
+          .replaceAll('{page}', pageNumber.toString())
+          .replaceAll('{pages}', totalPages.toString());
+      final fontHeight = 11 * scale;
+      final headerY = pageTop +
+          math.max(2.0, marginTop * 96 * scale - fontHeight - 3 * scale);
+      final footerY = pageTop +
+          pageHeight -
+          math.max(2.0, marginBottom * 96 * scale) +
+          3 * scale;
+      _paintPageText(
+        canvas,
+        value: header,
+        x: horizontalInset,
+        y: headerY,
+        maxWidth: contentWidth,
+        color: const Color(0xFF526174),
+      );
+      _paintPageText(
+        canvas,
+        value: footer,
+        x: horizontalInset,
+        y: footerY,
+        maxWidth: contentWidth,
+        color: const Color(0xFF526174),
+      );
     }
   }
 
@@ -5622,7 +5707,15 @@ class _WriterPagesPainter extends CustomPainter {
         pageHeight != oldDelegate.pageHeight ||
         pageCount != oldDelegate.pageCount ||
         pageColor != oldDelegate.pageColor ||
-        showBorder != oldDelegate.showBorder;
+        showBorder != oldDelegate.showBorder ||
+        scale != oldDelegate.scale ||
+        marginTop != oldDelegate.marginTop ||
+        marginBottom != oldDelegate.marginBottom ||
+        marginLeft != oldDelegate.marginLeft ||
+        marginRight != oldDelegate.marginRight ||
+        headerText != oldDelegate.headerText ||
+        footerText != oldDelegate.footerText ||
+        textDirection != oldDelegate.textDirection;
   }
 }
 
