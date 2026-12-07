@@ -718,6 +718,13 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     wordCount = words.length;
   }
 
+  int get estimatedPageCount {
+    final contentHeight = _cachedContentHeight;
+    final pageHeight = _cachedPageContentHeight;
+    if (contentHeight == null || pageHeight == null || pageHeight <= 0) return 1;
+    return math.max(1, (contentHeight / pageHeight).ceil());
+  }
+
   void onEditorChanged() {
     if (!mounted) return;
     _cachedContentHeight = null;
@@ -3861,7 +3868,10 @@ Future<void> insertWriterImage() async {
                 ),
                 const SizedBox(width: 7),
                 Text(
-                  _t('শব্দ: $wordCount', 'Words: $wordCount'),
+                  _t(
+                    'শব্দ: $wordCount · আনুমানিক পৃষ্ঠা: $estimatedPageCount',
+                    'Words: $wordCount · Est. pages: $estimatedPageCount',
+                  ),
                   style: const TextStyle(fontSize: 12),
                 ),
                 const Spacer(),
