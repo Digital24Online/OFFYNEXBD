@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 
 import 'workspace_backup_codec.dart';
+import '../pdf/pdf_to_document_service.dart';
 import 'zip_archive_guard.dart';
 
 /// Portable app backup that packages SharedPreferences plus local Writer
@@ -16,6 +17,33 @@ class PortableWorkspaceBackupService {
   static const int maxWriterImageBytes = 15 * 1024 * 1024;
   static const int maxScanPdfBytes = 50 * 1024 * 1024;
   static const String _assetPrefix = 'offynex-asset://';
+
+  static Future<void> _validateAssetBytes(
+    Uint8List bytes,
+    String extension, {
+    required bool image,
+  }) async {
+    if (!image) {
+      PdfToDocumentService.validatePdfBytes(bytes);
+      return;
+    }
+    final normalized = extension.toLowerCase();
+    final validSignature = normalized == 'gif'
+        ? bytes.length >= 6 &&
+            (String.fromCharCodes(bytes.sublist(0, 6)) == 'GIF87a' ||
+                String.fromCharCodes(bytes.sublist(0, 6)) == 'GIF89a')
+        : PdfToDocumentService.hasValidImageSignature(
+            bytes,
+            'asset.$normalized',
+          );
+    if (!validSignature) {
+      throw const FormatException('Portable backup asset bytes do not match the declared image type.');
+    }
+    await PdfToDocumentService.validateImageBytes(
+      bytes,
+      sourceName: 'asset.$normalized',
+    );
+  }
 
   static Future<void> _writeAtomically(File target, List<int> bytes) async {
     final pending = File('${target.path}.pending');
@@ -138,6 +166,11 @@ class PortableWorkspaceBackupService {
       if (!allowed.contains(extension)) {
         throw FormatException('Unsupported $kind asset type: $extension');
       }
+      await _validateAssetBytes(
+        Uint8List.fromList(bytes),
+        extension,
+        image: kind == 'writer-images',
+      );
       final archivePath = '$kind/asset_${++assetNumber}.$extension';
       archive.addFile(ArchiveFile(archivePath, bytes.length, bytes));
       final token = '$_assetPrefix$archivePath';
@@ -277,6 +310,11 @@ class PortableWorkspaceBackupService {
       if (content == null || content.length != entry.size) {
         throw const FormatException('A backup asset is missing, empty or exceeds its size limit.');
       }
+      await _validateAssetBytes(
+        Uint8List.fromList(content),
+        extension,
+        image: isImage,
+      );
       final directory = isImage ? writerImageDirectory : scanDirectory;
       final target = File('${directory.path}/offynex_restore_${stamp}_${restored.length}.$extension');
       // Track before writing so rollback also removes partially written files.
