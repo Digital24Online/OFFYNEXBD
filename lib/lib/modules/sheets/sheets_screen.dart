@@ -1193,9 +1193,15 @@ class _SheetsScreenState extends State<SheetsScreen> {
         allowedExtensions: ['csv'],
       );
       if (picked == null || !mounted) return;
+      final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
+      SheetsWorkbookLimits.validateImportBytes(fileSize);
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
-      if (bytes.isEmpty || bytes.length > 20 * 1024 * 1024) {
+      if (bytes.length != fileSize) {
+        throw const FileSystemException('The CSV file changed while being read.');
+      }
+      SheetsWorkbookLimits.validateImportBytes(bytes.length);
+      if (bytes.isEmpty) {
         throw const FormatException('CSV file must be between 1 byte and 20 MB.');
       }
       final rows = SheetsCsvCodec.decode(utf8.decode(bytes, allowMalformed: false));
