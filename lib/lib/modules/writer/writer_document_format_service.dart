@@ -1148,7 +1148,10 @@ class WriterDocumentFormatService {
     final underline = _attribute(props, 'text-underline-style');
     if (underline != null) result['underline'] = underline != 'none';
     final color = _attribute(props, 'color');
-    if (color != null && RegExp(r'^#[0-9A-Fa-f]{6}
+    if (color != null && color.length == 7 && color.startsWith('#') &&
+        int.tryParse(color.substring(1), radix: 16) != null) {
+      result['color'] = color;
+    }
     final background = _attribute(props, 'background-color');
     if (background != null && RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(background)) result['background'] = background;
     final size = _attribute(props, 'font-size');
