@@ -1094,10 +1094,59 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       });
     final lines = sortedSources.map((item) =>
       '${item['author']} (${item['year']}). ${item['title']}.').join('\n');
-    insertTextAtSelection('\n\nReferences\n$lines\n');
+    final bibliographyTitle = _t('তথ্যসূত্র', 'References');
+    final plainText = quillController.document.toPlainText();
+    const markers = ['\n\nReferences\n', '\n\nতথ্যসূত্র\n'];
+    final entryPattern = RegExp(r'^\s*.+\s\([^)]+\)\.\s.+\.');
+    final blocks = <({int start, int end})>[];
+    for (final marker in markers) {
+      var searchFrom = 0;
+      while (searchFrom < plainText.length) {
+        final candidate = plainText.indexOf(marker, searchFrom);
+        if (candidate < 0) break;
+        var cursor = candidate + marker.length;
+        var blockEnd = cursor;
+        var entryCount = 0;
+        while (cursor < plainText.length) {
+          final lineEnd = plainText.indexOf('\n', cursor);
+          if (lineEnd < 0) break;
+          final line = plainText.substring(cursor, lineEnd);
+          final match = entryPattern.firstMatch(line);
+          if (match == null || match.group(0) != line) break;
+          entryCount++;
+          blockEnd = lineEnd + 1;
+          cursor = lineEnd + 1;
+        }
+        if (entryCount > 0) blocks.add((start: candidate, end: blockEnd));
+        searchFrom = candidate + marker.length;
+      }
+    }
+    blocks.sort((a, b) => b.start.compareTo(a.start));
+    var insertionOffset = quillController.selection.start;
+    var replacementLength = quillController.selection.end - insertionOffset;
+    for (final block in blocks) {
+      final length = block.end - block.start;
+      quillController.replaceText(
+        block.start,
+        length,
+        '',
+        TextSelection.collapsed(offset: block.start),
+      );
+      if (block.start < insertionOffset) insertionOffset = block.start;
+    }
+    if (blocks.isNotEmpty) replacementLength = 0;
+    final bibliographyText = '\n\n$bibliographyTitle\n$lines\n';
+    quillController.replaceText(
+      insertionOffset,
+      replacementLength,
+      bibliographyText,
+      TextSelection.collapsed(offset: insertionOffset + bibliographyText.length),
+    );
     scheduleSave();
+    if (blocks.isNotEmpty) {
+      _showMessage(_t('তথ্যসূত্র হালনাগাদ হয়েছে।', 'Bibliography updated.'));
+    }
   }
-
   Future<void> manageCitationSources() async {
     await showDialog<void>(
       context: context,
