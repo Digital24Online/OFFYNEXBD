@@ -320,8 +320,8 @@ void main() {
           'id': 'toc-refresh-test',
           'title': 'TOC refresh',
           'content': [
-            {'insert': 'Heading One\\n', 'attributes': {'header': 1}},
-            {'insert': '\\n\\nTable of Contents\\nHeading One ........ 1\\n'},
+            {'insert': 'Heading One\n', 'attributes': {'header': 1}},
+            {'insert': '\n\nTable of Contents\nHeading One ........ 1\n'},
           ],
         },
         isBangla: false,
