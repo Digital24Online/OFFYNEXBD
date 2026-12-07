@@ -101,6 +101,30 @@ void main() {
       );
     });
 
+    test('rejects duplicate case-normalized cell, style and validation keys', () {
+      final source = '{"format":"OFFYNEXBD_SHEETS_WORKBOOK","version":2,'
+          '"activeSheetId":"one","sheets":[{"id":"one","name":"One",'
+          '"rows":10,"columns":5,';
+      expect(
+        () => SheetsWorkbookCodec.decode(
+          '${source}"cells":{"A1":"one","a1":"two"},"styles":{}}]}',
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => SheetsWorkbookCodec.decode(
+          '${source}"cells":{},"styles":{"A1":{},"a1":{}}}]}',
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => SheetsWorkbookCodec.decode(
+          '${source}"cells":{},"styles":{},"validations":{"A1":["Yes"],"a1":["No"]}}]}',
+        ),
+        throwsFormatException,
+      );
+    });
+
     test('rejects fractional worksheet dimensions and invalid cells during encode', () {
       expect(
         () => SheetsWorkbookCodec.decode(
