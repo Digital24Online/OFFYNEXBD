@@ -2620,5 +2620,5 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 ## Writer bibliography refresh and Bangla localization — 2026-12-07 (source and regression test authored; execution pending)
 
 - References → Bibliography now regenerates the bibliography from the saved citation-source list, replacing prior generated English/Bangla bibliography blocks rather than duplicating them. The heading is localized to `তথ্যসূত্র` in Bangla mode and `References` in English mode; source sorting remains author/year/title.
-- Source commits: `948d61331be1607dfe15481a0175725c5340a5d8` (refresh/localize) and `1b9eaabb792e428984f11fd3793d0c70ec01e8f7` (retain the prior bibliography's document position); widget regression-test commit: `61c87e516d800f725690944d56213306ad650584`.
+- Source commits: `948d61331be1607dfe15481a0175725c5340a5d8` (refresh/localize) and `1b9eaabb792e428984f11fd3793d0c70ec01e8f7` (retain the prior bibliography's document position); widget regression-test commits: `61c87e516d800f725690944d56213306ad650584` and `be8e5b4e7956b4f276e2a9a4ec1b4efe8c317d8c` (verify stale bibliography entries are replaced).
 - This remains a generated static bibliography rather than live citation fields with automatic in-text renumbering. Test is authored but not run.
