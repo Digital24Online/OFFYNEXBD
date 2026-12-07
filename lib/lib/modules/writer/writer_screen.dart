@@ -876,9 +876,9 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         title: Text(_ribbonLabel('Insert Citation')),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: author, decoration: const InputDecoration(labelText: _t('লেখক', 'Author'))),
-            TextField(controller: title, decoration: const InputDecoration(labelText: _t('শিরোনাম', 'Title'))),
-            TextField(controller: year, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: _t('সাল', 'Year'))),
+            TextField(controller: author, decoration: InputDecoration(labelText: _t('লেখক', 'Author'))),
+            TextField(controller: title, decoration: InputDecoration(labelText: _t('শিরোনাম', 'Title'))),
+            TextField(controller: year, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _t('সাল', 'Year'))),
           ]),
         ),
         actions: [
