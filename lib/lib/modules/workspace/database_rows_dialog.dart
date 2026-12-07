@@ -382,29 +382,13 @@ class _DatabaseRowEditDialogState extends State<_DatabaseRowEditDialog> {
 
   String? _validate(DatabaseField field, String? raw) {
     final value = (raw ?? '').trim();
-    if (value.isEmpty) {
-      return field.required
-          ? (widget.isBangla ? 'এই ঘরটি পূরণ করুন' : 'This field is required')
-          : null;
-    }
-    switch (field.type) {
-      case 'number':
-        if (num.tryParse(value) == null) {
-          return widget.isBangla ? 'সঠিক সংখ্যা লিখুন' : 'Enter a valid number';
-        }
-        break;
-      case 'email':
-        if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(value)) {
-          return widget.isBangla ? 'সঠিক ইমেইল লিখুন' : 'Enter a valid email';
-        }
-        break;
-      case 'date':
-        if (DateTime.tryParse(value) == null) {
-          return widget.isBangla ? 'সঠিক তারিখ বাছাই করুন' : 'Choose a valid date';
-        }
-        break;
-    }
-    return null;
+    if (DatabaseFieldCodec.isValueValid(field, value)) return null;
+    return switch (field.type) {
+      'number' => widget.isBangla ? 'সঠিক সংখ্যা লিখুন' : 'Enter a finite valid number',
+      'email' => widget.isBangla ? 'সঠিক ইমেইল লিখুন' : 'Enter a valid email',
+      'date' => widget.isBangla ? 'সঠিক তারিখ বাছাই করুন' : 'Enter a real date in YYYY-MM-DD format',
+      _ => widget.isBangla ? 'সঠিক তথ্য লিখুন' : 'Enter a valid value',
+    };
   }
 
   void _submit() {
