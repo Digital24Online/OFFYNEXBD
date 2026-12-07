@@ -1002,11 +1002,26 @@ ${manifestImages.join('\n')}
   };
 
   static List<List<String>> _decodeTable(String raw) {
-    try {
-      final value = jsonDecode(raw);
-      if (value is! Map || value['rows'] is! List) return [];
-      return (value['rows'] as List).take(20).whereType<List>().map((row) => row.take(10).map((v) => v?.toString() ?? '').toList()).toList();
-    } catch (_) { return []; }
+    final value = jsonDecode(raw);
+    if (value is! Map || value['rows'] is! List) {
+      throw const FormatException('Writer table data is malformed.');
+    }
+    final sourceRows = value['rows'] as List;
+    if (sourceRows.length > 20) {
+      throw const FormatException('Writer table exceeds the 20-row export limit.');
+    }
+    return sourceRows.map<List<String>>((rawRow) {
+      if (rawRow is! List || rawRow.length > 10) {
+        throw const FormatException('Writer table exceeds the 10-column export limit or has an invalid row.');
+      }
+      return rawRow.map<String>((cell) {
+        final text = cell?.toString() ?? '';
+        if (text.length > 20000) {
+          throw const FormatException('Writer table cell exceeds the 20,000-character export limit.');
+        }
+        return text;
+      }).toList(growable: false);
+    }).toList(growable: false);
   }
 
   static String? _safeLink(String? raw) {
