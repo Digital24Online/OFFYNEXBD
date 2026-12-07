@@ -1565,6 +1565,10 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         title: Text(_ribbonLabel('Document Comments')),
         content: SizedBox(
           width: 420,
+          height: math.min(
+            360.0,
+            math.max(100.0, writerComments.length * 84.0),
+          ).toDouble(),
           child: writerComments.isEmpty
               ? Text(_t('এখনো কোনো মন্তব্য নেই।', 'No comments yet.'))
               : ListView.builder(
