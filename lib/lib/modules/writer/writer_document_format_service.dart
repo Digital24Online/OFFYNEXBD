@@ -613,10 +613,19 @@ class WriterDocumentFormatService {
   static Map<String, dynamic> _docxRunAttributes(XmlElement? props) {
     if (props == null) return {};
     final result = <String, dynamic>{};
-    if (_isOn(_firstChild(props, 'b'))) result['bold'] = true;
-    if (_isOn(_firstChild(props, 'i'))) result['italic'] = true;
-    if (_isOn(_firstChild(props, 'u'))) result['underline'] = true;
-    if (_isOn(_firstChild(props, 'strike'))) result['strike'] = true;
+    final bold = _firstChild(props, 'b');
+    final italic = _firstChild(props, 'i');
+    final underline = _firstChild(props, 'u');
+    final strike = _firstChild(props, 'strike');
+    // Explicit off values must override inherited document/style formatting;
+    // omitting them here would incorrectly leave inherited bold/italic/etc.
+    if (bold != null) result['bold'] = _isOn(bold);
+    if (italic != null) result['italic'] = _isOn(italic);
+    if (underline != null) {
+      result['underline'] = _isOn(underline) &&
+          (_attribute(underline, 'val') ?? 'single') != 'none';
+    }
+    if (strike != null) result['strike'] = _isOn(strike);
     final verticalAlignment = _firstChild(props, 'vertAlign');
     final verticalValue = verticalAlignment == null
         ? null
@@ -625,6 +634,8 @@ class WriterDocumentFormatService {
       result['script'] = 'super';
     } else if (verticalValue == 'subscript') {
       result['script'] = 'sub';
+    } else if (verticalAlignment != null) {
+      result['script'] = 'normal';
     }
     final color = _firstChild(props, 'color');
     final colorValue = color == null ? null : _attribute(color, 'val');
