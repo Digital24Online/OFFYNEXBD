@@ -126,10 +126,23 @@ class WriterDocumentBackupService {
   static Future<void> cleanupImportedAssets(
     List<Map<String, dynamic>> imported, {
     required Directory imageDirectory,
+    List<Map<String, dynamic>> preserveDocuments = const [],
   }) async {
     if (!await imageDirectory.exists()) return;
     final allowedRoot = await imageDirectory.resolveSymbolicLinks();
     final allowedPrefix = '$allowedRoot${Platform.pathSeparator}';
+    final preservedPaths = <String>{};
+    for (final document in preserveDocuments) {
+      final content = document['content'];
+      if (content is! List) continue;
+      for (final operation in content) {
+        if (operation is! Map) continue;
+        final insert = operation['insert'];
+        if (insert is Map && insert['image'] is String) {
+          preservedPaths.add(insert['image'] as String);
+        }
+      }
+    }
     final paths = <String>{};
     for (final document in imported) {
       final content = document['content'];
@@ -139,6 +152,7 @@ class WriterDocumentBackupService {
         final insert = operation['insert'];
         if (insert is! Map || insert['image'] is! String) continue;
         final path = insert['image'] as String;
+        if (preservedPaths.contains(path)) continue;
         final file = File(path);
         if (!file.path.split(Platform.pathSeparator).last.startsWith('backup_')) continue;
         if (!await file.exists()) continue;
