@@ -5647,7 +5647,7 @@ class _WriterPagesPainter extends CustomPainter {
         text: value,
         style: TextStyle(
           color: color,
-          fontSize: 9 * scale,
+          fontSize: 9.0 * scale,
           fontWeight: FontWeight.w400,
         ),
       ),
@@ -5672,14 +5672,14 @@ class _WriterPagesPainter extends CustomPainter {
       ..color = const Color(0xFFD9E0EA)
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke;
-    final horizontalInset = marginLeft * 96 * scale;
+    final horizontalInset = (marginLeft * 96.0 * scale).toDouble();
     final contentWidth = math.max(
       1.0,
       pageWidth - (marginLeft + marginRight) * 96 * scale,
     ).toDouble();
 
     for (var index = 0; index < pageCount; index++) {
-      final pageTop = index * pageHeight;
+      final pageTop = (index * pageHeight).toDouble();
       final rect = Rect.fromLTWH(0, pageTop, pageWidth, pageHeight);
       final path = Path()..addRect(rect);
       canvas.drawShadow(path, const Color(0x33000000), 3, true);
@@ -5698,7 +5698,7 @@ class _WriterPagesPainter extends CustomPainter {
         pages: pageCount,
         isBangla: isBangla,
       );
-      final fontHeight = 11 * scale;
+      final fontHeight = 11.0 * scale;
       final headerY = (pageTop +
           math.max(2.0, marginTop * 96 * scale - fontHeight - 3 * scale))
           .toDouble();
