@@ -2660,3 +2660,11 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - DOCX export no longer strips non-ASCII characters from named font families before building CSS/Word run properties. A bounded Unicode-safe family validator now rejects control/CSS-injection characters while preserving Bengali typeface names in `w:rFonts`.
 - ODT export likewise retains Unicode font-family names in `fo:font-family` attributes instead of filtering them to ASCII.
 - Added DOCX and ODT export regression cases for a Bengali-script font family name. Tests remain authored and have not been executed.
+
+
+## Writer DOCX document-default paragraph fidelity — 2026-12-07
+
+- DOCX `docDefaults/pPrDefault` paragraph properties are now resolved and applied beneath named/default paragraph styles and direct paragraph overrides. Supported defaults include spacing, line-height, alignment, indentation and numbering attributes.
+- Added a DOCX import regression for document-default paragraph spacing and alignment when the paragraph has no explicit paragraph style.
+- ODT font-face references without a matching declaration retain the declared face name rather than silently dropping the font attribute.
+- Regression source remains unexecuted per the current instruction.
