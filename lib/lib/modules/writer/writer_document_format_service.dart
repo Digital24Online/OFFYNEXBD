@@ -1193,7 +1193,9 @@ class WriterDocumentFormatService {
     final declaredFamily = _attribute(props, 'font-family');
     final fontFaceName = _attribute(props, 'font-name');
     final family = declaredFamily ??
-        (fontFaceName == null ? null : fontFaces[fontFaceName]);
+        (fontFaceName == null
+            ? null
+            : fontFaces[fontFaceName] ?? fontFaceName);
     if (family != null) result['font'] = _fontFamilyCategory(family);
     return result;
   }
