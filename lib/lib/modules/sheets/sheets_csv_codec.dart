@@ -63,8 +63,7 @@ class SheetsCsvCodec {
           quoteClosed = false;
           rowStarted = true;
         } else if (char == '\n' || char == '\r') {
-          row.add(field.toString());
-          field.clear();
+          addField();
           addRow();
           quoteClosed = false;
           rowStarted = false;
@@ -82,8 +81,7 @@ class SheetsCsvCodec {
         inQuotes = true;
         rowStarted = true;
       } else if (char == ',') {
-        row.add(field.toString());
-        field.clear();
+        addField();
         rowStarted = true;
       } else if (char == '\n' || char == '\r') {
         addField();
