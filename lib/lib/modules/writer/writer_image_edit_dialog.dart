@@ -77,8 +77,13 @@ class WriterImageEditDialog extends StatefulWidget {
         'Writer source image dimensions exceed the 40-megapixel editing limit.',
       );
     }
-    final frame = await codec.getNextFrame();
-    final decodedSource = frame.image;
+    late final ui.Image decodedSource;
+    try {
+      decodedSource = (await codec.getNextFrame()).image;
+    } catch (_) {
+      codec.dispose();
+      rethrow;
+    }
     ui.Image? rotatedSource;
     ui.Image? transformedSource;
     try {
