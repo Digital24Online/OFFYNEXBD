@@ -37,7 +37,7 @@ void main() {
         suffix: anchor['anchorSuffix'] as String,
       );
       expect(
-        edited.substring(resolved, resolved + 17),
+        edited.substring(resolved, resolved + 16),
         'important phrase',
       );
     });
