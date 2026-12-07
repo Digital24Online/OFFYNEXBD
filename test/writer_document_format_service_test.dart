@@ -771,4 +771,73 @@ void main() {
     expect((paragraph['attributes'] as Map)['spaceAfter'], 12.0);
   });
 
+  test('DOCX import preserves next-page section boundaries', () async {
+    final bytes = makeZip({
+      'word/document.xml': '''
+        <w:document xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:body>
+            <w:p>
+              <w:pPr><w:sectPr><w:type w:val="nextPage"/></w:sectPr></w:pPr>
+              <w:r><w:t>First section</w:t></w:r>
+            </w:p>
+            <w:p><w:r><w:t>Second section</w:t></w:r></w:p>
+            <w:sectPr/>
+          </w:body>
+        </w:document>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-section-break-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'docx',
+      imageDirectory: directory,
+      title: 'Sections.docx',
+    );
+    final firstText = imported.delta.indexWhere(
+      (operation) => operation['insert'] == 'First section',
+    );
+    final breakIndex = imported.delta.indexWhere((operation) {
+      final insert = operation['insert'];
+      return insert is Map &&
+          insert.containsKey(WriterPageBreakEmbed.embedType);
+    });
+    final secondText = imported.delta.indexWhere(
+      (operation) => operation['insert'] == 'Second section',
+    );
+    expect(firstText, greaterThanOrEqualTo(0));
+    expect(breakIndex, greaterThan(firstText));
+    expect(secondText, greaterThan(breakIndex));
+  });
+
+  test('DOCX continuous section does not create an artificial page break', () async {
+    final bytes = makeZip({
+      'word/document.xml': '''
+        <w:document xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:body>
+            <w:p>
+              <w:pPr><w:sectPr><w:type w:val="continuous"/></w:sectPr></w:pPr>
+              <w:r><w:t>Continuous section</w:t></w:r>
+            </w:p>
+            <w:p><w:r><w:t>Following text</w:t></w:r></w:p>
+            <w:sectPr/>
+          </w:body>
+        </w:document>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-continuous-section-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'docx',
+      imageDirectory: directory,
+      title: 'Continuous.docx',
+    );
+    expect(imported.delta.where((operation) {
+      final insert = operation['insert'];
+      return insert is Map &&
+          insert.containsKey(WriterPageBreakEmbed.embedType);
+    }), isEmpty);
+  });
+
 }
