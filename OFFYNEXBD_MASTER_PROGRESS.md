@@ -2605,5 +2605,5 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 
 - Extended the existing non-destructive image editor with brightness (-50% to +50%) and contrast (50% to 150%) controls. The preview updates live and the exported edited PNG applies the same color matrix during rendering; original source image files remain untouched.
 - Existing crop, resize, rotate and horizontal/vertical flip behavior is retained.
-- Source commit: `dc64fdaea5335106483fcdbaf1d556d0983dd96a`; widget regression-test commit: `ba8186469f17d48f08c2c1626207083b5e10f2bd`.
+- Source commit: `dc64fdaea5335106483fcdbaf1d556d0983dd96a`; widget regression-test commit: `ba8186469f17d48f08c2c1626207083b5e10f2bd`; pixel-level source-preservation and range-validation test commit: `d5fce68530de9b5a9e84d6b94acca1108ee5b2d9`.
 - The new regression test is authored but not run. Analyze/test/CI/release/signing/APK checks remain excluded from this tranche.
