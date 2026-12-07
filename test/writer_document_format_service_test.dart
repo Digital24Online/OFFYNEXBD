@@ -1060,4 +1060,47 @@ void main() {
     expect((paragraph['attributes'] as Map)['spaceAfter'], 6.0);
   });
 
+  test('DOCX import applies document-default run formatting before direct overrides', () async {
+    final bytes = makeZip({
+      'word/styles.xml': '''
+        <w:styles xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:docDefaults>
+            <w:rPrDefault>
+              <w:rPr><w:b/><w:color w:val="2468AC"/></w:rPr>
+            </w:rPrDefault>
+          </w:docDefaults>
+        </w:styles>
+      ''',
+      'word/document.xml': '''
+        <w:document xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:body>
+            <w:p>
+              <w:r><w:t>Default run</w:t></w:r>
+              <w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t>Override bold</w:t></w:r>
+            </w:p>
+            <w:sectPr/>
+          </w:body>
+        </w:document>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-doc-defaults-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'docx',
+      imageDirectory: directory,
+      title: 'Document defaults.docx',
+    );
+    final defaultRun = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Default run',
+    );
+    final overriddenRun = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Override bold',
+    );
+    expect(defaultRun['attributes'], containsPair('bold', true));
+    expect(defaultRun['attributes'], containsPair('color', '#2468AC'));
+    expect(overriddenRun['attributes'], isNot(containsPair('bold', true)));
+    expect(overriddenRun['attributes'], containsPair('color', '#2468AC'));
+  });
+
 }
