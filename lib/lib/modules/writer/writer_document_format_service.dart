@@ -304,8 +304,19 @@ class WriterDocumentFormatService {
     if (heading != null) result['header'] = int.parse(heading.group(1)!);
     final jc = _firstChild(props, 'jc');
     final align = jc == null ? null : _attribute(jc, 'val');
-    const aligns = {'center': 'center', 'right': 'right', 'both': 'justify'};
+    const aligns = {
+      'start': 'left', 'left': 'left', 'center': 'center',
+      'right': 'right', 'end': 'right', 'both': 'justify',
+      'distribute': 'justify',
+    };
     if (aligns.containsKey(align)) result['align'] = aligns[align];
+    final indentation = _firstChild(props, 'ind');
+    final leftIndent = indentation == null
+        ? null
+        : int.tryParse(_attribute(indentation, 'left') ?? '');
+    if (leftIndent != null && leftIndent > 0) {
+      result['indent'] = (leftIndent / 360).round().clamp(0, 8);
+    }
     final numbering = _firstChild(props, 'numPr');
     final numIdElement = numbering == null ? null : _firstChild(numbering, 'numId');
     final levelElement = numbering == null ? null : _firstChild(numbering, 'ilvl');
@@ -568,6 +579,7 @@ class WriterDocumentFormatService {
     }
 
     final styles = <String, Map<String, dynamic>>{};
+    final paragraphStyles = <String, Map<String, dynamic>>{};
     final stylesFile = archive.findFile('styles.xml');
     if (stylesFile != null) {
       final doc = XmlDocument.parse(utf8.decode(_fileBytes(stylesFile)));
@@ -599,7 +611,11 @@ class WriterDocumentFormatService {
       for (final style in _descendants(doc, 'style')) {
         final name = _attribute(style, 'name');
         final props = _firstDescendant(style, 'text-properties');
+        final paragraphProps = _firstDescendant(style, 'paragraph-properties');
         if (name != null && props != null) styles[name] = _odtTextAttributes(props);
+        if (name != null && paragraphProps != null) {
+          paragraphStyles[name] = _odtParagraphAttributes(paragraphProps);
+        }
       }
     }
 
@@ -614,6 +630,10 @@ class WriterDocumentFormatService {
           continue;
         }
         final block = <String, dynamic>{};
+        final paragraphStyleName = _attribute(child, 'style-name');
+        if (paragraphStyleName != null) {
+          block.addAll(paragraphStyles[paragraphStyleName] ?? const {});
+        }
         if (child.name.local == 'h') {
           final level = int.tryParse(_attribute(child, 'outline-level') ?? '1') ?? 1;
           block['header'] = level.clamp(1, 3).toInt();
@@ -723,6 +743,21 @@ class WriterDocumentFormatService {
       return 'bullet';
     }
     return 'bullet';
+  }
+
+  static Map<String, dynamic> _odtParagraphAttributes(XmlElement props) {
+    final result = <String, dynamic>{};
+    final alignment = _attribute(props, 'text-align');
+    const alignments = {
+      'start': 'left', 'left': 'left', 'center': 'center',
+      'right': 'right', 'end': 'right', 'justify': 'justify',
+    };
+    if (alignments.containsKey(alignment)) result['align'] = alignments[alignment];
+    final margin = _lengthInches(_attribute(props, 'margin-left'));
+    if (margin != null && margin > 0) {
+      result['indent'] = (margin / 0.25).round().clamp(0, 8);
+    }
+    return result;
   }
 
   static Map<String, dynamic> _odtTextAttributes(XmlElement props) {
