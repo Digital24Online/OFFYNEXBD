@@ -382,6 +382,9 @@ class _DatabaseRowEditDialogState extends State<_DatabaseRowEditDialog> {
 
   String? _validate(DatabaseField field, String? raw) {
     final value = (raw ?? '').trim();
+    if (value.isEmpty && field.required) {
+      return widget.isBangla ? 'এই ঘরটি পূরণ করুন' : 'This field is required';
+    }
     if (DatabaseFieldCodec.isValueValid(field, value)) return null;
     return switch (field.type) {
       'number' => widget.isBangla ? 'সঠিক সংখ্যা লিখুন' : 'Enter a finite valid number',
