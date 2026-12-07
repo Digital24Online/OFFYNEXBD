@@ -2599,3 +2599,11 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Refresh recognizes both Bangla and English generated TOC titles, so changing the UI language does not create a second copy of the contents list.
 - Source commits: `c9544dd9bde842d5a1f72bbe10cf4c8c201eca54` (initial refresh implementation), `5a7bfb29963ede951e6ab5e26f587d965c40a790` (repair block boundaries/pattern matching), and `8758e1d6b5e055997b90f29fe2f0f0c30f9a138c` (cross-language refresh detection).
 - Regression test source commits: `8a3f37e1ce1927a92a9d1bf4a384ecebe4c1a34d` (test case) and `1056bfd7b582f00807fa63daf73d03a511f43c39` (correct Quill Delta newline fixture). Test is authored but not run; Analyze/test/CI/build/signature/package checks remain excluded.
+
+
+## Writer image brightness/contrast editing — 2026-12-07 (source and regression test authored; execution pending)
+
+- Extended the existing non-destructive image editor with brightness (-50% to +50%) and contrast (50% to 150%) controls. The preview updates live and the exported edited PNG applies the same color matrix during rendering; original source image files remain untouched.
+- Existing crop, resize, rotate and horizontal/vertical flip behavior is retained.
+- Source commit: `dc64fdaea5335106483fcdbaf1d556d0983dd96a`; widget regression-test commit: `ba8186469f17d48f08c2c1626207083b5e10f2bd`.
+- The new regression test is authored but not run. Analyze/test/CI/release/signing/APK checks remain excluded from this tranche.
