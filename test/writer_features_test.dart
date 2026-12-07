@@ -236,6 +236,39 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Writer footnotes and endnotes use localized Bengali labels and numbers', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('নতুন ডকুমেন্ট'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('রেফারেন্স'));
+    await tester.tap(find.text('রেফারেন্স'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('পাদটীকা'));
+    await tester.tap(find.text('পাদটীকা'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'প্রথম নোট');
+    await tester.tap(find.text('যোগ করুন'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('শেষটীকা'));
+    await tester.tap(find.text('শেষটীকা'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'শেষের নোট');
+    await tester.tap(find.text('যোগ করুন'));
+    await tester.pumpAndSettle();
+
+    final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    final text = editor.controller.document.toPlainText();
+    expect(text, contains('[১]'));
+    expect(text, contains('পাদটীকা ১: প্রথম নোট'));
+    expect(text, contains('শেষটীকা ১: শেষের নোট'));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Writer table editor follows Bangla and English language settings', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
