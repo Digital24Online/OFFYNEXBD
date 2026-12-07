@@ -159,12 +159,6 @@ void main() {
       ]),
       throwsFormatException,
     );
-    expect(
-      () => WriterDocumentCodec.validateLibraryRecords([
-        {'id': 'library-limit', 'title': 'Large', 'content': ''.padRight(WriterDocumentCodec.maxArchiveBytes + 1, 'x')},
-      ]),
-      throwsFormatException,
-    );
   });
 
   test('Writer document codec enforces the 25 MB archive limit', () {
