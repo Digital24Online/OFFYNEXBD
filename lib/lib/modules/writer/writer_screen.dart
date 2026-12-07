@@ -3146,14 +3146,15 @@ Future<void> scanWriterDocument() async {
   try {
     final result = await scanner.scanDocument();
     if (!mounted) return;
-    if (result.images.isEmpty) {
+    final images = result.images ?? const <String>[];
+    if (images.isEmpty) {
       _showMessage(_t('স্ক্যান করা ছবি পাওয়া যায়নি।', 'No scanned page images were returned.'));
       return;
     }
     await saveDocument(rethrowOnError: true);
     final recognized = <String>[];
-    for (var index = 0; index < result.images.length; index++) {
-      final text = await _recognizeWriterImage(result.images[index]);
+    for (var index = 0; index < images.length; index++) {
+      final text = await _recognizeWriterImage(images[index]);
       if (text.trim().isNotEmpty) {
         recognized.add('--- ${_t('পৃষ্ঠা', 'Page')} ${index + 1} ---\n$text');
       }
