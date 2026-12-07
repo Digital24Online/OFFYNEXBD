@@ -2440,8 +2440,12 @@ Future<void> showCustomFontSizeDialog() async {
       headerText = result[0];
       footerText = result[1];
     });
-    await saveDocument(rethrowOnError: true);
-    _showMessage(_t('Header ও Footer সংরক্ষিত হয়েছে।', 'Header and footer saved.'));
+    try {
+      await saveDocument(rethrowOnError: true);
+      _showMessage(_t('Header ও Footer সংরক্ষিত হয়েছে।', 'Header and footer saved.'));
+    } catch (error) {
+      _showMessage(_t('Header ও Footer সংরক্ষণ ব্যর্থ হয়েছে: $error', 'Could not save header and footer: $error'));
+    }
   }
 
   Future<void> openPrintPreview() async {
