@@ -328,7 +328,7 @@ class WriterDocumentFormatService {
       return _descendants(xml, 'p')
           .map(_plainText)
           .where((line) => line.isNotEmpty)
-          .join('\\n');
+          .join('\n');
     }
     return (readPart('headerReference'), readPart('footerReference'));
   }
@@ -484,7 +484,7 @@ class WriterDocumentFormatService {
           final element = _firstChild(master, name);
           return element == null
               ? ''
-              : _descendants(element, 'p').map(_plainText).join('\\n');
+              : _descendants(element, 'p').map(_plainText).join('\n');
         }
         return '${part('header')}\\u0000${part('footer')}';
       }).toSet();
