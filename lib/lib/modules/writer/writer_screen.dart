@@ -148,6 +148,35 @@ class _WriterScreenState extends State<WriterScreen> {
     }
   }
 
+  Future<void> _validateImportedWriterImages(
+    List<Map<String, dynamic>> imported,
+  ) async {
+    final appDirectory = await getApplicationSupportDirectory();
+    final imageDirectory = Directory('${appDirectory.path}/offynexbd_images');
+    await imageDirectory.create(recursive: true);
+    final allowedRoot = await imageDirectory.resolveSymbolicLinks();
+    final allowedPrefix = '$allowedRoot${Platform.pathSeparator}';
+
+    for (final document in imported) {
+      final content = document['content'];
+      if (content is! List) continue;
+      for (final operation in content) {
+        if (operation is! Map) continue;
+        final insert = operation['insert'];
+        if (insert is! Map || insert['image'] is! String) continue;
+        final path = insert['image'] as String;
+        final image = File(path);
+        if (!await image.exists()) {
+          throw const FormatException('Imported Writer document references a missing image.');
+        }
+        final resolved = await image.resolveSymbolicLinks();
+        if (!resolved.startsWith(allowedPrefix)) {
+          throw const FormatException('Imported Writer image points outside the app image folder.');
+        }
+      }
+    }
+  }
+
   Future<void> importDocuments() async {
     if (isDataBlocked) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -174,6 +203,8 @@ class _WriterScreenState extends State<WriterScreen> {
               bytes,
               imageDirectory: Directory('${appDirectory.path}/offynexbd_images'),
             );
+      if (!mounted) return;
+      await _validateImportedWriterImages(imported);
       if (!mounted) return;
       final existingIds = documents.map((item) => item['id']?.toString()).toSet();
       final additions = imported
