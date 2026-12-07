@@ -269,9 +269,12 @@ class PortableWorkspaceBackupService {
       }
       if (restored.containsKey(archivePath)) return restored[archivePath]!;
       final entry = archive.findFile(archivePath);
-      final content = entry?.readBytes();
       final maximumAssetBytes = isImage ? maxWriterImageBytes : maxScanPdfBytes;
-      if (content == null || content.isEmpty || content.length > maximumAssetBytes) {
+      if (entry == null || entry.size <= 0 || entry.size > maximumAssetBytes) {
+        throw const FormatException('A backup asset is missing, empty or exceeds its size limit.');
+      }
+      final content = entry.readBytes();
+      if (content == null || content.length != entry.size) {
         throw const FormatException('A backup asset is missing, empty or exceeds its size limit.');
       }
       final directory = isImage ? writerImageDirectory : scanDirectory;
