@@ -139,7 +139,15 @@ void main() {
     expect(styleAttrs['background'], '#F0E0D0');
     expect(double.parse(styleAttrs['size'].toString()), closeTo(18, 0.01));
     expect(styleAttrs['font'], 'serif');
-    expect(imported.delta.any((op) => op['insert'] is Map && (op['insert'] as Map).containsKey('offynexbd-writer-table')), isTrue);
+    final importedTableOperation = imported.delta.firstWhere(
+      (op) => op['insert'] is Map && (op['insert'] as Map).containsKey('offynexbd-writer-table'),
+    );
+    final importedTable = jsonDecode(
+      (importedTableOperation['insert'] as Map)['offynexbd-writer-table'] as String,
+    ) as Map<String, dynamic>;
+    expect(importedTable['borderColor'], 0xFF123456);
+    expect(importedTable['backgroundColor'], 0xFFE0F0FF);
+    expect(importedTable['headerRow'], isTrue);
     final exportedArchive = ZipDecoder().decodeBytes(bytes);
     expect(exportedArchive.files.first.name, 'mimetype');
     expect(exportedArchive.findFile('styles.xml'), isNotNull);
