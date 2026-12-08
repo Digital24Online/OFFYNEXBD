@@ -3399,6 +3399,7 @@ Future<void> scanWriterDocument() async {
 }
 
 Future<void> insertWriterImage() async {
+  if (_contentLoadError || quillController.readOnly) return;
   final selection = quillController.selection;
   File? createdImage;
   var imageInserted = false;
@@ -3515,6 +3516,7 @@ Future<void> insertWriterImage() async {
     Map<String, dynamic> data,
     int offset,
   ) async {
+    if (_contentLoadError || quillController.readOnly) return;
     final updatedData = await showWriterTableEditor(
       editorContext,
       initialData: data,
