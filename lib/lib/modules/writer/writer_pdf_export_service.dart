@@ -302,6 +302,7 @@ class WriterPdfExportService {
         border: pw.TableBorder.all(color: borderColor, width: 0.6),
         children: List.generate(rows.length, (rowIndex) {
           return pw.TableRow(
+            repeat: rowIndex == 0 && decoded['headerRow'] == true,
             children: List.generate(columns, (columnIndex) {
               final value = columnIndex < rows[rowIndex].length
                   ? rows[rowIndex][columnIndex]
