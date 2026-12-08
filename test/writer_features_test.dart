@@ -568,8 +568,8 @@ void main() {
     // The table action remains visible behind the dialog, so the label is
     // present once on the action and once as the dialog title.
     expect(find.text('Edit Table'), findsOneWidget);
-    expect(find.text('Insert Above'), findsOneWidget);
-    expect(find.text('Insert Left'), findsOneWidget);
+    expect(find.byKey(const ValueKey('writer-table-insert-row-before')), findsOneWidget);
+    expect(find.byKey(const ValueKey('writer-table-insert-column-before')), findsOneWidget);
     final renderException = tester.takeException();
     expect(
       renderException,

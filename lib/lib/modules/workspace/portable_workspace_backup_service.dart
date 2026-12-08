@@ -269,6 +269,22 @@ class PortableWorkspaceBackupService {
       throw const FormatException('Portable backup manifest is missing or invalid.');
     }
     final data = WorkspaceBackupCodec.decode(utf8.decode(manifestBytes, allowMalformed: false));
+    // Validate every packaged asset, including unreferenced entries, before
+    // creating destination directories or writing any restored files.
+    for (final entry in archive.files) {
+      if (!entry.isFile || entry.name == 'manifest.json') continue;
+      final isImage = entry.name.startsWith('writer-images/');
+      final extension = entry.name.substring(entry.name.lastIndexOf('.') + 1).toLowerCase();
+      final content = entry.readBytes();
+      if (content == null || content.length != entry.size) {
+        throw const FormatException('Portable backup contains a truncated asset.');
+      }
+      await _validateAssetBytes(
+        Uint8List.fromList(content),
+        extension,
+        image: isImage,
+      );
+    }
     await writerImageDirectory.create(recursive: true);
     await scanDirectory.create(recursive: true);
     final restored = <String, String>{};
