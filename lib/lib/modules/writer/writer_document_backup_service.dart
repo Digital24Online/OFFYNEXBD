@@ -78,6 +78,9 @@ class WriterDocumentBackupService {
             if (extension == null) {
               throw StateError('Writer image format is unsupported or corrupt; backup was not created.');
             }
+            if (assetIndex >= 1999) {
+              throw const FormatException('Writer backup contains too many image assets.');
+            }
             final archivePath = 'images/image_${++assetIndex}.$extension';
             archive.addFile(ArchiveFile(archivePath, bytes.length, bytes));
             seen[path] = archivePath;
