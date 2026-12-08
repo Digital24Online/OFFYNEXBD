@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/writer/writer_document_format_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory temp;
   setUp(() async { temp = await Directory.systemTemp.createTemp('writer-format-test-'); });
   tearDown(() async { if (await temp.exists()) await temp.delete(recursive: true); });
