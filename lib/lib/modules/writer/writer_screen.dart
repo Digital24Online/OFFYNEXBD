@@ -3670,6 +3670,7 @@ Future<void> insertWriterImage() async {
                   alignment: Alignment.centerLeft,
                   child: TextField(
                     controller: titleController,
+                    readOnly: _contentLoadError,
                     onChanged: (_) => scheduleSave(),
                     maxLines: 1,
                     textInputAction: TextInputAction.done,
@@ -3863,6 +3864,7 @@ Future<void> insertWriterImage() async {
                                     controller: quillController,
                                     focusNode: editorFocusNode,
                                     config: QuillEditorConfig(
+                                      readOnly: _contentLoadError,
                                       expands: true,
                                       padding: EdgeInsets.zero,
                                       placeholder: _t('এখানে আপনার লেখা শুরু করুন...', 'Start writing here...'),
