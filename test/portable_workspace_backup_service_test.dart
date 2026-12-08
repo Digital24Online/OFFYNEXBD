@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/workspace/portable_workspace_backup_service.dart';
 import 'package:offynexbd/lib/modules/workspace/workspace_backup_codec.dart';
 
+Future<List<int>> _validPngBytes() => File('assets/branding/offynexbd_app_icon.png').readAsBytes();
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test('portable backup exposes bounded per-asset limits', () {
@@ -25,9 +27,7 @@ void main() {
     try {
       final image = File('${sourceImages.path}/photo.png');
       final scan = File('${sourceScans.path}/scan.pdf');
-      final imageBytes = base64Decode(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
-      );
+      final imageBytes = await _validPngBytes();
       await image.writeAsBytes(imageBytes);
       await scan.writeAsBytes([37, 80, 68, 70, 45, 49, 46, 55, 1, 2]);
       final source = <String, Object?>{
