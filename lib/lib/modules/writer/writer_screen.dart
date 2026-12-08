@@ -189,19 +189,16 @@ class _WriterScreenState extends State<WriterScreen> {
       if (bytes.isEmpty || bytes.length > WriterDocumentBackupService.maxArchiveBytes) {
         throw const FormatException('Writer archive must be between 1 byte and 25 MB.');
       }
-      final appDirectory = await getApplicationSupportDirectory();
-      final imported = (picked.extension?.toLowerCase() == 'json')
+      final isJsonImport = picked.extension?.toLowerCase() == 'json';
+      final preview = isJsonImport
           ? WriterDocumentCodec.decode(utf8.decode(bytes, allowMalformed: false))
-          : await WriterDocumentBackupService.importArchive(
-              bytes,
-              imageDirectory: Directory('${appDirectory.path}/offynexbd_images'),
-            );
+          : await WriterDocumentBackupService.previewArchive(bytes);
       if (!mounted) return;
       final existingIds = documents.map((item) => item['id']?.toString()).toSet();
-      final additions = imported
+      final previewAdditions = preview
           .where((item) => !existingIds.contains(item['id']))
           .toList(growable: false);
-      if (documents.length + additions.length > WriterDocumentCodec.maxDocuments) {
+      if (documents.length + previewAdditions.length > WriterDocumentCodec.maxDocuments) {
         throw const FormatException('Import would exceed the 10,000-document Writer library limit.');
       }
       final yes = await showDialog<bool>(
@@ -209,7 +206,7 @@ class _WriterScreenState extends State<WriterScreen> {
         builder: (dialogContext) => AlertDialog(
           title: Text(_t('Writer ডকুমেন্ট Import করবেন?', 'Import Writer documents?')),
           content: Text(
-            '${imported.length} documents found. ${additions.length} are new. Existing documents with the same ID will be kept unchanged.',
+            '${preview.length} documents found. ${previewAdditions.length} are new. Existing documents with the same ID will be kept unchanged.',
           ),
           actions: [
             TextButton(
@@ -224,18 +221,34 @@ class _WriterScreenState extends State<WriterScreen> {
         ),
       );
       if (yes != true || !mounted) return;
-      if (additions.isEmpty) {
+      if (previewAdditions.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(_t('Import করার মতো নতুন Writer ডকুমেন্ট নেই।', 'No new Writer documents to import.'))),
         );
         return;
       }
-      final updated = [...documents, ...additions];
+      // Extract bundled images only after explicit confirmation. A cancelled
+      // import therefore never writes orphaned image files to app storage.
+      final appDirectory = await getApplicationSupportDirectory();
+      final imported = isJsonImport
+          ? preview
+          : await WriterDocumentBackupService.importArchive(
+              bytes,
+              imageDirectory: Directory('${appDirectory.path}/offynexbd_images'),
+            );
+      if (!mounted) return;
+      final confirmedAdditions = imported
+          .where((item) => !existingIds.contains(item['id']))
+          .toList(growable: false);
+      if (confirmedAdditions.length != previewAdditions.length) {
+        throw const FormatException('Writer backup changed during import preview.');
+      }
+      final updated = [...documents, ...confirmedAdditions];
       await storeDocuments(updated);
       if (!mounted) return;
       setState(() => documents = updated);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_t('${additions.length}টি Writer ডকুমেন্ট Import হয়েছে।', '${additions.length} Writer documents imported.'))),
+        SnackBar(content: Text(_t('${confirmedAdditions.length}টি Writer ডকুমেন্ট Import হয়েছে।', '${confirmedAdditions.length} Writer documents imported.'))),
       );
     } catch (e) {
       if (mounted) {
