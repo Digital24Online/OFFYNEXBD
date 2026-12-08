@@ -1750,11 +1750,18 @@ ${manifestImages.join('\n')}
     if (raw == null || raw.length > 2048) return null;
     final uri = Uri.tryParse(raw.trim());
     if (uri == null || !uri.hasScheme) return null;
+    final normalized = uri.toString();
+    final lower = normalized.toLowerCase();
+    if (normalized.contains(RegExp(r'[\\r\\n]')) ||
+        lower.contains('%0d') ||
+        lower.contains('%0a')) {
+      return null;
+    }
     if (uri.scheme == 'http' || uri.scheme == 'https') {
-      return uri.host.isEmpty ? null : uri.toString();
+      return uri.host.isEmpty ? null : normalized;
     }
     if (uri.scheme == 'mailto') {
-      return uri.path.isEmpty || uri.path.contains(RegExp(r'[\\r\\n]')) ? null : uri.toString();
+      return uri.path.isEmpty ? null : normalized;
     }
     return null;
   }
