@@ -230,7 +230,7 @@ class WriterDocxExportService {
       files['word/$fileName'] = utf8.encode(
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<w:$element xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-        '<w:p>${_headerFooterRuns(text)}</w:p>'
+        _headerFooterParagraphs(text)
         '</w:$element>',
       );
       final partType = kind == 'header'
@@ -281,6 +281,13 @@ class WriterDocxExportService {
 
   /// Converts Writer's {page}/{pages} placeholders into live Word fields.
   /// Ordinary text remains XML-escaped and editable in the header/footer.
+  static String _headerFooterParagraphs(String value) {
+    return value
+        .split('\\n')
+        .map((line) => '<w:p>${_headerFooterRuns(line)}</w:p>')
+        .join();
+  }
+
   static String _headerFooterRuns(String value) {
     final output = StringBuffer();
     final fields = RegExp(r'\{(page|pages)\}');
