@@ -76,6 +76,30 @@ void main() {
       expect(height, greaterThanOrEqualTo(pageHeight));
     });
 
+    test('leading and consecutive explicit page breaks reserve blank pages', () {
+      final leading = WriterContentMetrics.estimateHeight(
+        delta: [
+          {'insert': {'offynexbd-writer-page-break': 'page'}},
+          {'insert': 'Content\n'},
+        ],
+        maxWidth: 300,
+        pageContentHeight: pageHeight,
+      );
+      final consecutive = WriterContentMetrics.estimateHeight(
+        delta: [
+          {'insert': 'First\n'},
+          {'insert': {'offynexbd-writer-page-break': 'page'}},
+          {'insert': {'offynexbd-writer-page-break': 'page'}},
+          {'insert': 'Third page\n'},
+        ],
+        maxWidth: 300,
+        pageContentHeight: pageHeight,
+      );
+
+      expect(leading, greaterThan(pageHeight));
+      expect(consecutive, greaterThanOrEqualTo(pageHeight * 2));
+    });
+
     test('rejects invalid layout dimensions', () {
       expect(
         () => WriterContentMetrics.estimateHeight(
