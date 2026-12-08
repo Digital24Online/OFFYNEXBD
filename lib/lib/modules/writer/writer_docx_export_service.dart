@@ -397,11 +397,13 @@ class WriterDocxExportService {
           !normalized.contains(RegExp(r'[\r\n]')) &&
           !lower.contains('%0d') &&
           !lower.contains('%0a');
-      final isWebLink = safeUri &&
-          const {'http', 'https'}.contains(uri!.scheme.toLowerCase()) &&
+      final isWebLink = uri != null &&
+          safeUri &&
+          const {'http', 'https'}.contains(uri.scheme.toLowerCase()) &&
           uri.host.isNotEmpty;
-      final isMailLink = safeUri &&
-          uri!.scheme.toLowerCase() == 'mailto' &&
+      final isMailLink = uri != null &&
+          safeUri &&
+          uri.scheme.toLowerCase() == 'mailto' &&
           uri.path.isNotEmpty;
       if (isWebLink || isMailLink) {
         text = '<a href="${_escape(normalized!)}">$text</a>';
