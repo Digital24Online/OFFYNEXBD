@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:pdf/pdf.dart';
 import 'package:bangla_pdf/widgets.dart' as pw;
+import 'package:image/image.dart' as img;
+import 'writer_document_format_service.dart';
 import 'writer_page_break.dart';
 
 /// Builds Writer print/PDF output with HarfBuzz-compatible OpenType Bengali shaping.
@@ -171,7 +173,7 @@ class WriterPdfExportService {
           if (i < pieces.length - 1) flushParagraph(attributes);
         }
       } else if (insert is Map) {
-        flushParagraph(null, false);
+        flushParagraph(attributes, false);
         if (insert.containsKey('image')) {
           final path = insert['image']?.toString() ?? '';
           final file = File(path);
@@ -185,12 +187,28 @@ class WriterPdfExportService {
           if (imageBytes.isEmpty || imageBytes.length > 15 * 1024 * 1024) {
             throw const FormatException('Writer image is empty or exceeds the 15 MB PDF export limit.');
           }
+          final extension =
+              WriterDocumentFormatService.detectImageExtension(imageBytes);
+          if (extension == null) {
+            throw FormatException('Writer image format is unsupported or corrupt: $path');
+          }
+          var pdfImageBytes = imageBytes;
+          if (extension != 'jpg' && extension != 'png') {
+            final decoded = extension == 'webp'
+                ? (img.WebPDecoder()..maxPixels = 40000000)
+                    .decode(imageBytes, frame: 0)
+                : img.decodeImage(imageBytes, frame: 0);
+            if (decoded == null) {
+              throw FormatException('Writer image could not be converted for PDF export: $path');
+            }
+            pdfImageBytes = img.encodePng(decoded, singleFrame: true);
+          }
           {
             widgets.add(
               pw.Padding(
                 padding: const pw.EdgeInsets.symmetric(vertical: 8),
                 child: pw.Image(
-                  pw.MemoryImage(imageBytes),
+                  pw.MemoryImage(pdfImageBytes),
                   width: (pageFormat.width - marginLeft - marginRight)
                       .clamp(1.0, 430.0)
                       .toDouble(),
