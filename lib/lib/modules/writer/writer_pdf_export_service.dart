@@ -49,9 +49,9 @@ class WriterPdfExportService {
       } finally {
         frame.image.dispose();
       }
-      final frame = await codec.getNextFrame();
+      final conversionFrame = await codec.getNextFrame();
       try {
-        final pngData = await frame.image.toByteData(
+        final pngData = await conversionFrame.image.toByteData(
           format: ui.ImageByteFormat.png,
         );
         if (pngData == null) {
@@ -63,7 +63,7 @@ class WriterPdfExportService {
         }
         return result;
       } finally {
-        frame.image.dispose();
+        conversionFrame.image.dispose();
       }
     } finally {
       codec.dispose();
