@@ -49,7 +49,9 @@ class WriterPdfExportService {
 
     pw.TextStyle styleFor(Map<String, dynamic> attributes, String text) {
       final rawSize = double.tryParse(attributes['size']?.toString() ?? '');
-      final size = rawSize == null ? 12.0 : (rawSize * 0.75).clamp(5.0, 144.0).toDouble();
+      final size = rawSize == null || !rawSize.isFinite
+          ? 12.0
+          : (rawSize * 0.75).clamp(5.0, 144.0).toDouble();
       final link = _safeHttpLink(attributes['link']?.toString());
       final decoration = attributes['underline'] == true || link != null
           ? pw.TextDecoration.underline
