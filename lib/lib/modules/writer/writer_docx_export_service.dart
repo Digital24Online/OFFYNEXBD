@@ -47,6 +47,7 @@ class WriterDocxExportService {
     final listItemOpen = <bool>[];
     var pageBreakCount = 0;
     var totalImageBytes = 0;
+    var imageCount = 0;
     final pageBreakToken = DateTime.now().microsecondsSinceEpoch;
 
     void closeDeepestListLevel() {
