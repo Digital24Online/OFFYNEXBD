@@ -4267,6 +4267,7 @@ Future<void> insertWriterImage() async {
                                           maxHeight:
                                               math.min(600.0, pageContentHeight) *
                                                   scale,
+                                          verticalPadding: 8 * scale,
                                         ),
                                         WriterPageBreakEmbedBuilder(
                                           isBangla: widget.isBangla,
@@ -4679,11 +4680,13 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
     this.isBangla = false,
     this.maxWidth,
     this.maxHeight = 600,
+    this.verticalPadding = 8,
   });
 
   final bool isBangla;
   final double? maxWidth;
   final double maxHeight;
+  final double verticalPadding;
 
   @override
   String get key => BlockEmbed.imageType;
@@ -4696,8 +4699,12 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
     final imagePath =
         embedContext.node.value.data as String;
 
+    final safeVerticalPadding =
+        verticalPadding.isFinite && verticalPadding >= 0
+            ? verticalPadding
+            : 8.0;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: EdgeInsets.symmetric(vertical: safeVerticalPadding),
       child: GestureDetector(
         onTap: () {
           showDialog(
