@@ -195,7 +195,7 @@ void main() {
     final directory = await Directory.systemTemp.createTemp('writer-docx-test-');
     try {
       final image = File('${directory.path}/pixel.png');
-      await image.writeAsBytes(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=='));
+      await image.writeAsBytes(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'));
       final bytes = await WriterDocxExportService.build(
         title: 'Image report',
         delta: [{'insert': {'image': image.path}}],
@@ -410,7 +410,7 @@ void main() {
     final directory = await Directory.systemTemp.createTemp('offynex-docx-alt-');
     addTearDown(() => directory.delete(recursive: true));
     final image = File('${directory.path}/pixel.png');
-    await image.writeAsBytes(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=='));
+    await image.writeAsBytes(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'));
     final bytes = await WriterDocxExportService.build(
       title: 'Alt text',
       delta: [{'insert': {'image': image.path}}],
@@ -445,7 +445,7 @@ void main() {
   test('DOCX image export assigns unique media and relationship IDs to repeated images', () async {
     final directory = await Directory.systemTemp.createTemp('offynex-docx-multi-image-');
     addTearDown(() => directory.delete(recursive: true));
-    final pngBytes = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==');
+    final pngBytes = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC');
     final first = File('${directory.path}/first.png');
     final second = File('${directory.path}/second.png');
     await first.writeAsBytes(pngBytes);
