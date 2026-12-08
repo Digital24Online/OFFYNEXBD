@@ -5314,9 +5314,12 @@ Future<void> insertWriterImage() async {
     // QuillEditor, InteractiveViewer and TextField are descendants that still
     // hold these objects while the parent State is being unmounted. Dispose
     // only after the frame has removed those descendants and their listeners.
+    // Remove focus while the Quill/TextField render objects are still attached.
+    // Deferring unfocus until after unmount triggers Quill IME geometry callbacks
+    // against detached render objects during route changes and widget disposal.
+    if (editorNode.hasFocus) editorNode.unfocus();
+    if (titleNode.hasFocus) titleNode.unfocus();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (editorNode.hasFocus) editorNode.unfocus();
-      if (titleNode.hasFocus) titleNode.unfocus();
       transform.dispose();
       editorNode.dispose();
       titleNode.dispose();
