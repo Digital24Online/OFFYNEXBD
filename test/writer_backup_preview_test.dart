@@ -20,7 +20,7 @@ void main() {
           'title': 'Image document',
           'content': <Map<String, dynamic>>[
             <String, dynamic>{'insert': <String, dynamic>{'image': sourceImage.path}},
-            <String, dynamic>{'insert': '\\n'},
+            <String, dynamic>{'insert': '\n'},
           ],
         },
       ];
