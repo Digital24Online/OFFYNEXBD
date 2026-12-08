@@ -3178,7 +3178,7 @@ Future<void> showCustomFontSizeDialog() async {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(_t('সঠিক Website URL দিন।', 'Enter a valid website URL.')),
+          content: Text(_t('সঠিক Website বা ইমেইল লিংক দিন।', 'Enter a valid website or email link.')),
         ),
       );
       return;
