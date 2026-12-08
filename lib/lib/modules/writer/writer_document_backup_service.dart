@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 
 import 'writer_document_codec.dart';
+import 'writer_document_format_service.dart';
 
 /// Portable Writer backup: document records plus every referenced local image.
 class WriterDocumentBackupService {
@@ -117,6 +118,18 @@ class WriterDocumentBackupService {
         final file = archive.findFile(archivePath);
         if (file == null || file.size <= 0 || file.size > maxImageBytes) {
           throw const FormatException('Writer backup image is missing or invalid.');
+        }
+        final extension = archivePath.split('.').last.toLowerCase();
+        if (!const {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'}.contains(extension)) {
+          throw const FormatException('Writer backup contains an unsupported image format.');
+        }
+        final imageBytes = file.readBytes();
+        final detectedExtension = imageBytes == null
+            ? null
+            : WriterDocumentFormatService.detectImageExtension(imageBytes);
+        if (detectedExtension == null ||
+            detectedExtension != (extension == 'jpeg' ? 'jpg' : extension)) {
+          throw const FormatException('Writer backup image bytes do not match their file format.');
         }
       }
     }
