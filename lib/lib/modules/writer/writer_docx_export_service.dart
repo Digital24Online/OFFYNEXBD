@@ -404,7 +404,7 @@ class WriterDocxExportService {
           uri!.scheme.toLowerCase() == 'mailto' &&
           uri.path.isNotEmpty;
       if (isWebLink || isMailLink) {
-        text = '<a href="${_escape(normalized)}">$text</a>';
+        text = '<a href="${_escape(normalized!)}">$text</a>';
       }
     }
     return styles.isEmpty ? text : '<span style="${styles.join(';')}">$text</span>';
