@@ -298,7 +298,11 @@ class WriterPdfExportService {
         build: (_) => widgets,
       ),
     );
-    return Uint8List.fromList(await document.save());
+    final encoded = await document.save();
+    if (encoded.isEmpty || encoded.length > 100 * 1024 * 1024) {
+      throw const FormatException('Writer PDF export exceeds the 100 MB limit.');
+    }
+    return Uint8List.fromList(encoded);
   }
 
   static pw.Widget _tableWidget(String raw, pw.Font font, pw.Font latinFont) {
