@@ -4,6 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:offynexbd/lib/modules/writer/writer_screen.dart';
+import 'package:offynexbd/lib/modules/writer/writer_custom_embed.dart';
 import 'package:offynexbd/lib/modules/writer/writer_viewport.dart';
 import 'package:offynexbd/lib/modules/writer/writer_image_edit_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -703,7 +704,7 @@ void main() {
     final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
     expect(
       editor.controller.document.toDelta().toJson().any(
-        (operation) => (operation['insert'] is Map) && (operation['insert'] as Map).containsKey('offynexbd-writer-page-break'),
+        (operation) => operation['insert'] is Map && writerHasCustomEmbed(operation['insert'] as Map, 'offynexbd-writer-page-break'),
       ),
       isTrue,
     );

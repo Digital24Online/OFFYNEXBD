@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/writer/writer_document_codec.dart';
 import 'package:offynexbd/lib/modules/writer/writer_page_break.dart';
 import 'package:offynexbd/lib/modules/writer/writer_shapes.dart';
+import 'package:offynexbd/lib/modules/writer/writer_table.dart';
 
 void main() {
   final documents = <Map<String, dynamic>>[
@@ -144,6 +145,20 @@ void main() {
       ]),
       throwsFormatException,
     );
+  });
+
+  test('Writer document codec validates Quill custom block embed envelopes', () {
+    final table = WriterTableBlockEmbed.fromData({'rows': <List<String>>[['A', 'B']], 'headerRow': true});
+    final shape = WriterShapeEmbed.fromData({'type': 'arrow', 'text': 'Label'});
+    final custom = <Map<String, dynamic>>[{
+      'id': 'custom-blocks', 'title': 'Custom blocks',
+      'content': [
+        {'insert': {'custom': table.toJsonString()}},
+        {'insert': {'custom': shape.toJsonString()}},
+        {'insert': {'custom': jsonEncode({WriterPageBreakEmbed.embedType: 'page'})}},
+      ],
+    }];
+    expect(WriterDocumentCodec.decode(WriterDocumentCodec.encode(custom)), custom);
   });
 
   test('Writer document codec rejects duplicate IDs', () {
