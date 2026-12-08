@@ -551,6 +551,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   String selectedFontSize = '16';
   bool isSaved = true;
   bool hasSaveError = false;
+  bool _contentLoadError = false;
   int _saveRevision = 0;
   Future<void> saveQueue = Future.value();
   Timer? saveTimer;
@@ -692,6 +693,9 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
               .toList(),
         );
       } catch (_) {
+        // Never replace an unreadable saved delta with an empty document.
+        // The original record remains untouched until it can be recovered.
+        _contentLoadError = true;
         initialDocument = Document();
       }
     } else {
@@ -726,7 +730,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   void onEditorChanged() {
-    if (!mounted) return;
+    if (!mounted || _contentLoadError) return;
     _cachedContentHeight = null;
     wordCountTimer?.cancel();
     wordCountTimer = Timer(const Duration(milliseconds: 250), () {
@@ -739,6 +743,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   void scheduleSave() {
+    if (_contentLoadError) return;
     _saveRevision++;
     saveTimer?.cancel();
 
@@ -758,6 +763,14 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> saveDocument({bool rethrowOnError = false}) {
+    if (_contentLoadError) {
+      if (rethrowOnError) {
+        return Future<void>.error(StateError(
+          'The saved Writer content could not be decoded; saving is blocked to protect the original data.',
+        ));
+      }
+      return Future<void>.value();
+    }
     final revision = _saveRevision;
     final title = titleController.text;
     final content = quillController.document.toDelta().toJson();
@@ -3522,6 +3535,16 @@ Future<void> insertWriterImage() async {
     saveTimer?.cancel();
     wordCountTimer?.cancel();
 
+    if (_contentLoadError) {
+      quillController.removeListener(onEditorChanged);
+      _pageTransformController.dispose();
+      editorFocusNode.dispose();
+      titleController.dispose();
+      quillController.dispose();
+      super.dispose();
+      return;
+    }
+
     final title = titleController.text;
     final content = quillController.document.toDelta().toJson();
     final pageLayout = _pageLayoutToJson();
@@ -3622,6 +3645,19 @@ Future<void> insertWriterImage() async {
       ),
       body: Column(
         children: [
+          if (_contentLoadError)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              color: const Color(0xFFFFF3CD),
+              child: Text(
+                _t(
+                  'এই ডকুমেন্টের সংরক্ষিত ফরম্যাট পড়া যায়নি। মূল ডেটা সুরক্ষিত রাখতে সম্পাদনা ও সংরক্ষণ বন্ধ রাখা হয়েছে। ডকুমেন্টটি মুছে ফেলবেন না।',
+                  'The saved document format could not be read. Editing and saving are blocked to protect the original data. Do not delete this document.',
+                ),
+                style: const TextStyle(color: Color(0xFF704D00), fontSize: 12),
+              ),
+            ),
           if (!focusMode) Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
