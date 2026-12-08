@@ -720,6 +720,24 @@ class WriterDocumentFormatService {
         );
       }
     }
+    for (final cell in _descendants(table, 'tc')) {
+      final hasRichRuns = _descendants(cell, 'rPr')
+          .any((properties) => _elementChildren(properties).isNotEmpty);
+      final hasParagraphFormatting = _descendants(cell, 'pPr')
+          .any((properties) => _elementChildren(properties).isNotEmpty);
+      const unsupportedCellElements = {
+        'drawing', 'pict', 'blip', 'hyperlink', 'fldSimple',
+        'instrText', 'footnoteReference', 'endnoteReference',
+      };
+      if (hasRichRuns || hasParagraphFormatting ||
+          cell.descendants.whereType<XmlElement>().any(
+            (element) => unsupportedCellElements.contains(element.name.local),
+          )) {
+        throw const FormatException(
+          'DOCX table cells contain rich text, paragraph formatting, links, images or fields that Writer cannot preserve yet. Import is stopped rather than flattening cell formatting.',
+        );
+      }
+    }
     int? borderColor;
     int? backgroundColor;
     final tableProperties = _firstChild(table, 'tblPr');
@@ -1102,6 +1120,14 @@ class WriterDocumentFormatService {
             _attribute(cell, 'number-rows-spanned') != null) {
           throw const FormatException(
             'This ODT table contains merged cells. Writer cannot preserve merged-cell structure yet, so import is stopped rather than flattening the table.',
+          );
+        }
+        const unsupportedCellElements = {'span', 'a', 'list', 'image', 'line-break'};
+        if (cell.descendants.whereType<XmlElement>().any(
+          (element) => unsupportedCellElements.contains(element.name.local),
+        )) {
+          throw const FormatException(
+            'ODT table cells contain rich text, lists, links, images or line breaks that Writer cannot preserve yet. Import is stopped rather than flattening cell formatting.',
           );
         }
         final styleName = _attribute(cell, 'style-name');
