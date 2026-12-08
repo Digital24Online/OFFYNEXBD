@@ -552,14 +552,25 @@ class WriterDocumentFormatService {
       if (part == null) return '';
       const unsupported = {
         'table', 'image', 'a', 'span', 'list', 's', 'tab', 'line-break',
-        'page-number', 'page-count', 'date', 'time',
+        'date', 'time',
       };
       if (part.descendants.whereType<XmlElement>().any(
         (element) => unsupported.contains(element.name.local),
       ) || _descendants(part, 'p').any((paragraph) => _attribute(paragraph, 'style-name') != null)) {
         throw FormatException('ODT $name contains rich content that Writer cannot preserve in its plain-text header/footer model.');
       }
-      return _descendants(part, 'p').map(_plainText).join('\n');
+      String readNode(XmlNode node) {
+        if (node is XmlText) return node.value;
+        if (node is XmlElement) {
+          if (node.name.local == 'page-number') return '{page}';
+          if (node.name.local == 'page-count') return '{pages}';
+          return node.children.map(readNode).join();
+        }
+        return '';
+      }
+      return _descendants(part, 'p')
+          .map((paragraph) => paragraph.children.map(readNode).join())
+          .join('\\n');
     }
     return (readPart('header'), readPart('footer'));
   }
