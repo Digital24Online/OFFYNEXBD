@@ -4260,6 +4260,7 @@ Future<void> insertWriterImage() async {
                                         WriterTableEmbedBuilder(
                                           onEdit: editWriterTable,
                                           isBangla: widget.isBangla,
+                                          scale: scale,
                                         ),
                                         WriterImageEmbedBuilder(
                                           isBangla: widget.isBangla,
