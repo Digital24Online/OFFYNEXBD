@@ -13,7 +13,7 @@ Map<String, dynamic>? decodeWriterCustomEmbed(Map<dynamic, dynamic> insert) {
 }
 String? writerCustomEmbedValue(Map<dynamic, dynamic> insert, String type) {
   final value = decodeWriterCustomEmbed(insert)?[type];
-  return value == null ? null : value.toString();
+  return value?.toString();
 }
 bool writerHasCustomEmbed(Map<dynamic, dynamic> insert, String type) =>
     decodeWriterCustomEmbed(insert)?.containsKey(type) == true;
