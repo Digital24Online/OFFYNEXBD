@@ -595,4 +595,60 @@ void main() {
     );
   });
 
+  test('DOCX import rejects an unknown custom font instead of substituting silently', () async {
+    final archive = Archive();
+    const documentXml = '''
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+ <w:body>
+  <w:p><w:r><w:rPr><w:rFonts w:ascii="SolaimanLipi" w:hAnsi="SolaimanLipi"/></w:rPr><w:t>Bangla text</w:t></w:r></w:p>
+  <w:sectPr/>
+ </w:body>
+</w:document>''';
+    final data = utf8.encode(documentXml);
+    archive.addFile(ArchiveFile('word/document.xml', data.length, data));
+    await expectLater(
+      WriterDocumentFormatService.importFile(
+        bytes: Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+        extension: 'docx',
+        imageDirectory: temp,
+        title: 'custom-font.docx',
+      ),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('ODT import rejects an unknown custom font instead of substituting silently', () async {
+    final archive = Archive();
+    const contentXml = '''
+<office:document-content
+ xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">
+ <office:body><office:text><text:p text:style-name="CustomFont">Bangla text</text:p></office:text></office:body>
+</office:document-content>''';
+    const stylesXml = '''
+<office:document-styles
+ xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+ <office:styles>
+  <style:style style:name="CustomFont" style:family="paragraph">
+   <style:text-properties fo:font-family="SolaimanLipi"/>
+  </style:style>
+ </office:styles>
+</office:document-styles>''';
+    final contentBytes = utf8.encode(contentXml);
+    final stylesBytes = utf8.encode(stylesXml);
+    archive.addFile(ArchiveFile('content.xml', contentBytes.length, contentBytes));
+    archive.addFile(ArchiveFile('styles.xml', stylesBytes.length, stylesBytes));
+    await expectLater(
+      WriterDocumentFormatService.importFile(
+        bytes: Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+        extension: 'odt',
+        imageDirectory: temp,
+        title: 'custom-font.odt',
+      ),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
 }
