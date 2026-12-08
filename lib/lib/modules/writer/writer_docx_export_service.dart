@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:docx_creator/docx_creator.dart';
 import 'writer_page_break.dart';
+import 'writer_document_format_service.dart';
 
 /// Converts supported OFFYNEX Writer Quill content into a real DOCX file.
 /// Images are embedded as bytes; device-local file paths are never exported.
@@ -152,6 +153,12 @@ class WriterDocxExportService {
           final extension = path.split('.').last.toLowerCase();
           if (!const {'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'}.contains(extension)) {
             throw FormatException('Writer image format is not supported for DOCX export: $extension');
+          }
+          final detectedExtension =
+              WriterDocumentFormatService.detectImageExtension(bytes);
+          if (detectedExtension == null ||
+              detectedExtension != (extension == 'jpeg' ? 'jpg' : extension)) {
+            throw FormatException('Writer image bytes do not match the saved file extension: $path');
           }
           final mime = switch (extension) {
             'jpg' || 'jpeg' => 'image/jpeg',
