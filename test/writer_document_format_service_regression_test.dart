@@ -702,4 +702,48 @@ void main() {
     );
   });
 
+  test('DOCX table-cell rich formatting is rejected rather than flattened', () async {
+    final archive = Archive();
+    const documentXml = '''
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+ <w:body><w:tbl><w:tr><w:tc>
+  <w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Bold cell</w:t></w:r></w:p>
+ </w:tc></w:tr></w:tbl><w:sectPr/></w:body>
+</w:document>''';
+    final data = utf8.encode(documentXml);
+    archive.addFile(ArchiveFile('word/document.xml', data.length, data));
+    await expectLater(
+      WriterDocumentFormatService.importFile(
+        bytes: Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+        extension: 'docx',
+        imageDirectory: temp,
+        title: 'rich-cell.docx',
+      ),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('ODT table-cell rich formatting is rejected rather than flattened', () async {
+    final archive = Archive();
+    const contentXml = '''
+<office:document-content
+ xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">
+ <office:body><office:text><table:table xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0">
+  <table:table-row><table:table-cell><text:p><text:span>Styled cell</text:span></text:p></table:table-cell></table:table-row>
+ </table:table></office:text></office:body>
+</office:document-content>''';
+    final data = utf8.encode(contentXml);
+    archive.addFile(ArchiveFile('content.xml', data.length, data));
+    await expectLater(
+      WriterDocumentFormatService.importFile(
+        bytes: Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+        extension: 'odt',
+        imageDirectory: temp,
+        title: 'rich-cell.odt',
+      ),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
 }
