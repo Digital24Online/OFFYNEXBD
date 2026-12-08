@@ -205,6 +205,9 @@ void main() {
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
 
+    await tester.enterText(find.byType(EditableText).last, 'Paragraph spacing text');
+    await tester.pumpAndSettle();
+
     final before = find.byKey(const ValueKey('writer-home-space-before'));
     final after = find.byKey(const ValueKey('writer-home-space-after'));
     expect(before, findsOneWidget);
@@ -222,8 +225,6 @@ void main() {
     await tester.tap(find.text('12 pt'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(EditableText).last, 'Paragraph spacing text');
-    await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 1));
 
     final preferences = await SharedPreferences.getInstance();
@@ -908,7 +909,7 @@ void main() {
     await tester.tap(find.text('Footnote'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'A verified note');
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Insert'));
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Add'));
     await tester.pumpAndSettle();
 
     final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
