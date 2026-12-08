@@ -964,6 +964,11 @@ class WriterDocumentFormatService {
                 if (styleName != null) {
                   block.addAll(paragraphStyles[styleName] ?? const {});
                 }
+                if (node.name.local == 'h') {
+                  final headingLevel =
+                      int.tryParse(_attribute(node, 'outline-level') ?? '1') ?? 1;
+                  block['header'] = headingLevel.clamp(1, 3).toInt();
+                }
                 if (block.remove('pageBreakBefore') == true) {
                   delta.add({'insert': {WriterPageBreakEmbed.embedType: 'page'}});
                 }
