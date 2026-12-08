@@ -1532,20 +1532,23 @@ ${manifestImages.join('\n')}
     try {
       if (!await imageDirectory.exists()) return;
       final allowedRoot = await imageDirectory.resolveSymbolicLinks();
-    final allowedPrefix = '$allowedRoot${Platform.pathSeparator}';
-    final paths = <String>{};
-    for (final operation in delta) {
-      final insert = operation['insert'];
-      if (insert is! Map || insert['image'] is! String) continue;
-      final path = insert['image'] as String;
-      final file = File(path);
-      if (!file.path.split(Platform.pathSeparator).last.startsWith('writer_import_')) {
-        continue;
+      final allowedPrefix = '$allowedRoot${Platform.pathSeparator}';
+      final paths = <String>{};
+      for (final operation in delta) {
+        final insert = operation['insert'];
+        if (insert is! Map || insert['image'] is! String) continue;
+        final path = insert['image'] as String;
+        final file = File(path);
+        if (!file.path
+            .split(Platform.pathSeparator)
+            .last
+            .startsWith('writer_import_')) {
+          continue;
+        }
+        if (!await file.exists()) continue;
+        final resolved = await file.resolveSymbolicLinks();
+        if (resolved.startsWith(allowedPrefix)) paths.add(file.path);
       }
-      if (!await file.exists()) continue;
-      final resolved = await file.resolveSymbolicLinks();
-      if (resolved.startsWith(allowedPrefix)) paths.add(file.path);
-    }
       for (final path in paths) {
         try {
           await File(path).delete();
