@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_quill/flutter_quill.dart';
+import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:offynexbd/lib/modules/writer/writer_paragraph_metrics.dart';
 
 void main() {
