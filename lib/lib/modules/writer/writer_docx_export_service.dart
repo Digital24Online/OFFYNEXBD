@@ -280,7 +280,15 @@ class WriterDocxExportService {
             Uint8List.fromList(bytes),
           );
           try {
-            validateImageDimensions(dimensionCodec.width, dimensionCodec.height);
+            final dimensionFrame = await dimensionCodec.getNextFrame();
+            try {
+              validateImageDimensions(
+                dimensionFrame.image.width,
+                dimensionFrame.image.height,
+              );
+            } finally {
+              dimensionFrame.image.dispose();
+            }
           } finally {
             dimensionCodec.dispose();
           }
