@@ -342,7 +342,12 @@ class WriterDocxExportService {
     for (final entry in files.entries) {
       output.addFile(ArchiveFile(entry.key, entry.value.length, entry.value));
     }
-    return ZipEncoder().encodeBytes(output);
+    final encoded = ZipEncoder().encodeBytes(output);
+    if (encoded.isEmpty ||
+        encoded.length > WriterDocumentFormatService.maxInputBytes) {
+      throw const FormatException('DOCX export exceeded the 25 MB limit.');
+    }
+    return encoded;
   }
 
 
