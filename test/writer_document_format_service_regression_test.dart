@@ -472,4 +472,79 @@ void main() {
     expect(table['headerRow'], isTrue);
   });
 
+  test('DOCX paragraph pageBreakBefore becomes an explicit Writer page break', () async {
+    final archive = Archive();
+    const documentXml = '''
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p><w:r><w:t>First</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:r><w:t>Second</w:t></w:r></w:p>
+    <w:sectPr/>
+  </w:body>
+</w:document>''';
+    final data = utf8.encode(documentXml);
+    archive.addFile(ArchiveFile('word/document.xml', data.length, data));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+      extension: 'docx',
+      imageDirectory: temp,
+      title: 'break-before.docx',
+    );
+    final breakIndex = imported.delta.indexWhere(
+      (op) => op['insert'] is Map &&
+          (op['insert'] as Map).containsKey('offynexbd-writer-page-break'),
+    );
+    final secondIndex = imported.delta.indexWhere((op) => op['insert'] == 'Second');
+    expect(breakIndex, greaterThanOrEqualTo(0));
+    expect(secondIndex, greaterThan(breakIndex));
+  });
+
+  test('ODT paragraph break-before page style becomes an explicit Writer page break', () async {
+    final archive = Archive();
+    const contentXml = '''
+<office:document-content
+ xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">
+ <office:body><office:text>
+  <text:p>First</text:p>
+  <text:p text:style-name="BreakBefore">Second</text:p>
+ </office:text></office:body>
+</office:document-content>''';
+    const stylesXml = '''
+<office:document-styles
+ xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+ <office:styles>
+  <style:style style:name="BreakBefore" style:family="paragraph">
+   <style:paragraph-properties fo:break-before="page"/>
+  </style:style>
+ </office:styles>
+ <office:automatic-styles>
+  <style:page-layout style:name="pm1">
+   <style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm"
+    fo:margin-top="2.54cm" fo:margin-bottom="2.54cm"
+    fo:margin-left="2.54cm" fo:margin-right="2.54cm"/>
+  </style:page-layout>
+ </office:automatic-styles>
+</office:document-styles>''';
+    final contentBytes = utf8.encode(contentXml);
+    final stylesBytes = utf8.encode(stylesXml);
+    archive.addFile(ArchiveFile('content.xml', contentBytes.length, contentBytes));
+    archive.addFile(ArchiveFile('styles.xml', stylesBytes.length, stylesBytes));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+      extension: 'odt',
+      imageDirectory: temp,
+      title: 'break-before.odt',
+    );
+    final breakIndex = imported.delta.indexWhere(
+      (op) => op['insert'] is Map &&
+          (op['insert'] as Map).containsKey('offynexbd-writer-page-break'),
+    );
+    final secondIndex = imported.delta.indexWhere((op) => op['insert'] == 'Second');
+    expect(breakIndex, greaterThanOrEqualTo(0));
+    expect(secondIndex, greaterThan(breakIndex));
+  });
+
 }
