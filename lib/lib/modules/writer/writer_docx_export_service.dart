@@ -17,6 +17,36 @@ class WriterDocxExportService {
     String headerText = '',
     String footerText = '',
   }) async {
+    const pageSizes = <String, List<double>>{
+      'A4': [8.27, 11.69],
+      'A5': [5.83, 8.27],
+      'Letter': [8.5, 11.0],
+      'Legal': [8.5, 14.0],
+    };
+    final effectiveLayout = pageLayout ?? const <String, dynamic>{};
+    final page = List<double>.from(
+      pageSizes[effectiveLayout['pageSize']?.toString()] ??
+          pageSizes['A4']!,
+    );
+    if (effectiveLayout['orientation'] == 'Landscape') {
+      final oldWidth = page[0];
+      page[0] = page[1];
+      page[1] = oldWidth;
+    }
+    double marginInches(String key) {
+      final raw = effectiveLayout[key];
+      return raw is num && raw.isFinite
+          ? raw.toDouble().clamp(0.25, 2.5).toDouble()
+          : 1.0;
+    }
+    final maxImageWidthPx = (page[0] -
+            marginInches('left') -
+            marginInches('right')) *
+        96;
+    final maxImageHeightPx = (page[1] -
+            marginInches('top') -
+            marginInches('bottom')) *
+        96;
     // The document title is separate metadata in Writer. Avoid adding it as a
     // second visible heading when the user's first body paragraph already is
     // the same title; otherwise keep the convenient title heading on export.
@@ -176,24 +206,39 @@ class WriterDocxExportService {
             throw FormatException('Writer image format is unsupported or does not match its saved file extension: $path');
           }
           final extension = detectedExtension;
+          final imageDecoder = switch (extension) {
+            'jpg' => img.JpegDecoder(),
+            'png' => img.PngDecoder(maxPixels: 40000000),
+            'webp' => img.WebPDecoder()..maxPixels = 40000000,
+            'gif' => img.GifDecoder()..maxPixels = 40000000,
+            'bmp' => img.BmpDecoder(maxPixels: 40000000),
+            _ => null,
+          };
+          final imageInfo = imageDecoder?.startDecode(bytes);
+          if (imageInfo == null) {
+            throw FormatException('Writer image dimensions could not be read for DOCX export: $path');
+          }
           var exportBytes = bytes;
           final mime = extension == 'jpg' ? 'image/jpeg' : 'image/png';
           if (extension != 'jpg' && extension != 'png') {
-            final decoded = switch (extension) {
-              'webp' => (img.WebPDecoder()..maxPixels = 40000000)
-                  .decode(bytes),
-              'gif' => (img.GifDecoder()..maxPixels = 40000000)
-                  .decode(bytes),
-              'bmp' => img.BmpDecoder(maxPixels: 40000000)
-                  .decode(bytes, frame: 0),
-              _ => null,
-            };
+            final decoded = imageDecoder!.decode(bytes);
             if (decoded == null) {
               throw FormatException('Writer image could not be converted for DOCX export: $path');
             }
             exportBytes = img.encodePng(decoded, singleFrame: true);
           }
-          html.write('<p><img src="data:$mime;base64:${base64Encode(exportBytes)}" /></p>');
+          var imageScale = 1.0;
+          final widthScale = maxImageWidthPx / imageInfo.width;
+          final heightScale = maxImageHeightPx / imageInfo.height;
+          if (widthScale < imageScale) imageScale = widthScale;
+          if (heightScale < imageScale) imageScale = heightScale;
+          final imageWidthPx =
+              (imageInfo.width * imageScale).round().clamp(1, 100000);
+          final imageHeightPx =
+              (imageInfo.height * imageScale).round().clamp(1, 100000);
+          html.write(
+            '<p><img src="data:$mime;base64:${base64Encode(exportBytes)}" width="$imageWidthPx" height="$imageHeightPx" /></p>',
+          );
         } else if (insert.containsKey(WriterPageBreakEmbed.embedType)) {
           if (line.isNotEmpty) flushLine(attributes);
           closeAllLists();
