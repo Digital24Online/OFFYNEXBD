@@ -551,7 +551,7 @@ class WriterDocumentFormatService {
 
   static String _fontFamilyCategory(String family) {
     final value = family.toLowerCase().trim().replaceAll('"', '').replaceAll("'", '');
-    if (value.isEmpty) {
+    if (value.isEmpty || value.contains('math')) {
       throw const FormatException('Document font family is empty.');
     }
     if (value.contains('sans') ||
@@ -588,7 +588,11 @@ class WriterDocumentFormatService {
         .split(',')
         .map((value) => value.trim())
         .where((value) => value.isNotEmpty);
-    final categories = values.map(_fontFamilyCategory).toSet();
+    final categoryValues = values.toList(growable: false);
+    if (categoryValues.isEmpty) {
+      throw const FormatException('Document font family list is empty.');
+    }
+    final categories = categoryValues.map(_fontFamilyCategory).toSet();
     if (categories.length != 1) {
       throw const FormatException(
         'Document uses multiple incompatible font families in one text style that Writer cannot preserve.',
@@ -648,7 +652,7 @@ class WriterDocumentFormatService {
           );
         }
         result['font'] = categories.single;
-      } else if (['asciiTheme', 'hAnsiTheme', 'eastAsiaTheme', 'cstheme']
+      } else if (['asciiTheme', 'hAnsiTheme', 'eastAsiaTheme', 'csTheme']
           .any((key) => _attribute(fonts, key) != null)) {
         throw const FormatException(
           'DOCX run uses theme-based fonts that Writer cannot resolve safely.',
