@@ -1814,3 +1814,8 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - DOCX import now rejects tracked-change revisions, content controls, deleted/moved text, floating drawings, charts/graphic frames and legacy picture constructs that the current Writer model cannot faithfully preserve.
 - ODT import now rejects tracked changes, text boxes, embedded objects, scripts, ruby annotations and related unsupported constructs rather than recursively extracting only their visible text.
 - Added DOCX and ODT tracked-change rejection regression cases. Source tests remain unexecuted.
+
+### Font-substitution import safety — 2026-12-08
+- DOCX import now considers ASCII, high-ANSI, East Asian and complex-script font declarations together. If script-specific fonts map to incompatible Writer font categories, or a theme font cannot be resolved, import stops explicitly.
+- ODT and DOCX import no longer silently map unknown/custom font names to the default sans-serif family. Common supported sans/serif families are categorized; unsupported families (including math-specific fonts) are rejected until the user-font management workflow is implemented.
+- Added DOCX and ODT regression source cases for unsupported custom fonts. Tests remain unexecuted.
