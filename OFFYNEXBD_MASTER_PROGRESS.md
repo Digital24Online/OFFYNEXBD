@@ -2895,3 +2895,13 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - [ ] The new font-import UI and its regression assertion have not been executed; Analyze, Tests, signing verification, CI, Android release build, APK signature and package verification remain intentionally deferred under the current user instruction.
 - [ ] True independent page-by-page editing remains incomplete: the current Writer still uses one continuous Quill editor over a measured page canvas. The page-projection helpers are not yet wired into independent editable page surfaces.
 - [ ] Native Bangla/English spellcheck, persistent image sizing/wrapping, native structured footnotes/endnotes, true tracked changes, live linked TOC/bibliography fields, section-specific layout and complete DOCX/ODT/PDF visual fidelity remain open acceptance items.
+
+
+## Writer Backup Import Safety — 2026-12-08
+
+- [x] Added a side-effect-free archive preview that validates the ZIP structure and Writer manifest without extracting bundled image assets.
+- [x] Changed Writer import flow to show the document-count/duplicate confirmation before extracting any image files.
+- [x] A cancelled import or an archive containing only duplicate document IDs no longer leaves extracted image files behind.
+- [x] Added a regression test covering preview-without-extraction followed by confirmed extraction.
+- [ ] Regression test has not been run, per the user's explicit exclusion of Tests at this stage.
+- [ ] True independent page-by-page editing, native Bangla spellcheck, full image wrapping/positioning, native footnote/endnote structures, true tracked changes, live reference fields and complete DOCX/ODT/PDF fidelity remain outstanding.
