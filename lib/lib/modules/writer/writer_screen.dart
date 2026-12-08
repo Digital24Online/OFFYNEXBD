@@ -439,7 +439,8 @@ class _WriterScreenState extends State<WriterScreen> {
         final file = File(path);
         final name = file.path.split(Platform.pathSeparator).last;
         if (!name.startsWith('offynex_') &&
-            !name.startsWith('writer_import_')) {
+            !name.startsWith('writer_import_') &&
+            !name.startsWith('backup_')) {
           continue;
         }
         if (!await file.exists()) continue;
