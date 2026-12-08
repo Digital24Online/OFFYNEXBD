@@ -1513,23 +1513,25 @@ class WriterDocumentFormatService {
           throw FormatException('Writer image format is unsupported or does not match its saved file extension: ${source.path}');
         }
         final ext = detectedExtension;
-        final decodedImage = switch (ext) {
-          'jpg' => img.decodeJpg(data, maxPixels: 40000000),
-          'png' => img.PngDecoder(maxPixels: 40000000).decode(data, frame: 0),
-          'webp' => (img.WebPDecoder()..maxPixels = 40000000)
-              .decode(data, frame: 0),
-          'gif' => (img.GifDecoder()..maxPixels = 40000000)
-              .decode(data, frame: 0),
-          'bmp' => img.BmpDecoder(maxPixels: 40000000)
-              .decode(data, frame: 0),
+        final imageDecoder = switch (ext) {
+          'jpg' => img.JpegDecoder(),
+          'png' => img.PngDecoder(maxPixels: 40000000),
+          'webp' => img.WebPDecoder()..maxPixels = 40000000,
+          'gif' => img.GifDecoder()..maxPixels = 40000000,
+          'bmp' => img.BmpDecoder(maxPixels: 40000000),
           _ => null,
         };
-        if (decodedImage == null) {
+        final imageInfo = imageDecoder?.startDecode(data);
+        if (imageInfo == null) {
           throw FormatException('Writer image could not be decoded for ODT export: ${source.path}');
         }
         var exportData = data;
         var exportExtension = ext;
         if (ext == 'webp') {
+          final decodedImage = imageDecoder!.decode(data, frame: 0);
+          if (decodedImage == null) {
+            throw FormatException('Writer WebP image could not be converted for ODT export: ${source.path}');
+          }
           exportData = img.encodePng(decodedImage, singleFrame: true);
           exportExtension = 'png';
         }
@@ -1537,14 +1539,14 @@ class WriterDocumentFormatService {
         final imageScale = math.min(
           naturalImageScale,
           math.min(
-            maxImageWidthCm / decodedImage.width,
-            maxImageHeightCm / decodedImage.height,
+            maxImageWidthCm / imageInfo.width,
+            maxImageHeightCm / imageInfo.height,
           ),
         );
         final frameWidth =
-            (decodedImage.width * imageScale).toStringAsFixed(2);
+            (imageInfo.width * imageScale).toStringAsFixed(2);
         final frameHeight =
-            (decodedImage.height * imageScale).toStringAsFixed(2);
+            (imageInfo.height * imageScale).toStringAsFixed(2);
         if (imageIndex >= 1995) {
           throw const FormatException('Writer ODT contains too many image assets.');
         }
