@@ -1752,7 +1752,7 @@ ${manifestImages.join('\n')}
     if (uri == null || !uri.hasScheme) return null;
     final normalized = uri.toString();
     final lower = normalized.toLowerCase();
-    if (normalized.contains(RegExp(r'[\\r\\n]')) ||
+    if (normalized.contains(RegExp(r'[\r\n]')) ||
         lower.contains('%0d') ||
         lower.contains('%0a')) {
       return null;
