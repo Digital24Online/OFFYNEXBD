@@ -216,7 +216,7 @@ void main() {
       bytes: bytes, extension: 'docx', imageDirectory: temp, title: 'fonts.docx',
     );
     expect(imported.delta.any((op) => op['insert'] == 'Sans' && (op['attributes'] as Map?)?['font'] == 'sans-serif'), isTrue);
-    expect(imported.delta.any((op) => op['insert'] == 'Serif' && (op['attributes'] as Map?)?['font'] == 'serif'), isTrue);
+    expect(imported.delta.any((op) => op['insert'] == 'Serif' && (op['attributes'] as Map?)?['font'] == 'Noto Serif Bengali'), isTrue);
     expect(imported.delta.any((op) => op['insert'] == 'Custom font' && (op['attributes'] as Map?)?['font'] == 'SolaimanLipi'), isTrue);
     expect(imported.delta.any((op) => op['insert'] == 'Bangla font' && (op['attributes'] as Map?)?['font'] == 'SolaimanLipi'), isTrue);
   });
