@@ -13,7 +13,7 @@ import 'writer_shapes.dart';
 import 'writer_table.dart';
 
 class WriterImportedDocument {
-  const WriterImportedDocument({required this.delta, required this.title, required this.format, this.pageLayout, this.headerText = '', this.footerText = '', this.imageAltTexts = const <String, String>{}});
+  const WriterImportedDocument({required this.delta, required this.title, required this.format, this.pageLayout, this.headerText = '', this.footerText = '', this.imageAltTexts = const <String, String>{}, this.warnings = const <String>[]});
   final List<Map<String, dynamic>> delta;
   final String title;
   final String format;
@@ -21,6 +21,8 @@ class WriterImportedDocument {
   final String headerText;
   final String footerText;
   final Map<String, String> imageAltTexts;
+  /// Interchange features detected in the source but not represented faithfully.
+  final List<String> warnings;
 }
 
 /// Safe, bounded DOCX/ODT interchange for editable paragraphs, common
@@ -167,10 +169,12 @@ class WriterDocumentFormatService {
     _ensureTrailingNewline(delta);
     final pageLayout = _docxPageLayout(body);
     final headerFooter = _docxHeaderFooter(archive, body, relationships);
+    final warnings = _officeImportWarnings(document, isDocx: true);
     return WriterImportedDocument(
       delta: delta, title: _safeTitle(title), format: 'DOCX',
       pageLayout: pageLayout, headerText: headerFooter.$1, footerText: headerFooter.$2,
       imageAltTexts: imageAltTexts,
+      warnings: warnings,
     );
   }
 
@@ -1012,6 +1016,7 @@ class WriterDocumentFormatService {
     _ensureTrailingNewline(delta);
     final pageLayout = _odtPageLayout(stylesFile);
     final headerFooter = _odtHeaderFooter(stylesFile);
+    final warnings = _officeImportWarnings(content, isDocx: false);
     return WriterImportedDocument(
       delta: delta, title: _safeTitle(title), format: 'ODT',
       pageLayout: pageLayout, headerText: headerFooter.$1, footerText: headerFooter.$2,
@@ -1727,6 +1732,66 @@ ${manifestImages.join('\n')}
   }
 
   static List<int> _fileBytes(ArchiveFile file) => file.readBytes() ?? const <int>[];
+  /// Reports constructs that this importer cannot faithfully preserve.
+  /// It intentionally warns rather than silently implying full Office fidelity.
+  static List<String> _officeImportWarnings(
+    XmlDocument document, {
+    required bool isDocx,
+  }) {
+    final present = <String>{
+      for (final element in document.descendants.whereType<XmlElement>())
+        element.name.local,
+    };
+    final warnings = <String>[];
+    void addIfPresent(Iterable<String> names, String message) {
+      if (names.any(present.contains)) warnings.add(message);
+    }
+    if (isDocx) {
+      addIfPresent(
+        const ['ins', 'del', 'moveFrom', 'moveTo'],
+        'Tracked changes and deleted/moved revision content are not imported as editable revisions.',
+      );
+      addIfPresent(
+        const ['commentRangeStart', 'commentRangeEnd', 'commentReference'],
+        'Word review comments and their anchored ranges are not imported.',
+      );
+      addIfPresent(
+        const ['footnoteReference', 'endnoteReference'],
+        'Word footnote/endnote references are not imported as native notes.',
+      );
+      addIfPresent(
+        const ['fldSimple', 'instrText'],
+        'Dynamic Word fields (such as page numbers, cross-references and linked fields) may become static or be omitted.',
+      );
+      addIfPresent(
+        const ['altChunk', 'sdt', 'customXml', 'subDoc'],
+        'Embedded documents, content controls or custom XML content are not fully supported.',
+      );
+      addIfPresent(
+        const ['chart', 'diagram', 'oleObject'],
+        'Charts, SmartArt diagrams and embedded OLE objects are not imported as editable objects.',
+      );
+    } else {
+      addIfPresent(
+        const ['tracked-changes', 'change-start', 'change-end'],
+        'ODT tracked changes are not imported as editable revisions.',
+      );
+      addIfPresent(
+        const ['annotation', 'annotation-end'],
+        'ODT comments and their anchored ranges are not imported.',
+      );
+      addIfPresent(
+        const ['note'],
+        'ODT footnotes/endnotes are not imported as native notes.',
+      );
+      addIfPresent(
+        const ['object', 'object-ole'],
+        'Embedded ODF objects are not imported as editable objects.',
+      );
+    }
+    return List<String>.unmodifiable(warnings);
+  }
+
   static Iterable<XmlElement> _elementChildren(XmlElement e) => e.children.whereType<XmlElement>();
   static Iterable<XmlElement> _descendants(XmlNode n, String name) => n.descendants.whereType<XmlElement>().where((e) => e.name.local == name);
 
