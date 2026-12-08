@@ -12,7 +12,7 @@ void main() {
     final target = await Directory.systemTemp.createTemp('writer-backup-target-');
     try {
       final image = File('${source.path}/sample.png');
-      await image.writeAsBytes(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=='));
+      await image.writeAsBytes(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'));
       final documents = <Map<String, dynamic>>[
         {
           'id': 'portable-1',
@@ -36,7 +36,7 @@ void main() {
       final restoredPath = ((restored.single['content'] as List)[1] as Map)['insert']['image'] as String;
       expect(restoredPath, isNot(image.path));
       expect(await File(restoredPath).exists(), isTrue);
-      expect(await File(restoredPath).readAsBytes(), base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=='));
+      expect(await File(restoredPath).readAsBytes(), base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'));
     } finally {
       await source.delete(recursive: true);
       await target.delete(recursive: true);
@@ -86,7 +86,7 @@ void main() {
     final target = await Directory.systemTemp.createTemp('writer-backup-unsafe-target-');
     try {
       final image = File('${source.path}/sample.png');
-      await image.writeAsBytes(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=='));
+      await image.writeAsBytes(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'));
       final valid = await WriterDocumentBackupService.exportArchive([
         {
           'id': 'unsafe-check',
@@ -114,8 +114,8 @@ void main() {
     try {
       final first = File('${source.path}/first.png');
       final second = File('${source.path}/second.png');
-      await first.writeAsBytes([1, 2, 3]);
-      await second.writeAsBytes([4, 5, 6]);
+      await first.writeAsBytes(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'));
+      await second.writeAsBytes(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'));
       final bytes = await WriterDocumentBackupService.exportArchive([
         {
           'id': 'rollback',
@@ -150,7 +150,7 @@ void main() {
     final target = await Directory.systemTemp.createTemp('writer-backup-alt-target-');
     try {
       final image = File('${source.path}/described.png');
-      await image.writeAsBytes(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=='));
+      await image.writeAsBytes(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'));
       final documents = <Map<String, dynamic>>[
         {
           'id': 'portable-alt-1',
