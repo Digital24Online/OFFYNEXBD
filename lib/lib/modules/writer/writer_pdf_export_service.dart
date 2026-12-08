@@ -204,15 +204,23 @@ class WriterPdfExportService {
         maxPages: 1000,
         header: headerText.trim().isEmpty
             ? null
-            : (context) => pw.Align(
-                alignment: pw.Alignment.centerLeft,
-                child: pw.Text(
-                  headerText,
-                  style: pw.TextStyle(font: _containsBangla(headerText) ? sansFont : latinFont,
-                    fontFallback: _containsBangla(headerText) ? [latinFont] : const [],
-                    fontSize: 9, color: PdfColors.grey700),
-                ),
-              ),
+            : (context) {
+                final rendered = headerText
+                    .replaceAll('{page}', context.pageNumber.toString())
+                    .replaceAll('{pages}', context.pagesCount.toString());
+                return pw.Align(
+                  alignment: pw.Alignment.centerLeft,
+                  child: pw.Text(
+                    rendered,
+                    style: pw.TextStyle(
+                      font: _containsBangla(rendered) ? sansFont : latinFont,
+                      fontFallback: _containsBangla(rendered) ? [latinFont] : const [],
+                      fontSize: 9,
+                      color: PdfColors.grey700,
+                    ),
+                  ),
+                );
+              },
         footer: footerText.trim().isEmpty
             ? null
             : (context) {
