@@ -946,22 +946,38 @@ class WriterDocumentFormatService {
         await _appendOdtParagraph(child, styles, delta, archive, imageDirectory, () => imageIndex++);
         delta.add({'insert': '\n', if (block.isNotEmpty) 'attributes': block});
       } else if (child.name.local == 'list') {
-        final listKind = _odtListKind(stylesFile, _attribute(child, 'style-name'));
-        for (final item in _elementChildren(child).where((e) => e.name.local == 'list-item')) {
-          for (final p in _elementChildren(item).where((e) => e.name.local == 'p' || e.name.local == 'h')) {
-            await _appendOdtParagraph(p, styles, delta, archive, imageDirectory, () => imageIndex++);
-            final block = <String, dynamic>{};
-            final styleName = _attribute(p, 'style-name');
-            if (styleName != null) {
-              block.addAll(paragraphStyles[styleName] ?? const {});
+        Future<void> appendList(XmlElement list, int level) async {
+          final listKind = _odtListKind(
+            stylesFile,
+            _attribute(list, 'style-name'),
+          );
+          for (final item in _elementChildren(list)
+              .where((element) => element.name.local == 'list-item')) {
+            for (final node in _elementChildren(item)) {
+              if (node.name.local == 'p' || node.name.local == 'h') {
+                await _appendOdtParagraph(
+                  node, styles, delta, archive, imageDirectory,
+                  () => imageIndex++,
+                );
+                final block = <String, dynamic>{};
+                final styleName = _attribute(node, 'style-name');
+                if (styleName != null) {
+                  block.addAll(paragraphStyles[styleName] ?? const {});
+                }
+                if (block.remove('pageBreakBefore') == true) {
+                  delta.add({'insert': {WriterPageBreakEmbed.embedType: 'page'}});
+                }
+                block['list'] = listKind;
+                if (level > 0) block['indent'] = level;
+                delta.add({'insert': '\n', 'attributes': block});
+              } else if (node.name.local == 'list') {
+                await appendList(node, (level + 1).clamp(0, 8).toInt());
+              }
             }
-            if (block.remove('pageBreakBefore') == true) {
-              delta.add({'insert': {WriterPageBreakEmbed.embedType: 'page'}});
-            }
-            block['list'] = listKind;
-            delta.add({'insert': '\n', 'attributes': block});
           }
         }
+
+        await appendList(child, 0);
       } else if (child.name.local == 'table') {
         final table = _odtTable(child, tableCellStyles);
         if (table.rows.isNotEmpty) {
@@ -1294,11 +1310,21 @@ class WriterDocumentFormatService {
       if (value is! int) return fallback;
       return (value & 0x00FFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
     }
-    String? openListKind;
-    void closeList() {
-      if (openListKind == null) return;
+    final openListKinds = <String>[];
+    final openListItems = <bool>[];
+
+    void closeListLevel() {
+      if (openListKinds.isEmpty) return;
+      if (openListItems.last) content.write('</text:list-item>');
       content.write('</text:list>');
-      openListKind = null;
+      openListKinds.removeLast();
+      openListItems.removeLast();
+    }
+
+    void closeList() {
+      while (openListKinds.isNotEmpty) {
+        closeListLevel();
+      }
     }
 
     void flushParagraph([Map<String, dynamic> block = const {}]) {
@@ -1306,21 +1332,40 @@ class WriterDocumentFormatService {
       paragraph.clear();
       final heading = block['header'];
       final tag = heading is int && heading >= 1 && heading <= 3 ? 'text:h' : 'text:p';
-      final level = heading is int ? ' text:outline-level="$heading"' : '';
+      final headingLevel = heading is int ? ' text:outline-level="$heading"' : '';
       final paragraphStyle = paragraphStyleName(block);
       final styleAttribute = paragraphStyle.isEmpty
           ? ''
           : ' text:style-name="$paragraphStyle"';
-      final element = '<$tag$level$styleAttribute>$value</$tag>';
-      final listKind = block['list'];
-      if (listKind == 'bullet' || listKind == 'ordered') {
-        if (openListKind != listKind) {
-          closeList();
-          openListKind = listKind as String;
+      final element = '<$tag$headingLevel$styleAttribute>$value</$tag>';
+      final rawListKind = block['list'];
+      if (rawListKind == 'bullet' || rawListKind == 'ordered') {
+        final listKind = rawListKind as String;
+        final rawIndent = block['indent'];
+        final requestedLevel = rawIndent is num
+            ? rawIndent.toInt()
+            : int.tryParse(rawIndent?.toString() ?? '') ?? 0;
+        final listLevel = requestedLevel.clamp(0, 8).toInt();
+
+        while (openListKinds.length > listLevel + 1) {
+          closeListLevel();
+        }
+        if (openListKinds.length == listLevel + 1 &&
+            openListKinds.last != listKind) {
+          closeListLevel();
+        }
+        while (openListKinds.length <= listLevel) {
+          if (openListKinds.isNotEmpty && !openListItems.last) {
+            content.write('<text:list-item><text:p/></text:list-item>');
+          }
           final styleName = listKind == 'ordered' ? 'L_Numbered' : 'L_Bullet';
           content.write('<text:list text:style-name="$styleName">');
+          openListKinds.add(listKind);
+          openListItems.add(false);
         }
-        content.write('<text:list-item>$element</text:list-item>');
+        if (openListItems.last) content.write('</text:list-item>');
+        content.write('<text:list-item>$element');
+        openListItems[openListItems.length - 1] = true;
       } else {
         closeList();
         content.write(element);
