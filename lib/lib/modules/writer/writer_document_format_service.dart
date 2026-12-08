@@ -570,7 +570,7 @@ class WriterDocumentFormatService {
       }
       return _descendants(part, 'p')
           .map((paragraph) => paragraph.children.map(readNode).join())
-          .join('\\n');
+          .join('\n');
     }
     return (readPart('header'), readPart('footer'));
   }
