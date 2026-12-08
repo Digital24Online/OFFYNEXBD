@@ -2886,3 +2886,12 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Writer table editing now caps growth at 100 rows and 50 columns, matching the existing DOCX/ODT table import ceiling; cell entry is bounded at 100,000 user-perceived characters while retaining any larger legacy cell value without truncation. Row/column insertion controls all enforce the limits, with regression coverage for constants and legacy data preservation.
 - Writer local library persistence now uses a dedicated single-pass JSON serialization API that validates record structure, JSON compatibility and the 25 MB aggregate ceiling before writing SharedPreferences; load-time validation uses the same codec rules, and regression coverage verifies complete record serialization.
 - DOCX/ODT table import now references the same shared row/column constants as the Writer table editor, preventing the supported table-size limits from drifting between import and interactive editing.
+
+## Writer Implementation Checkpoint — 2026-12-08
+
+- [x] Added a Writer Home-ribbon font-import action for validated TTF/OTF files.
+- [x] Font import enforces the shared 25 MB limit, validates font table bounds and family metadata, rejects duplicate/built-in family names, activates the font, and persists the font catalogue only after successful validation.
+- [x] Added a widget-level regression assertion that the font-import action is exposed in the Home ribbon.
+- [ ] The new font-import UI and its regression assertion have not been executed; Analyze, Tests, signing verification, CI, Android release build, APK signature and package verification remain intentionally deferred under the current user instruction.
+- [ ] True independent page-by-page editing remains incomplete: the current Writer still uses one continuous Quill editor over a measured page canvas. The page-projection helpers are not yet wired into independent editable page surfaces.
+- [ ] Native Bangla/English spellcheck, persistent image sizing/wrapping, native structured footnotes/endnotes, true tracked changes, live linked TOC/bibliography fields, section-specific layout and complete DOCX/ODT/PDF visual fidelity remain open acceptance items.
