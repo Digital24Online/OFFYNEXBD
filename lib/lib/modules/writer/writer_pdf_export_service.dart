@@ -284,7 +284,7 @@ class WriterPdfExportService {
                     font: _containsBangla(value) ? font : latinFont,
                     fontFallback: _containsBangla(value) ? [latinFont] : const [],
                     fontSize: 9,
-                    fontWeight: rowIndex == 0 && data['headerRow'] == true
+                    fontWeight: rowIndex == 0 && decoded['headerRow'] == true
                         ? pw.FontWeight.bold
                         : pw.FontWeight.normal,
                   ),
