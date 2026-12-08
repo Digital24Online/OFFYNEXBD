@@ -232,6 +232,13 @@ class WriterDocumentFormatService {
     if (delta.isEmpty) delta.add({'insert': '\n'});
     _ensureTrailingNewline(delta);
     final pageLayout = _docxPageLayout(body);
+    final pageBackground = _firstDescendant(document, 'background');
+    final pageBackgroundColor = _parseDocxHexColor(
+      pageBackground == null ? null : _attribute(pageBackground, 'color'),
+    );
+    if (pageBackgroundColor != null) {
+      pageLayout['pageBackgroundColor'] = pageBackgroundColor;
+    }
     final headerFooter = _docxHeaderFooter(archive, body, relationships);
     return WriterImportedDocument(
       delta: delta, title: _safeTitle(title), format: 'DOCX',
@@ -370,6 +377,7 @@ class WriterDocumentFormatService {
     final defaults = <String, dynamic>{
       'pageSize': 'A4', 'orientation': 'Portrait', 'marginPreset': 'Normal',
       'top': 1.0, 'bottom': 1.0, 'left': 1.0, 'right': 1.0,
+      'pageBackgroundColor': 0xFFFFFFFF,
     };
     if (section == null) return defaults;
     final size = _firstChild(section, 'pgSz');
