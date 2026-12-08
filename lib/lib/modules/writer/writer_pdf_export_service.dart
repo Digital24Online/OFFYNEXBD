@@ -354,12 +354,17 @@ class WriterPdfExportService {
   static String? _safeHttpLink(String? raw) {
     if (raw == null || raw.length > 2048) return null;
     final uri = Uri.tryParse(raw.trim());
-    if (uri == null ||
-        !const {'http', 'https'}.contains(uri.scheme.toLowerCase()) ||
-        uri.host.isEmpty) {
-      return null;
+    if (uri == null) return null;
+    final scheme = uri.scheme.toLowerCase();
+    if (const {'http', 'https'}.contains(scheme) && uri.host.isNotEmpty) {
+      return uri.toString();
     }
-    return uri.toString();
+    if (scheme == 'mailto' &&
+        uri.path.isNotEmpty &&
+        !uri.path.contains(RegExp(r'[\\r\\n]'))) {
+      return uri.toString();
+    }
+    return null;
   }
 
   static bool _containsBangla(String value) =>
