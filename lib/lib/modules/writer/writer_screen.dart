@@ -2533,7 +2533,8 @@ Future<void> showCustomFontSizeDialog() async {
         'updated': now,
         'pageLayout': {
           ...?imported.pageLayout,
-          'pageBackgroundColor': 0xFFFFFFFF,
+          'pageBackgroundColor':
+              imported.pageLayout?['pageBackgroundColor'] ?? 0xFFFFFFFF,
         },
         'writerMeta': {
           'zoom': 1.0,
