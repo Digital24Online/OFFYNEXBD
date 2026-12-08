@@ -181,7 +181,7 @@ class WriterDocxExportService {
           if (extension != 'jpg' && extension != 'png') {
             final decoded = switch (extension) {
               'webp' => (img.WebPDecoder()..maxPixels = 40000000)
-                  .decode(bytes, frame: 0),
+                  .decode(bytes),
               'gif' => (img.GifDecoder()..maxPixels = 40000000)
                   .decode(bytes, frame: 0),
               'bmp' => img.BmpDecoder(maxPixels: 40000000)
