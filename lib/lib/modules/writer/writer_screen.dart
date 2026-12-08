@@ -4882,7 +4882,7 @@ Future<void> showCustomFontSizeDialog() async {
     quillController.replaceText(
       start,
       length,
-      BlockEmbed.custom(const WriterPageBreakEmbed()),
+      const WriterPageBreakEmbed(),
       TextSelection.collapsed(offset: start + 1),
     );
     scheduleSave();
@@ -5034,7 +5034,7 @@ Future<void> showCustomFontSizeDialog() async {
     quillController.replaceText(
       start,
       selection.end - selection.start,
-      BlockEmbed.custom(WriterShapeEmbed.fromData(data)),
+      WriterShapeEmbed.fromData(data),
       TextSelection.collapsed(offset: start + 1),
     );
     scheduleSave();
@@ -5084,9 +5084,7 @@ Future<void> showCustomFontSizeDialog() async {
     quillController.replaceText(
       start,
       length,
-      BlockEmbed.custom(
-        WriterTableBlockEmbed.fromData(data),
-      ),
+      WriterTableBlockEmbed.fromData(data),
       TextSelection.collapsed(offset: start + 1),
     );
   }
@@ -5300,9 +5298,7 @@ Future<void> insertWriterImage() async {
     quillController.replaceText(
       offset,
       1,
-      BlockEmbed.custom(
-        WriterTableBlockEmbed.fromData(updatedData),
-      ),
+      WriterTableBlockEmbed.fromData(updatedData),
       TextSelection.collapsed(offset: offset + 1),
     );
   }

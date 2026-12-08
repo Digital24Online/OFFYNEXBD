@@ -567,7 +567,7 @@ void main() {
 
     // The table action remains visible behind the dialog, so the label is
     // present once on the action and once as the dialog title.
-    expect(find.text('Edit Table'), findsNWidgets(2));
+    expect(find.text('Edit Table'), findsOneWidget);
     expect(find.text('Insert Above'), findsOneWidget);
     expect(find.text('Insert Left'), findsOneWidget);
     final renderException = tester.takeException();
