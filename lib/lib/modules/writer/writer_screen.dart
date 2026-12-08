@@ -4312,8 +4312,12 @@ Future<void> insertWriterImage() async {
                                     marginRight * 96 * scale,
                                     marginBottom * 96 * scale,
                                   ),
-                                  child: QuillEditor.basic(
-                                    controller: quillController,
+                                  child: MediaQuery(
+                                    data: MediaQuery.of(context).copyWith(
+                                      textScaler: TextScaler.linear(scale),
+                                    ),
+                                    child: QuillEditor.basic(
+                                      controller: quillController,
                                     focusNode: editorFocusNode,
                                     config: QuillEditorConfig(
                                       expands: true,
@@ -4327,6 +4331,8 @@ Future<void> insertWriterImage() async {
                                         WriterImageEmbedBuilder(isBangla: widget.isBangla),
                                         WriterPageBreakEmbedBuilder(
                                           isBangla: widget.isBangla,
+                                          fallbackHeight: 28 * scale,
+                                          markerMaxHeight: 28 * scale,
                                           heightForOffset: (offset) =>
                                               WriterContentMetrics.pageBreakGapBeforeOffset(
                                             delta: currentDelta,
@@ -4334,10 +4340,12 @@ Future<void> insertWriterImage() async {
                                             maxWidth: pageContentWidth,
                                             pageContentHeight: pageContentHeight,
                                             textDirection: textDirection,
-                                          ),
+                                          ) *
+                                              scale,
                                         ),
                                       ],
                                     ),
+                                  ),
                                   ),
                                 ),
                               ),
