@@ -703,9 +703,25 @@ class WriterDocumentFormatService {
       result['background'] = '#$fill';
     }
     final size = _firstChild(props, 'sz');
-    final halfPoints = size == null ? null : int.tryParse(_attribute(size, 'val') ?? '');
-    if (halfPoints != null && halfPoints >= 12 && halfPoints <= 192) {
-      result['size'] = (halfPoints / 2 * 4 / 3).toStringAsFixed(2);
+    final complexSize = _firstChild(props, 'szCs');
+    final halfPoints = size == null
+        ? null
+        : int.tryParse(_attribute(size, 'val') ?? '');
+    final complexHalfPoints = complexSize == null
+        ? null
+        : int.tryParse(_attribute(complexSize, 'val') ?? '');
+    if (halfPoints != null &&
+        complexHalfPoints != null &&
+        halfPoints != complexHalfPoints) {
+      throw const FormatException(
+        'DOCX uses different Western and complex-script font sizes that Writer cannot preserve in one text run.',
+      );
+    }
+    final effectiveHalfPoints = complexHalfPoints ?? halfPoints;
+    if (effectiveHalfPoints != null &&
+        effectiveHalfPoints >= 12 &&
+        effectiveHalfPoints <= 192) {
+      result['size'] = (effectiveHalfPoints / 2 * 4 / 3).toStringAsFixed(2);
     }
     final fonts = _firstChild(props, 'rFonts');
     if (fonts != null) {
