@@ -193,7 +193,7 @@ class WriterContentMetrics {
         if (rawRow is List && rawRow.length > 10) return 72;
         final cells = rawRow is List ? rawRow : <Object?>[rawRow];
         final cellCount = math.max(1, cells.length);
-        final cellWidth = math.max(24.0, maxWidth / cellCount - 12).toDouble();
+        final cellWidth = math.max(24.0, maxWidth / cellCount - 16).toDouble();
         var rowHeight = 36.0;
         for (final cell in cells) {
           final value = cell?.toString() ?? '';
