@@ -2438,6 +2438,7 @@ Future<void> showCustomFontSizeDialog() async {
       'left': marginLeft,
       'right': marginRight,
       'pageBackgroundColor': pageBackgroundColorValue,
+      'showPageBorder': showPageBorder,
     };
   }
 
@@ -2481,6 +2482,7 @@ Future<void> showCustomFontSizeDialog() async {
       marginLeft: marginLeft * 72,
       marginRight: marginRight * 72,
       pageBackgroundColor: pageBackgroundColorValue,
+      showPageBorder: showPageBorder,
       headerText: headerText,
       footerText: footerText,
     );
