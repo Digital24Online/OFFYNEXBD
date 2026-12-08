@@ -19,6 +19,7 @@ class WriterPdfExportService {
     required double marginBottom,
     required double marginLeft,
     required double marginRight,
+    required int pageBackgroundColor,
     String headerText = '',
     String footerText = '',
   }) async {
@@ -207,6 +208,14 @@ class WriterPdfExportService {
     final document = pw.Document();
     document.addPage(
       pw.MultiPage(
+        pageTheme: pw.PageTheme(
+          buildBackground: (_) => pw.FullPage(
+            ignoreMargins: true,
+            child: pw.Container(
+              color: _parseIntColor(pageBackgroundColor) ?? PdfColors.white,
+            ),
+          ),
+        ),
         pageFormat: pageFormat,
         margin: pw.EdgeInsets.fromLTRB(
           marginLeft, marginTop, marginRight, marginBottom,
