@@ -5303,6 +5303,28 @@ Future<void> insertWriterImage() async {
     );
   }
   
+  void _disposeWriterResourcesAfterFrame() {
+    final editorNode = editorFocusNode;
+    final titleNode = titleFocusNode;
+    final title = titleController;
+    final quill = quillController;
+    final transform = _pageTransformController;
+    editorNode.canRequestFocus = false;
+    titleNode.canRequestFocus = false;
+    // QuillEditor, InteractiveViewer and TextField are descendants that still
+    // hold these objects while the parent State is being unmounted. Dispose
+    // only after the frame has removed those descendants and their listeners.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (editorNode.hasFocus) editorNode.unfocus();
+      if (titleNode.hasFocus) titleNode.unfocus();
+      transform.dispose();
+      editorNode.dispose();
+      titleNode.dispose();
+      title.dispose();
+      quill.dispose();
+    });
+  }
+
   @override
   void dispose() {
     saveTimer?.cancel();
@@ -5310,15 +5332,7 @@ Future<void> insertWriterImage() async {
     // The recovery-only view must never persist its temporary empty editor,
     // including through the final save normally performed during disposal.
     if (_documentContentBlocked) {
-      editorFocusNode.canRequestFocus = false;
-      titleFocusNode.canRequestFocus = false;
-      if (editorFocusNode.hasFocus) editorFocusNode.unfocus();
-      if (titleFocusNode.hasFocus) titleFocusNode.unfocus();
-      _pageTransformController.dispose();
-      editorFocusNode.dispose();
-      titleFocusNode.dispose();
-      titleController.dispose();
-      quillController.dispose();
+      _disposeWriterResourcesAfterFrame();
       super.dispose();
       return;
     }
@@ -5361,15 +5375,7 @@ Future<void> insertWriterImage() async {
         })
         .catchError((Object error) {});
 
-    editorFocusNode.canRequestFocus = false;
-    titleFocusNode.canRequestFocus = false;
-    if (editorFocusNode.hasFocus) editorFocusNode.unfocus();
-    if (titleFocusNode.hasFocus) titleFocusNode.unfocus();
-    _pageTransformController.dispose();
-    editorFocusNode.dispose();
-    titleFocusNode.dispose();
-    titleController.dispose();
-    quillController.dispose();
+    _disposeWriterResourcesAfterFrame();
 
     super.dispose();
   }
