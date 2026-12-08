@@ -5066,7 +5066,7 @@ Future<void> showCustomFontSizeDialog() async {
     quillController.replaceText(
       matchingOffset,
       1,
-      BlockEmbed.custom(WriterShapeEmbed.fromData(data)),
+      WriterShapeEmbed.fromData(data),
       TextSelection.collapsed(offset: matchingOffset + 1),
     );
     scheduleSave();
