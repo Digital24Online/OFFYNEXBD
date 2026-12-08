@@ -3317,6 +3317,10 @@ Future<void> importImageAsText() async {
     await saveDocument(rethrowOnError: true);
     final bytes = await picked.readAsBytes();
     if (!mounted) return;
+    if (bytes.isEmpty || bytes.length > 15 * 1024 * 1024) {
+      _showMessage(_t('ছবির ডেটা খালি অথবা ১৫ MB-এর বেশি।', 'Image data is empty or exceeds 15 MB.'));
+      return;
+    }
     final directory = await getApplicationSupportDirectory();
     final ocrDirectory = Directory('${directory.path}/offynexbd_ocr');
     await ocrDirectory.create(recursive: true);
@@ -3431,7 +3435,7 @@ Future<void> insertWriterImage() async {
       return;
     }
 
-    if (fileSize > 15 * 1024 * 1024) {
+    if (fileSize <= 0 || fileSize > 15 * 1024 * 1024) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(_t('ছবির সর্বোচ্চ সাইজ ১৫ MB হতে পারবে।', 'Images must be 15 MB or smaller.')),
@@ -3459,6 +3463,14 @@ Future<void> insertWriterImage() async {
     final bytes = await pickedFile.readAsBytes();
 
     if (!mounted) return;
+    if (bytes.isEmpty || bytes.length > 15 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_t('ছবির ডেটা খালি অথবা ১৫ MB-এর বেশি।', 'Image data is empty or exceeds 15 MB.')),
+        ),
+      );
+      return;
+    }
 
     final appDirectory =
         await getApplicationSupportDirectory();
