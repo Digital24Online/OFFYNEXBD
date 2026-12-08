@@ -563,6 +563,7 @@ void main() {
 
     final editTableButton = find.byKey(const ValueKey('writer-table-edit-button'));
     expect(editTableButton, findsOneWidget);
+    expect(tester.widget<TextButton>(editTableButton).onPressed, isNotNull);
     // Scroll the actual embed action into the unobstructed viewport. A drag
     // centered on QuillEditor can land on a nested table cell instead of its
     // vertical scrollable, leaving the action underneath the compact viewport.

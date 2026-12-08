@@ -5630,7 +5630,7 @@ Future<void> insertWriterImage() async {
                 return SingleChildScrollView(
                   key: const ValueKey('writer-document-scrollview'),
                   physics: const ClampingScrollPhysics(),
-                  padding: const EdgeInsets.only(bottom: 24),
+                  padding: const EdgeInsets.only(bottom: 120),
                   child: SizedBox(
                     height: documentCanvasHeight + 24,
                     child: InteractiveViewer(
