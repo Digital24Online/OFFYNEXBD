@@ -1545,6 +1545,9 @@ class WriterDocumentFormatService {
             (decodedImage.width * imageScale).toStringAsFixed(2);
         final frameHeight =
             (decodedImage.height * imageScale).toStringAsFixed(2);
+        if (imageIndex >= 1995) {
+          throw const FormatException('Writer ODT contains too many image assets.');
+        }
         final name = 'Pictures/image_${imageIndex++}.$exportExtension';
         imageFiles.add(ArchiveFile(name, exportData.length, exportData));
         manifestImages.add('<manifest:file-entry manifest:full-path="$name" manifest:media-type="${_imageMime(exportExtension)}"/>');
