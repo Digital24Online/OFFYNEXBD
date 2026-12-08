@@ -997,7 +997,12 @@ class WriterDocumentFormatService {
                 block['indent'] = level;
                 delta.add({'insert': '\n', 'attributes': block});
               } else if (node.name.local == 'list') {
-                await appendList(node, (level + 1).clamp(0, 8).toInt());
+                if (level >= 8) {
+                  throw const FormatException(
+                    'ODT list nesting exceeds Writer’s 9-level limit.',
+                  );
+                }
+                await appendList(node, level + 1);
               }
             }
           }
