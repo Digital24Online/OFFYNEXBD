@@ -52,7 +52,7 @@ class WriterPdfExportService {
       final size = rawSize == null || !rawSize.isFinite
           ? 12.0
           : (rawSize * 0.75).clamp(5.0, 144.0).toDouble();
-      final link = _safeHttpLink(attributes['link']?.toString());
+      final link = _safeLink(attributes['link']?.toString());
       final decoration = attributes['underline'] == true || link != null
           ? pw.TextDecoration.underline
           : attributes['strike'] == true
@@ -147,7 +147,7 @@ class WriterPdfExportService {
 
     void appendText(String value, Map<String, dynamic> attributes) {
       if (value.isNotEmpty) {
-        final link = _safeHttpLink(attributes['link']?.toString());
+        final link = _safeLink(attributes['link']?.toString());
         spans.add(pw.TextSpan(
           text: value,
           style: styleFor(attributes, value),
@@ -351,7 +351,7 @@ class WriterPdfExportService {
     return paragraph.toString();
   }
 
-  static String? _safeHttpLink(String? raw) {
+  static String? _safeLink(String? raw) {
     if (raw == null || raw.length > 2048) return null;
     final uri = Uri.tryParse(raw.trim());
     if (uri == null) return null;
