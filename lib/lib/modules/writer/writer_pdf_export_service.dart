@@ -216,6 +216,10 @@ class WriterPdfExportService {
     document.addPage(
       pw.MultiPage(
         pageTheme: pw.PageTheme(
+          pageFormat: pageFormat,
+          margin: pw.EdgeInsets.fromLTRB(
+            marginLeft, marginTop, marginRight, marginBottom,
+          ),
           buildBackground: (_) => pw.FullPage(
             ignoreMargins: true,
             child: pw.Container(
