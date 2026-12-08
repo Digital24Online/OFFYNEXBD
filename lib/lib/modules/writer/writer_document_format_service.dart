@@ -373,12 +373,23 @@ class WriterDocumentFormatService {
     };
     if (section == null) return defaults;
     final size = _firstChild(section, 'pgSz');
-    final width = size == null ? null : double.tryParse(_attribute(size, 'w') ?? '');
-    final height = size == null ? null : double.tryParse(_attribute(size, 'h') ?? '');
-    if (width != null && height != null && width > 0 && height > 0) {
+    if (size != null) {
+      final rawWidth = _attribute(size, 'w');
+      final rawHeight = _attribute(size, 'h');
+      final width = rawWidth == null ? null : double.tryParse(rawWidth);
+      final height = rawHeight == null ? null : double.tryParse(rawHeight);
+      if (width == null || height == null ||
+          !width.isFinite || !height.isFinite || width <= 0 || height <= 0) {
+        throw const FormatException('DOCX page size has missing or invalid dimensions.');
+      }
+      final rawOrientation = _attribute(size, 'orient');
+      if (rawOrientation != null &&
+          !const {'portrait', 'landscape'}.contains(rawOrientation.toLowerCase())) {
+        throw const FormatException('DOCX page orientation is invalid.');
+      }
       final w = width / 1440;
       final h = height / 1440;
-      final landscape = _attribute(size!, 'orient') == 'landscape' || w > h;
+      final landscape = rawOrientation?.toLowerCase() == 'landscape' || w > h;
       final short = w < h ? w : h;
       final long = w < h ? h : w;
       const pages = <String, List<double>>{
@@ -483,10 +494,20 @@ class WriterDocumentFormatService {
       final doc = XmlDocument.parse(utf8.decode(_fileBytes(stylesFile)));
       final props = _firstDescendant(doc, 'page-layout-properties');
       if (props == null) return defaults;
-      final width = _lengthInches(_attribute(props, 'page-width'));
-      final height = _lengthInches(_attribute(props, 'page-height'));
-      if (width != null && height != null) {
-        final landscape = _attribute(props, 'print-orientation') == 'landscape' || width > height;
+      final rawWidth = _attribute(props, 'page-width');
+      final rawHeight = _attribute(props, 'page-height');
+      final width = _lengthInches(rawWidth);
+      final height = _lengthInches(rawHeight);
+      if (rawWidth != null || rawHeight != null) {
+        if (width == null || height == null || width <= 0 || height <= 0) {
+          throw const FormatException('ODT page size has missing, invalid or unsupported dimensions.');
+        }
+        final rawOrientation = _attribute(props, 'print-orientation');
+        if (rawOrientation != null &&
+            !const {'portrait', 'landscape'}.contains(rawOrientation.toLowerCase())) {
+          throw const FormatException('ODT page orientation is invalid.');
+        }
+        final landscape = rawOrientation?.toLowerCase() == 'landscape' || width > height;
         final short = width < height ? width : height;
         final long = width < height ? height : width;
         const pages = <String, List<double>>{
