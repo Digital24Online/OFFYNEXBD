@@ -46,7 +46,7 @@ void main() {
       );
       final attribute = StyleAttribute(encodedStyle);
       expect(attribute, isNotNull);
-      document.format('Paragraph'.length, 1, attribute!);
+      document.format('Paragraph'.length, 1, attribute);
       final operations = document.toDelta().toJson();
       final paragraph = operations.firstWhere(
         (operation) => operation['insert'] == 'Paragraph\n',
