@@ -1394,6 +1394,7 @@ class WriterDocumentFormatService {
       return inlineTextStyles.putIfAbsent(key, () => 'T_Inline${inlineTextStyles.length + 1}');
     }
     var imageIndex = 0;
+    var totalImageBytes = 0;
     var tableStyleIndex = 0;
     final tableCellStyles = StringBuffer();
     String tableColorHex(Object? value, String fallback) {
@@ -1494,6 +1495,10 @@ class WriterDocumentFormatService {
         if (!await source.exists()) throw StateError('Writer image is missing: ${source.path}');
         final data = await source.readAsBytes();
         if (data.isEmpty || data.length > maxImageBytes) throw const FormatException('Image exceeds 15 MB.');
+        totalImageBytes += data.length;
+        if (totalImageBytes > maxExpandedBytes) {
+          throw const FormatException('Writer ODT images exceed the 60 MB combined export limit.');
+        }
         final filename = source.path.split(Platform.pathSeparator).last;
         final dot = filename.lastIndexOf('.');
         final declaredExtension =
