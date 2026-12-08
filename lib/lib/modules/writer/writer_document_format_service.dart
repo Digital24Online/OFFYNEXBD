@@ -968,7 +968,7 @@ class WriterDocumentFormatService {
                   delta.add({'insert': {WriterPageBreakEmbed.embedType: 'page'}});
                 }
                 block['list'] = listKind;
-                if (level > 0) block['indent'] = level;
+                block['indent'] = level;
                 delta.add({'insert': '\n', 'attributes': block});
               } else if (node.name.local == 'list') {
                 await appendList(node, (level + 1).clamp(0, 8).toInt());
