@@ -170,11 +170,12 @@ class WriterDocxExportService {
             _ => 'image/png',
           };
           if (extension == 'webp') {
-            final decoded = img.decodeImage(bytes, frame: 0);
+            final decoder = img.WebPDecoder()..maxPixels = 40000000;
+            final decoded = decoder.decode(bytes, frame: 0);
             if (decoded == null) {
               throw FormatException('Writer WebP image could not be decoded for DOCX export: $path');
             }
-            exportBytes = img.encodePng(decoded);
+            exportBytes = img.encodePng(decoded, singleFrame: true);
           }
           html.write('<p><img src="data:$mime;base64:${base64Encode(exportBytes)}" /></p>');
         } else if (insert.containsKey(WriterPageBreakEmbed.embedType)) {
