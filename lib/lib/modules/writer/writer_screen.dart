@@ -4328,7 +4328,13 @@ Future<void> insertWriterImage() async {
                                           onEdit: editWriterTable,
                                           isBangla: widget.isBangla,
                                         ),
-                                        WriterImageEmbedBuilder(isBangla: widget.isBangla),
+                                        WriterImageEmbedBuilder(
+                                          isBangla: widget.isBangla,
+                                          maxWidth: pageContentWidth * scale,
+                                          maxHeight:
+                                              math.min(600.0, pageContentHeight) *
+                                                  scale,
+                                        ),
                                         WriterPageBreakEmbedBuilder(
                                           isBangla: widget.isBangla,
                                           fallbackHeight: 28 * scale,
@@ -4736,9 +4742,15 @@ class _WriterPrintPreviewScreenState
 }
 
 class WriterImageEmbedBuilder extends EmbedBuilder {
-  const WriterImageEmbedBuilder({this.isBangla = false});
+  const WriterImageEmbedBuilder({
+    this.isBangla = false,
+    this.maxWidth,
+    this.maxHeight = 600,
+  });
 
   final bool isBangla;
+  final double? maxWidth;
+  final double maxHeight;
 
   @override
   String get key => BlockEmbed.imageType;
@@ -4777,8 +4789,12 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
         },
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxWidth: MediaQuery.sizeOf(context).width * 0.85,
-            maxHeight: 600,
+            maxWidth: maxWidth != null && maxWidth!.isFinite && maxWidth! > 0
+                ? maxWidth!
+                : MediaQuery.sizeOf(context).width * 0.85,
+            maxHeight: maxHeight.isFinite && maxHeight > 0
+                ? maxHeight
+                : 600,
           ),
           child: Image.file(
             File(imagePath),
