@@ -1459,7 +1459,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           ElevatedButton(
             onPressed: () =>
                 Navigator.pop(dialogContext, noteValue.trim()),
-            child: Text(_ribbonLabel('Add')),
+            child: Text(_ribbonLabel(endnote ? 'Insert' : 'Add')),
           ),
         ],
       ),
