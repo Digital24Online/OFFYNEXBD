@@ -1270,6 +1270,9 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
       merges: merges,
       wrapText: data['wrapText'] != false,
     );
+    final VoidCallback? editTable = embedContext.readOnly
+        ? null
+        : () => onEdit(context, data, embedContext.node.documentOffset);
 
     return Container(
       width: double.infinity,
@@ -1284,23 +1287,32 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
         children: [
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              key: const ValueKey('writer-table-edit-button'),
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, 32),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                visualDensity: VisualDensity.compact,
-              ),
-              onPressed: embedContext.readOnly
-                  ? null
-                  : () => onEdit(
-                        context,
-                        data,
-                        embedContext.node.documentOffset,
+            child: Semantics(
+              button: true,
+              enabled: editTable != null,
+              onTap: editTable,
+              child: GestureDetector(
+                key: const ValueKey('writer-table-edit-button'),
+                behavior: HitTestBehavior.opaque,
+                onTap: editTable,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.edit, size: 16, color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(width: 6),
+                      Text(
+                        _t('টেবিল সম্পাদনা', 'Edit Table'),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-              icon: const Icon(Icons.edit, size: 16),
-              label: Text(_t('টেবিল সম্পাদনা', 'Edit Table')),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
           if (rows.isEmpty)
