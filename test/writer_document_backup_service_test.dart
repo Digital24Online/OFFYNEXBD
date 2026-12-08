@@ -12,7 +12,7 @@ void main() {
     final target = await Directory.systemTemp.createTemp('writer-backup-target-');
     try {
       final image = File('${source.path}/sample.png');
-      await image.writeAsBytes([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+      await image.writeAsBytes(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=='));
       final documents = <Map<String, dynamic>>[
         {
           'id': 'portable-1',
@@ -36,7 +36,7 @@ void main() {
       final restoredPath = ((restored.single['content'] as List)[1] as Map)['insert']['image'] as String;
       expect(restoredPath, isNot(image.path));
       expect(await File(restoredPath).exists(), isTrue);
-      expect(await File(restoredPath).readAsBytes(), [137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+      expect(await File(restoredPath).readAsBytes(), base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=='));
     } finally {
       await source.delete(recursive: true);
       await target.delete(recursive: true);
@@ -86,7 +86,7 @@ void main() {
     final target = await Directory.systemTemp.createTemp('writer-backup-unsafe-target-');
     try {
       final image = File('${source.path}/sample.png');
-      await image.writeAsBytes([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+      await image.writeAsBytes(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=='));
       final valid = await WriterDocumentBackupService.exportArchive([
         {
           'id': 'unsafe-check',
@@ -150,7 +150,7 @@ void main() {
     final target = await Directory.systemTemp.createTemp('writer-backup-alt-target-');
     try {
       final image = File('${source.path}/described.png');
-      await image.writeAsBytes([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+      await image.writeAsBytes(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=='));
       final documents = <Map<String, dynamic>>[
         {
           'id': 'portable-alt-1',
