@@ -1452,15 +1452,22 @@ class WriterDocumentFormatService {
             );
           }
           content.write('<table:table table:name="WriterTable${tableStyleIndex++}">');
+          final hasHeaderRow = decodedTable['headerRow'] == true;
           for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+            if (rowIndex == 0 && hasHeaderRow) {
+              content.write('<table:table-header-rows>');
+            }
             content.write('<table:table-row>');
             for (final cell in rows[rowIndex]) {
-              final cellStyle = rowIndex == 0 && decodedTable['headerRow'] == true
+              final cellStyle = rowIndex == 0 && hasHeaderRow
                   ? headerStyleName
                   : styleName;
               content.write('<table:table-cell table:style-name="$cellStyle" office:value-type="string"><text:p>${_xmlEscape(cell)}</text:p></table:table-cell>');
             }
             content.write('</table:table-row>');
+            if (rowIndex == 0 && hasHeaderRow) {
+              content.write('</table:table-header-rows>');
+            }
           }
           content.write('</table:table>');
         }
