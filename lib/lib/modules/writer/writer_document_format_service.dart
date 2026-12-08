@@ -1235,16 +1235,6 @@ class WriterDocumentFormatService {
         result['script'] = 'sub';
       }
     }
-    final strike = _attribute(props, 'text-line-through-style');
-    if (strike != null) result['strike'] = strike != 'none';
-    final textPosition = _attribute(props, 'text-position')?.trim().toLowerCase();
-    if (textPosition != null) {
-      if (textPosition.startsWith('super')) {
-        result['script'] = 'super';
-      } else if (textPosition.startsWith('sub')) {
-        result['script'] = 'sub';
-      }
-    }
     final color = _attribute(props, 'color');
     if (color != null && color.length == 7 && color.startsWith('#') &&
         int.tryParse(color.substring(1), radix: 16) != null) {
