@@ -486,7 +486,6 @@ class WriterDocumentFormatService {
       }
       return _descendants(xml, 'p')
           .map((paragraph) => paragraph.children.map(readNode).join())
-          .where((line) => line.isNotEmpty)
           .join('\n');
     }
     return (readPart('headerReference'), readPart('footerReference'));
