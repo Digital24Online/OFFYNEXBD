@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'writer_content_metrics.dart';
+import 'writer_custom_embed.dart';
 import 'writer_paragraph_metrics.dart';
 
 /// A measured visual fragment that still points to the canonical Quill Delta.
@@ -449,8 +450,8 @@ class WriterAutomaticPageLayout {
         documentOffset += insert.length;
       } else if (insert is Map) {
         flushParagraph();
-        final isPageBreak =
-            insert.containsKey('offynexbd-writer-page-break');
+        final payload = decodeWriterCustomEmbed(insert) ?? insert;
+        final isPageBreak = payload.containsKey('offynexbd-writer-page-break');
         if (isPageBreak) {
           addFragment(
             operationIndex: operationIndex,
@@ -479,11 +480,11 @@ class WriterAutomaticPageLayout {
           localStart: 0,
           localEnd: 1,
           height: embedHeight,
-          kind: insert.containsKey('image')
+          kind: payload.containsKey('image')
               ? 'image'
-              : insert.containsKey('offynexbd-writer-table')
+              : payload.containsKey('offynexbd-writer-table')
                   ? 'table'
-                  : insert.containsKey('offynexbd-writer-shape')
+                  : payload.containsKey('offynexbd-writer-shape')
                       ? 'shape'
                       : 'embed',
         );

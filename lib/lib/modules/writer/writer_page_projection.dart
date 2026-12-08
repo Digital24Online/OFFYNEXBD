@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'writer_automatic_page_layout.dart';
+import 'writer_custom_embed.dart';
 
 // Deep-copy helpers keep the page projection isolated from mutable source Delta data.
 
@@ -114,8 +115,8 @@ class WriterPageProjection {
       if (rawInsert is Map && rawInsert.length != 1) {
         throw const FormatException('Writer Delta embeds must contain exactly one type key.');
       }
-      final isBreak = rawInsert is Map &&
-          rawInsert.containsKey('offynexbd-writer-page-break');
+      final payload = rawInsert is Map ? decodeWriterCustomEmbed(rawInsert) : null;
+      final isBreak = payload?.containsKey('offynexbd-writer-page-break') == true;
       final length = rawInsert is String ? rawInsert.length : 1;
       if (length <= 0) continue;
 
@@ -238,13 +239,14 @@ class WriterPageProjection {
               fragment.sourceTextEnd != 1) {
             throw StateError('Writer embed fragment has an invalid source operation.');
           }
-          final expectedKind = insert.containsKey('offynexbd-writer-page-break')
+          final payload = decodeWriterCustomEmbed(insert) ?? insert;
+          final expectedKind = payload.containsKey('offynexbd-writer-page-break')
               ? 'pageBreak'
-              : insert.containsKey('image')
+              : payload.containsKey('image')
                   ? 'image'
-                  : insert.containsKey('offynexbd-writer-table')
+                  : payload.containsKey('offynexbd-writer-table')
                       ? 'table'
-                      : insert.containsKey('offynexbd-writer-shape')
+                      : payload.containsKey('offynexbd-writer-shape')
                           ? 'shape'
                           : 'embed';
           if (fragment.kind != expectedKind) {

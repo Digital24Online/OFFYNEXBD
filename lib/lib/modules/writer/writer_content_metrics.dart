@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'writer_table.dart';
 import 'writer_paragraph_metrics.dart';
+import 'writer_custom_embed.dart';
 
 /// Estimates Writer's continuous editing canvas height from the actual Quill
 /// operations, including inline formatting, block spacing, images, tables and
@@ -186,23 +187,24 @@ class WriterContentMetrics {
           }
         }
       } else if (insert is Map) {
-        if (insert.containsKey('image')) {
+        final payload = decodeWriterCustomEmbed(insert) ?? insert;
+        if (payload.containsKey('image')) {
           flushParagraph();
           // The image embed builder constrains the rendered image; reserve a
           // conservative editing height until the image's intrinsic size is
           // measured by the actual widget layout.
           totalHeight += 224;
-        } else if (insert.containsKey('offynexbd-writer-table')) {
+        } else if (payload.containsKey('offynexbd-writer-table')) {
           flushParagraph();
           totalHeight += _estimateTableHeight(
-            insert['offynexbd-writer-table'],
+            payload['offynexbd-writer-table'],
             textDirection,
             defaultFontSize,
           );
-        } else if (insert.containsKey('offynexbd-writer-shape')) {
+        } else if (payload.containsKey('offynexbd-writer-shape')) {
           flushParagraph();
           try {
-            final rawShape = insert['offynexbd-writer-shape'];
+            final rawShape = payload['offynexbd-writer-shape'];
             final shape = rawShape is String ? jsonDecode(rawShape) : rawShape;
             final rawHeight = shape is Map ? shape['height'] : null;
             final shapeHeight = rawHeight is num && rawHeight.isFinite
@@ -212,7 +214,7 @@ class WriterContentMetrics {
           } catch (_) {
             totalHeight += 136;
           }
-        } else if (insert.containsKey('offynexbd-writer-page-break')) {
+        } else if (payload.containsKey('offynexbd-writer-page-break')) {
           flushParagraph();
           final remainder = totalHeight % pageContentHeight;
           if (remainder > 0.5) totalHeight += pageContentHeight - remainder;
@@ -247,7 +249,7 @@ class WriterContentMetrics {
     // when the estimated content height rounds down to one page.
     final explicitBreaks = delta.where((operation) {
       final insert = operation['insert'];
-      return insert is Map && insert.containsKey('offynexbd-writer-page-break');
+      return insert is Map && writerHasCustomEmbed(insert, 'offynexbd-writer-page-break');
     }).length;
 
     final contentPages = (height / pageContentHeight).ceil();

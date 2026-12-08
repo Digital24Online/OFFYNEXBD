@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'writer_page_break.dart';
 import 'writer_shapes.dart';
+import 'writer_custom_embed.dart';
 
 /// Validated interchange format for complete Writer document records.
 class WriterDocumentCodec {
@@ -119,12 +120,11 @@ class WriterDocumentCodec {
             throw const FormatException('Writer text attributes must be an object.');
           }
           if (insert is Map) {
+            final payload = decodeWriterCustomEmbed(insert);
             final isImage = insert.length == 1 && insert['image'] is String;
-            final isTable = insert.length == 1 && insert['offynexbd-writer-table'] is String;
-            final isPageBreak = insert.length == 1 &&
-                insert[WriterPageBreakEmbed.embedType] is String;
-            final isShape = insert.length == 1 &&
-                insert[WriterShapeEmbed.embedType] is String;
+            final isTable = payload?.length == 1 && payload?['offynexbd-writer-table'] is String;
+            final isPageBreak = payload?.length == 1 && payload?[WriterPageBreakEmbed.embedType] is String;
+            final isShape = payload?.length == 1 && payload?[WriterShapeEmbed.embedType] is String;
             if (!isImage && !isTable && !isPageBreak && !isShape) {
               throw const FormatException('Writer document contains an unsupported embedded object.');
             }
