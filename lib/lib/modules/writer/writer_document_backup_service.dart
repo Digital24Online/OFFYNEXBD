@@ -195,6 +195,7 @@ class WriterDocumentBackupService {
     if (bytes.isEmpty || bytes.length > maxArchiveBytes) {
       throw const FormatException('Writer backup is empty or exceeds the 25 MB limit.');
     }
+    inspectArchive(bytes);
     final archive = ZipDecoder().decodeBytes(bytes, verify: true);
     if (archive.files.length > 2000) {
       throw const FormatException('Writer backup contains too many files.');
@@ -213,6 +214,7 @@ class WriterDocumentBackupService {
     }
     final documents = WriterDocumentCodec.decode(utf8.decode(manifestBytes, allowMalformed: false));
     await imageDirectory.create(recursive: true);
+    final allowedRoot = await imageDirectory.resolveSymbolicLinks();
     final extracted = <String, String>{};
     final createdFiles = <File>[];
     try {
@@ -236,7 +238,15 @@ class WriterDocumentBackupService {
               throw const FormatException('Writer backup image is missing or invalid.');
             }
             final extension = _safeExtension(archivePath);
-            final target = File('${imageDirectory.path}/backup_${DateTime.now().microsecondsSinceEpoch}_${extracted.length}.$extension');
+            final targetPath =
+                '$allowedRoot${Platform.pathSeparator}backup_${DateTime.now().microsecondsSinceEpoch}_${extracted.length}.$extension';
+            final target = File(targetPath);
+            final resolvedParent = await target.parent.resolveSymbolicLinks();
+            if (resolvedParent != allowedRoot) {
+              throw const FormatException(
+                'Writer backup image destination is outside the app image folder.',
+              );
+            }
             await target.writeAsBytes(data, flush: true);
             createdFiles.add(target);
             extracted[archivePath] = target.path;
