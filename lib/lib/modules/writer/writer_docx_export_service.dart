@@ -389,7 +389,7 @@ class WriterDocxExportService {
     if (font == 'serif') styles.add('font-family:Noto Serif Bengali,serif');
     if (font == 'sans-serif') styles.add('font-family:Noto Sans Bengali,sans-serif');
     final link = attributes['link']?.toString();
-    if (link != null) {
+    if (link != null && link.length <= 2048) {
       final uri = Uri.tryParse(link);
       final normalized = uri?.toString();
       final lower = normalized?.toLowerCase() ?? '';
