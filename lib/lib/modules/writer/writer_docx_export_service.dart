@@ -153,6 +153,10 @@ class WriterDocxExportService {
           if (bytes.isEmpty || bytes.length > 15 * 1024 * 1024) {
             throw FormatException('Writer image is empty or exceeds the 15 MB export limit: $path');
           }
+          imageCount++;
+          if (imageCount > 1900) {
+            throw const FormatException('Writer DOCX contains too many image assets.');
+          }
           totalImageBytes += bytes.length;
           if (totalImageBytes > WriterDocumentFormatService.maxExpandedBytes) {
             throw const FormatException('Writer DOCX images exceed the 60 MB combined export limit.');
