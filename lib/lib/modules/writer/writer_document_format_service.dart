@@ -1447,15 +1447,20 @@ class WriterDocumentFormatService {
         if (!await source.exists()) throw StateError('Writer image is missing: ${source.path}');
         final data = await source.readAsBytes();
         if (data.isEmpty || data.length > maxImageBytes) throw const FormatException('Image exceeds 15 MB.');
-        final ext = source.path.split('.').last.toLowerCase();
-        if (!const {'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'}.contains(ext)) {
-          throw FormatException('Writer image format is not supported for ODT export: $ext');
-        }
+        final filename = source.path.split(Platform.pathSeparator).last;
+        final dot = filename.lastIndexOf('.');
+        final declaredExtension =
+            dot > 0 ? filename.substring(dot + 1).toLowerCase() : '';
+        const supportedExtensions = {'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'};
         final detectedExtension = detectImageExtension(data);
         if (detectedExtension == null ||
-            detectedExtension != (ext == 'jpeg' ? 'jpg' : ext)) {
-          throw FormatException('Writer image bytes do not match the saved file extension: ${source.path}');
+            (declaredExtension.isNotEmpty &&
+                (!supportedExtensions.contains(declaredExtension) ||
+                    detectedExtension !=
+                        (declaredExtension == 'jpeg' ? 'jpg' : declaredExtension)))) {
+          throw FormatException('Writer image format is unsupported or does not match its saved file extension: ${source.path}');
         }
+        final ext = detectedExtension;
         var exportData = data;
         var exportExtension = ext;
         if (ext == 'webp') {
