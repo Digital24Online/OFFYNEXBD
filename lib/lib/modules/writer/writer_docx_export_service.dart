@@ -46,6 +46,7 @@ class WriterDocxExportService {
     final listTags = <String>[];
     final listItemOpen = <bool>[];
     var pageBreakCount = 0;
+    var totalImageBytes = 0;
     final pageBreakToken = DateTime.now().microsecondsSinceEpoch;
 
     void closeDeepestListLevel() {
@@ -150,6 +151,10 @@ class WriterDocxExportService {
           final bytes = await file.readAsBytes();
           if (bytes.isEmpty || bytes.length > 15 * 1024 * 1024) {
             throw FormatException('Writer image is empty or exceeds the 15 MB export limit: $path');
+          }
+          totalImageBytes += bytes.length;
+          if (totalImageBytes > WriterDocumentFormatService.maxExpandedBytes) {
+            throw const FormatException('Writer DOCX images exceed the 60 MB combined export limit.');
           }
           final filename = path.split(Platform.pathSeparator).last;
           final dot = filename.lastIndexOf('.');
