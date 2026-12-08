@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/widgets.dart' show CallbackShortcuts;
 import 'writer_table.dart';
 import 'writer_page_break.dart';
 import 'writer_pdf_export_service.dart';
