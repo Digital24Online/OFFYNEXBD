@@ -399,7 +399,14 @@ class _WriterScreenState extends State<WriterScreen> {
       Set<String> destination,
     ) {
       for (final record in records) {
-        final content = record['content'];
+        dynamic content = record['content'];
+        if (content is String) {
+          try {
+            content = jsonDecode(content);
+          } catch (_) {
+            continue;
+          }
+        }
         if (content is! List) continue;
         for (final operation in content) {
           if (operation is! Map) continue;
