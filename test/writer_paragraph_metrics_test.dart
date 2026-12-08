@@ -44,7 +44,7 @@ void main() {
         const <String, dynamic>{},
         const <String, dynamic>{'spaceBefore': 18.0},
       );
-      final attribute = Attribute.fromKeyValue('style', encodedStyle);
+      final attribute = StyleAttribute(encodedStyle);
       expect(attribute, isNotNull);
       document.format('Paragraph'.length, 1, attribute!);
       final operations = document.toDelta().toJson();
