@@ -31,6 +31,7 @@ class WriterPdfExportService {
     final titleAlreadyInBody = _firstParagraphText(delta).trim() == title.trim() &&
         title.trim().isNotEmpty;
     final widgets = <pw.Widget>[];
+    var totalImageBytes = 0;
     if (!titleAlreadyInBody && title.trim().isNotEmpty) {
       widgets
         ..add(pw.Text(title, style: pw.TextStyle(
@@ -186,6 +187,10 @@ class WriterPdfExportService {
           final imageBytes = await file.readAsBytes();
           if (imageBytes.isEmpty || imageBytes.length > 15 * 1024 * 1024) {
             throw const FormatException('Writer image is empty or exceeds the 15 MB PDF export limit.');
+          }
+          totalImageBytes += imageBytes.length;
+          if (totalImageBytes > WriterDocumentFormatService.maxExpandedBytes) {
+            throw const FormatException('Writer PDF images exceed the 60 MB combined export limit.');
           }
           final extension =
               WriterDocumentFormatService.detectImageExtension(imageBytes);
