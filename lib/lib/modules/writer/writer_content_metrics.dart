@@ -111,8 +111,9 @@ class WriterContentMetrics {
           final remainder = totalHeight % pageContentHeight;
           if (remainder > 0.5) {
             totalHeight += pageContentHeight - remainder;
-          } else if (totalHeight < 0.5) {
-            // A leading hard break represents an intentional blank first page.
+          } else {
+            // At a page boundary, a hard break skips the next whole page;
+            // this also preserves leading and consecutive explicit breaks.
             totalHeight += pageContentHeight;
           }
         }
