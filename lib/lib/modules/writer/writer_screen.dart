@@ -398,14 +398,24 @@ class _WriterScreenState extends State<WriterScreen> {
       List<Map<String, dynamic>> records,
       Set<String> destination,
     ) {
-      for (final record in records) {
-        final content = record['content'];
-        if (content is! List) continue;
-        for (final operation in content) {
+      void collectDelta(dynamic rawDelta) {
+        if (rawDelta is! List) return;
+        for (final operation in rawDelta) {
           if (operation is! Map) continue;
           final insert = operation['insert'];
           if (insert is Map && insert['image'] is String) {
             destination.add(insert['image'] as String);
+          }
+        }
+      }
+
+      for (final record in records) {
+        collectDelta(record['content']);
+        final metadata = record['writerMeta'];
+        final revisions = metadata is Map ? metadata['revisions'] : null;
+        if (revisions is List) {
+          for (final revision in revisions) {
+            if (revision is Map) collectDelta(revision['delta']);
           }
         }
       }
