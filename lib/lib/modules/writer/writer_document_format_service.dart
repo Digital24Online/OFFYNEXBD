@@ -879,8 +879,8 @@ class WriterDocumentFormatService {
             : (marginLeft / 0.1875).round().clamp(0, 8).toInt();
         localStyles[name] = {
           if (props != null) ..._odtTextAttributes(props, fontFaces: odtFontFaces),
-          if (spaceBefore case final value?) 'spaceBefore': value,
-          if (spaceAfter case final value?) 'spaceAfter': value,
+          ...? (spaceBefore == null ? null : {'spaceBefore': spaceBefore}),
+          ...? (spaceAfter == null ? null : {'spaceAfter': spaceAfter}),
           if (breakBefore case final value?)
             '_writerBreakBeforePage': value == 'page',
           if (breakAfter case final value?)
@@ -892,7 +892,7 @@ class WriterDocumentFormatService {
             '_writerStrokeColor': _attribute(props, 'stroke-color'),
             '_writerStrokeWidth': _attribute(props, 'stroke-width'),
           },
-          if (indent case final value?) '_writerParagraphIndent': value,
+          ...? (indent == null ? null : {'_writerParagraphIndent': indent}),
         };
         final parentName = _attribute(style, 'parent-style-name');
         if (parentName != null && parentName.isNotEmpty) {
