@@ -1416,6 +1416,35 @@ ${manifestImages.join('\n')}
     return Uint8List.fromList(encoded);
   }
 
+  static Future<void> cleanupImportedImages(
+    List<Map<String, dynamic>> delta, {
+    required Directory imageDirectory,
+  }) async {
+    if (!await imageDirectory.exists()) return;
+    final allowedRoot = await imageDirectory.resolveSymbolicLinks();
+    final allowedPrefix = '$allowedRoot${Platform.pathSeparator}';
+    final paths = <String>{};
+    for (final operation in delta) {
+      final insert = operation['insert'];
+      if (insert is! Map || insert['image'] is! String) continue;
+      final path = insert['image'] as String;
+      final file = File(path);
+      if (!file.path.split(Platform.pathSeparator).last.startsWith('writer_import_')) {
+        continue;
+      }
+      if (!await file.exists()) continue;
+      final resolved = await file.resolveSymbolicLinks();
+      if (resolved.startsWith(allowedPrefix)) paths.add(file.path);
+    }
+    for (final path in paths) {
+      try {
+        await File(path).delete();
+      } on FileSystemException {
+        // Best-effort rollback; preserve the original import/store error.
+      }
+    }
+  }
+
   static Archive _decodeArchive(Uint8List bytes) {
     final archive = ZipDecoder().decodeBytes(bytes, verify: true);
     if (archive.files.isEmpty || archive.files.length > maxEntries) throw const FormatException('Invalid document archive entry count.');
