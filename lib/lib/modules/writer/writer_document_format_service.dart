@@ -638,6 +638,26 @@ class WriterDocumentFormatService {
     }
     final fonts = _firstChild(props, 'rFonts');
     if (fonts != null) {
+      const themePairs = {
+        'ascii': 'asciiTheme',
+        'hAnsi': 'hAnsiTheme',
+        'eastAsia': 'eastAsiaTheme',
+        'cs': 'cstheme',
+      };
+      for (final pair in themePairs.entries) {
+        if (_attribute(fonts, pair.value) != null &&
+            (_attribute(fonts, pair.key)?.trim().isNotEmpty != true)) {
+          throw const FormatException(
+            'DOCX run uses a theme-based font for a script without an explicit family; Writer cannot resolve it safely.',
+          );
+        }
+      }
+      if (_attribute(fonts, 'csTheme') != null &&
+          (_attribute(fonts, 'cs')?.trim().isNotEmpty != true)) {
+        throw const FormatException(
+          'DOCX run uses a complex-script theme font that Writer cannot resolve safely.',
+        );
+      }
       final familyValues = ['ascii', 'hAnsi', 'eastAsia', 'cs']
           .map((key) => _attribute(fonts, key))
           .whereType<String>()
@@ -652,11 +672,6 @@ class WriterDocumentFormatService {
           );
         }
         result['font'] = categories.single;
-      } else if (['asciiTheme', 'hAnsiTheme', 'eastAsiaTheme', 'cstheme', 'csTheme']
-          .any((key) => _attribute(fonts, key) != null)) {
-        throw const FormatException(
-          'DOCX run uses theme-based fonts that Writer cannot resolve safely.',
-        );
       }
     }
     return result;
