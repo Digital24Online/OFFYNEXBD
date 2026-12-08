@@ -64,6 +64,25 @@ class WriterDocxExportService {
       line.clear();
       final heading = attributes['header'];
       final list = attributes['list'];
+      final paragraphCss = <String>[];
+      final alignment = switch (attributes['align']?.toString()) {
+        'center' => 'center',
+        'right' => 'right',
+        'justify' => 'justify',
+        'left' => 'left',
+        _ => null,
+      };
+      if (alignment != null) paragraphCss.add('text-align:$alignment');
+      final rawIndent = attributes['indent'];
+      final indent = (rawIndent is num
+              ? rawIndent.toDouble()
+              : double.tryParse(rawIndent?.toString() ?? '') ?? 0)
+          .clamp(0, 8)
+          .toInt();
+      if (indent > 0) paragraphCss.add('margin-left:${indent * 18}px');
+      final styleAttribute = paragraphCss.isEmpty
+          ? ''
+          : ' style="${paragraphCss.join(';')}"';
       if (list == 'bullet' || list == 'ordered') {
         final tag = list == 'bullet' ? 'ul' : 'ol';
         final rawIndent = attributes['indent'];
@@ -90,12 +109,12 @@ class WriterDocxExportService {
           listTags.add(tag);
           listItemOpen.add(false);
         }
-        html.write('<li>$content');
+        html.write('<li$styleAttribute>$content');
         listItemOpen[listItemOpen.length - 1] = true;
       } else {
         closeAllLists();
         final tag = heading == 1 ? 'h1' : heading == 2 ? 'h2' : heading == 3 ? 'h3' : 'p';
-        html.write('<$tag>$content</$tag>');
+        html.write('<$tag$styleAttribute>$content</$tag>');
       }
     }
 
