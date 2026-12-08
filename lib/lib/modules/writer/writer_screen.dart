@@ -974,6 +974,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> renameCurrentDocument() async {
+    if (_contentLoadError || quillController.readOnly) return;
     final controller = TextEditingController(text: titleController.text);
     final value = await showDialog<String>(
       context: context,
@@ -1001,6 +1002,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> insertCitation() async {
+    if (_contentLoadError || quillController.readOnly) return;
     final author = TextEditingController();
     final title = TextEditingController();
     final year = TextEditingController(text: DateTime.now().year.toString());
@@ -1032,6 +1034,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   void insertBibliography() {
+    if (_contentLoadError || quillController.readOnly) return;
     if (writerCitations.isEmpty) {
       _showMessage(_t('আগে Insert Citation থেকে উদ্ধৃতি যোগ করুন।', 'Add a citation from Insert Citation first.'));
       return;
@@ -1056,6 +1059,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> manageCitationSources() async {
+    if (_contentLoadError || quillController.readOnly) return;
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -1122,6 +1126,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> insertNote({required bool endnote}) async {
+    if (_contentLoadError || quillController.readOnly) return;
     final controller = TextEditingController();
     final note = await showDialog<String>(
       context: context,
@@ -1178,6 +1183,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   void insertTableOfContents() {
+    if (_contentLoadError || quillController.readOnly) return;
     final headings = <String>[];
 
     // Quill-এর আসল Heading 1/2/3 ফরম্যাট থেকে শিরোনাম সংগ্রহ।
@@ -1229,6 +1235,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> insertCaption() async {
+    if (_contentLoadError || quillController.readOnly) return;
     final controller = TextEditingController();
     final caption = await showDialog<String>(
       context: context,
@@ -1264,6 +1271,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> addReviewComment() async {
+    if (_contentLoadError || quillController.readOnly) return;
     final selection = quillController.selection;
     final plainText = quillController.document.toPlainText();
     final start = selection.start.clamp(0, plainText.length);
@@ -2648,6 +2656,7 @@ Future<void> showCustomFontSizeDialog() async {
   }
 
   Future<void> editHeaderFooter() async {
+    if (_contentLoadError || quillController.readOnly) return;
     final result = await showDialog<List<String>>(
       context: context,
       builder: (dialogContext) => _WriterHeaderFooterDialog(
@@ -2857,6 +2866,7 @@ Future<void> showCustomFontSizeDialog() async {
   }
 
   void _saveLayoutChange(VoidCallback change) {
+    if (_contentLoadError || quillController.readOnly) return;
     setState(change);
     scheduleSave();
   }
