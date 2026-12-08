@@ -64,7 +64,12 @@ class PdfToDocumentService {
       rethrow;
     }
     try {
-      validateImageDimensions(codec.width, codec.height);
+      final frame = await codec.getNextFrame();
+      try {
+        validateImageDimensions(frame.image.width, frame.image.height);
+      } finally {
+        frame.image.dispose();
+      }
     } finally {
       codec.dispose();
     }
