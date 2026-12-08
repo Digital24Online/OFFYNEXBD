@@ -361,7 +361,7 @@ class WriterDocxExportService {
     if (color != null) styles.add('color:$color');
     if (background != null) styles.add('background-color:$background');
     if (size != null && size.isFinite && size >= 8 && size <= 96) {
-      styles.add('font-size:${(size * 0.75).round()}px');
+      styles.add('font-size:${size.toStringAsFixed(2)}px');
     }
     final font = attributes['font']?.toString();
     if (font == 'serif') styles.add('font-family:Noto Serif Bengali,serif');
