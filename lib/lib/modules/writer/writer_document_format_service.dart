@@ -1463,6 +1463,7 @@ class WriterDocumentFormatService {
         }
       } else if (insert is Map && insert['image'] is String) {
         flushParagraph(attrs, false);
+        closeList();
         final source = File(insert['image'] as String);
         if (!await source.exists()) throw StateError('Writer image is missing: ${source.path}');
         final data = await source.readAsBytes();
@@ -1502,6 +1503,7 @@ class WriterDocumentFormatService {
         content.write('<text:p text:style-name="OFFYNEXPageBreak"/>');
       } else if (insert is Map && insert['offynexbd-writer-table'] is String) {
         flushParagraph(attrs, false);
+        closeList();
         final rawTable = insert['offynexbd-writer-table'] as String;
         final decodedTable = jsonDecode(rawTable);
         if (decodedTable is! Map) {
