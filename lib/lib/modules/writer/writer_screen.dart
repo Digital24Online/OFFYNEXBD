@@ -567,6 +567,7 @@ class WriterEditorScreen extends StatefulWidget {
 }
 
 class _WriterEditorScreenState extends State<WriterEditorScreen> {
+  // Writer editor state owns the ribbon, document lifecycle, and page workspace.
   String _t(String bn, String en) => widget.isBangla ? bn : en;
 
   late final TextEditingController titleController;
