@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/writer/writer_document_backup_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('Writer backup preview', () {
     test('validates an image backup without extracting assets', () async {
       final root = await Directory.systemTemp.createTemp('writer-backup-preview-');
