@@ -1496,7 +1496,7 @@ ${manifestImages.join('\n')}
 
   static String _odtHeaderFooterRuns(String value) {
     final output = StringBuffer();
-    final fields = RegExp(r'\\{(page|pages)\\}');
+    final fields = RegExp(r'\{(page|pages)\}');
     var cursor = 0;
     for (final match in fields.allMatches(value)) {
       if (match.start > cursor) {
