@@ -1272,7 +1272,9 @@ class WriterDocumentFormatService {
               : double.tryParse(rawIndent?.toString() ?? '') ?? 0)
           .clamp(0, 8)
           .toInt();
-      if (indent > 0) {
+      if (indent > 0 &&
+          block['list'] != 'bullet' &&
+          block['list'] != 'ordered') {
         properties.add(
           'fo:margin-left="${(indent * 0.635).toStringAsFixed(3)}cm"',
         );
