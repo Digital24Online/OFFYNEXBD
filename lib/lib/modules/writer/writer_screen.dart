@@ -3535,7 +3535,7 @@ Future<void> insertWriterImage() async {
       'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp',
     ];
 
-    if (!allowedExtensions.contains(pickedExtension)) {
+    if (pickedExtension.isNotEmpty && !allowedExtensions.contains(pickedExtension)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(_t('এই ছবির ফরম্যাট সমর্থিত নয়।', 'This image format is not supported.')),
@@ -3559,7 +3559,8 @@ Future<void> insertWriterImage() async {
     final detectedExtension =
         WriterDocumentFormatService.detectImageExtension(bytes);
     if (detectedExtension == null ||
-        detectedExtension != (pickedExtension == 'jpeg' ? 'jpg' : pickedExtension)) {
+        (pickedExtension.isNotEmpty &&
+            detectedExtension != (pickedExtension == 'jpeg' ? 'jpg' : pickedExtension))) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(_t(
