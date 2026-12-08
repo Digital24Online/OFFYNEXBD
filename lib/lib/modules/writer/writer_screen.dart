@@ -3821,6 +3821,34 @@ Future<void> insertWriterImage() async {
             quillController.formatSelection(Attribute.justifyAlignment);
           }
         },
+        const SingleActivator(LogicalKeyboardKey.keyL, meta: true): () {
+          if (editorFocusNode.hasFocus &&
+              !_contentLoadError &&
+              !quillController.readOnly) {
+            quillController.formatSelection(Attribute.leftAlignment);
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.keyE, meta: true): () {
+          if (editorFocusNode.hasFocus &&
+              !_contentLoadError &&
+              !quillController.readOnly) {
+            quillController.formatSelection(Attribute.centerAlignment);
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.keyR, meta: true): () {
+          if (editorFocusNode.hasFocus &&
+              !_contentLoadError &&
+              !quillController.readOnly) {
+            quillController.formatSelection(Attribute.rightAlignment);
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.keyJ, meta: true): () {
+          if (editorFocusNode.hasFocus &&
+              !_contentLoadError &&
+              !quillController.readOnly) {
+            quillController.formatSelection(Attribute.justifyAlignment);
+          }
+        },
         const SingleActivator(LogicalKeyboardKey.keyB, control: true): () {
           if (editorFocusNode.hasFocus &&
               !_contentLoadError &&
