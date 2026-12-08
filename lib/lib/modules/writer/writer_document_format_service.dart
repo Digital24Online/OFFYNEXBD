@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -1294,11 +1295,36 @@ class WriterDocumentFormatService {
     final archive = Archive();
     final imageFiles = <ArchiveFile>[];
     final manifestImages = <String>[];
+    const sizes = <String, List<double>>{
+      'A4': [21.0, 29.7],
+      'A5': [14.8, 21.0],
+      'Letter': [21.59, 27.94],
+      'Legal': [21.59, 35.56],
+    };
+    final page = List<double>.from(sizes[pageLayout['pageSize']] ?? sizes['A4']!);
+    if (pageLayout['orientation'] == 'Landscape') {
+      final oldWidth = page[0];
+      page[0] = page[1];
+      page[1] = oldWidth;
+    }
+    double marginCm(String key) {
+      final value = pageLayout[key];
+      final inches = value is num && value.isFinite
+          ? value.toDouble().clamp(0.25, 2.5).toDouble()
+          : 1.0;
+      return inches * 2.54;
+    }
+    String margin(String key) => '${marginCm(key).toStringAsFixed(2)}cm';
+    final maxImageWidthCm =
+        math.max(1.0, page[0] - marginCm('left') - marginCm('right'));
+    final maxImageHeightCm =
+        math.max(1.0, page[1] - marginCm('top') - marginCm('bottom'));
     final content = StringBuffer(
       '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
       'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
       'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" '
       'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" '
+      'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" '
       'xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.2"><office:body><office:text>',
     );
     final paragraph = StringBuffer();
@@ -1482,21 +1508,43 @@ class WriterDocumentFormatService {
           throw FormatException('Writer image format is unsupported or does not match its saved file extension: ${source.path}');
         }
         final ext = detectedExtension;
+        final decodedImage = switch (ext) {
+          'jpg' => img.decodeJpg(data, maxPixels: 40000000),
+          'png' => img.PngDecoder(maxPixels: 40000000).decode(data, frame: 0),
+          'webp' => (img.WebPDecoder()..maxPixels = 40000000)
+              .decode(data, frame: 0),
+          'gif' => (img.GifDecoder()..maxPixels = 40000000)
+              .decode(data, frame: 0),
+          'bmp' => img.BmpDecoder(maxPixels: 40000000)
+              .decode(data, frame: 0),
+          _ => null,
+        };
+        if (decodedImage == null) {
+          throw FormatException('Writer image could not be decoded for ODT export: ${source.path}');
+        }
         var exportData = data;
         var exportExtension = ext;
         if (ext == 'webp') {
-          final decoder = img.WebPDecoder()..maxPixels = 40000000;
-          final decoded = decoder.decode(data, frame: 0);
-          if (decoded == null) {
-            throw FormatException('Writer WebP image could not be decoded for ODT export: ${source.path}');
-          }
-          exportData = img.encodePng(decoded, singleFrame: true);
+          exportData = img.encodePng(decodedImage, singleFrame: true);
           exportExtension = 'png';
         }
+        final imageScale = math.min(
+          1.0,
+          math.min(
+            maxImageWidthCm / decodedImage.width,
+            maxImageHeightCm / decodedImage.height,
+          ),
+        );
+        final frameWidth =
+            (decodedImage.width * imageScale).toStringAsFixed(2);
+        final frameHeight =
+            (decodedImage.height * imageScale).toStringAsFixed(2);
         final name = 'Pictures/image_${imageIndex++}.$exportExtension';
         imageFiles.add(ArchiveFile(name, exportData.length, exportData));
         manifestImages.add('<manifest:file-entry manifest:full-path="$name" manifest:media-type="${_imageMime(exportExtension)}"/>');
-        content.write('<text:p><draw:frame draw:name="Image$imageIndex" text:anchor-type="as-char"><draw:image xlink:href="$name" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame></text:p>');
+        content.write(
+          '<text:p><draw:frame draw:name="Image$imageIndex" text:anchor-type="as-char" svg:width="$frameWidth cm" svg:height="$frameHeight cm"><draw:image xlink:href="$name" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame></text:p>',
+        );
       } else if (insert is Map && insert.containsKey(WriterPageBreakEmbed.embedType)) {
         flushParagraph(attrs, false);
         closeList();
@@ -1549,18 +1597,6 @@ class WriterDocumentFormatService {
     closeList();
     content.write('</office:text></office:body></office:document-content>');
 
-    const sizes = <String, List<double>>{
-      'A4': [21.0, 29.7], 'A5': [14.8, 21.0], 'Letter': [21.59, 27.94], 'Legal': [21.59, 35.56],
-    };
-    final page = List<double>.from(sizes[pageLayout['pageSize']] ?? sizes['A4']!);
-    if (pageLayout['orientation'] == 'Landscape') {
-      final oldWidth = page[0]; page[0] = page[1]; page[1] = oldWidth;
-    }
-    String margin(String key) {
-      final value = pageLayout[key];
-      final inches = value is num && value.isFinite ? value.toDouble().clamp(0.25, 2.5) : 1.0;
-      return '${(inches * 2.54).toStringAsFixed(2)}cm';
-    }
     final pageBackgroundHex = tableColorHex(
       pageLayout['pageBackgroundColor'],
       'FFFFFF',
