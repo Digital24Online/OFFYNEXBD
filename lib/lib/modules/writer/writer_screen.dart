@@ -2407,6 +2407,9 @@ Future<void> showCustomFontSizeDialog() async {
 
 
   Future<void> importWriterDocument() async {
+    WriterImportedDocument? importedDocument;
+    Directory? importImageDirectory;
+    var importCommitted = false;
     try {
       final picked = await FilePicker.pickFile(
         type: FileType.custom,
@@ -2448,13 +2451,21 @@ Future<void> showCustomFontSizeDialog() async {
       final name = picked.name;
       final dot = name.lastIndexOf('.');
       final fileTitle = dot > 0 ? name.substring(0, dot) : name;
+      importImageDirectory = Directory('${appDirectory.path}/offynexbd_images');
       final imported = await WriterDocumentFormatService.importFile(
         bytes: bytes,
         extension: picked.extension ?? '',
-        imageDirectory: Directory('${appDirectory.path}/offynexbd_images'),
+        imageDirectory: importImageDirectory!,
         title: fileTitle,
       );
-      if (!mounted) return;
+      importedDocument = imported;
+      if (!mounted) {
+        await WriterDocumentFormatService.cleanupImportedImages(
+          imported.delta,
+          imageDirectory: importImageDirectory!,
+        );
+        return;
+      }
       final now = DateTime.now().toIso8601String();
       final newDocument = <String, dynamic>{
         'id': 'writer_import_${DateTime.now().microsecondsSinceEpoch}',
@@ -2487,6 +2498,7 @@ Future<void> showCustomFontSizeDialog() async {
         throw StateError('Writer library is protected because its saved data could not be read.');
       }
       await storeDocuments([...documents, newDocument]);
+      importCommitted = true;
       if (!mounted) return;
       _showMessage(_t(
         '${imported.format} Import সম্পন্ন। নতুন ডকুমেন্ট তালিকায় যোগ হয়েছে.',
@@ -2494,6 +2506,12 @@ Future<void> showCustomFontSizeDialog() async {
       ));
       Navigator.of(context).pop(true);
     } catch (error) {
+      if (!importCommitted && importedDocument != null && importImageDirectory != null) {
+        await WriterDocumentFormatService.cleanupImportedImages(
+          importedDocument!.delta,
+          imageDirectory: importImageDirectory!,
+        );
+      }
       if (mounted) {
         _showMessage(_t('ডকুমেন্ট Import করা যায়নি: $error', 'Could not import document: $error'));
       }
