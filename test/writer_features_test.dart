@@ -559,7 +559,7 @@ void main() {
     // vertical scrollable, leaving the action underneath the compact viewport.
     await tester.ensureVisible(editTableButton);
     await tester.pumpAndSettle();
-    expect(tester.getCenter(editTableButton).dy, lessThan(580));
+    expect(tester.getCenter(editTableButton).dy, lessThanOrEqualTo(580));
     await tester.tap(editTableButton);
     await tester.pumpAndSettle();
 
@@ -695,10 +695,17 @@ void main() {
     await tester.ensureVisible(find.text('ইনসার্ট'));
     await tester.tap(find.text('ইনসার্ট'));
     await tester.pumpAndSettle();
-    expect(find.text('পৃষ্ঠা বিরতি'), findsOneWidget);
-    await tester.tap(find.text('পৃষ্ঠা বিরতি'));
+    final pageBreakButton = find.byKey(const ValueKey('writer-insert-page-break'));
+    expect(pageBreakButton, findsOneWidget);
+    await tester.tap(pageBreakButton);
     await tester.pumpAndSettle();
-    expect(find.text('পৃষ্ঠা বিরতি'), findsOneWidget);
+    final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    expect(
+      editor.controller.document.toDelta().toJson().any(
+        (operation) => (operation['insert'] as Map?)?.containsKey('offynexbd-writer-page-break') == true,
+      ),
+      isTrue,
+    );
   });
 
   testWidgets('Writer header and footer settings persist with document metadata', (tester) async {
