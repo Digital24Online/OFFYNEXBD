@@ -547,4 +547,52 @@ void main() {
     expect(secondIndex, greaterThan(breakIndex));
   });
 
+  test('DOCX tracked changes are rejected instead of silently flattening revisions', () async {
+    final archive = Archive();
+    const documentXml = '''
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+ <w:body>
+  <w:p><w:ins w:id="1" w:author="Editor"><w:r><w:t>Inserted text</w:t></w:r></w:ins></w:p>
+  <w:sectPr/>
+ </w:body>
+</w:document>''';
+    final data = utf8.encode(documentXml);
+    archive.addFile(ArchiveFile('word/document.xml', data.length, data));
+    await expectLater(
+      WriterDocumentFormatService.importFile(
+        bytes: Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+        extension: 'docx',
+        imageDirectory: temp,
+        title: 'tracked-changes.docx',
+      ),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('ODT tracked changes are rejected instead of silently discarding revisions', () async {
+    final archive = Archive();
+    const contentXml = '''
+<office:document-content
+ xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">
+ <office:body><office:text>
+  <text:tracked-changes>
+   <text:changed-region text:id="ct1"><text:insertion><text:p>Inserted text</text:p></text:insertion></text:changed-region>
+  </text:tracked-changes>
+  <text:p>Current text</text:p>
+ </office:text></office:body>
+</office:document-content>''';
+    final data = utf8.encode(contentXml);
+    archive.addFile(ArchiveFile('content.xml', data.length, data));
+    await expectLater(
+      WriterDocumentFormatService.importFile(
+        bytes: Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+        extension: 'odt',
+        imageDirectory: temp,
+        title: 'tracked-changes.odt',
+      ),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
 }
