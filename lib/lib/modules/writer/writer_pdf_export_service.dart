@@ -42,8 +42,13 @@ class WriterPdfExportService {
     // Validate decoded dimensions at the export boundary as well.
     final codec = await ui.instantiateImageCodec(bytes);
     try {
-      validateImageDimensions(codec.width, codec.height);
-      if (isPng || isJpeg) return bytes;
+      final frame = await codec.getNextFrame();
+      try {
+        validateImageDimensions(frame.image.width, frame.image.height);
+        if (isPng || isJpeg) return bytes;
+      } finally {
+        frame.image.dispose();
+      }
       final frame = await codec.getNextFrame();
       try {
         final pngData = await frame.image.toByteData(
