@@ -209,7 +209,9 @@ class WriterContentMetrics {
         }
         height += rowHeight;
       }
-      return height + 8;
+      // Match the table embed's outer spacing and edit-control row in
+      // addition to the measured table-cell heights.
+      return height + 64;
     } catch (_) {
       return 48;
     }
