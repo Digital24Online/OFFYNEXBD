@@ -1528,8 +1528,9 @@ class WriterDocumentFormatService {
           exportData = img.encodePng(decodedImage, singleFrame: true);
           exportExtension = 'png';
         }
+        const naturalImageScale = 2.54 / 96;
         final imageScale = math.min(
-          1.0,
+          naturalImageScale,
           math.min(
             maxImageWidthCm / decodedImage.width,
             maxImageHeightCm / decodedImage.height,
