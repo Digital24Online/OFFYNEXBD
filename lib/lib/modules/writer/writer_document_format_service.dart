@@ -1021,6 +1021,7 @@ class WriterDocumentFormatService {
       delta: delta, title: _safeTitle(title), format: 'ODT',
       pageLayout: pageLayout, headerText: headerFooter.$1, footerText: headerFooter.$2,
       imageAltTexts: imageAltTexts,
+      warnings: warnings,
     );
   }
 
