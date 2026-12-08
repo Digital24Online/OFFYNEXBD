@@ -38,7 +38,7 @@ class WriterPdfExportService {
         ..add(pw.SizedBox(height: 14));
     }
     final spans = <pw.TextSpan>[];
-    var orderedListNumber = 0;
+    final orderedListNumbers = <int, int>{};
 
     pw.Font fontFor(Map<String, dynamic> attributes, String text) {
       final serif = attributes['font']?.toString() == 'serif';
@@ -86,10 +86,13 @@ class WriterPdfExportService {
               : int.tryParse(rawIndent?.toString() ?? '') ?? 0)
           .clamp(0, 8)
           .toInt();
+      var orderedListNumber = 0;
       if (isOrdered) {
-        orderedListNumber++;
+        orderedListNumbers.removeWhere((level, _) => level > indentLevel);
+        orderedListNumber = (orderedListNumbers[indentLevel] ?? 0) + 1;
+        orderedListNumbers[indentLevel] = orderedListNumber;
       } else {
-        orderedListNumber = 0;
+        orderedListNumbers.clear();
       }
 
       if (spans.isEmpty && !isBullet && !isOrdered) {
