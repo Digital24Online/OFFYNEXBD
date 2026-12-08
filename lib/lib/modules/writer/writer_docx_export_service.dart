@@ -183,7 +183,7 @@ class WriterDocxExportService {
               'webp' => (img.WebPDecoder()..maxPixels = 40000000)
                   .decode(bytes),
               'gif' => (img.GifDecoder()..maxPixels = 40000000)
-                  .decode(bytes, frame: 0),
+                  .decode(bytes),
               'bmp' => img.BmpDecoder(maxPixels: 40000000)
                   .decode(bytes, frame: 0),
               _ => null,
