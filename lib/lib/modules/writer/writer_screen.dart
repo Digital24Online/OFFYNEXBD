@@ -5147,10 +5147,15 @@ Future<void> insertWriterImage() async {
     // the source dimensions before retaining or converting any image format.
     final dimensionCodec = await ui.instantiateImageCodec(bytes);
     try {
-      WriterImageEditDialog.validateSourceDimensions(
-        dimensionCodec.width,
-        dimensionCodec.height,
-      );
+      final dimensionFrame = await dimensionCodec.getNextFrame();
+      try {
+        WriterImageEditDialog.validateSourceDimensions(
+          dimensionFrame.image.width,
+          dimensionFrame.image.height,
+        );
+      } finally {
+        dimensionFrame.image.dispose();
+      }
     } finally {
       dimensionCodec.dispose();
     }
