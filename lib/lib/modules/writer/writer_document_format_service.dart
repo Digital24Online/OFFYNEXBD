@@ -652,7 +652,7 @@ class WriterDocumentFormatService {
           );
         }
         result['font'] = categories.single;
-      } else if (['asciiTheme', 'hAnsiTheme', 'eastAsiaTheme', 'csTheme']
+      } else if (['asciiTheme', 'hAnsiTheme', 'eastAsiaTheme', 'cstheme', 'csTheme']
           .any((key) => _attribute(fonts, key) != null)) {
         throw const FormatException(
           'DOCX run uses theme-based fonts that Writer cannot resolve safely.',
