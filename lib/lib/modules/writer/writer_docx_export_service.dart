@@ -137,6 +137,8 @@ class WriterDocxExportService {
         }
       } else if (insert is Map) {
         if (insert.containsKey('image')) {
+          if (line.isNotEmpty) flushLine(attributes);
+          closeAllLists();
           final path = insert['image']?.toString() ?? '';
           final file = File(path);
           if (!await file.exists()) throw StateError('Writer image file is missing: $path');
@@ -158,15 +160,14 @@ class WriterDocxExportService {
             'bmp' => 'image/bmp',
             _ => 'image/png',
           };
-          html.write('<p>${line.toString()}<img src="data:$mime;base64:${base64Encode(bytes)}" /></p>');
-          line.clear();
+          html.write('<p><img src="data:$mime;base64:${base64Encode(bytes)}" /></p>');
         } else if (insert.containsKey(WriterPageBreakEmbed.embedType)) {
+          if (line.isNotEmpty) flushLine(attributes);
           closeAllLists();
-          if (line.isNotEmpty) flushLine(const <String, dynamic>{});
           html.write('<p>OFFYNEXBD_WRITER_PAGE_BREAK_${pageBreakToken}_${pageBreakCount++}</p>');
         } else if (insert.containsKey('offynexbd-writer-table')) {
-          html.write(line.toString());
-          line.clear();
+          if (line.isNotEmpty) flushLine(attributes);
+          closeAllLists();
           html.write(_tableHtml(insert['offynexbd-writer-table']?.toString() ?? '{}'));
         }
       }
