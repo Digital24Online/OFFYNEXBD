@@ -2592,6 +2592,7 @@ Future<void> showCustomFontSizeDialog() async {
   String _safeExportFileName(String rawName, String extension) {
     var safeBase = rawName
         .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_')
+        .replaceAll(RegExp(r'[\r\n\t]'), '_')
         .replaceAll(RegExp(r'[. ]+$'), '')
         .trim();
     if (safeBase.isEmpty) safeBase = 'OFFYNEXBD-Document';
