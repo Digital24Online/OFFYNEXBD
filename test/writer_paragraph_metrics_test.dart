@@ -54,9 +54,14 @@ void main() {
         ChangeSource.local,
       );
       final operations = document.toDelta().toJson();
-      final paragraph = operations.firstWhere(
-        (operation) => operation['insert'] == '\n',
-      );
+      final paragraph = operations.firstWhere((operation) {
+        final insert = operation['insert'];
+        final attributes = operation['attributes'];
+        return insert is String &&
+            insert.contains('\n') &&
+            attributes is Map &&
+            attributes.containsKey('style');
+      });
       final attributes = paragraph['attributes'] as Map<String, dynamic>;
       expect(writerParagraphMetric(attributes, 'spaceBefore'), 18.0);
     });

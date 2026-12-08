@@ -22,6 +22,7 @@ import 'writer_docx_export_service.dart';
 import 'writer_document_format_service.dart';
 import 'writer_viewport.dart';
 import 'writer_automatic_page_layout.dart';
+import 'writer_resource_lifecycle.dart';
 import 'writer_paragraph_metrics.dart';
 import '../fonts/offynex_font_service.dart';
 import 'dart:io';
@@ -4494,7 +4495,7 @@ Future<void> showCustomFontSizeDialog() async {
         ],
       ),
     );
-    nameController.dispose();
+    disposeWriterResourcesAfterTransition(nameController.dispose);
     if (name == null || name.trim().isEmpty || !mounted) return;
 
     final plainText = quillController.document.toPlainText();
@@ -4874,7 +4875,7 @@ Future<void> showCustomFontSizeDialog() async {
         ],
       ),
     );
-    controller.dispose();
+    disposeWriterResourcesAfterTransition(controller.dispose);
     if (result == null || !mounted) return;
     setState(() {
       if (result.isEmpty) {
@@ -5321,28 +5322,16 @@ Future<void> insertWriterImage() async {
     final title = titleController;
     final quill = quillController;
     final transform = _pageTransformController;
-    // A popped route can keep its outgoing editor subtree alive for the
-    // transition duration. Keep its controllers/focus nodes alive until that
-    // subtree has detached; unfocusing earlier makes Quill schedule caret
-    // geometry work against RenderObjects that are already detached.
-    void disposeAfterTransition(int framesRemaining) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (framesRemaining > 1) {
-          WidgetsBinding.instance.scheduleFrame();
-          disposeAfterTransition(framesRemaining - 1);
-          return;
-        }
-        if (editorNode.hasFocus) editorNode.unfocus();
-        if (titleNode.hasFocus) titleNode.unfocus();
-        transform.dispose();
-        editorNode.dispose();
-        titleNode.dispose();
-        title.dispose();
-        quill.dispose();
-      });
-      WidgetsBinding.instance.scheduleFrame();
-    }
-    disposeAfterTransition(24);
+    // Detach focus nodes immediately so their listeners are cleared before
+    // FocusManager processes the removal. Quill/TextField controllers remain
+    // alive through outgoing route transitions.
+    editorNode.dispose();
+    titleNode.dispose();
+    disposeWriterResourcesAfterTransition(() {
+      transform.dispose();
+      title.dispose();
+      quill.dispose();
+    });
   }
 
   @override
@@ -5839,8 +5828,10 @@ class _WriterHeaderFooterDialogState
 
   @override
   void dispose() {
-    _headerController.dispose();
-    _footerController.dispose();
+    disposeWriterResourcesAfterTransition(() {
+      _headerController.dispose();
+      _footerController.dispose();
+    });
     super.dispose();
   }
 

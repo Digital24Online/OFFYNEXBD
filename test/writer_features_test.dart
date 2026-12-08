@@ -7,6 +7,7 @@ import 'package:offynexbd/lib/modules/writer/writer_screen.dart';
 import 'package:offynexbd/lib/modules/writer/writer_custom_embed.dart';
 import 'package:offynexbd/lib/modules/writer/writer_viewport.dart';
 import 'package:offynexbd/lib/modules/writer/writer_image_edit_dialog.dart';
+import 'package:offynexbd/lib/modules/writer/writer_paragraph_metrics.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _writerTestApp(Widget home) => MaterialApp(
@@ -231,8 +232,12 @@ void main() {
     final preferences = await SharedPreferences.getInstance();
     final saved = preferences.getString('offynex_writer_documents');
     expect(saved, isNotNull);
-    expect(saved, contains('"spaceBefore":18'));
-    expect(saved, contains('"spaceAfter":12'));
+    final documents = jsonDecode(saved!) as List;
+    final content = documents.single['content'] as List;
+    final style = (content.single['attributes'] as Map)['style'] as String;
+    final metrics = <String, dynamic>{'style': style};
+    expect(writerParagraphMetric(metrics, 'spaceBefore'), 18.0);
+    expect(writerParagraphMetric(metrics, 'spaceAfter'), 12.0);
     expect(tester.takeException(), isNull);
   });
 
@@ -559,7 +564,7 @@ void main() {
     // Scroll the actual embed action into the unobstructed viewport. A drag
     // centered on QuillEditor can land on a nested table cell instead of its
     // vertical scrollable, leaving the action underneath the compact viewport.
-    await tester.ensureVisible(editTableButton);
+    await tester.ensureVisible(editTableButton, alignment: 0.25);
     await tester.pumpAndSettle();
     expect(tester.getCenter(editTableButton).dy, lessThanOrEqualTo(580));
     await tester.tap(editTableButton);

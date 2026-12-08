@@ -272,7 +272,7 @@ void main() {
           ],
           layout: layout,
         ),
-        throwsStateError,
+        throwsArgumentError,
       );
     });
 

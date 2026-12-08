@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_quill/flutter_quill.dart';
+import 'writer_resource_lifecycle.dart';
 
 /// Measures wrapped cell text so preview rows expand instead of clipping it.
 /// Merged cells are measured at their full grid width and height is distributed
@@ -895,11 +896,12 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
 
   @override
   void dispose() {
-    for (final row in cells) {
-      for (final controller in row) {
+    final controllers = cells.expand((row) => row).toList(growable: false);
+    disposeWriterResourcesAfterTransition(() {
+      for (final controller in controllers) {
         controller.dispose();
       }
-    }
+    });
     super.dispose();
   }
 
