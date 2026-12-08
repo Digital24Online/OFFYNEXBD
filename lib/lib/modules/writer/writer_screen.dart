@@ -709,6 +709,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         offset: initialDocument.length - 1,
       ),
     );
+    quillController.readOnly = _contentLoadError;
 
     updateWordCount(quillController.document.toPlainText());
     quillController.addListener(onEditorChanged);
@@ -3864,7 +3865,6 @@ Future<void> insertWriterImage() async {
                                     controller: quillController,
                                     focusNode: editorFocusNode,
                                     config: QuillEditorConfig(
-                                      readOnly: _contentLoadError,
                                       expands: true,
                                       padding: EdgeInsets.zero,
                                       placeholder: _t('এখানে আপনার লেখা শুরু করুন...', 'Start writing here...'),
