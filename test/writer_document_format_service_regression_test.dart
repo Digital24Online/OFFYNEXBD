@@ -291,4 +291,29 @@ void main() {
     );
     expect(temp.listSync(), isEmpty);
   });
+  test('DOCX import reports revision, comment, footnote and dynamic-field losses', () async {
+    final archive = Archive();
+    const xml = '''
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:body>
+<w:p><w:ins><w:r><w:t>Inserted revision</w:t></w:r></w:ins><w:del><w:r><w:delText>Deleted revision</w:delText></w:r></w:del></w:p>
+<w:p><w:commentRangeStart w:id="1"/><w:r><w:t>Commented text</w:t></w:r><w:commentRangeEnd w:id="1"/><w:r><w:commentReference w:id="1"/></w:r></w:p>
+<w:p><w:r><w:footnoteReference w:id="2"/><w:fldSimple w:instr="PAGE"/></w:r></w:p>
+<w:sectPr/>
+</w:body></w:document>''';
+    final data = utf8.encode(xml);
+    archive.addFile(ArchiveFile('word/document.xml', data.length, data));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+      extension: 'docx',
+      imageDirectory: temp,
+      title: 'review.docx',
+    );
+    expect(imported.warnings, hasLength(4));
+    expect(imported.warnings.join(' '), contains('Tracked changes'));
+    expect(imported.warnings.join(' '), contains('review comments'));
+    expect(imported.warnings.join(' '), contains('footnote/endnote'));
+    expect(imported.warnings.join(' '), contains('Dynamic Word fields'));
+  });
+
 }
