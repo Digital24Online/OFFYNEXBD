@@ -830,7 +830,10 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       return Future<void>.value();
     }
     final revision = _saveRevision;
-    final title = titleController.text;
+    if (titleController.text.trim().isEmpty) {
+      titleController.text = 'Untitled Document';
+    }
+    final title = titleController.text.trim();
     final content = quillController.document.toDelta().toJson();
     final pageLayout = _pageLayoutToJson();
     _captureRevisionIfNeeded();
