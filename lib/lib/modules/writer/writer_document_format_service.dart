@@ -1349,12 +1349,20 @@ class WriterDocumentFormatService {
       if (background != null && RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(background)) properties.add('fo:background-color="$background"');
       final rawSize = double.tryParse(attrs['size']?.toString() ?? '');
       if (rawSize != null && rawSize.isFinite && rawSize >= 5 && rawSize <= 192) {
-        properties.add(
-          'fo:font-size="${(rawSize * 0.75).toStringAsFixed(2)}pt"',
-        );
+        final sizeInPoints = '${(rawSize * 0.75).toStringAsFixed(2)}pt';
+        properties.add('fo:font-size="$sizeInPoints"');
+        properties.add('style:font-size-complex="$sizeInPoints"');
       }
-      if (attrs['font'] == 'serif') properties.add('fo:font-family="Noto Serif Bengali"');
-      if (attrs['font'] == 'sans-serif') properties.add('fo:font-family="Noto Sans Bengali"');
+      final fontName = attrs['font'] == 'serif'
+          ? 'Noto Serif Bengali'
+          : attrs['font'] == 'sans-serif'
+              ? 'Noto Sans Bengali'
+              : null;
+      if (fontName != null) {
+        properties.add('fo:font-family="$fontName"');
+        properties.add('style:font-name="$fontName"');
+        properties.add('style:font-name-complex="$fontName"');
+      }
       if (properties.isEmpty) return '';
       final key = properties.join(' ');
       return inlineTextStyles.putIfAbsent(key, () => 'T_Inline${inlineTextStyles.length + 1}');
@@ -1556,7 +1564,11 @@ class WriterDocumentFormatService {
       'FFFFFF',
     );
     final styles = '''<?xml version="1.0" encoding="UTF-8"?>
-<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2">
+<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.2">
+<office:font-face-decls>
+<style:font-face style:name="Noto Sans Bengali" svg:font-family="Noto Sans Bengali"/>
+<style:font-face style:name="Noto Serif Bengali" svg:font-family="Noto Serif Bengali"/>
+</office:font-face-decls>
 <office:styles>
 <text:list-style style:name="L_Bullet"><text:list-level-style-bullet text:level="1" text:bullet-char="•"/></text:list-style>
 <text:list-style style:name="L_Numbered"><text:list-level-style-number text:level="1" style:num-format="1"/></text:list-style>
