@@ -131,7 +131,9 @@ class WriterDocumentBackupService {
         final detectedExtension = imageBytes == null
             ? null
             : WriterDocumentFormatService.detectImageExtension(imageBytes);
-        if (detectedExtension == null ||
+        if (imageBytes == null ||
+            imageBytes.length != file.size ||
+            detectedExtension == null ||
             detectedExtension != (extension == 'jpeg' ? 'jpg' : extension)) {
           throw const FormatException('Writer backup image bytes do not match their file format.');
         }
