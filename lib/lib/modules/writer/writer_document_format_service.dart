@@ -1526,7 +1526,7 @@ ${manifestImages.join('\n')}
 
   static String _odtHeaderFooterParagraphs(String value) {
     return value
-        .split('\\n')
+        .split('\n')
         .map((line) => '<text:p>${_odtHeaderFooterRuns(line)}</text:p>')
         .join();
   }
