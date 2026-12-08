@@ -2999,6 +2999,7 @@ Future<void> showCustomFontSizeDialog() async {
   }
 
   void insertTextAtSelection(String text) {
+    if (_contentLoadError || quillController.readOnly) return;
     final selection = quillController.selection;
     final start = selection.start;
     final length = selection.end - selection.start;
