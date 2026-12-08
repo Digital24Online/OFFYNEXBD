@@ -1437,6 +1437,11 @@ class WriterDocumentFormatService {
         if (!const {'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'}.contains(ext)) {
           throw FormatException('Writer image format is not supported for ODT export: $ext');
         }
+        final detectedExtension = detectImageExtension(data);
+        if (detectedExtension == null ||
+            detectedExtension != (ext == 'jpeg' ? 'jpg' : ext)) {
+          throw FormatException('Writer image bytes do not match the saved file extension: ${source.path}');
+        }
         final name = 'Pictures/image_${imageIndex++}.$ext';
         imageFiles.add(ArchiveFile(name, data.length, data));
         manifestImages.add('<manifest:file-entry manifest:full-path="$name" manifest:media-type="${_imageMime(ext)}"/>');
