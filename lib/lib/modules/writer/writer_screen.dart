@@ -1459,7 +1459,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           ElevatedButton(
             onPressed: () =>
                 Navigator.pop(dialogContext, noteValue.trim()),
-            child: Text(_ribbonLabel(endnote ? 'Insert' : 'Add')),
+            child: Text(_t('যোগ করুন', endnote ? 'Insert' : 'Add')),
           ),
         ],
       ),
@@ -5628,6 +5628,7 @@ Future<void> insertWriterImage() async {
                     displayHeight * estimatedPageCount;
 
                 return SingleChildScrollView(
+                  key: const ValueKey('writer-document-scrollview'),
                   physics: const ClampingScrollPhysics(),
                   padding: const EdgeInsets.only(bottom: 24),
                   child: SizedBox(

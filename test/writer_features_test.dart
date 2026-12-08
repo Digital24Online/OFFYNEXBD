@@ -566,7 +566,10 @@ void main() {
     // Scroll the actual embed action into the unobstructed viewport. A drag
     // centered on QuillEditor can land on a nested table cell instead of its
     // vertical scrollable, leaving the action underneath the compact viewport.
-    await Scrollable.ensureVisible(tester.element(editTableButton), alignment: 0.0);
+    await tester.drag(
+      find.byKey(const ValueKey('writer-document-scrollview')),
+      const Offset(0, -180),
+    );
     await tester.pumpAndSettle();
     expect(tester.getCenter(editTableButton).dy, lessThanOrEqualTo(580));
     await tester.tap(editTableButton);
