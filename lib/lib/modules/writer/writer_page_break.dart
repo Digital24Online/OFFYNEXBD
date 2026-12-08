@@ -9,33 +9,48 @@ class WriterPageBreakEmbed extends CustomBlockEmbed {
 
 /// Visible editing marker for an explicit page break.
 class WriterPageBreakEmbedBuilder extends EmbedBuilder {
-  const WriterPageBreakEmbedBuilder({this.isBangla = false});
+  const WriterPageBreakEmbedBuilder({
+    this.isBangla = false,
+    this.heightForOffset,
+  });
 
   final bool isBangla;
+  final double Function(int documentOffset)? heightForOffset;
 
   @override
   String get key => WriterPageBreakEmbed.embedType;
 
   @override
   Widget build(BuildContext context, EmbedContext embedContext) {
-    return Container(
-      height: 28,
-      alignment: Alignment.center,
-      margin: const EdgeInsets.symmetric(vertical: 7),
-      decoration: const BoxDecoration(
-        border: Border.symmetric(
-          horizontal: BorderSide(color: Color(0xFF8A98AA), width: 1),
-        ),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          isBangla ? 'পৃষ্ঠা বিরতি' : 'PAGE BREAK',
-          style: const TextStyle(
-            color: Color(0xFF52647A),
-            fontSize: 9,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.8,
+    final resolvedHeight =
+        heightForOffset?.call(embedContext.node.documentOffset);
+    final height = resolvedHeight != null && resolvedHeight > 0
+        ? resolvedHeight
+        : 28.0;
+    final markerHeight = height.clamp(1.0, 28.0).toDouble();
+    return SizedBox(
+      height: height,
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: Container(
+          height: markerHeight,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(
+            border: Border.symmetric(
+              horizontal: BorderSide(color: Color(0xFF8A98AA), width: 1),
+            ),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              isBangla ? 'পৃষ্ঠা বিরতি' : 'PAGE BREAK',
+              style: const TextStyle(
+                color: Color(0xFF52647A),
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+              ),
+            ),
           ),
         ),
       ),
