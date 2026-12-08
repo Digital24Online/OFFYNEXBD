@@ -109,7 +109,12 @@ class WriterContentMetrics {
         } else if (insert.containsKey('offynexbd-writer-page-break')) {
           flushParagraph();
           final remainder = totalHeight % pageContentHeight;
-          if (remainder > 0.5) totalHeight += pageContentHeight - remainder;
+          if (remainder > 0.5) {
+            totalHeight += pageContentHeight - remainder;
+          } else if (totalHeight < 0.5) {
+            // A leading hard break represents an intentional blank first page.
+            totalHeight += pageContentHeight;
+          }
         }
       }
     }
