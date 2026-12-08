@@ -361,7 +361,7 @@ class WriterPdfExportService {
     }
     if (scheme == 'mailto' &&
         uri.path.isNotEmpty &&
-        !uri.path.contains(RegExp(r'[\\r\\n]'))) {
+        !uri.path.contains(RegExp(r'[\r\n]'))) {
       return uri.toString();
     }
     return null;
