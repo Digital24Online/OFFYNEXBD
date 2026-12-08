@@ -639,15 +639,16 @@ class WriterDocumentFormatService {
     if (normalized.contains('bengali') || normalized.contains('bangla')) {
       return value;
     }
-    if (normalized == 'serif' || normalized.contains('noto serif') ||
-        normalized.contains('times') || normalized.contains('georgia') ||
-        normalized.contains('cambria')) {
-      return 'serif';
-    }
+    // Test sans-serif first: "sans-serif" itself contains "serif".
     if (normalized == 'sans-serif' || normalized.contains('sans') ||
         normalized.contains('arial') || normalized.contains('calibri') ||
         normalized.contains('helvetica') || normalized.contains('roboto')) {
       return 'sans-serif';
+    }
+    if (normalized == 'serif' || normalized.contains('noto serif') ||
+        normalized.contains('times') || normalized.contains('georgia') ||
+        normalized.contains('cambria')) {
+      return 'serif';
     }
     return value;
   }
@@ -959,7 +960,7 @@ class WriterDocumentFormatService {
           appendOdtPageBreak();
         }
         final paragraphIndent = paragraphStyle['_writerParagraphIndent'];
-        if (paragraphIndent is int && paragraphIndent > 0) {
+        if (paragraphIndent is int) {
           block['indent'] = paragraphIndent;
         }
         for (final key in ['spaceBefore', 'spaceAfter', 'lineHeight']) {
@@ -989,7 +990,7 @@ class WriterDocumentFormatService {
               appendOdtPageBreak();
             }
             final indent = paragraphStyle['_writerParagraphIndent'];
-            if (indent is int && indent > 0) block['indent'] = indent;
+            if (indent is int) block['indent'] = indent;
             for (final key in ['spaceBefore', 'spaceAfter', 'lineHeight']) {
               final value = paragraphStyle[key];
               if (value is num && value.isFinite) block[key] = value;
@@ -1224,6 +1225,16 @@ class WriterDocumentFormatService {
     if (fontStyle != null) result['italic'] = fontStyle == 'italic' || fontStyle == 'oblique';
     final underline = _attribute(props, 'text-underline-style');
     if (underline != null) result['underline'] = underline != 'none';
+    final strike = _attribute(props, 'text-line-through-style');
+    if (strike != null) result['strike'] = strike != 'none';
+    final textPosition = _attribute(props, 'text-position')?.trim().toLowerCase();
+    if (textPosition != null) {
+      if (textPosition.startsWith('super')) {
+        result['script'] = 'super';
+      } else if (textPosition.startsWith('sub')) {
+        result['script'] = 'sub';
+      }
+    }
     final color = _attribute(props, 'color');
     if (color != null && color.length == 7 && color.startsWith('#') &&
         int.tryParse(color.substring(1), radix: 16) != null) {
