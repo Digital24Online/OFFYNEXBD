@@ -3500,7 +3500,48 @@ Future<void> showCustomFontSizeDialog() async {
       '${imported.format} Import সম্পন্ন। নতুন ডকুমেন্ট তালিকায় যোগ হয়েছে.',
       '${imported.format} import completed. The new document is in your library.',
     ));
-    Navigator.of(context).pop(true);
+    if (imported.warnings.isNotEmpty && mounted) {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(_t('Import সীমাবদ্ধতা', 'Import compatibility report')),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_t(
+                    'ডকুমেন্টটি Import হয়েছে, তবে নিচের উপাদানগুলো সম্পূর্ণভাবে সংরক্ষিত হয়নি:',
+                    'The document was imported, but the following source features were not fully preserved:',
+                  )),
+                  const SizedBox(height: 12),
+                  for (final warning in imported.warnings)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('•  '),
+                          Expanded(child: Text(warning)),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(_t('ঠিক আছে', 'OK')),
+            ),
+          ],
+        ),
+      );
+    }
+    if (mounted) Navigator.of(context).pop(true);
   }
 
   Future<bool> _confirmWriterImport(String format) async {
