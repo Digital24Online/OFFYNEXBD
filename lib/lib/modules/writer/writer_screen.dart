@@ -3807,6 +3807,45 @@ Future<void> insertWriterImage() async {
             quillController.formatSelection(Attribute.underline);
           }
         },
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true): () {
+          if (editorFocusNode.hasFocus &&
+              !_contentLoadError &&
+              !quillController.readOnly) {
+            quillController.undo();
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.keyZ, meta: true): () {
+          if (editorFocusNode.hasFocus &&
+              !_contentLoadError &&
+              !quillController.readOnly) {
+            quillController.undo();
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.keyY, control: true): () {
+          if (editorFocusNode.hasFocus &&
+              !_contentLoadError &&
+              !quillController.readOnly) {
+            quillController.redo();
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.keyY, meta: true): () {
+          if (editorFocusNode.hasFocus &&
+              !_contentLoadError &&
+              !quillController.readOnly) {
+            quillController.redo();
+          }
+        },
+        const SingleActivator(
+          LogicalKeyboardKey.keyZ,
+          meta: true,
+          shift: true,
+        ): () {
+          if (editorFocusNode.hasFocus &&
+              !_contentLoadError &&
+              !quillController.readOnly) {
+            quillController.redo();
+          }
+        },
       },
       child: Scaffold(
         resizeToAvoidBottomInset: true,
