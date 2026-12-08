@@ -88,7 +88,7 @@ class WriterPdfExportService {
           .toInt();
       if (isOrdered) {
         orderedListNumber++;
-      } else if (!isBullet) {
+      } else {
         orderedListNumber = 0;
       }
 
