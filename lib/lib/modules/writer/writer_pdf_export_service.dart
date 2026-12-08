@@ -22,6 +22,7 @@ class WriterPdfExportService {
     required double marginLeft,
     required double marginRight,
     required int pageBackgroundColor,
+    bool showPageBorder = false,
     String headerText = '',
     String footerText = '',
   }) async {
@@ -256,7 +257,15 @@ class WriterPdfExportService {
           buildBackground: (_) => pw.FullPage(
             ignoreMargins: true,
             child: pw.Container(
-              color: _parseIntColor(pageBackgroundColor) ?? PdfColors.white,
+              decoration: pw.BoxDecoration(
+                color: _parseIntColor(pageBackgroundColor) ?? PdfColors.white,
+                border: showPageBorder
+                    ? pw.Border.all(
+                        color: PdfColor(217 / 255, 224 / 255, 234 / 255),
+                        width: 0.75,
+                      )
+                    : null,
+              ),
             ),
           ),
         ),
