@@ -397,7 +397,7 @@ class WriterDocxExportService {
       final isMailLink = uri != null &&
           uri.scheme.toLowerCase() == 'mailto' &&
           uri.path.isNotEmpty &&
-          !uri.path.contains(RegExp(r'[\\r\\n]'));
+          !uri.path.contains(RegExp(r'[\r\n]'));
       if (isWebLink || isMailLink) {
         text = '<a href="${_escape(uri.toString())}">$text</a>';
       }
