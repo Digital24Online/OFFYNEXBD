@@ -5319,6 +5319,8 @@ Future<void> insertWriterImage() async {
     // against detached render objects during route changes and widget disposal.
     if (editorNode.hasFocus) editorNode.unfocus();
     if (titleNode.hasFocus) titleNode.unfocus();
+    // Flush focus notifications while Quill render objects are still attached.
+    FocusManager.instance.applyFocusChangesIfNeeded();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // Allow any outgoing Material/Quill transition widgets one complete
       // frame to detach before disposing controllers they may still listen to.
