@@ -17,12 +17,13 @@ class WriterDocumentBackupService {
 
   static Future<void> _validateImageAsset(List<int> bytes, String extension) async {
     final normalized = extension.toLowerCase();
+    final imageBytes = Uint8List.fromList(bytes);
     final validSignature = normalized == 'gif'
-        ? bytes.length >= 6 &&
-            (String.fromCharCodes(bytes.sublist(0, 6)) == 'GIF87a' ||
-                String.fromCharCodes(bytes.sublist(0, 6)) == 'GIF89a')
+        ? imageBytes.length >= 6 &&
+            (String.fromCharCodes(imageBytes.sublist(0, 6)) == 'GIF87a' ||
+                String.fromCharCodes(imageBytes.sublist(0, 6)) == 'GIF89a')
         : PdfToDocumentService.hasValidImageSignature(
-            bytes,
+            imageBytes,
             'writer-backup.$normalized',
           );
     if (!validSignature) {
@@ -31,7 +32,7 @@ class WriterDocumentBackupService {
       );
     }
     await PdfToDocumentService.validateImageBytes(
-      Uint8List.fromList(bytes),
+      imageBytes,
       sourceName: 'writer-backup.$normalized',
     );
   }
