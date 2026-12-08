@@ -2905,3 +2905,10 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - [x] Added a regression test covering preview-without-extraction followed by confirmed extraction.
 - [ ] Regression test has not been run, per the user's explicit exclusion of Tests at this stage.
 - [ ] True independent page-by-page editing, native Bangla spellcheck, full image wrapping/positioning, native footnote/endnote structures, true tracked changes, live reference fields and complete DOCX/ODT/PDF fidelity remain outstanding.
+
+
+## Writer Scan OCR Recovery — 2026-12-08
+
+- [x] Writer's Android document-scan flow now retries the complete scanned PDF when one or more page-image OCR attempts fail.
+- [x] A successful full-PDF retry replaces the partial page OCR only when it produces more recognized text; if retry fails, already recognized page text is retained.
+- [ ] This scan-flow change remains unverified by automated tests and on-device scanning; those checks remain deferred with the explicitly excluded verification gates.
