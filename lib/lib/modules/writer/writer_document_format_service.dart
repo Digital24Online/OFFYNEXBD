@@ -454,9 +454,17 @@ class WriterDocumentFormatService {
       }
       final xml = XmlDocument.parse(utf8.decode(_fileBytes(file)));
       const unsupportedElements = {
-        'tbl', 'drawing', 'pict', 'hyperlink', 'fldSimple', 'instrText',
+        'tbl', 'drawing', 'pict', 'hyperlink', 'instrText',
         'tab', 'br', 'cr',
       };
+      final simpleFields = xml.descendants.whereType<XmlElement>()
+          .where((element) => element.name.local == 'fldSimple');
+      for (final field in simpleFields) {
+        final instruction = (_attribute(field, 'instr') ?? '').trim().toUpperCase();
+        if (instruction != 'PAGE' && instruction != 'NUMPAGES') {
+          throw FormatException('DOCX $referenceName contains a dynamic field that Writer cannot preserve.');
+        }
+      }
       if (xml.descendants.whereType<XmlElement>().any(
         (element) => unsupportedElements.contains(element.name.local),
       )) {
@@ -465,8 +473,19 @@ class WriterDocumentFormatService {
       if (_descendants(xml, 'rPr').any((properties) => _elementChildren(properties).isNotEmpty)) {
         throw FormatException('DOCX $referenceName contains formatted runs that Writer cannot preserve in its plain-text header/footer model.');
       }
+      String readNode(XmlNode node) {
+        if (node is XmlText) return node.value;
+        if (node is XmlElement) {
+          if (node.name.local == 'fldSimple') {
+            final instruction = (_attribute(node, 'instr') ?? '').trim().toUpperCase();
+            return instruction == 'PAGE' ? '{page}' : '{pages}';
+          }
+          return node.children.map(readNode).join();
+        }
+        return '';
+      }
       return _descendants(xml, 'p')
-          .map(_plainText)
+          .map((paragraph) => paragraph.children.map(readNode).join())
           .where((line) => line.isNotEmpty)
           .join('\n');
     }
