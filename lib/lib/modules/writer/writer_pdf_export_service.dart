@@ -78,7 +78,10 @@ class WriterPdfExportService {
       );
     }
 
-    void flushParagraph([Map<String, dynamic>? paragraphAttributes]) {
+    void flushParagraph([
+      Map<String, dynamic>? paragraphAttributes,
+      bool includeEmpty = true,
+    ]) {
       final attributes = paragraphAttributes ?? const <String, dynamic>{};
       final listType = attributes['list']?.toString();
       final isBullet = listType == 'bullet';
@@ -101,7 +104,7 @@ class WriterPdfExportService {
       }
 
       if (spans.isEmpty && !isBullet && !isOrdered) {
-        widgets.add(pw.SizedBox(height: 8));
+        if (includeEmpty) widgets.add(pw.SizedBox(height: 8));
       } else {
         final alignment = switch (attributes['align']?.toString()) {
           'center' => pw.TextAlign.center,
@@ -168,7 +171,7 @@ class WriterPdfExportService {
           if (i < pieces.length - 1) flushParagraph(attributes);
         }
       } else if (insert is Map) {
-        flushParagraph();
+        flushParagraph(null, false);
         if (insert.containsKey('image')) {
           final path = insert['image']?.toString() ?? '';
           final file = File(path);
