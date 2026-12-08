@@ -198,7 +198,7 @@ void main() {
     addTearDown(() => directory.delete(recursive: true));
     final image = File('${directory.path}/legacy.webp');
     await image.writeAsBytes(
-      base64Decode('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA=='),
+      base64Decode('UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA=='),
     );
     final bytes = await WriterDocumentFormatService.exportOdt(
       title: 'Legacy image format',
