@@ -3921,6 +3921,17 @@ Future<void> insertWriterImage() async {
         },
         const SingleActivator(
           LogicalKeyboardKey.keyZ,
+          control: true,
+          shift: true,
+        ): () {
+          if (editorFocusNode.hasFocus &&
+              !_contentLoadError &&
+              !quillController.readOnly) {
+            quillController.redo();
+          }
+        },
+        const SingleActivator(
+          LogicalKeyboardKey.keyZ,
           meta: true,
           shift: true,
         ): () {
