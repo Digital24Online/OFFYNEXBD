@@ -1852,17 +1852,20 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                         item['createdAt']?.toString() ?? '';
                     return ListTile(
                       title: Text(item['text']?.toString() ?? ''),
-                      subtitle: Text(
-                        [
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                           if (selectedText.isNotEmpty)
-                            '“$selectedText”',
-                          if (createdAt.isNotEmpty) createdAt,
-                          (item['resolved'] == true)
-                              ? _t('অবস্থা: সমাধান হয়েছে', 'Status: Resolved')
-                              : _t('অবস্থা: খোলা', 'Status: Open'),
-                        ].join('\n'),
-                        maxLines: 4,
-                        overflow: TextOverflow.ellipsis,
+                            Text('“$selectedText”', maxLines: 2, overflow: TextOverflow.ellipsis),
+                          if (createdAt.isNotEmpty)
+                            Text(createdAt, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          Text(
+                            item['resolved'] == true
+                                ? _t('অবস্থা: সমাধান হয়েছে', 'Status: Resolved')
+                                : _t('অবস্থা: খোলা', 'Status: Open'),
+                          ),
+                        ],
                       ),
                       onTap: () {
                         final plainText =
@@ -2399,6 +2402,17 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       }
     }
 
+    // Include saved bookmarks in the same navigation list.
+    for (final bookmark in writerBookmarks) {
+      headings.add((
+        text: bookmark['name']?.toString().trim().isNotEmpty == true
+            ? bookmark['name'].toString()
+            : _t('বুকমার্ক', 'Bookmark'),
+        level: 0,
+        offset: _resolveWriterBookmarkOffset(bookmark),
+      ));
+    }
+
     final selectedOffset = await showDialog<int>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -2418,10 +2432,14 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                   itemBuilder: (context, index) {
                     final heading = headings[index];
                     return Padding(
-                      padding: EdgeInsets.only(left: (heading.level - 1) * 14.0),
+                      padding: EdgeInsets.only(
+                        left: heading.level <= 0 ? 0 : (heading.level - 1) * 14.0,
+                      ),
                       child: ListTile(
                         dense: true,
-                        leading: Text('H${heading.level}'),
+                        leading: heading.level <= 0
+                            ? const Icon(Icons.bookmark_outline, size: 18)
+                            : Text('H${heading.level}'),
                         title: Text(
                           heading.text,
                           maxLines: 2,
@@ -2868,9 +2886,7 @@ Future<void> showCustomFontSizeDialog() async {
         {key: points.toDouble()},
       );
       final attribute = StyleAttribute(encodedStyle);
-      if (attribute != null) {
-        quillController.formatText(lineEnd, 1, attribute);
-      }
+      quillController.formatText(lineEnd, 1, attribute);
       if (lineEnd >= end) break;
       lineStart = lineEnd + 1;
     }
@@ -4769,6 +4785,7 @@ Future<void> showCustomFontSizeDialog() async {
             label: Text(_t('Shape', 'Shape')),
           ),
           ElevatedButton.icon(
+            key: const ValueKey('writer-insert-page-break'),
             onPressed: insertWriterPageBreak,
             icon: const Icon(Icons.insert_page_break),
             label: Text(_t('পৃষ্ঠা বিরতি', 'Page Break')),
@@ -5293,6 +5310,8 @@ Future<void> insertWriterImage() async {
     // The recovery-only view must never persist its temporary empty editor,
     // including through the final save normally performed during disposal.
     if (_documentContentBlocked) {
+      editorFocusNode.canRequestFocus = false;
+      titleFocusNode.canRequestFocus = false;
       if (editorFocusNode.hasFocus) editorFocusNode.unfocus();
       if (titleFocusNode.hasFocus) titleFocusNode.unfocus();
       _pageTransformController.dispose();
@@ -5342,6 +5361,8 @@ Future<void> insertWriterImage() async {
         })
         .catchError((Object error) {});
 
+    editorFocusNode.canRequestFocus = false;
+    titleFocusNode.canRequestFocus = false;
     if (editorFocusNode.hasFocus) editorFocusNode.unfocus();
     if (titleFocusNode.hasFocus) titleFocusNode.unfocus();
     _pageTransformController.dispose();
