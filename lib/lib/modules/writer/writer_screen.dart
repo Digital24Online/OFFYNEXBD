@@ -1091,7 +1091,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     );
     controller.dispose();
 
-    if (note == null || note.isEmpty || !mounted) return;
+    if (note == null || note.isEmpty || !mounted || _contentLoadError || quillController.readOnly) return;
 
     final plainText = quillController.document.toPlainText();
     final notePattern =
@@ -1462,6 +1462,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> showRevisionHistory() async {
+    if (_contentLoadError || quillController.readOnly) return;
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -3670,7 +3671,7 @@ Future<void> insertWriterImage() async {
                 style: const TextStyle(color: Color(0xFF704D00), fontSize: 12),
               ),
             ),
-          if (!focusMode) Column(
+          if (!focusMode && !_contentLoadError) Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (keyboardVisible) ...[
