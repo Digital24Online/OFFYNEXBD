@@ -1827,3 +1827,8 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - DOCX import now rejects present-but-invalid, non-finite, missing or non-positive page dimensions instead of silently retaining default A4 geometry.
 - ODT import now rejects incomplete dimensions and unsupported/malformed page-size units; explicitly supplied invalid orientation values are rejected.
 - Added DOCX/ODT malformed page-geometry regression cases. Tests remain unexecuted.
+
+### Table-cell formatting preservation guard — 2026-12-08
+- DOCX/ODT table import now rejects rich cell runs, paragraph styling, links, embedded images, lists and line breaks that the current plain-text cell model would otherwise flatten.
+- Existing uniform table border/fill/header formatting remains supported; unsupported per-cell content is preserved in the source file because import stops before committing a lossy document.
+- Added DOCX/ODT rich table-cell rejection regression cases. Tests remain unexecuted.
