@@ -5322,11 +5322,15 @@ Future<void> insertWriterImage() async {
     if (editorNode.hasFocus) editorNode.unfocus();
     if (titleNode.hasFocus) titleNode.unfocus();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      transform.dispose();
-      editorNode.dispose();
-      titleNode.dispose();
-      title.dispose();
-      quill.dispose();
+      // Allow any outgoing Material/Quill transition widgets one complete
+      // frame to detach before disposing controllers they may still listen to.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        transform.dispose();
+        editorNode.dispose();
+        titleNode.dispose();
+        title.dispose();
+        quill.dispose();
+      });
     });
   }
 
