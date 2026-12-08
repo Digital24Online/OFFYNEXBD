@@ -1291,26 +1291,44 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
               button: true,
               enabled: editTable != null,
               onTap: editTable,
-              child: GestureDetector(
-                key: const ValueKey('writer-table-edit-button'),
-                behavior: HitTestBehavior.opaque,
-                onTap: editTable,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.edit, size: 16, color: Theme.of(context).colorScheme.primary),
-                      const SizedBox(width: 6),
-                      Text(
-                        _t('টেবিল সম্পাদনা', 'Edit Table'),
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
+              child: Tooltip(
+                message: _t('টেবিল সম্পাদনা', 'Edit Table'),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final compact = constraints.maxWidth < 120;
+                    return GestureDetector(
+                      key: const ValueKey('writer-table-edit-button'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: editTable,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                        child: compact
+                            ? Icon(
+                                Icons.edit,
+                                size: 20,
+                                color: Theme.of(context).colorScheme.primary,
+                              )
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.edit,
+                                    size: 16,
+                                    color: Theme.of(context).colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    _t('টেবিল সম্পাদনা', 'Edit Table'),
+                                    style: TextStyle(
+                                      color: Theme.of(context).colorScheme.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
                       ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
               ),
             ),
