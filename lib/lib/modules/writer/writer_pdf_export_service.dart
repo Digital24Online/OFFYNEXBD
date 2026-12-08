@@ -215,7 +215,7 @@ class WriterPdfExportService {
                 child: pw.Image(
                   pw.MemoryImage(pdfImageBytes),
                   width: (pageFormat.width - marginLeft - marginRight)
-                      .clamp(1.0, 430.0)
+                      .clamp(1.0, pageFormat.width)
                       .toDouble(),
                   fit: pw.BoxFit.contain,
                 ),
