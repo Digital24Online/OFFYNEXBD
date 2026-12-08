@@ -1528,7 +1528,7 @@ class WriterDocumentFormatService {
         var exportData = data;
         var exportExtension = ext;
         if (ext == 'webp') {
-          final decodedImage = imageDecoder!.decode(data, frame: 0);
+          final decodedImage = imageDecoder!.decode(data);
           if (decodedImage == null) {
             throw FormatException('Writer WebP image could not be converted for ODT export: ${source.path}');
           }
