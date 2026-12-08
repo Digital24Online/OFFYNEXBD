@@ -8,6 +8,7 @@ import 'package:offynexbd/lib/modules/workspace/portable_workspace_backup_servic
 import 'package:offynexbd/lib/modules/workspace/workspace_backup_codec.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('portable backup exposes bounded per-asset limits', () {
     expect(PortableWorkspaceBackupService.maxWriterImageBytes, 15 * 1024 * 1024);
     expect(PortableWorkspaceBackupService.maxScanPdfBytes, 50 * 1024 * 1024);
