@@ -1939,6 +1939,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> clearDocument() async {
+    if (_contentLoadError) return;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
