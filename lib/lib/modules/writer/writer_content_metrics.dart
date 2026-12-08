@@ -10,6 +10,50 @@ import 'package:material_ui/material_ui.dart';
 class WriterContentMetrics {
   const WriterContentMetrics._();
 
+  static double pageBreakGapBeforeOffset({
+    required List<Map<String, dynamic>> delta,
+    required int documentOffset,
+    required double maxWidth,
+    required double pageContentHeight,
+    TextDirection textDirection = TextDirection.ltr,
+    double defaultFontSize = 16,
+  }) {
+    var remaining = documentOffset < 0 ? 0 : documentOffset;
+    final prefix = <Map<String, dynamic>>[];
+    for (final operation in delta) {
+      if (remaining <= 0) break;
+      final insert = operation['insert'];
+      final operationLength = insert is String ? insert.length : insert is Map ? 1 : 0;
+      if (operationLength == 0) continue;
+      if (remaining >= operationLength) {
+        prefix.add(operation);
+        remaining -= operationLength;
+      } else if (insert is String) {
+        prefix.add({
+          ...operation,
+          'insert': insert.substring(0, remaining),
+        });
+        remaining = 0;
+      } else {
+        break;
+      }
+    }
+    final precedingHeight = estimateHeight(
+      delta: prefix,
+      maxWidth: maxWidth,
+      pageContentHeight: pageContentHeight,
+      textDirection: textDirection,
+      defaultFontSize: defaultFontSize,
+    );
+    if (prefix.isEmpty) return pageContentHeight;
+    final remainder = precedingHeight % pageContentHeight;
+    if (remainder > 0.5) return pageContentHeight - remainder;
+    final previousBreak = prefix.last['insert'] is Map &&
+        (prefix.last['insert'] as Map)
+            .containsKey('offynexbd-writer-page-break');
+    return previousBreak ? pageContentHeight : 0;
+  }
+
   static double estimateHeight({
     required List<Map<String, dynamic>> delta,
     required double maxWidth,
@@ -119,8 +163,11 @@ class WriterContentMetrics {
             totalHeight += pageContentHeight - remainder;
           } else if (totalHeight <= 0.5 || previousWasPageBreak) {
             // A leading or consecutive hard break skips one complete page.
-            // Content ending at a page boundary needs no additional gap.
             totalHeight += pageContentHeight;
+          } else {
+            // The visible page-break marker still occupies one editor line
+            // when the preceding content ends exactly at a page boundary.
+            totalHeight += 28;
           }
           previousWasPageBreak = true;
         }
