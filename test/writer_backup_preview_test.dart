@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:offynexbd/lib/lib/modules/writer/writer_document_backup_service.dart';
+import 'package:offynexbd/lib/modules/writer/writer_document_backup_service.dart';
 
 void main() {
   group('Writer backup preview', () {
