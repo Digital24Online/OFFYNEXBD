@@ -49,7 +49,8 @@ class WriterPdfExportService {
     pw.TextStyle styleFor(Map<String, dynamic> attributes, String text) {
       final rawSize = double.tryParse(attributes['size']?.toString() ?? '');
       final size = rawSize == null ? 12.0 : (rawSize * 0.75).clamp(5.0, 144.0).toDouble();
-      final decoration = attributes['underline'] == true
+      final link = _safeHttpLink(attributes['link']?.toString());
+      final decoration = attributes['underline'] == true || link != null
           ? pw.TextDecoration.underline
           : attributes['strike'] == true
               ? pw.TextDecoration.lineThrough
@@ -65,7 +66,8 @@ class WriterPdfExportService {
         fontStyle: attributes['italic'] == true
             ? pw.FontStyle.italic
             : pw.FontStyle.normal,
-        color: _parseColor(attributes['color']?.toString()) ?? PdfColors.black,
+        color: _parseColor(attributes['color']?.toString()) ??
+            (link == null ? PdfColors.black : PdfColors.blue),
         background: backgroundColor == null
             ? null
             : pw.BoxDecoration(color: backgroundColor),
@@ -134,7 +136,12 @@ class WriterPdfExportService {
 
     void appendText(String value, Map<String, dynamic> attributes) {
       if (value.isNotEmpty) {
-        spans.add(pw.TextSpan(text: value, style: styleFor(attributes, value)));
+        final link = _safeHttpLink(attributes['link']?.toString());
+        spans.add(pw.TextSpan(
+          text: value,
+          style: styleFor(attributes, value),
+          annotation: link == null ? null : pw.AnnotationUrl(link),
+        ));
       }
     }
 
@@ -318,6 +325,17 @@ class WriterPdfExportService {
       }
     }
     return paragraph.toString();
+  }
+
+  static String? _safeHttpLink(String? raw) {
+    if (raw == null || raw.length > 2048) return null;
+    final uri = Uri.tryParse(raw.trim());
+    if (uri == null ||
+        !const {'http', 'https'}.contains(uri.scheme.toLowerCase()) ||
+        uri.host.isEmpty) {
+      return null;
+    }
+    return uri.toString();
   }
 
   static bool _containsBangla(String value) =>
