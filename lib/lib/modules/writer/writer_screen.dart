@@ -3133,8 +3133,8 @@ Future<void> showCustomFontSizeDialog() async {
           autofocus: true,
           keyboardType: TextInputType.url,
           decoration: InputDecoration(
-            hintText: 'https://example.com',
-            labelText: _t('ওয়েবসাইটের ঠিকানা', 'Website URL'),
+            hintText: 'https://example.com or mailto:name@example.com',
+            labelText: _t('ওয়েবসাইট বা ইমেইল লিংক', 'Website or email link'),
           ),
         ),
         actions: [
@@ -3158,10 +3158,22 @@ Future<void> showCustomFontSizeDialog() async {
     if (url == null || url.isEmpty) return;
 
     final parsedUrl = Uri.tryParse(url);
+    final normalizedUrl = parsedUrl?.toString();
+    final lowerUrl = normalizedUrl?.toLowerCase() ?? '';
+    final safeUrl = normalizedUrl != null &&
+        !normalizedUrl.contains(RegExp(r'[\\r\\n]')) &&
+        !lowerUrl.contains('%0d') &&
+        !lowerUrl.contains('%0a');
+    final isWebLink = parsedUrl != null &&
+        safeUrl &&
+        const {'http', 'https'}.contains(parsedUrl.scheme.toLowerCase()) &&
+        parsedUrl.host.isNotEmpty;
+    final isMailLink = parsedUrl != null &&
+        safeUrl &&
+        parsedUrl.scheme.toLowerCase() == 'mailto' &&
+        parsedUrl.path.isNotEmpty;
 
-    if (parsedUrl == null ||
-        !['http', 'https'].contains(parsedUrl.scheme) ||
-        parsedUrl.host.isEmpty) {
+    if (!isWebLink && !isMailLink) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -3175,7 +3187,7 @@ Future<void> showCustomFontSizeDialog() async {
     quillController.formatText(
       selection.start,
       selection.end - selection.start,
-      Attribute.fromKeyValue('link', url),
+      Attribute.fromKeyValue('link', normalizedUrl!),
     );
   }
   
