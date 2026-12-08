@@ -391,8 +391,15 @@ class WriterDocxExportService {
     final link = attributes['link']?.toString();
     if (link != null) {
       final uri = Uri.tryParse(link);
-      if (uri != null && ['http', 'https'].contains(uri.scheme) && uri.host.isNotEmpty) {
-        text = '<a href="${_escape(link)}">$text</a>';
+      final isWebLink = uri != null &&
+          const {'http', 'https'}.contains(uri.scheme.toLowerCase()) &&
+          uri.host.isNotEmpty;
+      final isMailLink = uri != null &&
+          uri.scheme.toLowerCase() == 'mailto' &&
+          uri.path.isNotEmpty &&
+          !uri.path.contains(RegExp(r'[\\r\\n]'));
+      if (isWebLink || isMailLink) {
+        text = '<a href="${_escape(uri.toString())}">$text</a>';
       }
     }
     return styles.isEmpty ? text : '<span style="${styles.join(';')}">$text</span>';
