@@ -355,14 +355,19 @@ class WriterPdfExportService {
     if (raw == null || raw.length > 2048) return null;
     final uri = Uri.tryParse(raw.trim());
     if (uri == null) return null;
+    final normalized = uri.toString();
+    final lower = normalized.toLowerCase();
+    if (normalized.contains(RegExp(r'[\r\n]')) ||
+        lower.contains('%0d') ||
+        lower.contains('%0a')) {
+      return null;
+    }
     final scheme = uri.scheme.toLowerCase();
     if (const {'http', 'https'}.contains(scheme) && uri.host.isNotEmpty) {
-      return uri.toString();
+      return normalized;
     }
-    if (scheme == 'mailto' &&
-        uri.path.isNotEmpty &&
-        !uri.path.contains(RegExp(r'[\r\n]'))) {
-      return uri.toString();
+    if (scheme == 'mailto' && uri.path.isNotEmpty) {
+      return normalized;
     }
     return null;
   }
