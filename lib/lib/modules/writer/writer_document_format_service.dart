@@ -1623,6 +1623,9 @@ class WriterDocumentFormatService {
       pageLayout['pageBackgroundColor'],
       'FFFFFF',
     );
+    final pageBorder = pageLayout['showPageBorder'] == true
+        ? ' fo:border="0.75pt solid #D9E0EA"'
+        : '';
     final styles = '''<?xml version="1.0" encoding="UTF-8"?>
 <office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.2">
 <office:font-face-decls>
@@ -1639,7 +1642,7 @@ ${tableCellStyles.toString()}
 ${inlineTextStyles.entries.map((entry) => '<style:style style:name="${entry.value}" style:family="text"><style:text-properties ${entry.key}/></style:style>').join('\n')}
 ${paragraphStyles.entries.map((entry) => '<style:style style:name="${entry.value}" style:family="paragraph"><style:paragraph-properties ${entry.key}/></style:style>').join('\n')}
 </office:styles>
-<office:automatic-styles><style:style style:name="OFFYNEXPageBreak" style:family="paragraph"><style:paragraph-properties fo:break-before="page"/></style:style><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="${page[0].toStringAsFixed(2)}cm" fo:page-height="${page[1].toStringAsFixed(2)}cm" fo:background-color="#$pageBackgroundHex" style:print-orientation="${pageLayout['orientation'] == 'Landscape' ? 'landscape' : 'portrait'}" fo:margin-top="${margin('top')}" fo:margin-bottom="${margin('bottom')}" fo:margin-left="${margin('left')}" fo:margin-right="${margin('right')}"/></style:page-layout></office:automatic-styles>
+<office:automatic-styles><style:style style:name="OFFYNEXPageBreak" style:family="paragraph"><style:paragraph-properties fo:break-before="page"/></style:style><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="${page[0].toStringAsFixed(2)}cm" fo:page-height="${page[1].toStringAsFixed(2)}cm" fo:background-color="#$pageBackgroundHex" style:print-orientation="${pageLayout['orientation'] == 'Landscape' ? 'landscape' : 'portrait'}" fo:margin-top="${margin('top')}" fo:margin-bottom="${margin('bottom')}" fo:margin-left="${margin('left')}" fo:margin-right="${margin('right')}"$pageBorder/></style:page-layout></office:automatic-styles>
 <office:master-styles><style:master-page style:name="Default" style:page-layout-name="pm1"><style:header>${_odtHeaderFooterParagraphs(headerText)}</style:header><style:footer>${_odtHeaderFooterParagraphs(footerText)}</style:footer></style:master-page></office:master-styles>
 </office:document-styles>''';
     final manifest = '''<?xml version="1.0" encoding="UTF-8"?>
