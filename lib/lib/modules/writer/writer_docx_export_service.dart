@@ -80,7 +80,7 @@ class WriterDocxExportService {
           .clamp(0, 8)
           .toInt();
       if (indent > 0 && list != 'bullet' && list != 'ordered') {
-        paragraphCss.add('margin-left:${indent * 18}px');
+        paragraphCss.add('margin-left:${indent * 24}px');
       }
       final styleAttribute = paragraphCss.isEmpty
           ? ''
