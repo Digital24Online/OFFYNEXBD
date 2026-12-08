@@ -533,6 +533,7 @@ class WriterDocumentFormatService {
       'pageSize': 'A4', 'orientation': 'Portrait', 'marginPreset': 'Normal',
       'top': 1.0, 'bottom': 1.0, 'left': 1.0, 'right': 1.0,
       'pageBackgroundColor': 0xFFFFFFFF,
+      'showPageBorder': false,
     };
     if (stylesFile == null) return defaults;
     try {
@@ -545,6 +546,16 @@ class WriterDocumentFormatService {
       if (pageBackground != null) {
         defaults['pageBackgroundColor'] = pageBackground;
       }
+      final borderValues = [
+        'border',
+        'border-top',
+        'border-bottom',
+        'border-left',
+        'border-right',
+      ].map((name) => _attribute(props, name)).whereType<String>();
+      defaults['showPageBorder'] = borderValues.any(
+        (value) => !RegExp(r'\bnone\b', caseSensitive: false).hasMatch(value),
+      );
       final rawWidth = _attribute(props, 'page-width');
       final rawHeight = _attribute(props, 'page-height');
       final width = _lengthInches(rawWidth);
