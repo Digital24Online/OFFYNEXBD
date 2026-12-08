@@ -2457,6 +2457,7 @@ Future<void> showCustomFontSizeDialog() async {
       marginBottom: marginBottom * 72,
       marginLeft: marginLeft * 72,
       marginRight: marginRight * 72,
+      pageBackgroundColor: pageBackgroundColorValue,
       headerText: headerText,
       footerText: footerText,
     );
