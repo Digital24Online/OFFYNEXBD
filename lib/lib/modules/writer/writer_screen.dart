@@ -3725,29 +3725,43 @@ Future<void> showCustomFontSizeDialog() async {
       final scannedPdfFile = scannedPdf == null
           ? null
           : scannerFile(scannedPdf.uri);
-      if (importedDelta.isEmpty && scannedPdfFile != null) {
-        if (await scannedPdfFile.exists()) {
-          final pdfLength = await scannedPdfFile.length();
-          if (pdfLength > 0 &&
-              pdfLength <= PdfToDocumentService.maxPdfBytes) {
-            final scannedBytes = await scannedPdfFile.readAsBytes();
-            if (scannedBytes.length != pdfLength) {
-              throw const FileSystemException('The scanned PDF changed while being read.');
+      // If any page-level image OCR failed, retry the complete scanned PDF.
+      // This can recover missed pages while retaining the per-image OCR result
+      // if the PDF-level fallback itself is unavailable.
+      if (scannedPdfFile != null &&
+          (importedDelta.isEmpty || pageTexts.length < imagePaths.length)) {
+        try {
+          if (await scannedPdfFile.exists()) {
+            final pdfLength = await scannedPdfFile.length();
+            if (pdfLength > 0 &&
+                pdfLength <= PdfToDocumentService.maxPdfBytes) {
+              final scannedBytes = await scannedPdfFile.readAsBytes();
+              if (scannedBytes.length != pdfLength) {
+                throw const FileSystemException('The scanned PDF changed while being read.');
+              }
+              PdfToDocumentService.validatePdfBytes(scannedBytes);
+              final conversion = await PdfToDocumentService.convert(
+                scannedBytes,
+                sourceName: 'Scanned Document.pdf',
+                runOcr: true,
+                includeDocx: false,
+              );
+              final pdfRecognizedText = conversion.writerDelta
+                  .where((operation) => operation['insert'] is String)
+                  .map((operation) => operation['insert'] as String)
+                  .join()
+                  .trim();
+              if (pdfRecognizedText.isNotEmpty &&
+                  (recognizedText.isEmpty ||
+                      pdfRecognizedText.length > recognizedText.length)) {
+                importedDelta = conversion.writerDelta;
+                recognizedText = pdfRecognizedText;
+              }
             }
-            PdfToDocumentService.validatePdfBytes(scannedBytes);
-            final conversion = await PdfToDocumentService.convert(
-              scannedBytes,
-              sourceName: 'Scanned Document.pdf',
-              runOcr: true,
-              includeDocx: false,
-            );
-            importedDelta = conversion.writerDelta;
-            recognizedText = conversion.writerDelta
-                .where((operation) => operation['insert'] is String)
-                .map((operation) => operation['insert'] as String)
-                .join()
-                .trim();
           }
+        } catch (_) {
+          if (importedDelta.isEmpty) rethrow;
+          // Keep successfully recognized image pages when the PDF retry fails.
         }
       }
 
