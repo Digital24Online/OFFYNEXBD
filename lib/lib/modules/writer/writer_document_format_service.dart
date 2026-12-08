@@ -1329,7 +1329,7 @@ class WriterDocumentFormatService {
       final background = attrs['background']?.toString();
       if (background != null && RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(background)) properties.add('fo:background-color="$background"');
       final rawSize = double.tryParse(attrs['size']?.toString() ?? '');
-      if (rawSize != null && rawSize.isFinite && rawSize >= 5 && rawSize <= 144) {
+      if (rawSize != null && rawSize.isFinite && rawSize >= 5 && rawSize <= 192) {
         properties.add(
           'fo:font-size="${(rawSize * 0.75).toStringAsFixed(2)}pt"',
         );
