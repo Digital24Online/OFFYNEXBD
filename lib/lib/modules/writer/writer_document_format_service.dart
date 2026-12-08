@@ -111,13 +111,24 @@ class WriterDocumentFormatService {
       'footnoteReference', 'endnoteReference', 'commentRangeStart',
       'commentRangeEnd', 'commentReference', 'fldSimple', 'instrText',
       'fldChar', 'altChunk', 'oleObject', 'object', 'txbxContent',
-      'subDoc', 'sym',
+      'subDoc', 'sym', 'delText', 'moveFrom', 'moveTo', 'ins', 'del',
+      'customXml', 'sdt', 'sdtContent', 'altChunkPr', 'softHyphen',
+      'noBreakHyphen', 'ptab',
     };
     if (document.descendants.whereType<XmlElement>().any(
       (element) => unsupportedDocxElements.contains(element.name.local),
     )) {
       throw const FormatException(
-        'This DOCX contains fields, notes, comments, text boxes or embedded objects that Writer cannot preserve yet. Import is stopped to prevent silent loss.',
+        'This DOCX contains fields, notes, comments, tracked changes, content controls or embedded constructs that Writer cannot preserve yet. Import is stopped to prevent silent loss.',
+      );
+    }
+    if (document.descendants.whereType<XmlElement>().any(
+      (element) => element.name.local == 'anchor' ||
+          element.name.local == 'graphicFrame' ||
+          element.name.local == 'pict',
+    )) {
+      throw const FormatException(
+        'This DOCX contains floating images, drawing objects or legacy pictures. Writer currently supports inline raster images only, so import is stopped rather than losing object placement.',
       );
     }
 
@@ -691,12 +702,15 @@ class WriterDocumentFormatService {
     const unsupportedOdtElements = {
       'section', 'note', 'annotation', 'bookmark-start', 'bookmark-end',
       'reference-mark', 'page-number', 'page-count', 'date', 'time',
+      'tracked-changes', 'changed-region', 'insertion', 'deletion',
+      'change-start', 'change-end', 'text-box', 'object', 'object-ole',
+      'plugin', 'applet', 'script', 'event-listeners', 'ruby',
     };
     if (content.descendants.whereType<XmlElement>().any(
       (element) => unsupportedOdtElements.contains(element.name.local),
     )) {
       throw const FormatException(
-        'This ODT contains sections, notes, annotations, bookmarks or dynamic fields that Writer cannot preserve yet. Import is stopped to prevent silent loss.',
+        'This ODT contains sections, notes, annotations, bookmarks, tracked changes, text boxes, scripts or dynamic fields that Writer cannot preserve yet. Import is stopped to prevent silent loss.',
       );
     }
 
