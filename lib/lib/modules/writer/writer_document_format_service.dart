@@ -1356,7 +1356,8 @@ class WriterDocumentFormatService {
         }
         while (openListKinds.length <= listLevel) {
           if (openListKinds.isNotEmpty && !openListItems.last) {
-            content.write('<text:list-item><text:p/></text:list-item>');
+            content.write('<text:list-item><text:p/>');
+            openListItems[openListItems.length - 1] = true;
           }
           final styleName = listKind == 'ordered' ? 'L_Numbered' : 'L_Bullet';
           content.write('<text:list text:style-name="$styleName">');
