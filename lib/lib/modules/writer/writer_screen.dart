@@ -4243,6 +4243,9 @@ Future<void> insertWriterImage() async {
                   page.height - (marginTop + marginBottom) * 96,
                 ).toDouble();
                 final textDirection = Directionality.of(context);
+                final currentDelta = quillController.document.toDelta().toJson()
+                    .map((item) => Map<String, dynamic>.from(item as Map))
+                    .toList(growable: false);
                 final metricsCacheValid = _cachedContentHeight != null &&
                     _cachedPageContentWidth == pageContentWidth &&
                     _cachedPageContentHeight == pageContentHeight &&
@@ -4250,7 +4253,7 @@ Future<void> insertWriterImage() async {
                 final contentHeight = metricsCacheValid
                     ? _cachedContentHeight!
                     : WriterContentMetrics.estimateHeight(
-                        delta: quillController.document.toDelta().toJson(),
+                        delta: currentDelta,
                         maxWidth: pageContentWidth,
                         pageContentHeight: pageContentHeight,
                         textDirection: textDirection,
@@ -4322,7 +4325,17 @@ Future<void> insertWriterImage() async {
                                           isBangla: widget.isBangla,
                                         ),
                                         WriterImageEmbedBuilder(isBangla: widget.isBangla),
-                                        WriterPageBreakEmbedBuilder(isBangla: widget.isBangla),
+                                        WriterPageBreakEmbedBuilder(
+                                          isBangla: widget.isBangla,
+                                          heightForOffset: (offset) =>
+                                              WriterContentMetrics.pageBreakGapBeforeOffset(
+                                            delta: currentDelta,
+                                            documentOffset: offset,
+                                            maxWidth: pageContentWidth,
+                                            pageContentHeight: pageContentHeight,
+                                            textDirection: textDirection,
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ),
