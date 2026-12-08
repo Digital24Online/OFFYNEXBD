@@ -395,10 +395,17 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
 
 /// Renders and edits a table block in the Quill document.
 class WriterTableEmbedBuilder extends EmbedBuilder {
-  WriterTableEmbedBuilder({required this.onEdit, this.isBangla = false});
+  WriterTableEmbedBuilder({
+    required this.onEdit,
+    this.isBangla = false,
+    this.scale = 1,
+  });
 
   final WriterTableEditCallback onEdit;
   final bool isBangla;
+  final double scale;
+
+  double get _safeScale => scale.isFinite && scale > 0 ? scale : 1;
 
   String _t(String bn, String en) => isBangla ? bn : en;
 
@@ -443,13 +450,17 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
         ? data['backgroundColor'] as int
         : 0xFFFFFFFF;
 
+    final layoutScale = _safeScale;
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      padding: const EdgeInsets.all(8),
+      margin: EdgeInsets.symmetric(vertical: 8 * layoutScale),
+      padding: EdgeInsets.all(8 * layoutScale),
       decoration: BoxDecoration(
-        border: Border.all(color: Theme.of(context).dividerColor),
-        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: Theme.of(context).dividerColor,
+          width: layoutScale,
+        ),
+        borderRadius: BorderRadius.circular(8 * layoutScale),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -457,6 +468,14 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
           Align(
             alignment: Alignment.centerRight,
             child: TextButton.icon(
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 8 * layoutScale,
+                  vertical: 4 * layoutScale,
+                ),
+                minimumSize: Size(0, 32 * layoutScale),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
               onPressed: embedContext.readOnly || tableError != null
                   ? null
                   : () => onEdit(
@@ -464,7 +483,7 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
                         data,
                         embedContext.node.documentOffset,
                       ),
-              icon: const Icon(Icons.edit, size: 16),
+              icon: Icon(Icons.edit, size: 16 * layoutScale),
               label: Text(_t('টেবিল সম্পাদনা', 'Edit Table')),
             ),
           ),
@@ -477,7 +496,10 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
               scrollDirection: Axis.horizontal,
               child: Table(
                 defaultColumnWidth: const IntrinsicColumnWidth(),
-                border: TableBorder.all(color: Color(border)),
+                border: TableBorder.all(
+                  color: Color(border),
+                  width: layoutScale,
+                ),
                 children: List.generate(rows.length, (rowIndex) {
                   final row = rows[rowIndex];
                   return TableRow(
@@ -492,7 +514,7 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
                           : '';
                       return Container(
                         color: Color(background),
-                        padding: const EdgeInsets.all(8),
+                        padding: EdgeInsets.all(8 * layoutScale),
                         child: Text(
                           value,
                           style: TextStyle(
