@@ -3161,7 +3161,7 @@ Future<void> showCustomFontSizeDialog() async {
     final normalizedUrl = parsedUrl?.toString();
     final lowerUrl = normalizedUrl?.toLowerCase() ?? '';
     final safeUrl = normalizedUrl != null &&
-        !normalizedUrl.contains(RegExp(r'[\\r\\n]')) &&
+        !normalizedUrl.contains(RegExp(r'[\r\n]')) &&
         !lowerUrl.contains('%0d') &&
         !lowerUrl.contains('%0a');
     final isWebLink = parsedUrl != null &&
