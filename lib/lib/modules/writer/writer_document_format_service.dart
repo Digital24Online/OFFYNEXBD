@@ -196,6 +196,11 @@ class WriterDocumentFormatService {
       if (!const {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'}.contains(ext)) {
         throw FormatException('DOCX image format is not supported: $ext');
       }
+      final detectedExtension = detectImageExtension(data);
+      if (detectedExtension == null ||
+          detectedExtension != (ext == 'jpeg' ? 'jpg' : ext)) {
+        throw FormatException('DOCX image bytes do not match the declared format: $target');
+      }
       final path = '${imageDirectory.path}/imported_${DateTime.now().microsecondsSinceEpoch}_${savedImages.length}.$ext';
       await File(path).writeAsBytes(data, flush: true);
       savedImages[id] = path;
@@ -1076,6 +1081,11 @@ class WriterDocumentFormatService {
         if (data.isEmpty || data.length != image.size) {
           throw FormatException('ODT image asset is unreadable: $href');
         }
+        final detectedExtension = detectImageExtension(data);
+        if (detectedExtension == null ||
+            detectedExtension != (extension == 'jpeg' ? 'jpg' : extension)) {
+          throw FormatException('ODT image bytes do not match the declared format: $href');
+        }
         final path = '${imageDirectory.path}/odt_${DateTime.now().microsecondsSinceEpoch}_${nextImage()}.$extension';
         await File(path).writeAsBytes(data, flush: true);
         delta.add({'insert': {'image': path}});
@@ -1633,6 +1643,35 @@ ${manifestImages.join('\n')}
       throw const FormatException('Document archive contains an empty relationship path.');
     }
     return parts.join('/');
+  }
+
+  static String? detectImageExtension(List<int> bytes) {
+    bool startsWithBytes(List<int> signature) {
+      if (bytes.length < signature.length) return false;
+      for (var index = 0; index < signature.length; index++) {
+        if (bytes[index] != signature[index]) return false;
+      }
+      return true;
+    }
+
+    if (startsWithBytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])) {
+      return 'png';
+    }
+    if (startsWithBytes([0xFF, 0xD8, 0xFF])) return 'jpg';
+    if (startsWithBytes([0x47, 0x49, 0x46, 0x38, 0x37, 0x61]) ||
+        startsWithBytes([0x47, 0x49, 0x46, 0x38, 0x39, 0x61])) {
+      return 'gif';
+    }
+    if (startsWithBytes([0x42, 0x4D])) return 'bmp';
+    if (bytes.length >= 12 &&
+        startsWithBytes([0x52, 0x49, 0x46, 0x46]) &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return 'webp';
+    }
+    return null;
   }
 
   static String _safeImageExtension(String path) {
