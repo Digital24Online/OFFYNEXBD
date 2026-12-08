@@ -1822,3 +1822,8 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 
 ### Script-specific theme-font safety — 2026-12-08
 - DOCX import now checks each OOXML script slot (ASCII, high-ANSI, East Asian and complex script) independently. A theme font without a corresponding explicit font family is rejected, even if another script slot has a direct family name.
+
+### Page geometry malformed-input protection — 2026-12-08
+- DOCX import now rejects present-but-invalid, non-finite, missing or non-positive page dimensions instead of silently retaining default A4 geometry.
+- ODT import now rejects incomplete dimensions and unsupported/malformed page-size units; explicitly supplied invalid orientation values are rejected.
+- Added DOCX/ODT malformed page-geometry regression cases. Tests remain unexecuted.
