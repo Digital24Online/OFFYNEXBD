@@ -3631,12 +3631,11 @@ Future<void> showCustomFontSizeDialog() async {
 
   Future<void> importWriterImageAsText() async {
     try {
-      final selection = await FilePicker.pickFiles(
+      final selectedFiles = await FilePicker.pickFiles(
         type: FileType.image,
-        allowMultiple: true,
       );
-      if (selection == null || selection.files.isEmpty || !mounted) return;
-      if (selection.files.length > 100) {
+      if (selectedFiles.isEmpty || !mounted) return;
+      if (selectedFiles.length > 100) {
         _showMessage(_t(
           'একসাথে সর্বোচ্চ ১০০টি পৃষ্ঠা নির্বাচন করা যাবে।',
           'Choose up to 100 scanned pages at a time.',
@@ -3648,8 +3647,8 @@ Future<void> showCustomFontSizeDialog() async {
 
       final pageTexts = <String>[];
       var skippedPages = 0;
-      for (var index = 0; index < selection.files.length; index++) {
-        final picked = selection.files[index];
+      for (var index = 0; index < selectedFiles.length; index++) {
+        final picked = selectedFiles[index];
         final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
         if (fileSize <= 0 ||
             fileSize > PdfToDocumentService.maxImageBytes ||
@@ -3683,7 +3682,7 @@ Future<void> showCustomFontSizeDialog() async {
           'ছবি থেকে কোনো লেখা শনাক্ত হয়নি। পরিষ্কার ও সোজা ছবি ব্যবহার করুন।',
         );
       }
-      final title = selection.files.first.name
+      final title = selectedFiles.first.name
           .replaceFirst(RegExp(r'\.[^.]+$'), '')
           .trim();
       await _saveImportedWriterDocument(
@@ -3717,7 +3716,7 @@ Future<void> showCustomFontSizeDialog() async {
     await saveDocument(rethrowOnError: true);
 
     final scanner = DocumentScanner(
-      options: const DocumentScannerOptions(
+      options: DocumentScannerOptions(
         documentFormats: {DocumentFormat.jpeg, DocumentFormat.pdf},
         mode: ScannerMode.full,
         pageLimit: 100,
