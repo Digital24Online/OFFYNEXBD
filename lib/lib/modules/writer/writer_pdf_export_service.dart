@@ -203,7 +203,7 @@ class WriterPdfExportService {
               'webp' => (img.WebPDecoder()..maxPixels = 40000000)
                   .decode(imageBytes),
               'gif' => (img.GifDecoder()..maxPixels = 40000000)
-                  .decode(imageBytes, frame: 0),
+                  .decode(imageBytes),
               'bmp' => img.BmpDecoder(maxPixels: 40000000)
                   .decode(imageBytes, frame: 0),
               _ => null,
