@@ -702,7 +702,7 @@ void main() {
     final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
     expect(
       editor.controller.document.toDelta().toJson().any(
-        (operation) => (operation['insert'] as Map?)?.containsKey('offynexbd-writer-page-break') == true,
+        (operation) => (operation['insert'] is Map) && (operation['insert'] as Map).containsKey('offynexbd-writer-page-break'),
       ),
       isTrue,
     );
