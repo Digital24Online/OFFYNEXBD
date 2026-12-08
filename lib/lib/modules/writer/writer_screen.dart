@@ -3528,14 +3528,14 @@ Future<void> insertWriterImage() async {
       return;
     }
 
-    final extension =
-        (pickedFile.extension ?? 'png').toLowerCase();
+    final pickedExtension =
+        (pickedFile.extension ?? '').toLowerCase();
 
     const allowedExtensions = [
       'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp',
     ];
 
-    if (!allowedExtensions.contains(extension)) {
+    if (!allowedExtensions.contains(pickedExtension)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(_t('এই ছবির ফরম্যাট সমর্থিত নয়।', 'This image format is not supported.')),
@@ -3555,6 +3555,22 @@ Future<void> insertWriterImage() async {
       );
       return;
     }
+
+    final detectedExtension =
+        WriterDocumentFormatService.detectImageExtension(bytes);
+    if (detectedExtension == null ||
+        detectedExtension != (pickedExtension == 'jpeg' ? 'jpg' : pickedExtension)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_t(
+            'ছবির ডেটা ও ফাইল ফরম্যাট মিলছে না অথবা ফরম্যাটটি সমর্থিত নয়।',
+            'Image bytes do not match the selected file format or the format is unsupported.',
+          )),
+        ),
+      );
+      return;
+    }
+    final extension = detectedExtension;
 
     final appDirectory =
         await getApplicationSupportDirectory();
