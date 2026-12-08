@@ -885,7 +885,7 @@ class WriterDocumentFormatService {
       final doc = XmlDocument.parse(utf8.decode(_fileBytes(stylesFile)));
       final pageLayouts = _descendants(doc, 'page-layout-properties').toList(growable: false);
       final layoutSignatures = pageLayouts.map((props) => [
-        'page-width', 'page-height', 'print-orientation',
+        'page-width', 'page-height', 'print-orientation', 'background-color',
         'margin-top', 'margin-bottom', 'margin-left', 'margin-right',
       ].map((name) => _attribute(props, name) ?? '').join('|')).toSet();
       if (layoutSignatures.length > 1) {
