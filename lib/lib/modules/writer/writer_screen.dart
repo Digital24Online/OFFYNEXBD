@@ -600,7 +600,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
   // Writer-এর অতিরিক্ত নথি, রিভিউ ও ভিউ সেটিংস।
   double zoomLevel = 1.0;
-  String viewFit = 'Width';
+  String viewFit = 'Page';
   final TransformationController _pageTransformController = TransformationController();
   Offset? _pagePointerDownPosition;
   bool _pagePointerMoved = false;
@@ -1456,7 +1456,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           ElevatedButton(
             onPressed: () =>
                 Navigator.pop(dialogContext, noteValue.trim()),
-            child: Text(_ribbonLabel('Insert')),
+            child: Text(_ribbonLabel('Add')),
           ),
         ],
       ),
@@ -1745,7 +1745,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           ElevatedButton(
             onPressed: () =>
                 Navigator.pop(dialogContext, captionValue.trim()),
-            child: Text(_ribbonLabel('Insert')),
+            child: Text(_ribbonLabel('Add')),
           ),
         ],
       ),
@@ -2867,7 +2867,7 @@ Future<void> showCustomFontSizeDialog() async {
         {'style': existingStyle},
         {key: points.toDouble()},
       );
-      final attribute = Attribute.fromKeyValue('style', encodedStyle);
+      final attribute = StyleAttribute(encodedStyle);
       if (attribute != null) {
         quillController.formatText(lineEnd, 1, attribute);
       }
@@ -5293,6 +5293,8 @@ Future<void> insertWriterImage() async {
     // The recovery-only view must never persist its temporary empty editor,
     // including through the final save normally performed during disposal.
     if (_documentContentBlocked) {
+      if (editorFocusNode.hasFocus) editorFocusNode.unfocus();
+      if (titleFocusNode.hasFocus) titleFocusNode.unfocus();
       _pageTransformController.dispose();
       editorFocusNode.dispose();
       titleFocusNode.dispose();
@@ -5340,6 +5342,8 @@ Future<void> insertWriterImage() async {
         })
         .catchError((Object error) {});
 
+    if (editorFocusNode.hasFocus) editorFocusNode.unfocus();
+    if (titleFocusNode.hasFocus) titleFocusNode.unfocus();
     _pageTransformController.dispose();
     editorFocusNode.dispose();
     titleFocusNode.dispose();
