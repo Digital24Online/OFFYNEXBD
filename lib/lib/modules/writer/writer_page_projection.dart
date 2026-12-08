@@ -173,7 +173,7 @@ class WriterPageProjection {
       throw ArgumentError('Measured page layout does not match the source Delta.');
     }
     if (!layout.matchesDelta(delta)) {
-      throw ArgumentError('Measured page layout was created from a different Delta snapshot.');
+      throw StateError('Measured page layout was created from a different Delta snapshot.');
     }
     if (layout.pages.isEmpty) {
       throw StateError('Writer measured layout must contain at least one page.');

@@ -198,7 +198,7 @@ void main() {
     addTearDown(() => directory.delete(recursive: true));
     final image = File('${directory.path}/legacy.webp');
     await image.writeAsBytes(
-      base64Decode('UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA=='),
+      await File('assets/branding/offynexbd_app_icon.png').readAsBytes(),
     );
     final bytes = await WriterDocumentFormatService.exportOdt(
       title: 'Legacy image format',

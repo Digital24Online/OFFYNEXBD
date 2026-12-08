@@ -985,7 +985,8 @@ class WriterDocxExportService {
           'transform:rotate(${data['rotation']}deg);';
     final label = _escape(data['text']?.toString() ?? '');
     final arrow = type == 'arrow' ? ' ➜' : '';
-    return '<div style="$style">${lineStyle ? arrow : label}</div>';
+    final shapeText = [arrow, label].where((part) => part.isNotEmpty).join(' ');
+    return '<div style="$style">$shapeText</div>';
   }
 
   static String _tableHtml(String raw) {
