@@ -1667,7 +1667,7 @@ ${manifestImages.join('\n')}
         startsWithBytes([0x47, 0x49, 0x46, 0x38, 0x39, 0x61])) {
       return 'gif';
     }
-    if (startsWithBytes([0x42, 0x4D])) return 'bmp';
+    if (bytes.length >= 14 && startsWithBytes([0x42, 0x4D])) return 'bmp';
     if (bytes.length >= 12 &&
         startsWithBytes([0x52, 0x49, 0x46, 0x46]) &&
         bytes[8] == 0x57 &&
