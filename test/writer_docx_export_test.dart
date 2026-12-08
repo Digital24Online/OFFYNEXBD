@@ -230,7 +230,7 @@ void main() {
       final contentTypes = utf8.decode(
         archive.findFile('[Content_Types].xml')!.readBytes()!,
       );
-      expect(contentTypes, contains('Extension="gif" ContentType="image/gif"'));
+      expect(contentTypes, contains('Extension="png" ContentType="image/png"'));
     } finally {
       await directory.delete(recursive: true);
     }
