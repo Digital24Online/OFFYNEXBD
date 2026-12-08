@@ -1219,7 +1219,13 @@ class WriterDocumentFormatService {
           }
           borderColor ??= nextBorder;
           backgroundColor ??= nextBackground;
-          if (rowIndex == 0 && styleName?.endsWith('Header') == true) headerRow = true;
+          final rowParent = row.parent;
+          if (rowIndex == 0 &&
+              (styleName?.endsWith('Header') == true ||
+                  (rowParent is XmlElement &&
+                      rowParent.name.local == 'table-header-rows'))) {
+            headerRow = true;
+          }
         }
         final value = _descendants(cell, 'p').map(_plainText).join('\n');
         if (value.length > 20000) {
