@@ -169,10 +169,15 @@ class WriterDocxExportService {
           var exportBytes = bytes;
           final mime = extension == 'jpg' ? 'image/jpeg' : 'image/png';
           if (extension != 'jpg' && extension != 'png') {
-            final decoded = extension == 'webp'
-                ? (img.WebPDecoder()..maxPixels = 40000000)
-                    .decode(bytes, frame: 0)
-                : img.decodeImage(bytes, frame: 0);
+            final decoded = switch (extension) {
+              'webp' => (img.WebPDecoder()..maxPixels = 40000000)
+                  .decode(bytes, frame: 0),
+              'gif' => (img.GifDecoder()..maxPixels = 40000000)
+                  .decode(bytes, frame: 0),
+              'bmp' => img.BmpDecoder(maxPixels: 40000000)
+                  .decode(bytes, frame: 0),
+              _ => null,
+            };
             if (decoded == null) {
               throw FormatException('Writer image could not be converted for DOCX export: $path');
             }
