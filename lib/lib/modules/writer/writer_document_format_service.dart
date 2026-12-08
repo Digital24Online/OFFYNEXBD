@@ -1364,9 +1364,16 @@ class WriterDocumentFormatService {
       }
     }
 
-    void flushParagraph([Map<String, dynamic> block = const {}]) {
+    void flushParagraph([
+      Map<String, dynamic> block = const {},
+      bool includeEmpty = true,
+    ]) {
       final value = paragraph.toString();
       paragraph.clear();
+      if (value.isEmpty && !includeEmpty) {
+        closeList();
+        return;
+      }
       final heading = block['header'];
       final tag = heading is int && heading >= 1 && heading <= 3 ? 'text:h' : 'text:p';
       final headingLevel = heading is int ? ' text:outline-level="$heading"' : '';
@@ -1428,7 +1435,7 @@ class WriterDocumentFormatService {
           if (i < parts.length - 1) flushParagraph(attrs);
         }
       } else if (insert is Map && insert['image'] is String) {
-        flushParagraph();
+        flushParagraph(attrs, false);
         final source = File(insert['image'] as String);
         if (!await source.exists()) throw StateError('Writer image is missing: ${source.path}');
         final data = await source.readAsBytes();
@@ -1447,11 +1454,11 @@ class WriterDocumentFormatService {
         manifestImages.add('<manifest:file-entry manifest:full-path="$name" manifest:media-type="${_imageMime(ext)}"/>');
         content.write('<text:p><draw:frame draw:name="Image$imageIndex" text:anchor-type="as-char"><draw:image xlink:href="$name" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame></text:p>');
       } else if (insert is Map && insert.containsKey(WriterPageBreakEmbed.embedType)) {
-        flushParagraph();
+        flushParagraph(attrs, false);
         closeList();
         content.write('<text:p text:style-name="OFFYNEXPageBreak"/>');
       } else if (insert is Map && insert['offynexbd-writer-table'] is String) {
-        flushParagraph();
+        flushParagraph(attrs, false);
         final rawTable = insert['offynexbd-writer-table'] as String;
         final decodedTable = jsonDecode(rawTable);
         if (decodedTable is! Map) {
