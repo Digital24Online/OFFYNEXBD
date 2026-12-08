@@ -3342,6 +3342,7 @@ Future<String> _recognizePdfPages(Uint8List pdfBytes) async {
 }
 
 Future<void> importPdfAsText() async {
+  if (_contentLoadError || quillController.readOnly) return;
   try {
     final picked = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['pdf']);
     if (picked == null || !mounted) return;
@@ -3397,6 +3398,7 @@ Future<void> importPdfAsText() async {
 }
 
 Future<void> importImageAsText() async {
+  if (_contentLoadError || quillController.readOnly) return;
   if (Platform.isWindows) {
     _showMessage(_t('Windows সংস্করণে OCR ইঞ্জিন উপলব্ধ নয়।', 'The OCR engine is not available in the Windows build.'));
     return;
@@ -3440,6 +3442,7 @@ Future<void> importImageAsText() async {
 }
 
 Future<void> scanWriterDocument() async {
+  if (_contentLoadError || quillController.readOnly) return;
   if (!Platform.isAndroid) {
     _showMessage(_t('ডকুমেন্ট স্ক্যানার বর্তমানে Android-এ উপলব্ধ।', 'Document scanning is currently available on Android.'));
     return;
