@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -12,7 +13,9 @@ void main() {
       final sourceImages = Directory('${root.path}/source-images');
       await sourceImages.create(recursive: true);
       final sourceImage = File('${sourceImages.path}/sample.png');
-      await sourceImage.writeAsBytes(<int>[1, 2, 3, 4]);
+      await sourceImage.writeAsBytes(base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jp2sAAAAASUVORK5CYII=',
+      ));
 
       final documents = <Map<String, dynamic>>[
         <String, dynamic>{
