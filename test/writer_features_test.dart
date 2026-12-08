@@ -30,6 +30,10 @@ void main() {
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
 
+    final fontImport = find.byKey(const ValueKey('writer-home-import-font'));
+    expect(fontImport, findsOneWidget);
+    await tester.ensureVisible(fontImport);
+
     final fontColor = find.byKey(const ValueKey('writer-home-font-color'));
     final highlight = find.byKey(const ValueKey('writer-home-text-highlight'));
     final superscript = find.byKey(const ValueKey('writer-home-superscript'));
