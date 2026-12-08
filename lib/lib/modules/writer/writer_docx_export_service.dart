@@ -381,17 +381,19 @@ class WriterDocxExportService {
     }
     final borderHex = colorHex(decoded['borderColor'], '333333');
     final backgroundHex = colorHex(decoded['backgroundColor'], 'FFFFFF');
+    final hasHeader = decoded['headerRow'] == true;
     final html = StringBuffer(
       '<table border="1" bordercolor="#$borderHex" style="border-collapse:collapse;border:1px solid #$borderHex">',
     );
-    for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+
+    void writeRow(int rowIndex, {required bool header}) {
       final row = rows[rowIndex];
       if (row is! List || row.length > 10) {
         throw const FormatException('Writer table exceeds the 10-column DOCX export limit or has an invalid row.');
       }
       html.write('<tr>');
       for (final cell in row) {
-        final tag = rowIndex == 0 && decoded['headerRow'] == true ? 'th' : 'td';
+        final tag = header ? 'th' : 'td';
         final value = cell?.toString() ?? '';
         if (value.length > 20000) {
           throw const FormatException('Writer table cell exceeds the 20,000-character DOCX export limit.');
@@ -401,6 +403,25 @@ class WriterDocxExportService {
         );
       }
       html.write('</tr>');
+    }
+
+    if (hasHeader) {
+      html.write('<thead>');
+      writeRow(0, header: true);
+      html.write('</thead>');
+      if (rows.length > 1) {
+        html.write('<tbody>');
+        for (var rowIndex = 1; rowIndex < rows.length; rowIndex++) {
+          writeRow(rowIndex, header: false);
+        }
+        html.write('</tbody>');
+      }
+    } else {
+      html.write('<tbody>');
+      for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+        writeRow(rowIndex, header: false);
+      }
+      html.write('</tbody>');
     }
     html.write('</table>');
     return html.toString();
