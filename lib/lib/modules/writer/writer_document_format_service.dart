@@ -550,10 +550,51 @@ class WriterDocumentFormatService {
   }
 
   static String _fontFamilyCategory(String family) {
-    final value = family.toLowerCase().trim();
-    if (value.contains('sans') || value.contains('arial') || value.contains('calibri') || value.contains('helvetica') || value.contains('roboto')) return 'sans-serif';
-    if (value.contains('serif') || value.contains('times') || value.contains('georgia') || value.contains('cambria')) return 'serif';
-    return 'sans-serif';
+    final value = family.toLowerCase().trim().replaceAll('"', '').replaceAll("'", '');
+    if (value.isEmpty) {
+      throw const FormatException('Document font family is empty.');
+    }
+    if (value.contains('sans') ||
+        value.contains('arial') ||
+        value.contains('aptos') ||
+        value.contains('calibri') ||
+        value.contains('helvetica') ||
+        value.contains('roboto') ||
+        value.contains('verdana') ||
+        value.contains('tahoma') ||
+        value.contains('segoe') ||
+        value.contains('liberation sans') ||
+        value.contains('dejavu sans')) {
+      return 'sans-serif';
+    }
+    if (value.contains('serif') ||
+        value.contains('times') ||
+        value.contains('georgia') ||
+        value.contains('cambria') ||
+        value.contains('garamond') ||
+        value.contains('palatino') ||
+        value.contains('book antiqua') ||
+        value.contains('liberation serif') ||
+        value.contains('dejavu serif')) {
+      return 'serif';
+    }
+    throw FormatException(
+      'Document uses the unsupported font family "$family". Import is stopped rather than silently substituting a different font.',
+    );
+  }
+
+  static String _fontFamilyCategoryFromList(String families) {
+    final values = families
+        .split(',')
+        .map((value) => value.trim())
+        .where((value) => value.isNotEmpty);
+    final categories = values.map(_fontFamilyCategory).toSet();
+    if (categories.length != 1) {
+      throw const FormatException(
+        'Document uses multiple incompatible font families in one text style that Writer cannot preserve.',
+      );
+    }
+    return categories.single;
   }
 
   static Map<String, dynamic> _docxRunAttributes(XmlElement? props) {
@@ -592,8 +633,28 @@ class WriterDocumentFormatService {
       result['size'] = (halfPoints / 2 * 4 / 3).toStringAsFixed(2);
     }
     final fonts = _firstChild(props, 'rFonts');
-    final family = fonts == null ? null : _attribute(fonts, 'ascii');
-    if (family != null) result['font'] = _fontFamilyCategory(family);
+    if (fonts != null) {
+      final familyValues = ['ascii', 'hAnsi', 'eastAsia', 'cs']
+          .map((key) => _attribute(fonts, key))
+          .whereType<String>()
+          .map((value) => value.trim())
+          .where((value) => value.isNotEmpty)
+          .toSet();
+      if (familyValues.isNotEmpty) {
+        final categories = familyValues.map(_fontFamilyCategory).toSet();
+        if (categories.length != 1) {
+          throw const FormatException(
+            'DOCX run uses different script-specific font families that Writer cannot preserve in one text run.',
+          );
+        }
+        result['font'] = categories.single;
+      } else if (['asciiTheme', 'hAnsiTheme', 'eastAsiaTheme', 'cstheme']
+          .any((key) => _attribute(fonts, key) != null)) {
+        throw const FormatException(
+          'DOCX run uses theme-based fonts that Writer cannot resolve safely.',
+        );
+      }
+    }
     return result;
   }
 
@@ -960,7 +1021,7 @@ class WriterDocumentFormatService {
       }
     }
     final family = _attribute(props, 'font-family');
-    if (family != null) result['font'] = _fontFamilyCategory(family);
+    if (family != null) result['font'] = _fontFamilyCategoryFromList(family);
     return result;
   }
 
