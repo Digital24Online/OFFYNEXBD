@@ -27,10 +27,12 @@ class WriterContentMetrics {
     }
 
     var totalHeight = 0.0;
+    var previousWasPageBreak = false;
     final paragraph = <InlineSpan>[];
     var paragraphAttributes = <String, dynamic>{};
 
-    void flushParagraph() {
+    void flushParagraph({bool includeEmpty = true}) {
+      if (paragraph.isEmpty && !includeEmpty) return;
       final indentValue = paragraphAttributes['indent'];
       final indent = indentValue is num
           ? indentValue.toDouble()
@@ -47,10 +49,12 @@ class WriterContentMetrics {
       totalHeight += height + 4;
       paragraph.clear();
       paragraphAttributes = <String, dynamic>{};
+      previousWasPageBreak = false;
     }
 
     void addText(String value, Map<String, dynamic> attributes) {
       if (value.isEmpty) return;
+      previousWasPageBreak = false;
       final rawSize = attributes['size'];
       final parsedSize = rawSize is num
           ? rawSize.toDouble()
@@ -93,29 +97,32 @@ class WriterContentMetrics {
         }
       } else if (insert is Map) {
         if (insert.containsKey('image')) {
-          flushParagraph();
+          flushParagraph(includeEmpty: false);
           // The image embed builder constrains the rendered image; reserve a
           // conservative editing height until the image's intrinsic size is
           // measured by the actual widget layout.
           totalHeight += 224;
+          previousWasPageBreak = false;
         } else if (insert.containsKey('offynexbd-writer-table')) {
-          flushParagraph();
+          flushParagraph(includeEmpty: false);
           totalHeight += _estimateTableHeight(
             insert['offynexbd-writer-table'],
             maxWidth,
             textDirection,
             defaultFontSize,
           );
+          previousWasPageBreak = false;
         } else if (insert.containsKey('offynexbd-writer-page-break')) {
-          flushParagraph();
+          flushParagraph(includeEmpty: false);
           final remainder = totalHeight % pageContentHeight;
           if (remainder > 0.5) {
             totalHeight += pageContentHeight - remainder;
-          } else {
-            // At a page boundary, a hard break skips the next whole page;
-            // this also preserves leading and consecutive explicit breaks.
+          } else if (totalHeight <= 0.5 || previousWasPageBreak) {
+            // A leading or consecutive hard break skips one complete page.
+            // Content ending at a page boundary needs no additional gap.
             totalHeight += pageContentHeight;
           }
+          previousWasPageBreak = true;
         }
       }
     }
