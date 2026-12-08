@@ -316,4 +316,34 @@ void main() {
     expect(imported.warnings.join(' '), contains('Dynamic Word fields'));
   });
 
+  test('ODT import reports tracked changes, annotations, notes and embedded objects', () async {
+    final archive = Archive();
+    const xml = '''
+<office:document-content
+ xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+ xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0">
+ <office:body><office:text>
+  <text:tracked-changes/>
+  <text:p>Body text</text:p>
+  <office:annotation/>
+  <text:note/>
+  <draw:object/>
+ </office:text></office:body>
+</office:document-content>''';
+    final data = utf8.encode(xml);
+    archive.addFile(ArchiveFile('content.xml', data.length, data));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+      extension: 'odt',
+      imageDirectory: temp,
+      title: 'review.odt',
+    );
+    expect(imported.warnings, hasLength(4));
+    expect(imported.warnings.join(' '), contains('tracked changes'));
+    expect(imported.warnings.join(' '), contains('comments'));
+    expect(imported.warnings.join(' '), contains('footnotes/endnotes'));
+    expect(imported.warnings.join(' '), contains('Embedded ODF objects'));
+  });
+
 }
