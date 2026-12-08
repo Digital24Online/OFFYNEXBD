@@ -354,7 +354,7 @@ class WriterDocxExportService {
       if ((font == null || font.isEmpty) && size == null) continue;
       for (final part in insert.split('\n').where((part) => part.isNotEmpty)) {
         fontSegments.add(_WriterFontSegment(
-          part,
+          text: part,
           font: font,
           size: size,
         ));
