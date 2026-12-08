@@ -410,6 +410,7 @@ class WriterDocxExportService {
       final normalized = uri?.toString();
       final lower = normalized?.toLowerCase() ?? '';
       final safeUri = normalized != null &&
+          normalized.length <= 2048 &&
           !normalized.contains(RegExp(r'[\r\n]')) &&
           !lower.contains('%0d') &&
           !lower.contains('%0a');
