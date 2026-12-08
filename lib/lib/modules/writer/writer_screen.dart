@@ -3418,10 +3418,10 @@ Future<void> importPdfAsText() async {
       // Fall back to page rasterization for PDFs the text parser cannot read.
     }
     if (extracted.trim().isEmpty) {
-      if (Platform.isWindows) {
+      if (Platform.isWindows || Platform.isMacOS) {
         _showMessage(_t(
             'Windows ও macOS সংস্করণে স্ক্যান করা PDF-এর OCR বর্তমানে উপলব্ধ নয়।',
-            'OCR for scanned PDFs is unavailable in the Windows desktop build.'));
+            'OCR for scanned PDFs is currently unavailable on Windows and macOS.'));
         return;
       }
       extracted = await _recognizePdfPages(bytes);
@@ -3440,10 +3440,10 @@ Future<void> importPdfAsText() async {
 
 Future<void> importImageAsText() async {
   if (_contentLoadError || quillController.readOnly) return;
-  if (Platform.isWindows) {
+  if (Platform.isWindows || Platform.isMacOS) {
     _showMessage(_t(
       'Windows ও macOS সংস্করণে OCR বর্তমানে উপলব্ধ নয়।',
-      'OCR is unavailable in the Windows desktop build.',
+      'OCR is currently unavailable on Windows and macOS.',
     ));
     return;
   }
