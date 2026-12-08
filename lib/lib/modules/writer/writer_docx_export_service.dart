@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:docx_creator/docx_creator.dart';
+import 'package:image/image.dart' as img;
 import 'writer_page_break.dart';
 import 'writer_document_format_service.dart';
 
@@ -160,14 +161,22 @@ class WriterDocxExportService {
               detectedExtension != (extension == 'jpeg' ? 'jpg' : extension)) {
             throw FormatException('Writer image bytes do not match the saved file extension: $path');
           }
-          final mime = switch (extension) {
+          var exportBytes = bytes;
+          var mime = switch (extension) {
             'jpg' || 'jpeg' => 'image/jpeg',
-            'webp' => 'image/webp',
+            'webp' => 'image/png',
             'gif' => 'image/gif',
             'bmp' => 'image/bmp',
             _ => 'image/png',
           };
-          html.write('<p><img src="data:$mime;base64:${base64Encode(bytes)}" /></p>');
+          if (extension == 'webp') {
+            final decoded = img.decodeImage(bytes, frame: 0);
+            if (decoded == null) {
+              throw FormatException('Writer WebP image could not be decoded for DOCX export: $path');
+            }
+            exportBytes = img.encodePng(decoded);
+          }
+          html.write('<p><img src="data:$mime;base64:${base64Encode(exportBytes)}" /></p>');
         } else if (insert.containsKey(WriterPageBreakEmbed.embedType)) {
           if (line.isNotEmpty) flushLine(attributes);
           closeAllLists();
