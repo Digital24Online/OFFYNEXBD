@@ -2873,6 +2873,7 @@ Future<void> showCustomFontSizeDialog() async {
   void _applyParagraphSpacing(String key, int points) {
     if (key != 'spaceBefore' && key != 'spaceAfter') return;
     final plainText = quillController.document.toPlainText();
+    final deltaOperations = quillController.document.toDelta().toJson();
     final selection = quillController.selection;
     final start = selection.start.clamp(0, plainText.length);
     final end = selection.end.clamp(start, plainText.length);
@@ -2880,9 +2881,20 @@ Future<void> showCustomFontSizeDialog() async {
     while (lineStart < plainText.length && lineStart <= end) {
       final lineEnd = plainText.indexOf('\n', lineStart);
       if (lineEnd < 0) break;
-      final lineAttributes =
-          quillController.document.collectStyle(lineEnd, 1).attributes;
-      final existingStyle = lineAttributes['style']?.value?.toString() ?? '';
+      var existingStyle = '';
+      var sourceOffset = 0;
+      for (final operation in deltaOperations) {
+        final insert = operation['insert'];
+        final length = insert is String ? insert.length : 1;
+        if (insert is String && lineEnd >= sourceOffset &&
+            lineEnd < sourceOffset + length &&
+            insert.codeUnitAt(lineEnd - sourceOffset) == 10) {
+          final attributes = operation['attributes'];
+          if (attributes is Map) existingStyle = attributes['style']?.toString() ?? '';
+          break;
+        }
+        sourceOffset += length;
+      }
       final encodedStyle = encodeWriterParagraphMetrics(
         {'style': existingStyle},
         {key: points.toDouble()},
@@ -5309,27 +5321,28 @@ Future<void> insertWriterImage() async {
     final title = titleController;
     final quill = quillController;
     final transform = _pageTransformController;
-    editorNode.canRequestFocus = false;
-    titleNode.canRequestFocus = false;
-    // QuillEditor, InteractiveViewer and TextField are descendants that still
-    // hold these objects while the parent State is being unmounted. Dispose
-    // only after the frame has removed those descendants and their listeners.
-    // Remove focus while the Quill/TextField render objects are still attached.
-    // Deferring unfocus until after unmount triggers Quill IME geometry callbacks
-    // against detached render objects during route changes and widget disposal.
-    if (editorNode.hasFocus) editorNode.unfocus();
-    if (titleNode.hasFocus) titleNode.unfocus();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Allow any outgoing Material/Quill transition widgets one complete
-      // frame to detach before disposing controllers they may still listen to.
+    // A popped route can keep its outgoing editor subtree alive for the
+    // transition duration. Keep its controllers/focus nodes alive until that
+    // subtree has detached; unfocusing earlier makes Quill schedule caret
+    // geometry work against RenderObjects that are already detached.
+    void disposeAfterTransition(int framesRemaining) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (framesRemaining > 1) {
+          WidgetsBinding.instance.scheduleFrame();
+          disposeAfterTransition(framesRemaining - 1);
+          return;
+        }
+        if (editorNode.hasFocus) editorNode.unfocus();
+        if (titleNode.hasFocus) titleNode.unfocus();
         transform.dispose();
         editorNode.dispose();
         titleNode.dispose();
         title.dispose();
         quill.dispose();
       });
-    });
+      WidgetsBinding.instance.scheduleFrame();
+    }
+    disposeAfterTransition(24);
   }
 
   @override

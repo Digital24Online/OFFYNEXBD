@@ -39,10 +39,16 @@ class PortableWorkspaceBackupService {
     if (!validSignature) {
       throw const FormatException('Portable backup asset bytes do not match the declared image type.');
     }
-    await PdfToDocumentService.validateImageBytes(
-      bytes,
-      sourceName: 'asset.$normalized',
-    );
+    try {
+      await PdfToDocumentService.validateImageBytes(
+        bytes,
+        sourceName: 'asset.$normalized',
+      );
+    } on FormatException {
+      rethrow;
+    } catch (_) {
+      throw const FormatException('Portable backup contains invalid image data.');
+    }
   }
 
   static Future<void> _writeAtomically(File target, List<int> bytes) async {
