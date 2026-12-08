@@ -2017,24 +2017,20 @@ ${manifestImages.join('\n')}
         validateImageDimensions(frame.image.width, frame.image.height);
         if (isPng) return (bytes: bytes, extension: 'png');
         if (isJpeg) return (bytes: bytes, extension: 'jpg');
-      } finally {
-        frame.image.dispose();
-      }
-      try {
-        final frame = await codec.getNextFrame();
-        try {
-          final pngData = await frame.image.toByteData(
-            format: ui.ImageByteFormat.png,
-          );
-          if (pngData == null) {
-            return (bytes: bytes, extension: safeFallback);
-          }
-          return (bytes: pngData.buffer.asUint8List(), extension: 'png');
-        } finally {
-          frame.image.dispose();
+        // Reuse the decoded frame. Calling getNextFrame a second time on a
+        // single-frame WebP/GIF codec is not guaranteed to yield another frame
+        // and previously caused valid legacy WebP images to remain mislabeled.
+        final pngData = await frame.image.toByteData(
+          format: ui.ImageByteFormat.png,
+        );
+        if (pngData == null) {
+          return (bytes: bytes, extension: safeFallback);
         }
+        return (bytes: pngData.buffer.asUint8List(), extension: 'png');
       } catch (_) {
         return (bytes: bytes, extension: safeFallback);
+      } finally {
+        frame.image.dispose();
       }
     } finally {
       codec.dispose();
