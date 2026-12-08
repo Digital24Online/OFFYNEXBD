@@ -87,12 +87,14 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   String _t(String bn, String en) => widget.isBangla ? bn : en;
   int borderColor = 0xFF333333;
   int backgroundColor = 0xFFFFFFFF;
+  bool headerRow = true;
   String? initializationError;
 
   @override
   void initState() {
     super.initState();
     final data = widget.initialData;
+    headerRow = data?['headerRow'] is bool ? data!['headerRow'] as bool : true;
     borderColor = data?['borderColor'] is int
         ? data!['borderColor'] as int
         : 0xFF333333;
@@ -256,7 +258,7 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
 
     Navigator.of(context).pop(<String, dynamic>{
       'rows': rows,
-      'headerRow': true,
+      'headerRow': headerRow,
       'version': 1,
       'borderColor': borderColor,
       'backgroundColor': backgroundColor,
@@ -324,6 +326,14 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
             const SizedBox(height: 10),
             Text(_t('${cells.length} সারি  ·  $columnCount কলাম', '${cells.length} rows  ·  $columnCount columns')),
             const SizedBox(height: 8),
+            CheckboxListTile(
+              value: headerRow,
+              onChanged: (value) => setState(() => headerRow = value ?? false),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(_t('প্রথম সারি শিরোনাম', 'First row is a header')),
+            ),
             Expanded(
               child: SingleChildScrollView(
                 child: SingleChildScrollView(
