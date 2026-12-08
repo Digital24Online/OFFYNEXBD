@@ -385,6 +385,7 @@ class WriterDocumentFormatService {
       'pageSize': 'A4', 'orientation': 'Portrait', 'marginPreset': 'Normal',
       'top': 1.0, 'bottom': 1.0, 'left': 1.0, 'right': 1.0,
       'pageBackgroundColor': 0xFFFFFFFF,
+      'showPageBorder': false,
     };
     if (section == null) return defaults;
     final size = _firstChild(section, 'pgSz');
@@ -438,6 +439,16 @@ class WriterDocumentFormatService {
           defaults[key] = inches;
         }
       }
+    }
+    final pageBorders = _firstChild(section, 'pgBorders');
+    if (pageBorders != null) {
+      defaults['showPageBorder'] = _elementChildren(pageBorders).any((edge) {
+        if (!const {'top', 'bottom', 'left', 'right'}.contains(edge.name.local)) {
+          return false;
+        }
+        final value = _attribute(edge, 'val')?.toLowerCase();
+        return value != null && !const {'none', 'nil'}.contains(value);
+      });
     }
     return defaults;
   }
