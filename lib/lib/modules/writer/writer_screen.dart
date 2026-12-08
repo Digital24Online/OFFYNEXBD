@@ -3835,6 +3835,7 @@ Future<void> showCustomFontSizeDialog() async {
       if (scannedPdfFile != null &&
           await scannedPdfFile.exists() &&
           await scannedPdfFile.length() <= PdfToDocumentService.maxPdfBytes) {
+        if (!mounted) return;
         final sharePdf = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
