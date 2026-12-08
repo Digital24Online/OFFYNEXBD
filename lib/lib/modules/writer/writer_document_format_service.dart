@@ -1237,6 +1237,38 @@ class WriterDocumentFormatService {
     );
     final paragraph = StringBuffer();
     final inlineTextStyles = <String, String>{};
+    final paragraphStyles = <String, String>{};
+    String paragraphStyleName(Map<String, dynamic> block) {
+      final properties = <String>[];
+      final alignment = switch (block['align']?.toString()) {
+        'center' => 'center',
+        'right' => 'end',
+        'justify' => 'justify',
+        'left' => 'start',
+        _ => null,
+      };
+      if (alignment != null) {
+        properties.add('fo:text-align="$alignment"');
+      }
+      final rawIndent = block['indent'];
+      final indent = (rawIndent is num
+              ? rawIndent.toDouble()
+              : double.tryParse(rawIndent?.toString() ?? '') ?? 0)
+          .clamp(0, 8)
+          .toInt();
+      if (indent > 0) {
+        properties.add(
+          'fo:margin-left="${(indent * 0.635).toStringAsFixed(3)}cm"',
+        );
+      }
+      if (properties.isEmpty) return '';
+      final key = properties.join(' ');
+      return paragraphStyles.putIfAbsent(
+        key,
+        () => 'P_${paragraphStyles.length + 1}',
+      );
+    }
+
     String inlineStyleName(Map<String, dynamic> attrs) {
       final properties = <String>[];
       if (attrs['bold'] == true) properties.add('fo:font-weight="bold"');
@@ -1275,7 +1307,11 @@ class WriterDocumentFormatService {
       final heading = block['header'];
       final tag = heading is int && heading >= 1 && heading <= 3 ? 'text:h' : 'text:p';
       final level = heading is int ? ' text:outline-level="$heading"' : '';
-      final element = '<$tag$level>$value</$tag>';
+      final paragraphStyle = paragraphStyleName(block);
+      final styleAttribute = paragraphStyle.isEmpty
+          ? ''
+          : ' text:style-name="$paragraphStyle"';
+      final element = '<$tag$level$styleAttribute>$value</$tag>';
       final listKind = block['list'];
       if (listKind == 'bullet' || listKind == 'ordered') {
         if (openListKind != listKind) {
@@ -1388,6 +1424,7 @@ ${tableCellStyles.toString()}
 <style:style style:name="T_Italic" style:family="text"><style:text-properties fo:font-style="italic"/></style:style>
 <style:style style:name="T_Underline" style:family="text"><style:text-properties style:text-underline-style="solid"/></style:style>
 ${inlineTextStyles.entries.map((entry) => '<style:style style:name="${entry.value}" style:family="text"><style:text-properties ${entry.key}/></style:style>').join('\n')}
+${paragraphStyles.entries.map((entry) => '<style:style style:name="${entry.value}" style:family="paragraph"><style:paragraph-properties ${entry.key}/></style:style>').join('\n')}
 </office:styles>
 <office:automatic-styles><style:style style:name="OFFYNEXPageBreak" style:family="paragraph"><style:paragraph-properties fo:break-before="page"/></style:style><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="${page[0].toStringAsFixed(2)}cm" fo:page-height="${page[1].toStringAsFixed(2)}cm" style:print-orientation="${pageLayout['orientation'] == 'Landscape' ? 'landscape' : 'portrait'}" fo:margin-top="${margin('top')}" fo:margin-bottom="${margin('bottom')}" fo:margin-left="${margin('left')}" fo:margin-right="${margin('right')}"/></style:page-layout></office:automatic-styles>
 <office:master-styles><style:master-page style:name="Default" style:page-layout-name="pm1"><style:header>${_odtHeaderFooterParagraphs(headerText)}</style:header><style:footer>${_odtHeaderFooterParagraphs(footerText)}</style:footer></style:master-page></office:master-styles>
