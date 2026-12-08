@@ -94,6 +94,8 @@ class WriterPdfExportService {
         orderedListNumbers.removeWhere((level, _) => level > indentLevel);
         orderedListNumber = (orderedListNumbers[indentLevel] ?? 0) + 1;
         orderedListNumbers[indentLevel] = orderedListNumber;
+      } else if (isBullet) {
+        orderedListNumbers.removeWhere((level, _) => level >= indentLevel);
       } else {
         orderedListNumbers.clear();
       }
