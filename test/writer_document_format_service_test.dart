@@ -8,6 +8,7 @@ import 'package:offynexbd/lib/modules/writer/writer_document_format_service.dart
 import 'package:offynexbd/lib/modules/writer/writer_paragraph_metrics.dart';
 import 'package:offynexbd/lib/modules/writer/writer_page_break.dart';
 import 'package:offynexbd/lib/modules/writer/writer_shapes.dart';
+import 'package:offynexbd/lib/modules/writer/writer_table.dart';
 
 Uint8List makeZip(Map<String, String> files) {
   final archive = Archive();
@@ -385,6 +386,33 @@ void main() {
     );
     expect(imported.headerText, 'Header & {page}');
     expect(imported.footerText, 'পৃষ্ঠা {page} / মোট {pages}');
+  });
+
+  test('ODT export preserves Quill custom table shape and page-break embeds', () async {
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-custom-embeds-');
+    addTearDown(() => directory.delete(recursive: true));
+    final table = WriterTableBlockEmbed.fromData({
+      'rows': <List<String>>[['Custom table cell']],
+      'headerRow': true,
+    });
+    final shape = WriterShapeEmbed.fromData({'type': 'rectangle', 'text': 'Custom shape label'});
+    final pageBreak = WriterPageBreakEmbed().toJsonString();
+    final bytes = await WriterDocumentFormatService.exportOdt(
+      title: 'Custom embeds',
+      delta: [
+        {'insert': {'custom': table.toJsonString()}},
+        {'insert': '\n'},
+        {'insert': {'custom': shape.toJsonString()}},
+        {'insert': {'custom': pageBreak}},
+      ],
+      imageDirectory: directory,
+      pageLayout: const {},
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final content = utf8.decode(archive.findFile('content.xml')!.readBytes()!);
+    expect(content, contains('Custom table cell'));
+    expect(content, contains('Custom shape label'));
+    expect(content, contains('OFFYNEXPageBreak'));
   });
 
   test('ODT export preserves editable Writer shape geometry and formatting', () async {

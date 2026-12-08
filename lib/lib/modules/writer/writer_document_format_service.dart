@@ -149,7 +149,8 @@ class WriterDocumentFormatService {
         if (_docxParagraphStartsNewSection(child)) {
           final lastInsert = delta.isEmpty ? null : delta.last['insert'];
           final alreadyHasPageBreak = lastInsert is Map &&
-              lastInsert.containsKey(WriterPageBreakEmbed.embedType);
+              (decodeWriterCustomEmbed(lastInsert) ?? lastInsert)
+                  .containsKey(WriterPageBreakEmbed.embedType);
           if (!alreadyHasPageBreak) {
             delta.add({'insert': {WriterPageBreakEmbed.embedType: 'page'}});
             delta.add({'insert': '\n'});

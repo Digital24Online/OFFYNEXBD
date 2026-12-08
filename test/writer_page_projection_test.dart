@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/writer/writer_page_projection.dart';
 import 'package:offynexbd/lib/modules/writer/writer_automatic_page_layout.dart';
-import 'package:offynexbd/lib/modules/writer/writer_custom_embed.dart';
 
 void main() {
   group('WriterPageProjection', () {
@@ -33,6 +32,18 @@ void main() {
       );
       expect(projection.pages.first.endsWithExplicitBreak, isTrue);
       expect(projection.pages.last.operations.last.operation['insert'], 'Next page');
+    });
+
+    test('recognizes Quill custom page-break envelopes', () {
+      final delta = [
+        {'insert': 'First page\n'},
+        {'insert': {'custom': jsonEncode({'offynexbd-writer-page-break': 'page'})}},
+        {'insert': 'Second page\n'},
+      ];
+      final projection = WriterPageProjection.fromDelta(delta);
+      expect(projection.pageCount, 2);
+      expect(projection.pages.first.endsWithExplicitBreak, isTrue);
+      expect(projection.pages.first.operations.last.isPageBreak, isTrue);
     });
 
     test('recognizes Quill custom page-break envelopes', () {

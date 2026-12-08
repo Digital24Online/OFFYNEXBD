@@ -5,6 +5,9 @@ import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/writer/writer_docx_export_service.dart';
 import 'package:offynexbd/lib/modules/writer/writer_paragraph_metrics.dart';
+import 'package:offynexbd/lib/modules/writer/writer_table.dart';
+import 'package:offynexbd/lib/modules/writer/writer_shapes.dart';
+import 'package:offynexbd/lib/modules/writer/writer_page_break.dart';
 
 Future<List<int>> _validPngBytes() => File('assets/branding/offynexbd_app_icon.png').readAsBytes();
 
@@ -231,6 +234,29 @@ void main() {
     } finally {
       await directory.delete(recursive: true);
     }
+  });
+
+  test('DOCX export handles Quill custom table shape and page-break embeds', () async {
+    final table = WriterTableBlockEmbed.fromData({
+      'rows': <List<String>>[['Custom DOCX table']],
+      'headerRow': true,
+    });
+    final shape = WriterShapeEmbed.fromData({'type': 'arrow', 'text': 'Custom DOCX shape'});
+    final pageBreak = WriterPageBreakEmbed().toJsonString();
+    final bytes = await WriterDocxExportService.build(
+      title: 'Custom embeds',
+      delta: [
+        {'insert': {'custom': table.toJsonString()}},
+        {'insert': '\n'},
+        {'insert': {'custom': shape.toJsonString()}},
+        {'insert': {'custom': pageBreak}},
+      ],
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final xml = utf8.decode(archive.findFile('word/document.xml')!.readBytes()!);
+    expect(xml, contains('Custom DOCX table'));
+    expect(xml, contains('Custom DOCX shape'));
+    expect(xml, contains('w:type="page"'));
   });
 
   test('DOCX export preserves merged table cell spans', () async {
