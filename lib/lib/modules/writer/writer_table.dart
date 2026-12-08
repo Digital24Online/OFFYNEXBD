@@ -471,7 +471,7 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
                 children: List.generate(rows.length, (rowIndex) {
                   final row = rows[rowIndex];
                   return TableRow(
-                    decoration: rowIndex == 0
+                    decoration: rowIndex == 0 && data['headerRow'] == true
                         ? BoxDecoration(
                             color: Color(background).withValues(alpha: 0.85),
                           )
@@ -486,7 +486,7 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
                         child: Text(
                           value,
                           style: TextStyle(
-                            fontWeight: rowIndex == 0
+                            fontWeight: rowIndex == 0 && data['headerRow'] == true
                                 ? FontWeight.w600
                                 : FontWeight.normal,
                           ),
