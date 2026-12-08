@@ -151,16 +151,21 @@ class WriterDocxExportService {
           if (bytes.isEmpty || bytes.length > 15 * 1024 * 1024) {
             throw FormatException('Writer image is empty or exceeds the 15 MB export limit: $path');
           }
-          final extension = path.split('.').last.toLowerCase();
-          if (!const {'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'}.contains(extension)) {
-            throw FormatException('Writer image format is not supported for DOCX export: $extension');
-          }
+          final filename = path.split(Platform.pathSeparator).last;
+          final dot = filename.lastIndexOf('.');
+          final declaredExtension =
+              dot > 0 ? filename.substring(dot + 1).toLowerCase() : '';
+          const supportedExtensions = {'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'};
           final detectedExtension =
               WriterDocumentFormatService.detectImageExtension(bytes);
           if (detectedExtension == null ||
-              detectedExtension != (extension == 'jpeg' ? 'jpg' : extension)) {
-            throw FormatException('Writer image bytes do not match the saved file extension: $path');
+              (declaredExtension.isNotEmpty &&
+                  (!supportedExtensions.contains(declaredExtension) ||
+                      detectedExtension !=
+                          (declaredExtension == 'jpeg' ? 'jpg' : declaredExtension)))) {
+            throw FormatException('Writer image format is unsupported or does not match its saved file extension: $path');
           }
+          final extension = detectedExtension;
           var exportBytes = bytes;
           var mime = switch (extension) {
             'jpg' || 'jpeg' => 'image/jpeg',
