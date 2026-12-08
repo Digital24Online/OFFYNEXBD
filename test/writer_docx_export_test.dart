@@ -216,9 +216,7 @@ void main() {
     final directory = await Directory.systemTemp.createTemp('writer-docx-webp-');
     try {
       final image = File('${directory.path}/legacy.webp');
-      await image.writeAsBytes(
-        await _validPngBytes(),
-      );
+      await image.writeAsBytes(base64Decode('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA=='));
       final bytes = await WriterDocxExportService.build(
         title: 'Legacy image format',
         delta: [{'insert': {'image': image.path}}],
