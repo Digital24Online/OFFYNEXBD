@@ -3909,6 +3909,46 @@ Future<void> insertWriterImage() async {
             quillController.formatSelection(Attribute.ol);
           }
         },
+        const SingleActivator(
+          LogicalKeyboardKey.bracketRight,
+          control: true,
+        ): () {
+          if (editorFocusNode.hasFocus &&
+              !_contentLoadError &&
+              !quillController.readOnly) {
+            changeParagraphIndent(1);
+          }
+        },
+        const SingleActivator(
+          LogicalKeyboardKey.bracketLeft,
+          control: true,
+        ): () {
+          if (editorFocusNode.hasFocus &&
+              !_contentLoadError &&
+              !quillController.readOnly) {
+            changeParagraphIndent(-1);
+          }
+        },
+        const SingleActivator(
+          LogicalKeyboardKey.bracketRight,
+          meta: true,
+        ): () {
+          if (editorFocusNode.hasFocus &&
+              !_contentLoadError &&
+              !quillController.readOnly) {
+            changeParagraphIndent(1);
+          }
+        },
+        const SingleActivator(
+          LogicalKeyboardKey.bracketLeft,
+          meta: true,
+        ): () {
+          if (editorFocusNode.hasFocus &&
+              !_contentLoadError &&
+              !quillController.readOnly) {
+            changeParagraphIndent(-1);
+          }
+        },
         const SingleActivator(LogicalKeyboardKey.keyB, control: true): () {
           if (editorFocusNode.hasFocus &&
               !_contentLoadError &&
