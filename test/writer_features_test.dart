@@ -572,6 +572,10 @@ void main() {
       const Offset(0, -180),
     );
     await tester.pumpAndSettle();
+    // Then scroll the Quill editor's own viewport so the embed action is
+    // inside its hit-testable area, not merely inside the outer page scroll.
+    await Scrollable.ensureVisible(tester.element(editTableButton), alignment: 0.0);
+    await tester.pumpAndSettle();
     expect(tester.getCenter(editTableButton).dy, lessThanOrEqualTo(580));
     await tester.tap(editTableButton);
     await tester.pumpAndSettle();
