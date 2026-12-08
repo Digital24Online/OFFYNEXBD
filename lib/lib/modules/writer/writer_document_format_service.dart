@@ -2001,9 +2001,14 @@ ${manifestImages.join('\n')}
     try {
       // Keep this guard outside the legacy-decoding fallback: a valid but
       // oversized image must never be accepted as raw bytes.
-      validateImageDimensions(codec.width, codec.height);
-      if (isPng) return (bytes: bytes, extension: 'png');
-      if (isJpeg) return (bytes: bytes, extension: 'jpg');
+      final frame = await codec.getNextFrame();
+      try {
+        validateImageDimensions(frame.image.width, frame.image.height);
+        if (isPng) return (bytes: bytes, extension: 'png');
+        if (isJpeg) return (bytes: bytes, extension: 'jpg');
+      } finally {
+        frame.image.dispose();
+      }
       try {
         final frame = await codec.getNextFrame();
         try {
