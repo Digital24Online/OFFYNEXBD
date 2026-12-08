@@ -39,6 +39,7 @@ Map<String, dynamic> paragraphBlock(WriterImportedDocument document, String text
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('Writer document image dimensions enforce the 40-megapixel ceiling', () {
     expect(
       () => WriterDocumentFormatService.validateImageDimensions(8000, 5000),
