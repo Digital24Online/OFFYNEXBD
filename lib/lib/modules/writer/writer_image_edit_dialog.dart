@@ -84,15 +84,11 @@ class WriterImageEditDialog extends StatefulWidget {
       throw const FileSystemException('Writer source image changed while being read.');
     }
     final codec = await ui.instantiateImageCodec(sourceBytes);
-    try {
-      validateSourceDimensions(codec.width, codec.height);
-    } catch (_) {
-      codec.dispose();
-      rethrow;
-    }
     late final ui.Image decodedSource;
     try {
-      decodedSource = (await codec.getNextFrame()).image;
+      final frame = await codec.getNextFrame();
+      decodedSource = frame.image;
+      validateSourceDimensions(decodedSource.width, decodedSource.height);
     } catch (_) {
       codec.dispose();
       rethrow;
