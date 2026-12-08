@@ -142,10 +142,9 @@ class WriterContentMetrics {
       } else if (insert is Map) {
         if (insert.containsKey('image')) {
           flushParagraph(includeEmpty: false);
-          // The image embed builder constrains the rendered image; reserve a
-          // conservative editing height until the image's intrinsic size is
-          // measured by the actual widget layout.
-          totalHeight += 224;
+          // The image embed builder caps images at 600 logical pixels or
+          // the available page-content height, whichever is smaller.
+          totalHeight += math.min(600.0, pageContentHeight) + 16;
           previousWasPageBreak = false;
         } else if (insert.containsKey('offynexbd-writer-table')) {
           flushParagraph(includeEmpty: false);
