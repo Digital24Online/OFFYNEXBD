@@ -86,6 +86,7 @@ void main() {
   });
 
   test('Writer backup rejects unexpected and unsafe archive entries', () async {
+    final pngBytes = await _validPngBytes();
     final source = await Directory.systemTemp.createTemp('writer-backup-unsafe-source-');
     final target = await Directory.systemTemp.createTemp('writer-backup-unsafe-target-');
     try {
@@ -113,6 +114,7 @@ void main() {
   });
 
   test('failed Writer backup import removes images extracted before the failure', () async {
+    final pngBytes = await _validPngBytes();
     final source = await Directory.systemTemp.createTemp('writer-backup-rollback-source-');
     final target = await Directory.systemTemp.createTemp('writer-backup-rollback-target-');
     try {
