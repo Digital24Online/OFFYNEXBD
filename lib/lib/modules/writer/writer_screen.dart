@@ -3293,6 +3293,10 @@ Future<void> importPdfAsText() async {
     await saveDocument(rethrowOnError: true);
     final bytes = await picked.readAsBytes();
     if (!mounted) return;
+    if (bytes.isEmpty || bytes.length > WriterDocumentFormatService.maxInputBytes) {
+      _showMessage(_t('PDF-এর ডেটা খালি অথবা ২৫ MB-এর বেশি।', 'PDF data is empty or exceeds 25 MB.'));
+      return;
+    }
     var extracted = '';
     try {
       extracted = BanglaPdfExtractor.extract(bytes).text;
