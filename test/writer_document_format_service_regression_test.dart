@@ -168,7 +168,7 @@ void main() {
     expect(styleAttrs['color'], '#123456');
     expect(styleAttrs['background'], '#F0E0D0');
     expect(double.parse(styleAttrs['size'].toString()), closeTo(18, 0.01));
-    expect(styleAttrs['font'], 'serif');
+    expect(styleAttrs['font'], 'Noto Serif Bengali');
     final customFont = imported.delta.firstWhere((op) => op['insert'] == 'Custom font');
     expect(customFont['attributes']['font'], 'SolaimanLipi');
     expect(imported.delta.any((op) => op['insert'] is Map && (op['insert'] as Map).containsKey('offynexbd-writer-table')), isTrue);
