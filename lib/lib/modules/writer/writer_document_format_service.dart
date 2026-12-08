@@ -506,12 +506,19 @@ class WriterDocumentFormatService {
     final defaults = <String, dynamic>{
       'pageSize': 'A4', 'orientation': 'Portrait', 'marginPreset': 'Normal',
       'top': 1.0, 'bottom': 1.0, 'left': 1.0, 'right': 1.0,
+      'pageBackgroundColor': 0xFFFFFFFF,
     };
     if (stylesFile == null) return defaults;
     try {
       final doc = XmlDocument.parse(utf8.decode(_fileBytes(stylesFile)));
       final props = _firstDescendant(doc, 'page-layout-properties');
       if (props == null) return defaults;
+      final pageBackground = _parseOdtHexColor(
+        _attribute(props, 'background-color'),
+      );
+      if (pageBackground != null) {
+        defaults['pageBackgroundColor'] = pageBackground;
+      }
       final rawWidth = _attribute(props, 'page-width');
       final rawHeight = _attribute(props, 'page-height');
       final width = _lengthInches(rawWidth);
