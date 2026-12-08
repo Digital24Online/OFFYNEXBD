@@ -79,7 +79,9 @@ class WriterDocxExportService {
               : double.tryParse(rawIndent?.toString() ?? '') ?? 0)
           .clamp(0, 8)
           .toInt();
-      if (indent > 0) paragraphCss.add('margin-left:${indent * 18}px');
+      if (indent > 0 && list != 'bullet' && list != 'ordered') {
+        paragraphCss.add('margin-left:${indent * 18}px');
+      }
       final styleAttribute = paragraphCss.isEmpty
           ? ''
           : ' style="${paragraphCss.join(';')}"';
