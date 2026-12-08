@@ -1466,7 +1466,9 @@ ${manifestImages.join('\n')}
       if (insert is! Map || insert['image'] is! String) continue;
       final path = insert['image'] as String;
       final file = File(path);
-      if (!file.path.split(Platform.pathSeparator).last.startsWith('writer_import_')) {
+      final fileName = file.path.split(Platform.pathSeparator).last;
+      if (!const ['writer_import_', 'imported_', 'odt_']
+          .any(fileName.startsWith)) {
         continue;
       }
       if (!await file.exists()) continue;
