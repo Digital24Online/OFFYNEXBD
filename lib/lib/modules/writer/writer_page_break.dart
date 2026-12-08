@@ -12,10 +12,14 @@ class WriterPageBreakEmbedBuilder extends EmbedBuilder {
   const WriterPageBreakEmbedBuilder({
     this.isBangla = false,
     this.heightForOffset,
+    this.fallbackHeight = 28,
+    this.markerMaxHeight = 28,
   });
 
   final bool isBangla;
   final double Function(int documentOffset)? heightForOffset;
+  final double fallbackHeight;
+  final double markerMaxHeight;
 
   @override
   String get key => WriterPageBreakEmbed.embedType;
@@ -24,10 +28,18 @@ class WriterPageBreakEmbedBuilder extends EmbedBuilder {
   Widget build(BuildContext context, EmbedContext embedContext) {
     final resolvedHeight =
         heightForOffset?.call(embedContext.node.documentOffset);
-    final height = resolvedHeight != null && resolvedHeight > 0
-        ? resolvedHeight
+    final safeFallback = fallbackHeight.isFinite && fallbackHeight > 0
+        ? fallbackHeight
         : 28.0;
-    final markerHeight = height.clamp(1.0, 28.0).toDouble();
+    final height = resolvedHeight != null &&
+            resolvedHeight.isFinite &&
+            resolvedHeight > 0
+        ? resolvedHeight
+        : safeFallback;
+    final safeMarkerMax = markerMaxHeight.isFinite && markerMaxHeight > 0
+        ? markerMaxHeight
+        : 28.0;
+    final markerHeight = height.clamp(1.0, safeMarkerMax).toDouble();
     return SizedBox(
       height: height,
       child: Align(
