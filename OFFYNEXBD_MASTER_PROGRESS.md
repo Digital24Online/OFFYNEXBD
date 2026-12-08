@@ -2912,3 +2912,5 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - [x] Writer's Android document-scan flow now retries the complete scanned PDF when one or more page-image OCR attempts fail.
 - [x] A successful full-PDF retry replaces the partial page OCR only when it produces more recognized text; if retry fails, already recognized page text is retained.
 - [ ] This scan-flow change remains unverified by automated tests and on-device scanning; those checks remain deferred with the explicitly excluded verification gates.
+
+- Added ODT regression coverage for tracked changes, annotations, notes and embedded objects; test authored but not executed.
