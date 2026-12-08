@@ -610,6 +610,109 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   String headerText = '';
   String footerText = '';
 
+  Future<void> importWriterFont() async {
+    File? savedFontFile;
+    try {
+      final picked = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['ttf', 'otf'],
+      );
+      if (picked == null || !mounted) return;
+
+      final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
+      if (!mounted) return;
+      if (fileSize < 12 || fileSize > OffynexFontService.maxFontBytes) {
+        throw const FormatException(
+          'Font file must be between 12 bytes and 25 MB.',
+        );
+      }
+      final bytes = await picked.readAsBytes();
+      if (bytes.length != fileSize) {
+        throw const FileSystemException(
+          'Font file changed or was incomplete while being read.',
+        );
+      }
+
+      final family = OffynexFontService.validateAndReadFamily(bytes);
+      if (const {
+        'sans-serif',
+        'serif',
+        'Noto Sans Bengali',
+        'Noto Serif Bengali',
+      }.contains(family) || importedFontFamilies.contains(family)) {
+        throw const FormatException(
+          'A font with this family name is already available.',
+        );
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      final rawCatalogue = prefs.getString('offynex_workspace_fonts_v1');
+      final decodedCatalogue = rawCatalogue == null
+          ? <dynamic>[]
+          : jsonDecode(rawCatalogue);
+      if (decodedCatalogue is! List) {
+        throw const FormatException(
+          'The saved font catalogue is invalid and was not changed.',
+        );
+      }
+      for (final entry in decodedCatalogue) {
+        if (entry is Map &&
+            entry['fontFamily']?.toString().trim() == family) {
+          throw const FormatException(
+            'A font with this family name is already imported.',
+          );
+        }
+      }
+
+      final saved = await OffynexFontService.importFont(
+        bytes,
+        sourceName: picked.name,
+      );
+      savedFontFile = saved.file;
+      await OffynexFontService.activate(bytes, family);
+
+      final updatedCatalogue = [
+        ...decodedCatalogue.whereType<Map>().map(
+          (entry) => Map<String, dynamic>.from(entry),
+        ),
+        <String, dynamic>{
+          'fontFamily': family,
+          'fontPath': saved.file.path,
+        },
+      ];
+      final persisted = await prefs.setString(
+        'offynex_workspace_fonts_v1',
+        jsonEncode(updatedCatalogue),
+      );
+      if (!persisted) {
+        throw StateError('The imported font catalogue could not be saved.');
+      }
+
+      if (!mounted) return;
+      setState(() {
+        importedFontFamilies = [...importedFontFamilies, family];
+        _measuredPageLayoutCacheKey = null;
+        _measuredPageLayoutCache = null;
+      });
+      _showMessage(_t(
+        'ফন্ট "$family" যোগ হয়েছে।',
+        'Font "$family" was added to Writer.',
+      ));
+    } catch (error) {
+      if (savedFontFile != null) {
+        try {
+          if (await savedFontFile.exists()) await savedFontFile.delete();
+        } catch (_) {}
+      }
+      if (mounted) {
+        _showMessage(_t(
+          'ফন্ট যোগ করা যায়নি: $error',
+          'Could not add font: $error',
+        ));
+      }
+    }
+  }
+
   Future<void> _loadImportedFonts() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -2499,6 +2602,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       'Size in points (8–72)': 'সাইজ (৮–৭২ পয়েন্ট)',
       'Insert Endnote': 'শেষটীকা যোগ করুন',
       'Insert Footnote': 'পাদটীকা যোগ করুন',
+      'Import Font': 'ফন্ট যোগ করুন',
       'Symbols': 'প্রতীক',
     };
     return _t(translations[english] ?? english, english);
@@ -2803,6 +2907,19 @@ Future<void> showCustomFontSizeDialog() async {
               Attribute.fromKeyValue('font', value),
             );
           },
+        ),
+
+        OutlinedButton.icon(
+          key: const ValueKey('writer-home-import-font'),
+          style: OutlinedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            minimumSize: const Size(30, 30),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            textStyle: const TextStyle(fontSize: 10),
+          ),
+          onPressed: importWriterFont,
+          icon: const Icon(Icons.add, size: 16),
+          label: Text(_ribbonLabel('Import Font')),
         ),
 
         // Font Size (Points)
