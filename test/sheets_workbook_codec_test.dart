@@ -107,19 +107,19 @@ void main() {
           '"rows":10,"columns":5,';
       expect(
         () => SheetsWorkbookCodec.decode(
-          '${source}"cells":{"A1":"one","a1":"two"},"styles":{}}]}',
+          '$source"cells":{"A1":"one","a1":"two"},"styles":{}}]}',
         ),
         throwsFormatException,
       );
       expect(
         () => SheetsWorkbookCodec.decode(
-          '${source}"cells":{},"styles":{"A1":{},"a1":{}}}]}',
+          '$source"cells":{},"styles":{"A1":{},"a1":{}}}]}',
         ),
         throwsFormatException,
       );
       expect(
         () => SheetsWorkbookCodec.decode(
-          '${source}"cells":{},"styles":{},"validations":{"A1":["Yes"],"a1":["No"]}}]}',
+          '$source"cells":{},"styles":{},"validations":{"A1":["Yes"],"a1":["No"]}}]}',
         ),
         throwsFormatException,
       );
