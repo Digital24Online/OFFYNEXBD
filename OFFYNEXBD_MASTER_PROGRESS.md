@@ -2914,3 +2914,11 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - [ ] This scan-flow change remains unverified by automated tests and on-device scanning; those checks remain deferred with the explicitly excluded verification gates.
 
 - Added ODT regression coverage for tracked changes, annotations, notes and embedded objects; test authored but not executed.
+
+
+## Writer Backup Image Integrity — 2026-12-08
+
+- Writer backup export now validates each image's actual file signature against its declared extension and decodes it to enforce valid image data/dimensions before adding it to the archive.
+- Writer backup import performs the same signature and decoded-image validation before writing extracted assets, preventing malformed or extension-mismatched image payloads from being restored.
+- The backup-preview regression fixture now uses a valid 1×1 PNG, and a negative regression case covers rejection of invalid PNG bytes.
+- These regression tests have been authored but not executed. Analyze, Tests, signing-key verification, CI, Android Release Build, APK Signature verification and APK Package verification remain deferred as instructed.
