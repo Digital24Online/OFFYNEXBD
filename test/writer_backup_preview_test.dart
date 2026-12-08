@@ -49,5 +49,32 @@ void main() {
           .cast<String, dynamic>()['insert']['image'] as String;
       expect(await File(restoredPath).exists(), isTrue);
     });
+
+    test('rejects image bytes that do not match the backup extension', () async {
+      final root = await Directory.systemTemp.createTemp('writer-backup-invalid-image-');
+      addTearDown(() => root.delete(recursive: true));
+      final images = Directory('${root.path}/images');
+      await images.create(recursive: true);
+      final invalidImage = File('${images.path}/invalid.png');
+      await invalidImage.writeAsBytes(<int>[1, 2, 3, 4]);
+      final documents = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 'invalid-image-document',
+          'title': 'Invalid image',
+          'content': <Map<String, dynamic>>[
+            <String, dynamic>{'insert': <String, dynamic>{'image': invalidImage.path}},
+            <String, dynamic>{'insert': '\\n'},
+          ],
+        },
+      ];
+
+      await expectLater(
+        WriterDocumentBackupService.exportArchive(
+          documents,
+          imageDirectory: images,
+        ),
+        throwsFormatException,
+      );
+    });
   });
 }
