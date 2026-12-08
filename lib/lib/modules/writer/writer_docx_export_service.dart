@@ -360,7 +360,7 @@ class WriterDocxExportService {
     final size = double.tryParse(attributes['size']?.toString() ?? '');
     if (color != null) styles.add('color:$color');
     if (background != null) styles.add('background-color:$background');
-    if (size != null && size.isFinite && size >= 8 && size <= 96) {
+    if (size != null && size.isFinite && size >= 8 && size <= 128) {
       styles.add('font-size:${size.toStringAsFixed(2)}px');
     }
     final font = attributes['font']?.toString();
