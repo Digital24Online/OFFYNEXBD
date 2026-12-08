@@ -283,7 +283,7 @@ class WriterDocxExportService {
   /// Ordinary text remains XML-escaped and editable in the header/footer.
   static String _headerFooterParagraphs(String value) {
     return value
-        .split('\\n')
+        .split('\n')
         .map((line) => '<w:p>${_headerFooterRuns(line)}</w:p>')
         .join();
   }
