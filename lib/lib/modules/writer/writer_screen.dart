@@ -1358,6 +1358,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   }
 
   Future<void> findAndReplace() async {
+    if (_contentLoadError || quillController.readOnly) return;
     final findController = TextEditingController();
     final replaceController = TextEditingController();
 
@@ -2070,7 +2071,7 @@ Future<void> showCustomFontSizeDialog() async {
       ),
     );
     controller.dispose();
-    if (value == null || !mounted) return;
+    if (value == null || !mounted || _contentLoadError || quillController.readOnly) return;
     setState(() => selectedFontSize = value.toStringAsFixed(value == value.roundToDouble() ? 0 : 1));
     final pixelValue = value * (4 / 3);
     quillController.formatSelection(
@@ -2079,6 +2080,7 @@ Future<void> showCustomFontSizeDialog() async {
   }
 
   void changeParagraphIndent(int delta) {
+    if (_contentLoadError || quillController.readOnly) return;
     final rawIndent = quillController.getSelectionStyle().attributes['indent']?.value;
     final currentIndent = int.tryParse(rawIndent?.toString() ?? '') ?? 0;
     final nextIndent = (currentIndent + delta).clamp(0, 8);
@@ -2100,6 +2102,7 @@ Future<void> showCustomFontSizeDialog() async {
   ];
 
   void applyFontSize(String points) {
+    if (_contentLoadError || quillController.readOnly) return;
     final pointValue = double.parse(points);
     final pixelValue = pointValue * (4 / 3);
 
@@ -3015,6 +3018,7 @@ Future<void> showCustomFontSizeDialog() async {
   }
 
   Future<void> insertHyperlink() async {
+    if (_contentLoadError || quillController.readOnly) return;
     final selection = quillController.selection;
 
     if (selection.isCollapsed) {
@@ -3159,6 +3163,7 @@ Future<void> showCustomFontSizeDialog() async {
   }
 
   void insertWriterPageBreak() {
+    if (_contentLoadError || quillController.readOnly) return;
     final selection = quillController.selection;
     final start = selection.start;
     final length = selection.end - selection.start;
@@ -3172,6 +3177,7 @@ Future<void> showCustomFontSizeDialog() async {
   }
 
   Future<void> insertWriterTable() async {
+    if (_contentLoadError || quillController.readOnly) return;
     final data = await showWriterTableEditor(context, isBangla: widget.isBangla);
 
     if (data == null || !mounted) return;
@@ -3203,6 +3209,7 @@ Future<String> _recognizeWriterImage(String imagePath) async {
 }
 
 void _insertRecognizedText(String text, {required String sourceLabel}) {
+  if (_contentLoadError || quillController.readOnly) return;
   final cleaned = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n').trim();
   if (cleaned.isEmpty) {
     _showMessage(_t('কোনো পাঠ্য শনাক্ত করা যায়নি।', 'No readable text was detected.'));
