@@ -53,12 +53,10 @@ class WriterDocumentBackupService {
               if (expandedBytes > maxExpandedBytes) {
                 throw const FormatException('Writer backup expands beyond the 60 MB safety limit.');
               }
-              final extension = _safeExtension(path);
-              final detectedExtension =
+              final extension =
                   WriterDocumentFormatService.detectImageExtension(bytes);
-              if (detectedExtension == null ||
-                  detectedExtension != (extension == 'jpeg' ? 'jpg' : extension)) {
-                throw StateError('Writer image bytes do not match the saved file extension; backup was not created.');
+              if (extension == null) {
+                throw StateError('Writer image format is unsupported or corrupt; backup was not created.');
               }
               final archivePath = 'images/image_${++assetIndex}.$extension';
               archive.addFile(ArchiveFile(archivePath, bytes.length, bytes));
