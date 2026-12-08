@@ -272,6 +272,23 @@ class WriterDocxExportService {
         'w:left="${margin('left')}" w:right="${margin('right')}" w:header="720" w:footer="720" w:gutter="0"/>'
         '</w:sectPr>';
     var documentXml = utf8.decode(files['word/document.xml'] ?? <int>[]);
+    final rawPageBackground = pageLayout['pageBackgroundColor'];
+    if (rawPageBackground is int &&
+        (rawPageBackground & 0x00FFFFFF) != 0x00FFFFFF) {
+      final backgroundHex = (rawPageBackground & 0x00FFFFFF)
+          .toRadixString(16)
+          .padLeft(6, '0')
+          .toUpperCase();
+      final documentRoot = RegExp(r'<w:document\\b[^>]*>');
+      if (!documentRoot.hasMatch(documentXml)) {
+        throw StateError('DOCX document root was not found while applying page background.');
+      }
+      documentXml = documentXml.replaceFirst(
+        documentRoot,
+        '${documentRoot.firstMatch(documentXml)!.group(0)}'
+        '<w:background w:color="$backgroundHex"/>',
+      );
+    }
     for (var index = 0; index < pageBreakCount; index++) {
       final marker = 'OFFYNEXBD_WRITER_PAGE_BREAK_${pageBreakToken}_$index';
       final markerPattern = RegExp('<w:t(?: [^>]*)?>${RegExp.escape(marker)}</w:t>');
