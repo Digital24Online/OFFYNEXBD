@@ -14,7 +14,7 @@ void main() {
       await sourceImages.create(recursive: true);
       final sourceImage = File('${sourceImages.path}/sample.png');
       await sourceImage.writeAsBytes(base64Decode(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
       ));
 
       final documents = <Map<String, dynamic>>[
