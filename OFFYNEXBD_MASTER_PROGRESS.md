@@ -1805,3 +1805,7 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 
 ### Writer status bar refinement — 2026-12-08
 - Added an estimated page count beside the word count in the Writer status bar, derived from the cached content-height and current page-content height. It is explicitly labeled as an estimate, not an exact pagination guarantee.
+
+### Explicit page-break edge cases — 2026-12-08
+- Corrected the Writer content-height estimate so a hard page break at the beginning of a document reserves the intentionally blank first page, and consecutive breaks at page boundaries skip the expected additional page.
+- Added regression source cases for leading/consecutive hard breaks and for DOCX/ODT paragraph-level `pageBreakBefore` imports. These additions remain unexecuted because the requested verification gates are excluded.
