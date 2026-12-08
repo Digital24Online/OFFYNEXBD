@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/writer/writer_document_backup_service.dart';
 
+Future<List<int>> _validPngBytes() => File('assets/branding/offynexbd_app_icon.png').readAsBytes();
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   group('Writer backup preview', () {
@@ -14,9 +16,7 @@ void main() {
       final sourceImages = Directory('${root.path}/source-images');
       await sourceImages.create(recursive: true);
       final sourceImage = File('${sourceImages.path}/sample.png');
-      await sourceImage.writeAsBytes(base64Decode(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
-      ));
+      await sourceImage.writeAsBytes(await _validPngBytes());
 
       final documents = <Map<String, dynamic>>[
         <String, dynamic>{
