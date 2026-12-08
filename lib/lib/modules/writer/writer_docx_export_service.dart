@@ -162,6 +162,7 @@ class WriterDocxExportService {
       headerText: headerText,
       footerText: footerText,
       pageBreakCount: pageBreakCount,
+      pageBreakToken: pageBreakToken,
     );
     if (bytes.isEmpty || bytes.length < 4 || bytes[0] != 0x50 || bytes[1] != 0x4B) {
       throw StateError('DOCX export did not produce a valid ZIP-based document.');
@@ -176,6 +177,7 @@ class WriterDocxExportService {
     required String headerText,
     required String footerText,
     int pageBreakCount = 0,
+    required int pageBreakToken,
   }) {
     final input = ZipDecoder().decodeBytes(source);
     final files = <String, List<int>>{};
