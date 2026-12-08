@@ -79,7 +79,7 @@ class WriterDocumentBackupService {
     if (bytes.isEmpty || bytes.length > maxArchiveBytes) {
       throw const FormatException('Writer backup is empty or exceeds the 25 MB limit.');
     }
-    final archive = ZipDecoder().decodeBytes(bytes);
+    final archive = ZipDecoder().decodeBytes(bytes, verify: true);
     if (archive.files.isEmpty || archive.files.length > 2000) {
       throw const FormatException('Writer backup contains an invalid number of files.');
     }
@@ -176,7 +176,7 @@ class WriterDocumentBackupService {
     if (bytes.isEmpty || bytes.length > maxArchiveBytes) {
       throw const FormatException('Writer backup is empty or exceeds the 25 MB limit.');
     }
-    final archive = ZipDecoder().decodeBytes(bytes);
+    final archive = ZipDecoder().decodeBytes(bytes, verify: true);
     if (archive.files.length > 2000) {
       throw const FormatException('Writer backup contains too many files.');
     }
