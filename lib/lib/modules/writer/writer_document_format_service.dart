@@ -1529,8 +1529,9 @@ ${manifestImages.join('\n')}
     List<Map<String, dynamic>> delta, {
     required Directory imageDirectory,
   }) async {
-    if (!await imageDirectory.exists()) return;
-    final allowedRoot = await imageDirectory.resolveSymbolicLinks();
+    try {
+      if (!await imageDirectory.exists()) return;
+      final allowedRoot = await imageDirectory.resolveSymbolicLinks();
     final allowedPrefix = '$allowedRoot${Platform.pathSeparator}';
     final paths = <String>{};
     for (final operation in delta) {
@@ -1545,12 +1546,15 @@ ${manifestImages.join('\n')}
       final resolved = await file.resolveSymbolicLinks();
       if (resolved.startsWith(allowedPrefix)) paths.add(file.path);
     }
-    for (final path in paths) {
-      try {
-        await File(path).delete();
-      } on FileSystemException {
-        // Best-effort rollback; preserve the original import/store error.
+      for (final path in paths) {
+        try {
+          await File(path).delete();
+        } catch (_) {
+          // Best-effort rollback; preserve the original import/store error.
+        }
       }
+    } catch (_) {
+      // Cleanup must never replace the original import/store failure.
     }
   }
 
