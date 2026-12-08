@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart' hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -564,7 +566,7 @@ void main() {
     // Scroll the actual embed action into the unobstructed viewport. A drag
     // centered on QuillEditor can land on a nested table cell instead of its
     // vertical scrollable, leaving the action underneath the compact viewport.
-    await tester.ensureVisible(editTableButton, alignment: 0.25);
+    await Scrollable.ensureVisible(tester.element(editTableButton), alignment: 0.25);
     await tester.pumpAndSettle();
     expect(tester.getCenter(editTableButton).dy, lessThanOrEqualTo(580));
     await tester.tap(editTableButton);
