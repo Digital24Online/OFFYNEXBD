@@ -2350,6 +2350,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     var currentLine = '';
     var currentLineStart = 0;
     var documentOffset = 0;
+
     for (final operation in quillController.document.toDelta().toJson()) {
       final inserted = operation['insert'];
       final attributes = operation['attributes'];
@@ -2381,10 +2382,24 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         documentOffset++;
       }
     }
+
+    // Also recognize Markdown-style headings in older/plain-text documents.
     if (headings.isEmpty) {
       var offset = 0;
       for (final line in quillController.document.toPlainText().split('\n')) {
-        final match = RegExp(r'^\s*(#{1,6})\s+(.+)
+        final match = RegExp(r'^\s*(#{1,6})\s+(.+)\s*$').firstMatch(line);
+        if (match != null) {
+          headings.add((
+            text: match.group(2)!.trim(),
+            level: match.group(1)!.length,
+            offset: offset,
+          ));
+        }
+        offset += line.length + 1;
+      }
+    }
+
+    final selectedOffset = await showDialog<int>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_ribbonLabel('Navigation Pane')),
@@ -2426,17 +2441,18 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         ],
       ),
     );
+
     if (selectedOffset == null || !mounted) return;
-    final safeOffset = selectedOffset.clamp(
-      0,
-      math.max(0, quillController.document.length - 1),
-    ).toInt();
+    final safeOffset = selectedOffset
+        .clamp(0, math.max(0, quillController.document.length - 1))
+        .toInt();
     quillController.updateSelection(
       TextSelection.collapsed(offset: safeOffset),
       ChangeSource.local,
     );
     editorFocusNode.requestFocus();
   }
+
   Widget buildViewRibbon() => _ribbonPanel([
         Wrap(spacing: 6, children: [
           ChoiceChip(label: Text(_t('সম্পূর্ণ পৃষ্ঠা', 'Full Page')), selected: viewFit == 'Page', onSelected: (_) => _setViewFit('Page')),
