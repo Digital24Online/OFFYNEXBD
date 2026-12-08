@@ -147,6 +147,43 @@ class WriterDocumentBackupService {
     return Uint8List.fromList(output);
   }
 
+  /// Reads and validates the manifest without extracting any image assets.
+  /// Use this before asking the user to confirm an import so cancelling cannot
+  /// leave orphaned image files in the app's private storage.
+  static Future<List<Map<String, dynamic>>> previewArchive(
+    Uint8List bytes,
+  ) async {
+    if (bytes.isEmpty || bytes.length > maxArchiveBytes) {
+      throw const FormatException('Writer backup is empty or exceeds the 25 MB limit.');
+    }
+    ZipArchiveGuard.validate(
+      bytes,
+      maxEntries: 2000,
+      maxExpandedBytes: maxExpandedBytes,
+      maxEntryBytes: maxArchiveBytes,
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    _validateArchiveEntries(archive);
+    if (archive.files.length > 2000) {
+      throw const FormatException('Writer backup contains too many files.');
+    }
+    final expandedBytes = archive.files.fold<int>(0, (total, file) => total + file.size);
+    if (expandedBytes > maxExpandedBytes) {
+      throw const FormatException('Writer backup expands beyond the 60 MB safety limit.');
+    }
+    final manifestFile = archive.findFile('manifest.json');
+    if (manifestFile == null) {
+      throw const FormatException('Writer backup manifest is missing.');
+    }
+    final manifestBytes = manifestFile.readBytes();
+    if (manifestBytes == null || manifestBytes.length > maxArchiveBytes) {
+      throw const FormatException('Writer backup manifest is invalid.');
+    }
+    return WriterDocumentCodec.decode(
+      utf8.decode(manifestBytes, allowMalformed: false),
+    );
+  }
+
   static Future<List<Map<String, dynamic>>> importArchive(
     Uint8List bytes, {
     required Directory imageDirectory,
