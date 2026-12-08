@@ -1165,19 +1165,685 @@ class WriterDocumentFormatService {
     if (strike != null && strike != 'none') result['strike'] = true;
     final background = _attribute(props, 'background-color');
     if (background != null && RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(background)) result['background'] = background;
-    final size = _attribute(props, 'font-size');
-    if (size != null) {
-      final match = RegExp(r'^([0-9]+(?:\.[0-9]+)?)(pt|px)$').firstMatch(size.trim());
-      if (match != null) {
-        final amount = double.tryParse(match.group(1)!);
-        if (amount != null && amount.isFinite && amount >= 3.75 && amount <= 192) {
-          result['size'] = (match.group(2) == 'pt' ? amount * 4 / 3 : amount)
-              .toStringAsFixed(2);
+    double? parseQuillFontSize(String? raw) {
+      if (raw == null) return null;
+      final match =
+          RegExp(r'^([0-9]+(?:\.[0-9]+)?)(pt|px)
+    return result;
+  }
+
+  static ({
+    List<List<String>> rows,
+    int? borderColor,
+    int? backgroundColor,
+    bool headerRow,
+  }) _odtTable(
+    XmlElement table,
+    Map<String, Map<String, dynamic>> cellStyles,
+  ) {
+    if (_descendants(table, 'table').isNotEmpty) {
+      throw const FormatException(
+        'Nested ODT tables are not supported yet. Import is stopped rather than flattening nested cell content.',
+      );
+    }
+    final rows = <List<String>>[];
+    int? borderColor;
+    int? backgroundColor;
+    var headerRow = false;
+    final sourceRows = _descendants(table, 'table-row').toList(growable: false);
+    if (sourceRows.length > 20) {
+      throw const FormatException('ODT table exceeds Writer’s 20-row limit.');
+    }
+    for (var rowIndex = 0; rowIndex < sourceRows.length; rowIndex++) {
+      final row = sourceRows[rowIndex];
+      final sourceCells = _elementChildren(row)
+          .where((element) => element.name.local == 'table-cell' || element.name.local == 'covered-table-cell')
+          .toList(growable: false);
+      if (sourceCells.length > 10) {
+        throw const FormatException('ODT table exceeds Writer’s 10-column limit.');
+      }
+      final cells = <String>[];
+      for (final cell in sourceCells) {
+        if (cell.name.local == 'covered-table-cell' ||
+            _attribute(cell, 'number-columns-spanned') != null ||
+            _attribute(cell, 'number-rows-spanned') != null) {
+          throw const FormatException(
+            'This ODT table contains merged cells. Writer cannot preserve merged-cell structure yet, so import is stopped rather than flattening the table.',
+          );
+        }
+        const unsupportedCellElements = {'span', 'a', 'list', 'image', 'line-break'};
+        if (cell.descendants.whereType<XmlElement>().any(
+          (element) => unsupportedCellElements.contains(element.name.local),
+        )) {
+          throw const FormatException(
+            'ODT table cells contain rich text, lists, links, images or line breaks that Writer cannot preserve yet. Import is stopped rather than flattening cell formatting.',
+          );
+        }
+        final styleName = _attribute(cell, 'style-name');
+        final style = styleName == null ? null : cellStyles[styleName];
+        if (style != null) {
+          final nextBorder = style['borderColor'] as int?;
+          final nextBackground = style['backgroundColor'] as int?;
+          if (borderColor != null && nextBorder != null && borderColor != nextBorder) {
+            throw const FormatException('ODT table uses different cell border colors that Writer cannot represent uniformly.');
+          }
+          if (backgroundColor != null && nextBackground != null && backgroundColor != nextBackground) {
+            throw const FormatException('ODT table uses different cell fills that Writer cannot represent uniformly.');
+          }
+          borderColor ??= nextBorder;
+          backgroundColor ??= nextBackground;
+          final rowParent = row.parent;
+          if (rowIndex == 0 &&
+              (styleName?.endsWith('Header') == true ||
+                  (rowParent is XmlElement &&
+                      rowParent.name.local == 'table-header-rows'))) {
+            headerRow = true;
+          }
+        }
+        final value = _descendants(cell, 'p').map(_plainText).join('\n');
+        if (value.length > 20000) {
+          throw const FormatException('ODT table cell exceeds Writer’s 20,000-character limit.');
+        }
+        final requestedRepeat = int.tryParse(_attribute(cell, 'number-columns-repeated') ?? '1') ?? 1;
+        if (requestedRepeat < 1 || requestedRepeat > 10 - cells.length) {
+          throw const FormatException('ODT repeated table cells exceed Writer’s 10-column limit.');
+        }
+        for (var index = 0; index < requestedRepeat; index++) {
+          cells.add(value);
+        }
+      }
+      if (cells.isEmpty) continue;
+      final repeatedRows = int.tryParse(_attribute(row, 'number-rows-repeated') ?? '1') ?? 1;
+      if (repeatedRows < 1 || repeatedRows > 20 - rows.length) {
+        throw const FormatException('ODT repeated table rows exceed Writer’s 20-row limit.');
+      }
+      for (var index = 0; index < repeatedRows; index++) {
+        rows.add(List<String>.from(cells));
+      }
+    }
+    return (
+      rows: rows,
+      borderColor: borderColor,
+      backgroundColor: backgroundColor,
+      headerRow: headerRow,
+    );
+  }
+
+  static int? _parseOdtHexColor(String? value) {
+    if (value == null) return null;
+    final match = RegExp(r'^#?([0-9A-Fa-f]{6})$').firstMatch(value.trim());
+    if (match == null) return null;
+    return 0xFF000000 | int.parse(match.group(1)!, radix: 16);
+  }
+
+  static int? _parseOdtBorderColor(String? value) {
+    if (value == null) return null;
+    final match = RegExp(r'#([0-9A-Fa-f]{6})').firstMatch(value);
+    if (match == null) return null;
+    return 0xFF000000 | int.parse(match.group(1)!, radix: 16);
+  }
+
+  static Future<Uint8List> exportOdt({
+    required String title,
+    required List<Map<String, dynamic>> delta,
+    required Directory imageDirectory,
+    required Map<String, dynamic> pageLayout,
+    String headerText = '',
+    String footerText = '',
+  }) async {
+    final archive = Archive();
+    final imageFiles = <ArchiveFile>[];
+    final manifestImages = <String>[];
+    final content = StringBuffer(
+      '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+      'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+      'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" '
+      'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" '
+      'xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.2"><office:body><office:text>',
+    );
+    final paragraph = StringBuffer();
+    final inlineTextStyles = <String, String>{};
+    final paragraphStyles = <String, String>{};
+    String paragraphStyleName(Map<String, dynamic> block) {
+      final properties = <String>[];
+      final alignment = switch (block['align']?.toString()) {
+        'center' => 'center',
+        'right' => 'end',
+        'justify' => 'justify',
+        'left' => 'start',
+        _ => null,
+      };
+      if (alignment != null) {
+        properties.add('fo:text-align="$alignment"');
+      }
+      final rawIndent = block['indent'];
+      final indent = (rawIndent is num
+              ? rawIndent.toDouble()
+              : double.tryParse(rawIndent?.toString() ?? '') ?? 0)
+          .clamp(0, 8)
+          .toInt();
+      if (indent > 0 &&
+          block['list'] != 'bullet' &&
+          block['list'] != 'ordered') {
+        properties.add(
+          'fo:margin-left="${(indent * 0.635).toStringAsFixed(3)}cm"',
+        );
+      }
+      if (properties.isEmpty) return '';
+      final key = properties.join(' ');
+      return paragraphStyles.putIfAbsent(
+        key,
+        () => 'P_${paragraphStyles.length + 1}',
+      );
+    }
+
+    String inlineStyleName(Map<String, dynamic> attrs) {
+      final properties = <String>[];
+      if (attrs['bold'] == true) properties.add('fo:font-weight="bold"');
+      if (attrs['italic'] == true) properties.add('fo:font-style="italic"');
+      if (attrs['underline'] == true) properties.add('style:text-underline-style="solid"');
+      if (attrs['strike'] == true) properties.add('style:text-line-through-style="solid"');
+      final color = attrs['color']?.toString();
+      if (color != null && RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(color)) properties.add('fo:color="$color"');
+      final background = attrs['background']?.toString();
+      if (background != null && RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(background)) properties.add('fo:background-color="$background"');
+      final rawSize = double.tryParse(attrs['size']?.toString() ?? '');
+      if (rawSize != null && rawSize.isFinite && rawSize >= 5 && rawSize <= 192) {
+        properties.add(
+          'fo:font-size="${(rawSize * 0.75).toStringAsFixed(2)}pt"',
+        );
+      }
+      if (attrs['font'] == 'serif') properties.add('fo:font-family="Noto Serif Bengali"');
+      if (attrs['font'] == 'sans-serif') properties.add('fo:font-family="Noto Sans Bengali"');
+      if (properties.isEmpty) return '';
+      final key = properties.join(' ');
+      return inlineTextStyles.putIfAbsent(key, () => 'T_Inline${inlineTextStyles.length + 1}');
+    }
+    var imageIndex = 0;
+    var tableStyleIndex = 0;
+    final tableCellStyles = StringBuffer();
+    String tableColorHex(Object? value, String fallback) {
+      if (value is! int) return fallback;
+      return (value & 0x00FFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
+    }
+    final openListKinds = <String>[];
+    final openListItems = <bool>[];
+
+    void closeListLevel() {
+      if (openListKinds.isEmpty) return;
+      if (openListItems.last) content.write('</text:list-item>');
+      content.write('</text:list>');
+      openListKinds.removeLast();
+      openListItems.removeLast();
+    }
+
+    void closeList() {
+      while (openListKinds.isNotEmpty) {
+        closeListLevel();
+      }
+    }
+
+    void flushParagraph([
+      Map<String, dynamic> block = const {},
+      bool includeEmpty = true,
+    ]) {
+      final value = paragraph.toString();
+      paragraph.clear();
+      if (value.isEmpty && !includeEmpty) {
+        closeList();
+        return;
+      }
+      final heading = block['header'];
+      final tag = heading is int && heading >= 1 && heading <= 3 ? 'text:h' : 'text:p';
+      final headingLevel = heading is int ? ' text:outline-level="$heading"' : '';
+      final paragraphStyle = paragraphStyleName(block);
+      final styleAttribute = paragraphStyle.isEmpty
+          ? ''
+          : ' text:style-name="$paragraphStyle"';
+      final element = '<$tag$headingLevel$styleAttribute>$value</$tag>';
+      final rawListKind = block['list'];
+      if (rawListKind == 'bullet' || rawListKind == 'ordered') {
+        final listKind = rawListKind as String;
+        final rawIndent = block['indent'];
+        final requestedLevel = rawIndent is num
+            ? rawIndent.toInt()
+            : int.tryParse(rawIndent?.toString() ?? '') ?? 0;
+        final listLevel = requestedLevel.clamp(0, 8).toInt();
+
+        while (openListKinds.length > listLevel + 1) {
+          closeListLevel();
+        }
+        if (openListKinds.length == listLevel + 1 &&
+            openListKinds.last != listKind) {
+          closeListLevel();
+        }
+        while (openListKinds.length <= listLevel) {
+          if (openListKinds.isNotEmpty && !openListItems.last) {
+            content.write('<text:list-item><text:p/>');
+            openListItems[openListItems.length - 1] = true;
+          }
+          final styleName = listKind == 'ordered' ? 'L_Numbered' : 'L_Bullet';
+          content.write('<text:list text:style-name="$styleName">');
+          openListKinds.add(listKind);
+          openListItems.add(false);
+        }
+        if (openListItems.last) content.write('</text:list-item>');
+        content.write('<text:list-item>$element');
+        openListItems[openListItems.length - 1] = true;
+      } else {
+        closeList();
+        content.write(element);
+      }
+    }
+
+    for (final operation in delta) {
+      final insert = operation['insert'];
+      final raw = operation['attributes'];
+      final attrs = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      if (insert is String) {
+        final parts = insert.split('\n');
+        for (var i = 0; i < parts.length; i++) {
+          if (parts[i].isNotEmpty) {
+            var value = _xmlEscape(parts[i]);
+            final styleName = inlineStyleName(attrs);
+            if (styleName.isNotEmpty) value = '<text:span text:style-name="$styleName">$value</text:span>';
+            final link = _safeLink(attrs['link']?.toString());
+            if (link != null) value = '<text:a xlink:href="${_xmlEscape(link)}">$value</text:a>';
+            paragraph.write(value);
+          }
+          if (i < parts.length - 1) flushParagraph(attrs);
+        }
+      } else if (insert is Map && insert['image'] is String) {
+        flushParagraph(attrs, false);
+        final source = File(insert['image'] as String);
+        if (!await source.exists()) throw StateError('Writer image is missing: ${source.path}');
+        final data = await source.readAsBytes();
+        if (data.isEmpty || data.length > maxImageBytes) throw const FormatException('Image exceeds 15 MB.');
+        final filename = source.path.split(Platform.pathSeparator).last;
+        final dot = filename.lastIndexOf('.');
+        final declaredExtension =
+            dot > 0 ? filename.substring(dot + 1).toLowerCase() : '';
+        const supportedExtensions = {'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'};
+        final detectedExtension = detectImageExtension(data);
+        if (detectedExtension == null ||
+            (declaredExtension.isNotEmpty &&
+                (!supportedExtensions.contains(declaredExtension) ||
+                    detectedExtension !=
+                        (declaredExtension == 'jpeg' ? 'jpg' : declaredExtension)))) {
+          throw FormatException('Writer image format is unsupported or does not match its saved file extension: ${source.path}');
+        }
+        final ext = detectedExtension;
+        var exportData = data;
+        var exportExtension = ext;
+        if (ext == 'webp') {
+          final decoder = img.WebPDecoder()..maxPixels = 40000000;
+          final decoded = decoder.decode(data, frame: 0);
+          if (decoded == null) {
+            throw FormatException('Writer WebP image could not be decoded for ODT export: ${source.path}');
+          }
+          exportData = img.encodePng(decoded, singleFrame: true);
+          exportExtension = 'png';
+        }
+        final name = 'Pictures/image_${imageIndex++}.$exportExtension';
+        imageFiles.add(ArchiveFile(name, exportData.length, exportData));
+        manifestImages.add('<manifest:file-entry manifest:full-path="$name" manifest:media-type="${_imageMime(exportExtension)}"/>');
+        content.write('<text:p><draw:frame draw:name="Image$imageIndex" text:anchor-type="as-char"><draw:image xlink:href="$name" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame></text:p>');
+      } else if (insert is Map && insert.containsKey(WriterPageBreakEmbed.embedType)) {
+        flushParagraph(attrs, false);
+        closeList();
+        content.write('<text:p text:style-name="OFFYNEXPageBreak"/>');
+      } else if (insert is Map && insert['offynexbd-writer-table'] is String) {
+        flushParagraph(attrs, false);
+        final rawTable = insert['offynexbd-writer-table'] as String;
+        final decodedTable = jsonDecode(rawTable);
+        if (decodedTable is! Map) {
+          throw const FormatException('Writer table data is malformed.');
+        }
+        final rows = _decodeTable(rawTable);
+        if (rows.isNotEmpty) {
+          final styleName = 'WriterTableCell$tableStyleIndex';
+          final headerStyleName = '${styleName}Header';
+          final borderHex = tableColorHex(decodedTable['borderColor'], '333333');
+          final backgroundHex = tableColorHex(decodedTable['backgroundColor'], 'FFFFFF');
+          tableCellStyles.write(
+            '<style:style style:name="$styleName" style:family="table-cell"><style:table-cell-properties fo:background-color="#$backgroundHex" fo:border="0.5pt solid #$borderHex"/></style:style>',
+          );
+          if (decodedTable['headerRow'] == true) {
+            tableCellStyles.write(
+              '<style:style style:name="$headerStyleName" style:family="table-cell"><style:table-cell-properties fo:background-color="#$backgroundHex" fo:border="0.5pt solid #$borderHex"/><style:text-properties fo:font-weight="bold"/></style:style>',
+            );
+          }
+          content.write('<table:table table:name="WriterTable${tableStyleIndex++}">');
+          final hasHeaderRow = decodedTable['headerRow'] == true;
+          for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+            if (rowIndex == 0 && hasHeaderRow) {
+              content.write('<table:table-header-rows>');
+            }
+            content.write('<table:table-row>');
+            for (final cell in rows[rowIndex]) {
+              final cellStyle = rowIndex == 0 && hasHeaderRow
+                  ? headerStyleName
+                  : styleName;
+              content.write('<table:table-cell table:style-name="$cellStyle" office:value-type="string"><text:p>${_xmlEscape(cell)}</text:p></table:table-cell>');
+            }
+            content.write('</table:table-row>');
+            if (rowIndex == 0 && hasHeaderRow) {
+              content.write('</table:table-header-rows>');
+            }
+          }
+          content.write('</table:table>');
         }
       }
     }
-    final family = _attribute(props, 'font-family');
-    if (family != null) result['font'] = _fontFamilyCategoryFromList(family);
+    if (paragraph.isNotEmpty || delta.isEmpty) flushParagraph();
+    closeList();
+    content.write('</office:text></office:body></office:document-content>');
+
+    const sizes = <String, List<double>>{
+      'A4': [21.0, 29.7], 'A5': [14.8, 21.0], 'Letter': [21.59, 27.94], 'Legal': [21.59, 35.56],
+    };
+    final page = List<double>.from(sizes[pageLayout['pageSize']] ?? sizes['A4']!);
+    if (pageLayout['orientation'] == 'Landscape') {
+      final oldWidth = page[0]; page[0] = page[1]; page[1] = oldWidth;
+    }
+    String margin(String key) {
+      final value = pageLayout[key];
+      final inches = value is num && value.isFinite ? value.toDouble().clamp(0.25, 2.5) : 1.0;
+      return '${(inches * 2.54).toStringAsFixed(2)}cm';
+    }
+    final pageBackgroundHex = tableColorHex(
+      pageLayout['pageBackgroundColor'],
+      'FFFFFF',
+    );
+    final styles = '''<?xml version="1.0" encoding="UTF-8"?>
+<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2">
+<office:styles>
+<text:list-style style:name="L_Bullet"><text:list-level-style-bullet text:level="1" text:bullet-char="•"/></text:list-style>
+<text:list-style style:name="L_Numbered"><text:list-level-style-number text:level="1" style:num-format="1"/></text:list-style>
+${tableCellStyles.toString()}
+<style:style style:name="T_Bold" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>
+<style:style style:name="T_Italic" style:family="text"><style:text-properties fo:font-style="italic"/></style:style>
+<style:style style:name="T_Underline" style:family="text"><style:text-properties style:text-underline-style="solid"/></style:style>
+${inlineTextStyles.entries.map((entry) => '<style:style style:name="${entry.value}" style:family="text"><style:text-properties ${entry.key}/></style:style>').join('\n')}
+${paragraphStyles.entries.map((entry) => '<style:style style:name="${entry.value}" style:family="paragraph"><style:paragraph-properties ${entry.key}/></style:style>').join('\n')}
+</office:styles>
+<office:automatic-styles><style:style style:name="OFFYNEXPageBreak" style:family="paragraph"><style:paragraph-properties fo:break-before="page"/></style:style><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="${page[0].toStringAsFixed(2)}cm" fo:page-height="${page[1].toStringAsFixed(2)}cm" fo:background-color="#$pageBackgroundHex" style:print-orientation="${pageLayout['orientation'] == 'Landscape' ? 'landscape' : 'portrait'}" fo:margin-top="${margin('top')}" fo:margin-bottom="${margin('bottom')}" fo:margin-left="${margin('left')}" fo:margin-right="${margin('right')}"/></style:page-layout></office:automatic-styles>
+<office:master-styles><style:master-page style:name="Default" style:page-layout-name="pm1"><style:header>${_odtHeaderFooterParagraphs(headerText)}</style:header><style:footer>${_odtHeaderFooterParagraphs(footerText)}</style:footer></style:master-page></office:master-styles>
+</office:document-styles>''';
+    final manifest = '''<?xml version="1.0" encoding="UTF-8"?>
+<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">
+<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>
+<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
+<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>
+<manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/>
+${manifestImages.join('\n')}
+</manifest:manifest>''';
+    final mime = utf8.encode('application/vnd.oasis.opendocument.text');
+    final contentBytes = utf8.encode(content.toString());
+    final styleBytes = utf8.encode(styles);
+    final manifestBytes = utf8.encode(manifest);
+    archive.addFile(ArchiveFile.noCompress('mimetype', mime.length, mime));
+    for (final imageFile in imageFiles) { archive.addFile(imageFile); }
+    archive.addFile(ArchiveFile('content.xml', contentBytes.length, contentBytes));
+    archive.addFile(ArchiveFile('styles.xml', styleBytes.length, styleBytes));
+    final meta = utf8.encode('<?xml version="1.0" encoding="UTF-8"?><office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.2"><office:meta><dc:title>${_xmlEscape(title)}</dc:title></office:meta></office:document-meta>');
+    archive.addFile(ArchiveFile('meta.xml', meta.length, meta));
+    archive.addFile(ArchiveFile('META-INF/manifest.xml', manifestBytes.length, manifestBytes));
+    final encoded = ZipEncoder().encodeBytes(archive);
+    if (encoded.isEmpty || encoded.length > maxInputBytes) throw const FormatException('ODT export exceeded the 25 MB limit.');
+    return Uint8List.fromList(encoded);
+  }
+
+  static Future<void> cleanupImportedImages(
+    List<Map<String, dynamic>> delta, {
+    required Directory imageDirectory,
+  }) async {
+    try {
+      if (!await imageDirectory.exists()) return;
+      final allowedRoot = await imageDirectory.resolveSymbolicLinks();
+      final allowedPrefix = '$allowedRoot${Platform.pathSeparator}';
+      final paths = <String>{};
+      for (final operation in delta) {
+        final insert = operation['insert'];
+        if (insert is! Map || insert['image'] is! String) continue;
+        final path = insert['image'] as String;
+        final file = File(path);
+        if (!file.path
+            .split(Platform.pathSeparator)
+            .last
+            .startsWith('writer_import_')) {
+          continue;
+        }
+        if (!await file.exists()) continue;
+        final resolved = await file.resolveSymbolicLinks();
+        if (resolved.startsWith(allowedPrefix)) paths.add(file.path);
+      }
+      for (final path in paths) {
+        try {
+          await File(path).delete();
+        } catch (_) {
+          // Best-effort rollback; preserve the original import/store error.
+        }
+      }
+    } catch (_) {
+      // Cleanup must never replace the original import/store failure.
+    }
+  }
+
+  static Archive _decodeArchive(Uint8List bytes) {
+    final archive = ZipDecoder().decodeBytes(bytes, verify: true);
+    if (archive.files.isEmpty || archive.files.length > maxEntries) throw const FormatException('Invalid document archive entry count.');
+    var expanded = 0;
+    for (final file in archive.files) {
+      expanded += file.size;
+      if (expanded > maxExpandedBytes) throw const FormatException('Expanded document exceeds 60 MB.');
+    }
+    return archive;
+  }
+
+  static List<int> _fileBytes(ArchiveFile file) => file.readBytes() ?? const <int>[];
+  static Iterable<XmlElement> _elementChildren(XmlElement e) => e.children.whereType<XmlElement>();
+  static Iterable<XmlElement> _descendants(XmlNode n, String name) => n.descendants.whereType<XmlElement>().where((e) => e.name.local == name);
+
+  static XmlElement? _firstChild(XmlElement e, String name) {
+    for (final child in _elementChildren(e)) { if (child.name.local == name) return child; }
+    return null;
+  }
+
+  static XmlElement? _firstDescendant(XmlNode n, String name) {
+    for (final child in n.descendants.whereType<XmlElement>()) { if (child.name.local == name) return child; }
+    return null;
+  }
+
+  static String? _attribute(XmlElement e, String name) {
+    for (final a in e.attributes) { if (a.name.local == name) return a.value; }
+    return null;
+  }
+
+  static String _plainText(XmlElement e) => e.descendants.whereType<XmlText>().map((x) => x.value).join();
+  static void _addText(List<Map<String, dynamic>> delta, String value, Map<String, dynamic> attrs) {
+    if (value.isNotEmpty) delta.add({'insert': value, if (attrs.isNotEmpty) 'attributes': Map<String, dynamic>.from(attrs)});
+  }
+
+  static void _ensureTrailingNewline(List<Map<String, dynamic>> delta) {
+    final last = delta.isEmpty ? null : delta.last['insert'];
+    if (last is String && last.endsWith('\n')) return;
+    delta.add({'insert': '\n'});
+  }
+
+  static String _normalizeZipPath(String path) {
+    final parts = <String>[];
+    for (final part in path.replaceAll('\\', '/').split('/')) {
+      if (part.isEmpty || part == '.') continue;
+      if (part == '..') {
+        if (parts.isEmpty) {
+          throw const FormatException(
+            'Document archive contains a relationship path outside the package root.',
+          );
+        }
+        parts.removeLast();
+      } else {
+        parts.add(part);
+      }
+    }
+    if (parts.isEmpty) {
+      throw const FormatException('Document archive contains an empty relationship path.');
+    }
+    return parts.join('/');
+  }
+
+  static String? detectImageExtension(List<int> bytes) {
+    bool startsWithBytes(List<int> signature) {
+      if (bytes.length < signature.length) return false;
+      for (var index = 0; index < signature.length; index++) {
+        if (bytes[index] != signature[index]) return false;
+      }
+      return true;
+    }
+
+    if (startsWithBytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])) {
+      return 'png';
+    }
+    if (startsWithBytes([0xFF, 0xD8, 0xFF])) return 'jpg';
+    if (startsWithBytes([0x47, 0x49, 0x46, 0x38, 0x37, 0x61]) ||
+        startsWithBytes([0x47, 0x49, 0x46, 0x38, 0x39, 0x61])) {
+      return 'gif';
+    }
+    if (bytes.length >= 14 && startsWithBytes([0x42, 0x4D])) return 'bmp';
+    if (bytes.length >= 12 &&
+        startsWithBytes([0x52, 0x49, 0x46, 0x46]) &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return 'webp';
+    }
+    return null;
+  }
+
+  static String _safeImageExtension(String path) {
+    final ext = path.split('.').last.toLowerCase().split('?').first;
+    return const {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'}.contains(ext) ? ext : 'png';
+  }
+
+  static String _imageMime(String ext) => switch (ext) {
+    'jpg' || 'jpeg' => 'image/jpeg', 'gif' => 'image/gif', 'webp' => 'image/webp', 'bmp' => 'image/bmp', _ => 'image/png',
+  };
+
+  static List<List<String>> _decodeTable(String raw) {
+    final value = jsonDecode(raw);
+    if (value is! Map || value['rows'] is! List) {
+      throw const FormatException('Writer table data is malformed.');
+    }
+    final sourceRows = value['rows'] as List;
+    if (sourceRows.length > 20) {
+      throw const FormatException('Writer table exceeds the 20-row export limit.');
+    }
+    return sourceRows.map<List<String>>((rawRow) {
+      if (rawRow is! List || rawRow.length > 10) {
+        throw const FormatException('Writer table exceeds the 10-column export limit or has an invalid row.');
+      }
+      return rawRow.map<String>((cell) {
+        final text = cell?.toString() ?? '';
+        if (text.length > 20000) {
+          throw const FormatException('Writer table cell exceeds the 20,000-character export limit.');
+        }
+        return text;
+      }).toList(growable: false);
+    }).toList(growable: false);
+  }
+
+  static String? _safeLink(String? raw) {
+    if (raw == null || raw.length > 2048) return null;
+    final uri = Uri.tryParse(raw.trim());
+    if (uri == null || !uri.hasScheme) return null;
+    final normalized = uri.toString();
+    final lower = normalized.toLowerCase();
+    if (normalized.contains(RegExp(r'[\r\n]')) ||
+        lower.contains('%0d') ||
+        lower.contains('%0a')) {
+      return null;
+    }
+    if (uri.scheme == 'http' || uri.scheme == 'https') {
+      return uri.host.isEmpty ? null : normalized;
+    }
+    if (uri.scheme == 'mailto') {
+      return uri.path.isEmpty ? null : normalized;
+    }
+    return null;
+  }
+
+  static String _odtHeaderFooterParagraphs(String value) {
+    return value
+        .split('\n')
+        .map((line) => '<text:p>${_odtHeaderFooterRuns(line)}</text:p>')
+        .join();
+  }
+
+  static String _odtHeaderFooterRuns(String value) {
+    final output = StringBuffer();
+    final fields = RegExp(r'\{(page|pages)\}');
+    var cursor = 0;
+    for (final match in fields.allMatches(value)) {
+      if (match.start > cursor) {
+        output.write(_xmlEscape(value.substring(cursor, match.start)));
+      }
+      output.write(match.group(1) == 'page'
+          ? '<text:page-number/>'
+          : '<text:page-count/>');
+      cursor = match.end;
+    }
+    if (cursor < value.length) {
+      output.write(_xmlEscape(value.substring(cursor)));
+    }
+    return output.toString();
+  }
+
+  static String _xmlEscape(String value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
+  static String _safeTitle(String value) {
+    var text = value.trim();
+    final dot = text.lastIndexOf('.');
+    if (dot > 0) {
+      final extension = text.substring(dot + 1).toLowerCase();
+      if (extension == 'docx' || extension == 'odt') {
+        text = text.substring(0, dot).trim();
+      }
+    }
+    if (text.isEmpty) return 'Imported Document';
+    return text.length > 180 ? text.substring(0, 180) : text;
+  }
+}
+).firstMatch(raw.trim());
+      if (match == null) return null;
+      final amount = double.tryParse(match.group(1)!);
+      if (amount == null || !amount.isFinite) return null;
+      return match.group(2) == 'pt' ? amount * 4 / 3 : amount;
+    }
+
+    final westernSize = parseQuillFontSize(_attribute(props, 'font-size'));
+    final complexSize =
+        parseQuillFontSize(_attribute(props, 'font-size-complex'));
+    final effectiveSize = complexSize ?? westernSize;
+    if (effectiveSize != null &&
+        effectiveSize >= 3.75 &&
+        effectiveSize <= 192) {
+      result['size'] = effectiveSize.toStringAsFixed(2);
+    }
+
+    String familyCategory(String raw) {
+      final lower = raw.toLowerCase();
+      if (lower == 'roman') return 'serif';
+      if (lower == 'swiss') return 'sans-serif';
+      return _fontFamilyCategoryFromList(raw);
+    }
+
+    final westernFamily = _attribute(props, 'font-family');
+    final complexFamily = _attribute(props, 'font-name-complex') ??
+        _attribute(props, 'font-family-complex');
+    final effectiveFamily = complexFamily ?? westernFamily;
+    if (effectiveFamily != null) {
+      result['font'] = familyCategory(effectiveFamily);
+    }
     return result;
   }
 
