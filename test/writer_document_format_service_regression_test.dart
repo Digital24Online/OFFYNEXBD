@@ -651,4 +651,55 @@ void main() {
     );
   });
 
+  test('DOCX import rejects malformed page dimensions instead of defaulting to A4', () async {
+    final archive = Archive();
+    const documentXml = '''
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+ <w:body><w:p><w:r><w:t>Text</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="invalid" w:h="16838"/></w:sectPr></w:body>
+</w:document>''';
+    final data = utf8.encode(documentXml);
+    archive.addFile(ArchiveFile('word/document.xml', data.length, data));
+    await expectLater(
+      WriterDocumentFormatService.importFile(
+        bytes: Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+        extension: 'docx',
+        imageDirectory: temp,
+        title: 'bad-page-size.docx',
+      ),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('ODT import rejects unsupported page-size units instead of defaulting to A4', () async {
+    final archive = Archive();
+    const contentXml = '''
+<office:document-content
+ xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">
+ <office:body><office:text><text:p>Text</text:p></office:text></office:body>
+</office:document-content>''';
+    const stylesXml = '''
+<office:document-styles
+ xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+ <office:automatic-styles><style:page-layout style:name="pm1">
+  <style:page-layout-properties fo:page-width="21px" fo:page-height="29.7cm"/>
+ </style:page-layout></office:automatic-styles>
+</office:document-styles>''';
+    final contentBytes = utf8.encode(contentXml);
+    final stylesBytes = utf8.encode(stylesXml);
+    archive.addFile(ArchiveFile('content.xml', contentBytes.length, contentBytes));
+    archive.addFile(ArchiveFile('styles.xml', stylesBytes.length, stylesBytes));
+    await expectLater(
+      WriterDocumentFormatService.importFile(
+        bytes: Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+        extension: 'odt',
+        imageDirectory: temp,
+        title: 'bad-page-size.odt',
+      ),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
 }
