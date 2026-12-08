@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 
 import '../workspace/zip_archive_guard.dart';
+import '../pdf/pdf_to_document_service.dart';
 import 'writer_document_codec.dart';
 
 /// Portable Writer backup: document records plus every referenced local image.
@@ -13,6 +14,27 @@ class WriterDocumentBackupService {
   static const int maxImageBytes = 15 * 1024 * 1024;
   static const int maxExpandedBytes = 60 * 1024 * 1024;
   static const String _assetPrefix = 'offynexbd-asset://';
+
+  static Future<void> _validateImageAsset(List<int> bytes, String extension) async {
+    final normalized = extension.toLowerCase();
+    final validSignature = normalized == 'gif'
+        ? bytes.length >= 6 &&
+            (String.fromCharCodes(bytes.sublist(0, 6)) == 'GIF87a' ||
+                String.fromCharCodes(bytes.sublist(0, 6)) == 'GIF89a')
+        : PdfToDocumentService.hasValidImageSignature(
+            bytes,
+            'writer-backup.$normalized',
+          );
+    if (!validSignature) {
+      throw const FormatException(
+        'Writer backup image bytes do not match the declared image type.',
+      );
+    }
+    await PdfToDocumentService.validateImageBytes(
+      Uint8List.fromList(bytes),
+      sourceName: 'writer-backup.$normalized',
+    );
+  }
 
   static Future<void> _writeImageAtomically(File target, List<int> bytes) async {
     final pending = File('${target.path}.pending');
@@ -108,6 +130,7 @@ class WriterDocumentBackupService {
                 throw FileSystemException('Writer image changed while being backed up: $path');
               }
               final extension = _safeExtension(path);
+              await _validateImageAsset(bytes, extension);
               final archivePath = 'images/image_${++assetIndex}.$extension';
               archive.addFile(ArchiveFile(archivePath, bytes.length, bytes));
               seen[path] = archivePath;
@@ -251,6 +274,7 @@ class WriterDocumentBackupService {
                 );
               }
               final extension = _safeExtension(archivePath);
+              await _validateImageAsset(data, extension);
               final target = File(
                 '${imageDirectory.path}/backup_${DateTime.now().microsecondsSinceEpoch}_${extracted.length}.$extension',
               );
