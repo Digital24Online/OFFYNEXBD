@@ -279,7 +279,7 @@ class WriterDocxExportService {
           .toRadixString(16)
           .padLeft(6, '0')
           .toUpperCase();
-      final documentRoot = RegExp(r'<w:document\\b[^>]*>');
+      final documentRoot = RegExp(r'<w:document\b[^>]*>');
       if (!documentRoot.hasMatch(documentXml)) {
         throw StateError('DOCX document root was not found while applying page background.');
       }
