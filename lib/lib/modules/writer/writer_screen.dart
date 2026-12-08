@@ -386,6 +386,62 @@ class _WriterScreenState extends State<WriterScreen> {
     setState(() => documents = updated);
   }
 
+  Future<void> _cleanupOrphanedWriterImages(
+    List<Map<String, dynamic>> removedDocuments,
+    List<Map<String, dynamic>> remainingDocuments,
+  ) async {
+    final retainedPaths = <String>{};
+    final candidatePaths = <String>{};
+
+    void collectImages(
+      List<Map<String, dynamic>> records,
+      Set<String> destination,
+    ) {
+      for (final record in records) {
+        final content = record['content'];
+        if (content is! List) continue;
+        for (final operation in content) {
+          if (operation is! Map) continue;
+          final insert = operation['insert'];
+          if (insert is Map && insert['image'] is String) {
+            destination.add(insert['image'] as String);
+          }
+        }
+      }
+    }
+
+    collectImages(remainingDocuments, retainedPaths);
+    collectImages(removedDocuments, candidatePaths);
+    candidatePaths.removeAll(retainedPaths);
+    if (candidatePaths.isEmpty) return;
+
+    try {
+      final appDirectory = await getApplicationSupportDirectory();
+      final imageDirectory = Directory(
+        '${appDirectory.path}/offynexbd_images',
+      );
+      if (!await imageDirectory.exists()) return;
+      final allowedRoot = await imageDirectory.resolveSymbolicLinks();
+      final allowedPrefix = '$allowedRoot${Platform.pathSeparator}';
+
+      for (final path in candidatePaths) {
+        final file = File(path);
+        final name = file.path.split(Platform.pathSeparator).last;
+        if (!name.startsWith('offynex_') &&
+            !name.startsWith('writer_import_')) {
+          continue;
+        }
+        if (!await file.exists()) continue;
+        final resolved = await file.resolveSymbolicLinks();
+        if (resolved.startsWith(allowedPrefix)) {
+          await file.delete();
+        }
+      }
+    } on FileSystemException {
+      // Document deletion is already committed; stale images can be cleaned later.
+    }
+  }
+
   Future<void> deleteDocument(
     Map<String, dynamic> document,
   ) async {
@@ -417,6 +473,7 @@ class _WriterScreenState extends State<WriterScreen> {
         .toList();
 
     await storeDocuments(updated);
+    await _cleanupOrphanedWriterImages([document], updated);
     if (!mounted) return;
     setState(() => documents = updated);
   }
