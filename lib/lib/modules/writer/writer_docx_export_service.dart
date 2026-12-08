@@ -344,10 +344,19 @@ class WriterDocxExportService {
 
     addPart('header', headerText);
     addPart('footer', footerText);
+    final pageBorders = pageLayout['showPageBorder'] == true
+        ? '<w:pgBorders w:offsetFrom="page" w:display="allPages">'
+            '<w:top w:val="single" w:sz="6" w:space="24" w:color="D9E0EA"/>'
+            '<w:bottom w:val="single" w:sz="6" w:space="24" w:color="D9E0EA"/>'
+            '<w:left w:val="single" w:sz="6" w:space="24" w:color="D9E0EA"/>'
+            '<w:right w:val="single" w:sz="6" w:space="24" w:color="D9E0EA"/>'
+            '</w:pgBorders>'
+        : '';
     final section = '<w:sectPr>${sectionReferences.toString()}'
         '<w:pgSz w:w="$width" w:h="$height"${landscape ? ' w:orient="landscape"' : ''}/>'
         '<w:pgMar w:top="${margin('top')}" w:bottom="${margin('bottom')}" '
         'w:left="${margin('left')}" w:right="${margin('right')}" w:header="720" w:footer="720" w:gutter="0"/>'
+        '$pageBorders'
         '</w:sectPr>';
     var documentXml = utf8.decode(files['word/document.xml'] ?? <int>[]);
     final rawPageBackground = pageLayout['pageBackgroundColor'];
