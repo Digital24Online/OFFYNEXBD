@@ -1809,3 +1809,8 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 ### Explicit page-break edge cases — 2026-12-08
 - Corrected the Writer content-height estimate so a hard page break at the beginning of a document reserves the intentionally blank first page, and consecutive breaks at page boundaries skip the expected additional page.
 - Added regression source cases for leading/consecutive hard breaks and for DOCX/ODT paragraph-level `pageBreakBefore` imports. These additions remain unexecuted because the requested verification gates are excluded.
+
+### Import fidelity guards — 2026-12-08
+- DOCX import now rejects tracked-change revisions, content controls, deleted/moved text, floating drawings, charts/graphic frames and legacy picture constructs that the current Writer model cannot faithfully preserve.
+- ODT import now rejects tracked changes, text boxes, embedded objects, scripts, ruby annotations and related unsupported constructs rather than recursively extracting only their visible text.
+- Added DOCX and ODT tracked-change rejection regression cases. Source tests remain unexecuted.
