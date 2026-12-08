@@ -2885,8 +2885,10 @@ Future<void> showCustomFontSizeDialog() async {
         {'style': existingStyle},
         {key: points.toDouble()},
       );
-      final attribute = StyleAttribute(encodedStyle);
-      quillController.formatText(lineEnd, 1, attribute);
+      final change = Delta()
+        ..retain(lineEnd)
+        ..retain(1, <String, dynamic>{'style': encodedStyle});
+      quillController.document.compose(change, ChangeSource.local);
       if (lineEnd >= end) break;
       lineStart = lineEnd + 1;
     }
