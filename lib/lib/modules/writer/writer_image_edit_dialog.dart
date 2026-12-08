@@ -88,7 +88,12 @@ class WriterImageEditDialog extends StatefulWidget {
     try {
       final frame = await codec.getNextFrame();
       decodedSource = frame.image;
-      validateSourceDimensions(decodedSource.width, decodedSource.height);
+      try {
+        validateSourceDimensions(decodedSource.width, decodedSource.height);
+      } catch (_) {
+        decodedSource.dispose();
+        rethrow;
+      }
     } catch (_) {
       codec.dispose();
       rethrow;
