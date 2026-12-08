@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/writer/writer_document_backup_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('portable Writer backup embeds images and restores them to a new folder', () async {
     final source = await Directory.systemTemp.createTemp('writer-backup-source-');
     final target = await Directory.systemTemp.createTemp('writer-backup-target-');
