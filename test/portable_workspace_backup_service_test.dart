@@ -25,7 +25,7 @@ void main() {
       final image = File('${sourceImages.path}/photo.png');
       final scan = File('${sourceScans.path}/scan.pdf');
       final imageBytes = base64Decode(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jp2sAAAAASUVORK5CYII=',
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',
       );
       await image.writeAsBytes(imageBytes);
       await scan.writeAsBytes([37, 80, 68, 70, 45, 49, 46, 55, 1, 2]);
@@ -93,7 +93,7 @@ void main() {
   test('portable backup rejects corrupt and oversized archive input', () async {
     final root = await Directory.systemTemp.createTemp('offynex-portable-invalid-');
     try {
-      await expectLater(
+      await await expectLater(
         PortableWorkspaceBackupService.importArchive(
           Uint8List.fromList([1, 2, 3]),
           writerImageDirectory: Directory('${root.path}/images'),
