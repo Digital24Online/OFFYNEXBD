@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:image/image.dart' as img;
 import 'package:xml/xml.dart';
 import 'writer_page_break.dart';
 
@@ -1455,9 +1456,20 @@ class WriterDocumentFormatService {
             detectedExtension != (ext == 'jpeg' ? 'jpg' : ext)) {
           throw FormatException('Writer image bytes do not match the saved file extension: ${source.path}');
         }
-        final name = 'Pictures/image_${imageIndex++}.$ext';
-        imageFiles.add(ArchiveFile(name, data.length, data));
-        manifestImages.add('<manifest:file-entry manifest:full-path="$name" manifest:media-type="${_imageMime(ext)}"/>');
+        var exportData = data;
+        var exportExtension = ext;
+        if (ext == 'webp') {
+          final decoder = img.WebPDecoder()..maxPixels = 40000000;
+          final decoded = decoder.decode(data, frame: 0);
+          if (decoded == null) {
+            throw FormatException('Writer WebP image could not be decoded for ODT export: ${source.path}');
+          }
+          exportData = img.encodePng(decoded, singleFrame: true);
+          exportExtension = 'png';
+        }
+        final name = 'Pictures/image_${imageIndex++}.$exportExtension';
+        imageFiles.add(ArchiveFile(name, exportData.length, exportData));
+        manifestImages.add('<manifest:file-entry manifest:full-path="$name" manifest:media-type="${_imageMime(exportExtension)}"/>');
         content.write('<text:p><draw:frame draw:name="Image$imageIndex" text:anchor-type="as-char"><draw:image xlink:href="$name" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame></text:p>');
       } else if (insert is Map && insert.containsKey(WriterPageBreakEmbed.embedType)) {
         flushParagraph(attrs, false);
