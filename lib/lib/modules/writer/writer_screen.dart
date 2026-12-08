@@ -3732,8 +3732,83 @@ Future<void> insertWriterImage() async {
     // কিবোর্ড খোলা থাকলে লেখার জায়গা সর্বোচ্চ রাখতে উপরের ও নিচের
     // অপ্রয়োজনীয় বার সরিয়ে শুধু ছোট ribbon ও formatting toolbar রাখা হয়।
     final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
-    return Scaffold(
-      resizeToAvoidBottomInset: true,
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true): () {
+          if (!_contentLoadError && !quillController.readOnly) {
+            saveDocument();
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.keyS, meta: true): () {
+          if (!_contentLoadError && !quillController.readOnly) {
+            saveDocument();
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
+          if (!_contentLoadError && !quillController.readOnly) {
+            findAndReplace();
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.keyF, meta: true): () {
+          if (!_contentLoadError && !quillController.readOnly) {
+            findAndReplace();
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.keyP, control: true): () {
+          if (!_contentLoadError && !quillController.readOnly) {
+            openPrintPreview();
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.keyP, meta: true): () {
+          if (!_contentLoadError && !quillController.readOnly) {
+            openPrintPreview();
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.keyB, control: true): () {
+          if (editorFocusNode.hasFocus &&
+              !_contentLoadError &&
+              !quillController.readOnly) {
+            quillController.formatSelection(Attribute.bold);
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.keyB, meta: true): () {
+          if (editorFocusNode.hasFocus &&
+              !_contentLoadError &&
+              !quillController.readOnly) {
+            quillController.formatSelection(Attribute.bold);
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.keyI, control: true): () {
+          if (editorFocusNode.hasFocus &&
+              !_contentLoadError &&
+              !quillController.readOnly) {
+            quillController.formatSelection(Attribute.italic);
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.keyI, meta: true): () {
+          if (editorFocusNode.hasFocus &&
+              !_contentLoadError &&
+              !quillController.readOnly) {
+            quillController.formatSelection(Attribute.italic);
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.keyU, control: true): () {
+          if (editorFocusNode.hasFocus &&
+              !_contentLoadError &&
+              !quillController.readOnly) {
+            quillController.formatSelection(Attribute.underline);
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.keyU, meta: true): () {
+          if (editorFocusNode.hasFocus &&
+              !_contentLoadError &&
+              !quillController.readOnly) {
+            quillController.formatSelection(Attribute.underline);
+          }
+        },
+      },
+      child: Scaffold(
+        resizeToAvoidBottomInset: true,
       backgroundColor: OFFYNEXTheme.canvas,
       appBar: (focusMode || keyboardVisible) ? null : AppBar(
         backgroundColor: const Color(0xFF185C3B),
@@ -4081,12 +4156,11 @@ Future<void> insertWriterImage() async {
           ),
         ],
       ),
+      ),
     );
   }
 
 }
-
-    
 class _WriterHeaderFooterDialog extends StatefulWidget {
   final String initialHeader;
   final String initialFooter;
