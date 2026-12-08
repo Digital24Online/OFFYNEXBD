@@ -437,7 +437,7 @@ class _WriterScreenState extends State<WriterScreen> {
           await file.delete();
         }
       }
-    } on FileSystemException {
+    } catch (_) {
       // Document deletion is already committed; stale images can be cleaned later.
     }
   }
