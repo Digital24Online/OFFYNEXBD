@@ -10,6 +10,7 @@ import '../workspace/zip_archive_guard.dart';
 import 'writer_page_break.dart';
 import 'writer_paragraph_metrics.dart';
 import 'writer_shapes.dart';
+import 'writer_custom_embed.dart';
 import 'writer_table.dart';
 
 class WriterImportedDocument {
@@ -1562,13 +1563,13 @@ class WriterDocumentFormatService {
         manifestImages.add('<manifest:file-entry manifest:full-path="$name" manifest:media-type="${_imageMime(ext)}"/>');
         final altText = imageAltTexts[source.path]?.trim() ?? '';
         content.write('<text:p><draw:frame draw:name="Image$imageIndex" text:anchor-type="as-char"${altText.isEmpty ? '' : ' draw:desc="${_xmlEscape(altText)}"'}><draw:image xlink:href="$name" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame></text:p>');
-      } else if (insert is Map && insert.containsKey(WriterPageBreakEmbed.embedType)) {
+      } else if (insert is Map && (decodeWriterCustomEmbed(insert) ?? insert).containsKey(WriterPageBreakEmbed.embedType)) {
         flushParagraph();
         closeList();
         content.write('<text:p text:style-name="OFFYNEXPageBreak"/>');
-      } else if (insert is Map && insert['offynexbd-writer-table'] is String) {
+      } else if (insert is Map && (decodeWriterCustomEmbed(insert) ?? insert)['offynexbd-writer-table'] is String) {
         flushParagraph();
-        final rawTable = insert['offynexbd-writer-table'] as String;
+        final rawTable = (decodeWriterCustomEmbed(insert) ?? insert)['offynexbd-writer-table'] as String;
         final rows = _decodeTable(rawTable);
         Map<String, dynamic> tableData;
         try {
@@ -1616,11 +1617,11 @@ class WriterDocumentFormatService {
           }
           content.write('</table:table>');
         }
-      } else if (insert is Map && insert.containsKey(WriterShapeEmbed.embedType)) {
+      } else if (insert is Map && (decodeWriterCustomEmbed(insert) ?? insert).containsKey(WriterShapeEmbed.embedType)) {
         flushParagraph();
         closeList();
         final shape = WriterShapeEmbed.decode(
-          insert[WriterShapeEmbed.embedType]?.toString() ?? '{}',
+          (decodeWriterCustomEmbed(insert) ?? insert)[WriterShapeEmbed.embedType]?.toString() ?? '{}',
         );
         final index = ++shapeIndex;
         final styleName = 'G_WriterShape$index';

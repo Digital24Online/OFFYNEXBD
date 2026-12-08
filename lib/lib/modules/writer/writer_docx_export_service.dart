@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:archive/archive.dart';
 import 'package:docx_creator/docx_creator.dart';
 import 'writer_page_break.dart';
+import 'writer_custom_embed.dart';
 import 'writer_table.dart';
 import 'writer_shapes.dart';
 import 'writer_paragraph_metrics.dart';
@@ -119,9 +120,10 @@ class WriterDocxExportService {
         firstParagraph.write(newline < 0 ? insert : insert.substring(0, newline));
         if (newline >= 0) firstParagraphEnded = true;
       } else if (insert is Map && !firstParagraphEnded) {
-        if (insert.containsKey(WriterPageBreakEmbed.embedType) ||
-            insert.containsKey('offynexbd-writer-table') ||
-            insert.containsKey('image')) {
+        final payload = decodeWriterCustomEmbed(insert) ?? insert;
+        if (payload.containsKey(WriterPageBreakEmbed.embedType) ||
+            payload.containsKey('offynexbd-writer-table') ||
+            payload.containsKey('image')) {
           firstParagraphEnded = true;
         }
       }
@@ -260,8 +262,9 @@ class WriterDocxExportService {
           if (index < segments.length - 1) flushLine(attributes);
         }
       } else if (insert is Map) {
-        if (insert.containsKey('image')) {
-          final path = insert['image']?.toString() ?? '';
+        final payload = decodeWriterCustomEmbed(insert) ?? insert;
+        if (payload.containsKey('image')) {
+          final path = payload['image']?.toString() ?? '';
           final file = File(path);
           if (!await file.exists()) throw StateError('Writer image file is missing: $path');
           final imageLength = await file.length();
@@ -308,18 +311,18 @@ class WriterDocxExportService {
           ));
           html.write('<p>${line.toString()}OFFYNEXBD_WRITER_IMAGE_$imageIndex</p>');
           line.clear();
-        } else if (insert.containsKey(WriterPageBreakEmbed.embedType)) {
+        } else if (payload.containsKey(WriterPageBreakEmbed.embedType)) {
           closeAllLists();
           if (line.isNotEmpty) flushLine(const <String, dynamic>{});
           html.write('<p>OFFYNEXBD_WRITER_PAGE_BREAK_${pageBreakCount++}</p>');
-        } else if (insert.containsKey('offynexbd-writer-table')) {
+        } else if (payload.containsKey('offynexbd-writer-table')) {
           html.write(line.toString());
           line.clear();
-          html.write(_tableHtml(insert['offynexbd-writer-table']?.toString() ?? '{}'));
-        } else if (insert.containsKey(WriterShapeEmbed.embedType)) {
+          html.write(_tableHtml(payload['offynexbd-writer-table']?.toString() ?? '{}'));
+        } else if (payload.containsKey(WriterShapeEmbed.embedType)) {
           html.write(line.toString());
           line.clear();
-          html.write(_shapeHtml(insert[WriterShapeEmbed.embedType]?.toString() ?? '{}'));
+          html.write(_shapeHtml(payload[WriterShapeEmbed.embedType]?.toString() ?? '{}'));
         }
       }
     }
@@ -364,8 +367,10 @@ class WriterDocxExportService {
     var exportedTableIndex = 0;
     for (final operation in delta) {
       final insert = operation['insert'];
-      if (insert is! Map || !insert.containsKey('offynexbd-writer-table')) continue;
-      final rawTable = insert['offynexbd-writer-table']?.toString() ?? '{}';
+      if (insert is! Map) continue;
+      final payload = decodeWriterCustomEmbed(insert) ?? insert;
+      if (!payload.containsKey('offynexbd-writer-table')) continue;
+      final rawTable = payload['offynexbd-writer-table']?.toString() ?? '{}';
       if (!_isValidWriterTable(rawTable)) continue;
       if (_tableWrappingDisabled(rawTable)) {
         noWrapTableIndexes.add(exportedTableIndex);

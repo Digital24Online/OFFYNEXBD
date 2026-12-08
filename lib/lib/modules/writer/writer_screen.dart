@@ -9,6 +9,7 @@ import 'package:flutter_quill/flutter_quill.dart';
 import 'writer_table.dart';
 import 'writer_image_edit_dialog.dart';
 import 'writer_shapes.dart';
+import 'writer_custom_embed.dart';
 import 'writer_page_break.dart';
 import 'writer_note_position.dart';
 import 'writer_text_anchor.dart';
@@ -5051,7 +5052,7 @@ Future<void> showCustomFontSizeDialog() async {
     var nearestDistance = 0x7fffffff;
     for (final operation in quillController.document.toDelta().toJson()) {
       final insert = operation['insert'];
-      if (insert is Map && insert[WriterShapeEmbed.embedType] == raw) {
+      if (insert is Map && writerCustomEmbedValue(insert, WriterShapeEmbed.embedType) == raw) {
         final distance = (offset - originalOffset).abs();
         if (distance < nearestDistance) {
           nearestDistance = distance;

@@ -10,6 +10,7 @@ import 'writer_page_break.dart';
 import 'writer_table.dart';
 import 'writer_paragraph_metrics.dart';
 import 'writer_shapes.dart';
+import 'writer_custom_embed.dart';
 
 /// Builds Writer print/PDF output with HarfBuzz-compatible OpenType Bengali shaping.
 class WriterPdfExportService {
@@ -316,8 +317,9 @@ class WriterPdfExportService {
         }
       } else if (insert is Map) {
         flushParagraph();
-        if (insert.containsKey('image')) {
-          final path = insert['image']?.toString() ?? '';
+        final payload = decodeWriterCustomEmbed(insert) ?? insert;
+        if (payload.containsKey('image')) {
+          final path = payload['image']?.toString() ?? '';
           final file = File(path);
           if (!await file.exists()) {
             throw StateError('Writer image file is missing: $path');
@@ -350,11 +352,11 @@ class WriterPdfExportService {
               ),
             );
           }
-        } else if (insert.containsKey(WriterPageBreakEmbed.embedType)) {
+        } else if (payload.containsKey(WriterPageBreakEmbed.embedType)) {
           widgets.add(pw.NewPage());
-        } else if (insert.containsKey('offynexbd-writer-table')) {
+        } else if (payload.containsKey('offynexbd-writer-table')) {
           widgets.add(_tableWidget(
-            insert['offynexbd-writer-table']?.toString() ?? '{}',
+            payload['offynexbd-writer-table']?.toString() ?? '{}',
             sansFont,
             latinFont,
             imageContentWidth(
@@ -363,9 +365,9 @@ class WriterPdfExportService {
               marginRight: marginRight,
             ),
           ));
-        } else if (insert.containsKey(WriterShapeEmbed.embedType)) {
+        } else if (payload.containsKey(WriterShapeEmbed.embedType)) {
           final shape = WriterShapeEmbed.decode(
-            insert[WriterShapeEmbed.embedType]?.toString() ?? '{}',
+            payload[WriterShapeEmbed.embedType]?.toString() ?? '{}',
           );
           final type = shape['type'];
           final width = (shape['width'] as num).toDouble() * 0.75;
