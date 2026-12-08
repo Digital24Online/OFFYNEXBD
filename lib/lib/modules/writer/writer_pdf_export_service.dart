@@ -42,16 +42,13 @@ class WriterPdfExportService {
     // Validate decoded dimensions at the export boundary as well.
     final codec = await ui.instantiateImageCodec(bytes);
     try {
+      // Keep one decoded frame alive through validation and PNG conversion.
+      // Animated codecs may invalidate subsequent frames after disposal.
       final frame = await codec.getNextFrame();
       try {
         validateImageDimensions(frame.image.width, frame.image.height);
         if (isPng || isJpeg) return bytes;
-      } finally {
-        frame.image.dispose();
-      }
-      final conversionFrame = await codec.getNextFrame();
-      try {
-        final pngData = await conversionFrame.image.toByteData(
+        final pngData = await frame.image.toByteData(
           format: ui.ImageByteFormat.png,
         );
         if (pngData == null) {
@@ -63,7 +60,7 @@ class WriterPdfExportService {
         }
         return result;
       } finally {
-        conversionFrame.image.dispose();
+        frame.image.dispose();
       }
     } finally {
       codec.dispose();
