@@ -3654,7 +3654,10 @@ Future<void> insertWriterImage() async {
       return;
     }
 
-    final title = titleController.text;
+    if (titleController.text.trim().isEmpty) {
+      titleController.text = 'Untitled Document';
+    }
+    final title = titleController.text.trim();
     final content = quillController.document.toDelta().toJson();
     final pageLayout = _pageLayoutToJson();
     _captureRevisionIfNeeded();
