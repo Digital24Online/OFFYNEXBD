@@ -871,7 +871,7 @@ class WriterDocumentFormatService {
             : double.tryParse(rawLineHeight.replaceAll('%', ''));
         final lineHeightFactor = parsedLineHeight == null || !parsedLineHeight.isFinite
             ? null
-            : rawLineHeight!.endsWith('%')
+            : rawLineHeight.endsWith('%')
                 ? parsedLineHeight / 100
                 : parsedLineHeight;
         final indent = marginLeft == null
@@ -881,16 +881,16 @@ class WriterDocumentFormatService {
           if (props != null) ..._odtTextAttributes(props, fontFaces: odtFontFaces),
           if (spaceBefore != null) 'spaceBefore': spaceBefore,
           if (spaceAfter != null) 'spaceAfter': spaceAfter,
-          if (breakBefore != null)
-            '_writerBreakBeforePage': breakBefore == 'page',
-          if (breakAfter != null)
-            '_writerBreakAfterPage': breakAfter == 'page',
+          if (breakBefore case final value?)
+            '_writerBreakBeforePage': value == 'page',
+          if (breakAfter case final value?)
+            '_writerBreakAfterPage': value == 'page',
           if (lineHeightFactor != null && lineHeightFactor > 0)
             'lineHeight': lineHeightFactor.clamp(0.75, 3.0),
-          if (graphicProps != null) ...{
-            '_writerFillColor': _attribute(graphicProps, 'fill-color'),
-            '_writerStrokeColor': _attribute(graphicProps, 'stroke-color'),
-            '_writerStrokeWidth': _attribute(graphicProps, 'stroke-width'),
+          if (graphicProps case final props?) ...{
+            '_writerFillColor': _attribute(props, 'fill-color'),
+            '_writerStrokeColor': _attribute(props, 'stroke-color'),
+            '_writerStrokeWidth': _attribute(props, 'stroke-width'),
           },
           if (indent != null) '_writerParagraphIndent': indent,
         };
