@@ -87,6 +87,30 @@ rm -f ${SRCROOT}/flusseract/include"""
         podspec = podspec.replace(needle, diagnostics, 1)
         podspec_path.write_text(podspec)
 
+    # CMake 4.x removed compatibility with projects declaring a policy
+    # baseline older than 3.5. Flusseract vendors zstd with that legacy
+    # declaration; raise only the minimum policy baseline, not its API/ABI.
+    zstd_cmake_files = list(cache.glob(
+        "hosted/pub.dev/flusseract-0.1.3/src/libzstd/src/build/cmake/CMakeLists.txt"
+    ))
+    if len(zstd_cmake_files) != 1:
+        raise SystemExit(
+            f"Expected one vendored zstd CMakeLists.txt, found {len(zstd_cmake_files)}."
+        )
+    zstd_cmake_path = zstd_cmake_files[0]
+    zstd_cmake = zstd_cmake_path.read_text()
+    zstd_cmake, count = re.subn(
+        r"(?m)^(cmake_minimum_required\\(VERSION )([0-3](?:\\.[0-4])?(?:\\.[0-9]+)?)(\\))$",
+        r"\\g<1>3.5\\g<3>",
+        zstd_cmake,
+        count=1,
+    )
+    if count != 1:
+        if not re.search(r"(?m)^cmake_minimum_required\\(VERSION 3\\.5\\)$", zstd_cmake):
+            raise SystemExit("Unexpected vendored zstd CMake minimum-version declaration.")
+    else:
+        zstd_cmake_path.write_text(zstd_cmake)
+
 # Flusseract's Windows target expects system Tesseract/Leptonica libraries.
 # Resolve those from the vcpkg installation and keep its headers discoverable.
 if os.name == "nt":
