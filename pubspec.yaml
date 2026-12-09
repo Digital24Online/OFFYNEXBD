@@ -22,6 +22,10 @@ dependencies:
   characters: ^1.4.1
   cupertino_ui: ^1.1.5
   file_picker: ^13.3.3
+  camera: ^0.12.2
+  camera_desktop: ^2.0.0
+  flutter_desktop_scanner: ^1.0.2
+  image: ^4.13.1
   excel_community: ^2.6.2
   path_provider: ^2.1.5
   pdf: ^3.13.1
