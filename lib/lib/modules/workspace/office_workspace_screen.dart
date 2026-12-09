@@ -438,6 +438,92 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     }
   }
 
+  Future<void> _editScanDetails(Map<String, dynamic> item) async {
+    if (_workspaceDataBlocked) return;
+    final titleController = TextEditingController(
+      text: item['title']?.toString() ?? '',
+    );
+    final tagsController = TextEditingController(
+      text: (item['tags'] is List)
+          ? (item['tags'] as List).map((tag) => tag.toString()).join(', ')
+          : '',
+    );
+    final edited = await showDialog<({String title, List<String> tags})>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_bn ? 'স্ক্যানের নাম ও Tags' : 'Scan name and tags'),
+        content: SizedBox(
+          width: 520,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleController,
+                maxLength: 120,
+                decoration: InputDecoration(
+                  labelText: _bn ? 'ডকুমেন্টের নাম' : 'Document name',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: tagsController,
+                maxLength: 300,
+                decoration: InputDecoration(
+                  labelText: _bn ? 'Tags (কমা দিয়ে আলাদা)' : 'Tags (comma separated)',
+                  hintText: _bn ? 'চুক্তি, অফিস, জরুরি' : 'contract, office, urgent',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(_bn ? 'বাতিল' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final tags = tagsController.text
+                  .split(',')
+                  .map((tag) => tag.trim())
+                  .where((tag) => tag.isNotEmpty)
+                  .toSet()
+                  .take(20)
+                  .toList(growable: false);
+              Navigator.pop(dialogContext, (
+                title: titleController.text.trim(),
+                tags: tags,
+              ));
+            },
+            child: Text(_bn ? 'সংরক্ষণ' : 'Save'),
+          ),
+        ],
+      ),
+    );
+    titleController.dispose();
+    tagsController.dispose();
+    if (edited == null || !mounted) return;
+    if (edited.title.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn ? 'ডকুমেন্টের নাম খালি রাখা যাবে না।' : 'A scan name is required.'),
+      ));
+      return;
+    }
+    final updatedItem = <String, dynamic>{
+      ...item,
+      'title': edited.title,
+      'tags': edited.tags,
+      'updatedAt': DateTime.now().toIso8601String(),
+    };
+    final updated = _items
+        .map((entry) => entry['id'] == item['id'] ? updatedItem : entry)
+        .toList(growable: false);
+    await _save(updated);
+    if (mounted) setState(() => _items = updated);
+  }
+
   Future<void> _reviewScanText(Map<String, dynamic> item) async {
     if (_workspaceDataBlocked) return;
     final controller = TextEditingController(text: item['content']?.toString() ?? '');
@@ -1486,7 +1572,10 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (query.isEmpty) return true;
       final title = item['title']?.toString().toLowerCase() ?? '';
       final content = item['content']?.toString().toLowerCase() ?? '';
-      return title.contains(query) || content.contains(query);
+      final tags = item['tags'] is List
+          ? (item['tags'] as List).join(' ').toLowerCase()
+          : '';
+      return title.contains(query) || content.contains(query) || tags.contains(query);
     }).toList(growable: false);
     return Scaffold(
       floatingActionButtonLocation: widget.module == 'Database'
@@ -1693,6 +1782,11 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                 )
                               : widget.module == 'Scan'
                                   ? Wrap(spacing: 0, children: [
+                                      IconButton(
+                                        tooltip: _bn ? 'নাম ও Tags সম্পাদনা' : 'Edit name and tags',
+                                        icon: const Icon(Icons.edit_note_outlined),
+                                        onPressed: () => _editScanDetails(item),
+                                      ),
                                       IconButton(
                                         tooltip: _bn ? 'Writer-এ খুলুন' : 'Open in Writer',
                                         icon: const Icon(Icons.description_outlined),
