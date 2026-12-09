@@ -1803,7 +1803,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                       ? Icons.text_fields
                                       : Icons.auto_awesome),
                       title: Text(item['title']?.toString() ?? ''),
-                      subtitle: Text(item['content']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
+                      subtitle: Text(
+                        widget.module == 'Scan' && item['tags'] is List &&
+                                (item['tags'] as List).isNotEmpty
+                            ? '${item['content']?.toString() ?? ''}\\nTags: ${(item['tags'] as List).map((tag) => tag.toString()).join(', ')}'
+                            : item['content']?.toString() ?? '',
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       onTap: () => widget.module == 'Scan'
                           ? _openScanPdf(item)
                           : _editItem(item: item),
