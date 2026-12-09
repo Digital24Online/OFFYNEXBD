@@ -156,7 +156,7 @@ class ScanDocumentService {
           sourceName: images[index].name,
           language: ocrLanguage,
         );
-        if (text.trim().isNotEmpty) recognizedPages.add(text.trim());
+        recognizedPages.add(text.trim());
       } catch (_) {
         // Keep the complete PDF even if OCR fails on one or more pages.
       }
@@ -292,11 +292,18 @@ class ScanDocumentService {
     for (var index = 0; index < imagePaths.length; index++) {
       try {
         final imageFile = File(imagePaths[index]);
-        if (!await imageFile.exists()) continue;
+        if (!await imageFile.exists()) {
+          recognizedPages.add('');
+          continue;
+        }
         final imageSize = await imageFile.length();
-        if (imageSize <= 0 || imageSize > maxOcrImageBytes) continue;
+        if (imageSize <= 0 || imageSize > maxOcrImageBytes) {
+          recognizedPages.add('');
+          continue;
+        }
         final imageBytes = await imageFile.readAsBytes();
         if (imageBytes.isEmpty || imageBytes.length > maxOcrImageBytes) {
+          recognizedPages.add('');
           continue;
         }
         final text = await PdfToDocumentService.recognizeImageBytes(
@@ -304,9 +311,10 @@ class ScanDocumentService {
           sourceName: 'scan_page_${index + 1}.jpg',
           language: ocrLanguage,
         );
-        if (text.trim().isNotEmpty) recognizedPages.add(text.trim());
+        recognizedPages.add(text.trim());
       } catch (_) {
-        // Keep the captured PDF even if a page is missing, unreadable or OCR fails.
+        // Preserve the page index even if a page is missing, unreadable or OCR fails.
+        if (recognizedPages.length <= index) recognizedPages.add('');
       }
     }
 
