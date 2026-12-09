@@ -19,7 +19,7 @@ class WriterPageFields {
     required bool isBangla,
   }) {
     return template.replaceAllMapped(
-      RegExp(r'\\{(page|pages|numpages)\\}', caseSensitive: false),
+      RegExp(r'\{(page|pages|numpages)\}', caseSensitive: false),
       (match) {
         final field = match.group(1)!.toLowerCase();
         final value = field == 'page' ? page : pages;
