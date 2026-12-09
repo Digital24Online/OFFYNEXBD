@@ -686,7 +686,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           height: 520,
           child: ListView.separated(
             itemCount: controllers.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (_, index) {
               final rawScore = index < confidenceValues.length
                   ? confidenceValues[index]
@@ -1042,9 +1042,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                 Expanded(
                   child: ReorderableListView.builder(
                     itemCount: pages.length,
-                    onReorder: (oldIndex, newIndex) {
+                    onReorderItem: (oldIndex, newIndex) {
                       refresh(() {
-                        if (newIndex > oldIndex) newIndex--;
                         final page = pages.removeAt(oldIndex);
                         pages.insert(newIndex, page);
                       });
@@ -1052,7 +1051,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                     itemBuilder: (context, index) {
                       final page = pages[index];
                       return ListTile(
-                        key: ValueKey((page.path ?? page.name) + '-' + index.toString()),
+                        key: ValueKey('${page.path ?? page.name}-$index'),
                         leading: const Icon(Icons.drag_handle),
                         title: Text(
                           page.name,
@@ -1130,6 +1129,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
 
   Future<List<_ScanImagePage>> _captureDesktopPhysicalScannerPages() async {
     final devices = await ScanDesktopCaptureService.discoverPhysicalScanners();
+    if (!mounted) return const [];
     if (devices.isEmpty) {
       throw StateError(_bn
           ? 'কোনো USB/Flatbed Scanner পাওয়া যায়নি। সংযোগ ও ড্রাইভার পরীক্ষা করুন।'
@@ -1162,6 +1162,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       final bytes = await ScanDesktopCaptureService.capturePhysicalScannerPage(
         selectedDevice,
       );
+      if (!mounted) break;
       final pageNumber = pages.length + 1;
       pages.add(_ScanImagePage(
         name: 'physical_scan_page_$pageNumber.png',
@@ -1256,6 +1257,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         if (size <= 0 || size > ScanDocumentService.maxOcrImageBytes) {
           throw const FormatException('The webcam image is empty or exceeds 30 MB.');
         }
+        if (!mounted) break;
         final pageNumber = pages.length + 1;
         pages.add(_ScanImagePage(
           name: 'webcam_scan_page_$pageNumber.jpg',
@@ -2262,7 +2264,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                   ),
                 if (widget.module == 'Scan')
                   DropdownButtonFormField<String>(
-                    value: _scanOcrLanguage,
+                    initialValue: _scanOcrLanguage,
                     decoration: InputDecoration(
                       labelText: _bn ? 'OCR ভাষা' : 'OCR language',
                       border: const OutlineInputBorder(),
