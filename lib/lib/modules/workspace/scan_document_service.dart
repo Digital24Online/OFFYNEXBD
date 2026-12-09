@@ -208,7 +208,14 @@ class ScanDocumentService {
     final scansDirectory = Directory('${documents.path}/OFFYNEXBD/Scans');
     await scansDirectory.create(recursive: true);
     final stamp = DateTime.now().microsecondsSinceEpoch;
-    final savedFile = File('${scansDirectory.path}/OFFYNEXBD_Scan_$stamp.pdf');
+    final requested = preferredName?.trim() ?? '';
+    final baseName = requested
+        .replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), '')
+        .replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '_')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    final safeName = baseName.isEmpty ? 'OFFYNEXBD_Scan' : baseName;
+    final savedFile = File('${scansDirectory.path}/${safeName}_$stamp.pdf');
     final pendingFile = File('${savedFile.path}.pending');
     try {
       await pendingFile.writeAsBytes(bytes, flush: true);
