@@ -523,6 +523,34 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         .toList(growable: false);
     await _save(updated);
     if (mounted) setState(() => _items = updated);
+
+    final writerId = item['writerDocumentId']?.toString().trim() ?? '';
+    if (writerId.isNotEmpty) {
+      try {
+        final documents = await loadDocuments();
+        if (!writerLibraryDataBlocked) {
+          final index = documents.indexWhere(
+            (document) => document['id']?.toString() == writerId,
+          );
+          if (index >= 0) {
+            documents[index] = {
+              ...documents[index],
+              'title': edited.title,
+              'updated': DateTime.now().toIso8601String(),
+            };
+            await storeDocuments(documents);
+          }
+        }
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(_bn
+                ? 'Scan-এর নাম সংরক্ষিত হয়েছে; Writer শিরোনাম আপডেট করা যায়নি।'
+                : 'Scan name was saved, but the linked Writer title could not be updated.'),
+          ));
+        }
+      }
+    }
   }
 
   Future<void> _reviewScanText(Map<String, dynamic> item) async {
