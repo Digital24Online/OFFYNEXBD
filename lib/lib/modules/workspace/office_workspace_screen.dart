@@ -992,6 +992,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       'AI Assistant' => _bn
           ? 'বাংলা/ইংরেজি নির্দেশনা ও কাজের খসড়া সংরক্ষণ করুন। প্রকৃত AI উত্তর পেতে নিরাপদ AI service connection প্রয়োজন; এখনো সংযুক্ত নয়।'
           : 'Save Bangla/English prompts and drafts. A secure AI service connection is required for generated answers and is not connected yet.',
+      'Scan' => _bn
+          ? 'Android-এ ক্যামেরা/গ্যালারি দিয়ে Auto Capture, Edge Detection, Crop, Perspective Correction, Rotation, Image Cleanup ও Multi-page PDF স্ক্যান করুন। JPG/PNG batch এবং বিদ্যমান PDF Import করে বাংলা+English OCR করা যায়। OCR লেখা সংশোধন করলে Writer-এর লিঙ্কড কপিও আপডেট হয়। iOS/Windows/macOS-এ বর্তমানে ছবি/PDF Import-ভিত্তিক fallback; Android-এর native camera scanner parity এখনো নেই।'
+          : 'On Android, scan with camera/gallery using auto capture, edge detection, crop, perspective correction, rotation, image cleanup and multi-page PDF. Batch-import JPG/PNG images or existing PDFs for Bengali+English OCR. Corrected OCR text syncs to its linked Writer copy. iOS/Windows/macOS currently use image/PDF import fallback; native camera-scanner parity is not yet available.',
       'Forms' => _bn
           ? 'প্রতি লাইনে একটি প্রশ্ন লিখুন। সাধারণ লেখা optional short-answer। প্রয়োজন হলে `required text: নাম`, `email: ইমেইল`, `number: বয়স`, `date: তারিখ`, অথবা `choice: বিভাগ | বিকল্প ১ | বিকল্প ২` ব্যবহার করুন। উত্তর স্থানীয়ভাবে সংরক্ষিত হবে; অনলাইন শেয়ারিং এখনো যুক্ত হয়নি।'
           : 'Enter one question per line. Plain lines remain optional short answers. You can use `required text: Name`, `email: Email`, `number: Age`, `date: Date`, or `choice: Department | Sales | Support`. Responses are saved locally; online sharing is not connected yet.',
