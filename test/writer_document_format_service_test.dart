@@ -177,6 +177,25 @@ void main() {
     expect(styles, contains('fo:line-height="150%"'));
   });
 
+  test('ODT header and footer export Word-style PAGE and NUMPAGES aliases', () async {
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-page-fields-');
+    addTearDown(() => directory.delete(recursive: true));
+    final exported = await WriterDocumentFormatService.exportOdt(
+      title: 'Page field aliases',
+      delta: [{'insert': 'Body\\n'}],
+      imageDirectory: directory,
+      pageLayout: const {},
+      headerText: 'পৃষ্ঠা { PAGE } / {NUMPAGES}',
+      footerText: 'Page {page} / {pages}',
+    );
+    final archive = ZipDecoder().decodeBytes(exported);
+    final styles = utf8.decode(archive.findFile('styles.xml')!.readBytes()!);
+    expect(styles, contains('পৃষ্ঠা <text:page-number/> / <text:page-count/>'));
+    expect(styles, contains('Page <text:page-number/> / <text:page-count/>'));
+    expect(RegExp(r'<text:page-number/>').allMatches(styles).length, 2);
+    expect(RegExp(r'<text:page-count/>').allMatches(styles).length, 2);
+  });
+
   test('ODT export accepts canonical Quill line-height attributes', () async {
     final directory = await Directory.systemTemp.createTemp('offynex-odt-line-height-');
     addTearDown(() => directory.delete(recursive: true));
