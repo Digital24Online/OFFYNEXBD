@@ -2959,3 +2959,10 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Resolved values continue to use Bangla digits when the document language is Bangla.
 - Added regression cases for uppercase Word field codes, optional whitespace, total-page aliases and Bangla numeral output. These tests have been authored but not executed in this environment.
 - This compatibility improvement does not implement live linked TOC/bibliography fields or close the remaining independent-page editing, floating-image wrapping, native notes, tracked-changes, section-layout or spellcheck gaps.
+
+
+## Writer page-field interchange compatibility — 2026-12-09
+
+- Extended the runtime page-field resolver and DOCX header/footer exporter together: both now recognize case-insensitive `{PAGE}`, `{NUMPAGES}`, existing `{page}`/`{pages}`, and optional whitespace inside field braces.
+- DOCX export emits native Word PAGE/NUMPAGES fields for each alias; the runtime renderer resolves the same aliases and preserves Bangla numeral localization.
+- Expanded DOCX export regression coverage to verify multiple native fields in a single header. Tests remain authored and unexecuted until the requested consolidated validation pass.
