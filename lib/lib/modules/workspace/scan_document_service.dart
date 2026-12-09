@@ -197,6 +197,7 @@ class ScanDocumentService {
       runOcr: true,
       includeDocx: false,
       ocrLanguage: ocrLanguage,
+      allowEmptyText: true,
     );
     final recognizedPages = await PdfToDocumentService.recognizePdfPages(
       bytes,
