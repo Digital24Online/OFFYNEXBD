@@ -2081,11 +2081,14 @@ ${manifestImages.join('\n')}
 
   static String _odtTextWithPageFields(String value) {
     final buffer = StringBuffer();
-    final fields = RegExp(r'\{(page|pages)\}');
+    final fields = RegExp(
+      r'\{\s*(page|pages|numpages)\s*\}',
+      caseSensitive: false,
+    );
     var cursor = 0;
     for (final match in fields.allMatches(value)) {
       buffer.write(_xmlEscape(value.substring(cursor, match.start)));
-      buffer.write(match.group(1) == 'page'
+      buffer.write(match.group(1)!.toLowerCase() == 'page'
           ? '<text:page-number/>'
           : '<text:page-count/>');
       cursor = match.end;
