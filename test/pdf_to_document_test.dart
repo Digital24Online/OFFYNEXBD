@@ -133,6 +133,26 @@ void main() {
       );
     });
 
+    test('calculates real mean word confidence from Tesseract hOCR', () {
+      expect(
+        PdfToDocumentService.confidenceFromHocr(
+          "<span title='bbox 1 2 3 4; x_wconf 90'>hello</span>"
+          "<span title='bbox 4 5 6 7; x_wconf 70'>world</span>",
+        ),
+        80,
+      );
+    });
+
+    test('does not invent OCR confidence when hOCR has no valid word scores', () {
+      expect(PdfToDocumentService.confidenceFromHocr('<html>no scores</html>'), isNull);
+      expect(
+        PdfToDocumentService.confidenceFromHocr(
+          "<span title='x_wconf 101'>bad</span>",
+        ),
+        isNull,
+      );
+    });
+
     test('creates an empty editable paragraph for empty input', () {
       expect(PdfToDocumentService.plainTextToDelta('').single['insert'], '\n');
     });
