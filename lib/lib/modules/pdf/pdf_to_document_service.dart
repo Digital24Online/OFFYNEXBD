@@ -75,6 +75,7 @@ class PdfToDocumentService {
     required String sourceName,
     bool runOcr = true,
     bool includeDocx = true,
+    String ocrLanguage = 'ben+eng',
   }) async {
     validatePdfBytes(bytes);
     final dynamic pdf = await dc.PdfReader.loadFromBytes(bytes);
@@ -131,7 +132,7 @@ class PdfToDocumentService {
         warning = 'স্ক্যান পৃষ্ঠা-ছবি পাওয়া যায়নি; OCR করা সম্ভব হয়নি।';
       } else {
         try {
-          final recognized = await _ocrImages(images);
+          final recognized = await _ocrImages(images, language: ocrLanguage);
           if (recognized.trim().isNotEmpty) {
             delta = plainTextToDelta(recognized.trim());
             // The PDF parser's initial DOCX contains no selectable text for
@@ -270,6 +271,7 @@ class PdfToDocumentService {
   static Future<String> recognizeImageBytes(
     Uint8List imageBytes, {
     required String sourceName,
+    String language = 'ben+eng',
   }) async {
     if (imageBytes.isEmpty ||
         !isSupportedImageName(sourceName) ||
@@ -296,7 +298,7 @@ class PdfToDocumentService {
       final recognized = await TesseractOcr.extractText(
         imageFile.path,
         config: OCRConfig(
-          language: 'ben+eng',
+          language: language,
           engine: OCREngine.tesseract,
           options: const {'preserve_interword_spaces': '1'},
         ),
@@ -325,8 +327,10 @@ class PdfToDocumentService {
       delta.every((op) =>
           op['insert'] is String && (op['insert'] as String).trim().isEmpty);
 
-  static Future<String> _ocrImages(List<dynamic> images) async {
-    final temp = await getTemporaryDirectory();
+  static Future<String> _ocrImages(
+    List<dynamic> images, {
+    String language = 'ben+eng',
+  }) async {
     final results = <String>[];
     for (var i = 0; i < images.length; i++) {
       final bytes = Uint8List.fromList(List<int>.from(images[i].bytes as List));
@@ -341,7 +345,7 @@ class PdfToDocumentService {
         final text = await TesseractOcr.extractText(
           file.path,
           config: OCRConfig(
-            language: 'ben+eng',
+            language: language,
             engine: OCREngine.tesseract,
             options: const {'preserve_interword_spaces': '1'},
           ),
