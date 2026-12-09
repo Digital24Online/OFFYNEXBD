@@ -185,6 +185,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         bytes,
         sourceName: picked.name,
         ocrLanguage: _scanOcrLanguage,
+        ocrLanguage: _scanOcrLanguage,
       );
       await OffynexFontService.activate(bytes, imported.family);
       final record = <String, dynamic>{
