@@ -62,11 +62,11 @@ typedef _ScanPageImageEdit = ({
 
 class _ScanPageImageEditorDialog extends StatefulWidget {
   const _ScanPageImageEditorDialog({
-    required this.pageImages,
+    required this.pageImagePaths,
     required this.isBangla,
   });
 
-  final List<Uint8List?> pageImages;
+  final List<String?> pageImagePaths;
   final bool isBangla;
 
   @override
@@ -86,7 +86,7 @@ class _ScanPageImageEditorDialogState
   @override
   void initState() {
     super.initState();
-    final count = widget.pageImages.length;
+    final count = widget.pageImagePaths.length;
     _rotations = List<int>.filled(count, 0);
     _left = List<double>.filled(count, 0);
     _top = List<double>.filled(count, 0);
@@ -95,7 +95,7 @@ class _ScanPageImageEditorDialogState
   }
 
   List<_ScanPageImageEdit> _result() => List.generate(
-        widget.pageImages.length,
+        widget.pageImagePaths.length,
         (index) => (
           rotationDegrees: _rotations[index],
           cropLeft: _left[index],
@@ -131,7 +131,8 @@ class _ScanPageImageEditorDialogState
   @override
   Widget build(BuildContext context) {
     final isBangla = widget.isBangla;
-    final imageBytes = widget.pageImages[_pageIndex];
+    final imagePath = widget.pageImagePaths[_pageIndex];
+    final imageAvailable = imagePath != null && imagePath.isNotEmpty;
     return AlertDialog(
       title: Text(isBangla
           ? 'Imported PDF-এর পৃষ্ঠা-ছবি সম্পাদনা'
@@ -143,8 +144,8 @@ class _ScanPageImageEditorDialogState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(isBangla
-                ? 'পৃষ্ঠা ${_pageIndex + 1} / ${widget.pageImages.length}'
-                : 'Page ${_pageIndex + 1} of ${widget.pageImages.length}'),
+                ? 'পৃষ্ঠা ${_pageIndex + 1} / ${widget.pageImagePaths.length}'
+                : 'Page ${_pageIndex + 1} of ${widget.pageImagePaths.length}'),
             const SizedBox(height: 8),
             Expanded(
               child: DecoratedBox(
@@ -152,7 +153,7 @@ class _ScanPageImageEditorDialogState
                   color: Colors.black.withValues(alpha: 0.04),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: imageBytes == null
+                child: !imageAvailable
                     ? Center(
                         child: Text(isBangla
                             ? 'এই পৃষ্ঠার আলাদা ছবি পাওয়া যায়নি।'
@@ -160,7 +161,13 @@ class _ScanPageImageEditorDialogState
                       )
                     : Padding(
                         padding: const EdgeInsets.all(8),
-                        child: Image.memory(imageBytes, fit: BoxFit.contain),
+                        child: Image.file(
+                          File(imagePath),
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => Center(
+                            child: Text(isBangla ? 'ছবি খোলা যায়নি।' : 'Image could not be opened.'),
+                          ),
+                        ),
                       ),
               ),
             ),
@@ -168,7 +175,7 @@ class _ScanPageImageEditorDialogState
             Row(
               children: [
                 OutlinedButton.icon(
-                  onPressed: imageBytes == null
+                  onPressed: !imageAvailable
                       ? null
                       : () => setState(() =>
                           _rotations[_pageIndex] =
@@ -178,7 +185,7 @@ class _ScanPageImageEditorDialogState
                 ),
                 const SizedBox(width: 8),
                 OutlinedButton.icon(
-                  onPressed: imageBytes == null
+                  onPressed: !imageAvailable
                       ? null
                       : () => setState(() =>
                           _rotations[_pageIndex] =
@@ -1008,32 +1015,17 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (value is String && value.trim().isNotEmpty) paths[index] = value;
     }
 
-    final pageImages = <Uint8List?>[];
+    var availablePageImages = 0;
     for (final path in paths) {
-      if (path == null) {
-        pageImages.add(null);
-        continue;
-      }
+      if (path == null) continue;
       try {
-        final file = File(path);
-        if (!await file.exists()) {
-          pageImages.add(null);
-          continue;
-        }
-        final bytes = await file.readAsBytes();
-        pageImages.add(
-          bytes.isNotEmpty &&
-                  bytes.length <= ScanDocumentService.maxOcrImageBytes &&
-                  PdfToDocumentService.hasValidImageSignature(bytes, 'page.png')
-              ? bytes
-              : null,
-        );
+        if (await File(path).exists()) availablePageImages++;
       } catch (_) {
-        pageImages.add(null);
+        // Missing page images remain independently unavailable.
       }
     }
     if (!mounted) return;
-    if (!pageImages.any((bytes) => bytes != null)) {
+    if (availablePageImages == 0) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(_bn
             ? 'পৃষ্ঠা-ছবির ফাইল পাওয়া যায়নি। মূল PDF অক্ষত আছে।'
@@ -1045,7 +1037,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     final edits = await showDialog<List<_ScanPageImageEdit>>(
       context: context,
       builder: (_) => _ScanPageImageEditorDialog(
-        pageImages: pageImages,
+        pageImagePaths: paths,
         isBangla: _bn,
       ),
     );
@@ -1074,8 +1066,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     var editedCount = 0;
     try {
       for (var index = 0; index < pageCount; index++) {
-        final source = pageImages[index];
-        if (source == null) continue;
+        final sourcePath = paths[index];
+        if (sourcePath == null) continue;
         final edit = edits[index];
         final changed = edit.rotationDegrees != 0 ||
             edit.cropLeft != 0 ||
@@ -1084,6 +1076,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             edit.cropBottom != 0;
         if (!changed) continue;
 
+        final sourceFile = File(sourcePath);
+        if (!await sourceFile.exists()) continue;
+        final source = await sourceFile.readAsBytes();
+        if (source.isEmpty ||
+            source.length > ScanDocumentService.maxOcrImageBytes ||
+            !PdfToDocumentService.hasValidImageSignature(source, 'page.png')) {
+          throw const FormatException('An imported PDF page image is invalid or oversized.');
+        }
         final transformed = ScanDocumentService.transformPageImage(
           source,
           rotationDegrees: edit.rotationDegrees,
