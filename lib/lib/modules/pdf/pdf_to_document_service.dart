@@ -381,7 +381,7 @@ class PdfToDocumentService {
         double? confidence;
         try {
           final hocr = await engine.hocrText(image);
-          final scores = RegExp(r'x_wconf\\s+(\\d+)')
+          final scores = RegExp(r'x_wconf\s+(\d+)')
               .allMatches(hocr)
               .map((match) => double.tryParse(match.group(1) ?? ''))
               .whereType<double>()
