@@ -553,16 +553,21 @@ void main() {
 
   testWidgets('Scan records can be renamed, tagged and found by tag search',
       (tester) async {
-    SharedPreferences.setMockInitialValues({
-      'offynex_writer_documents': jsonEncode([
+    final fixturePrefs = await SharedPreferences.getInstance();
+    await fixturePrefs.setString(
+      'offynex_writer_documents',
+      jsonEncode([
         {
           'id': 'writer-1',
           'title': 'Old title',
-          'content': [{'insert': 'Recognized contract text\n'}],
+          'content': [{'insert': 'Recognized contract text\\n'}],
           'updated': '2026-12-01T10:00:00Z',
         },
       ]),
-      'offynex_workspace_scan_v1': jsonEncode([
+    );
+    await fixturePrefs.setString(
+      'offynex_workspace_scan_v1',
+      jsonEncode([
         {
           'id': 'scan-1',
           'writerDocumentId': 'writer-1',
@@ -573,7 +578,7 @@ void main() {
           'updatedAt': '2026-12-01T10:00:00Z',
         },
       ]),
-    });
+    );
     await tester.pumpWidget(const MaterialApp(
       home: OfficeWorkspaceScreen(module: 'Scan', isBangla: false),
     ));
@@ -609,28 +614,33 @@ void main() {
 
   testWidgets('Scan page OCR corrections persist in order and update linked Writer text',
       (tester) async {
-    SharedPreferences.setMockInitialValues({
-      'offynex_writer_documents': jsonEncode([
+    final fixturePrefs = await SharedPreferences.getInstance();
+    await fixturePrefs.setString(
+      'offynex_writer_documents',
+      jsonEncode([
         {
           'id': 'writer-pages',
           'title': 'Scanned pages',
-          'content': [{'insert': 'First page\n\nSecond page\n'}],
+          'content': [{'insert': 'First page\\n\\nSecond page\\n'}],
           'updated': '2026-12-01T10:00:00Z',
         },
       ]),
-      'offynex_workspace_scan_v1': jsonEncode([
+    );
+    await fixturePrefs.setString(
+      'offynex_workspace_scan_v1',
+      jsonEncode([
         {
           'id': 'scan-pages',
           'writerDocumentId': 'writer-pages',
           'title': 'Scanned pages',
-          'content': 'First page\n\nSecond page',
+          'content': 'First page\\n\\nSecond page',
           'pageTexts': ['First page', 'Second page'],
           'scanPdfPath': '/tmp/scan-pages.pdf',
           'pageCount': 2,
           'updatedAt': '2026-12-01T10:00:00Z',
         },
       ]),
-    });
+    );
     await tester.pumpWidget(const MaterialApp(
       home: OfficeWorkspaceScreen(module: 'Scan', isBangla: false),
     ));
