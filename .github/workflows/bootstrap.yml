@@ -108,6 +108,9 @@ jobs:
       - name: Get Dependencies
         run: flutter pub get
 
+      - name: Prepare sandbox OCR native bindings for host tests
+        run: bash tool/patch_flusseract.sh
+
       - name: Generate Platform Launcher Icons
         run: dart run flutter_launcher_icons
 
