@@ -91,6 +91,24 @@ void main() {
       expect(ScanDocumentService.recognizedTextFromDelta(const []), isEmpty);
     });
 
+    test('aligns page OCR results with the PDF page count', () {
+      expect(
+        ScanDocumentService.alignRecognizedPages(['Page one', ''], 3),
+        ['Page one', '', ''],
+      );
+      expect(
+        ScanDocumentService.alignRecognizedPages(
+          ['Page one', 'Page two', 'extra'],
+          2,
+        ),
+        ['Page one', 'Page two'],
+      );
+      expect(
+        () => ScanDocumentService.alignRecognizedPages([], 51),
+        throwsRangeError,
+      );
+    });
+
     test('combines recognized pages in order and separates page text', () {
       expect(
         ScanDocumentService.combineRecognizedPages([
