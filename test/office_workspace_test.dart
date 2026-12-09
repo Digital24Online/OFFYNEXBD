@@ -577,7 +577,9 @@ void main() {
     await tester.pumpWidget(const MaterialApp(
       home: OfficeWorkspaceScreen(module: 'Scan', isBangla: false),
     ));
+    await tester.pump(const Duration(milliseconds: 100));
     await tester.pumpAndSettle();
+    expect(find.text('Old title'), findsOneWidget);
     await tester.ensureVisible(find.text('Old title'));
     await tester.pumpAndSettle();
 
@@ -632,7 +634,9 @@ void main() {
     await tester.pumpWidget(const MaterialApp(
       home: OfficeWorkspaceScreen(module: 'Scan', isBangla: false),
     ));
+    await tester.pump(const Duration(milliseconds: 100));
     await tester.pumpAndSettle();
+    expect(find.text('Scanned pages'), findsOneWidget);
     await tester.ensureVisible(find.text('Scanned pages'));
     await tester.pumpAndSettle();
 
