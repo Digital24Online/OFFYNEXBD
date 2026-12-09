@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:docx_creator/docx_creator.dart' as dc;
+import 'package:flusseract/flusseract.dart' as flusseract;
 import 'package:bangla_pdf/extract.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
@@ -12,6 +13,14 @@ import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
 
 import '../writer/writer_table.dart';
+
+class OcrRecognitionResult {
+  const OcrRecognitionResult({required this.text, this.confidence});
+
+  final String text;
+  /// Mean Tesseract word confidence from hOCR, 0–100; null when unavailable.
+  final double? confidence;
+}
 
 class PdfConversionResult {
   const PdfConversionResult({
@@ -83,10 +92,23 @@ class PdfToDocumentService {
     required int pageCount,
     String language = 'ben+eng',
   }) async {
+    final results = await recognizePdfPagesWithConfidence(
+      bytes,
+      pageCount: pageCount,
+      language: language,
+    );
+    return List.unmodifiable(results.map((result) => result.text));
+  }
+
+  static Future<List<OcrRecognitionResult>> recognizePdfPagesWithConfidence(
+    Uint8List bytes, {
+    required int pageCount,
+    String language = 'ben+eng',
+  }) async {
     validatePdfBytes(bytes);
     validatePageCount(pageCount);
-    final pages = List<String>.filled(pageCount, '', growable: false);
-    if (Platform.isWindows) return pages;
+    final empty = const OcrRecognitionResult(text: '');
+    final pages = List<OcrRecognitionResult>.filled(pageCount, empty);
     final pageLimit = pageCount < maxScanPdfOcrPages
         ? pageCount
         : maxScanPdfOcrPages;
@@ -100,12 +122,11 @@ class PdfToDocumentService {
         if (pageIndex >= pageLimit) break;
         try {
           final png = await raster.toPng();
-          final text = await recognizeImageBytes(
+          pages[pageIndex] = await recognizeImageWithConfidence(
             png,
             sourceName: 'pdf_page_${pageIndex + 1}.png',
             language: language,
           );
-          pages[pageIndex] = text.trim();
         } catch (_) {
           // Keep this page's slot empty; later pages retain their true index.
         }
@@ -320,6 +341,17 @@ class PdfToDocumentService {
     Uint8List imageBytes, {
     required String sourceName,
     String language = 'ben+eng',
+  }) async =>
+      (await recognizeImageWithConfidence(
+        imageBytes,
+        sourceName: sourceName,
+        language: language,
+      )).text;
+
+  static Future<OcrRecognitionResult> recognizeImageWithConfidence(
+    Uint8List imageBytes, {
+    required String sourceName,
+    String language = 'ben+eng',
   }) async {
     if (imageBytes.isEmpty ||
         !isSupportedImageName(sourceName) ||
@@ -331,11 +363,43 @@ class PdfToDocumentService {
     if (imageBytes.length > maxImageBytes) {
       throw const FormatException('ছবির সর্বোচ্চ সাইজ ৩০ MB।');
     }
-    if (Platform.isWindows) {
-      throw UnsupportedError(
-        'এই Windows সংস্করণে OCR ইঞ্জিন এখনো যুক্ত হয়নি।',
+
+    if (Platform.isWindows || Platform.isMacOS) {
+      await _initializeSandboxTesseract();
+      final image = flusseract.PixImage.fromBytes(imageBytes);
+      final engine = flusseract.Tesseract(
+        languages: language.split('+').where((part) => part.isNotEmpty).toList(),
+        tessDataPath: flusseract.TessData.tessDataPath.toString(),
       );
+      try {
+        final text = (await engine.utf8Text(image)).trim();
+        if (text.isEmpty) {
+          throw const FormatException(
+            'ছবি থেকে কোনো লেখা শনাক্ত হয়নি। পরিষ্কার ও সোজা ছবি ব্যবহার করুন।',
+          );
+        }
+        double? confidence;
+        try {
+          final hocr = await engine.hocrText(image);
+          final scores = RegExp(r'x_wconf\\s+(\\d+)')
+              .allMatches(hocr)
+              .map((match) => double.tryParse(match.group(1) ?? ''))
+              .whereType<double>()
+              .where((score) => score >= 0 && score <= 100)
+              .toList(growable: false);
+          if (scores.isNotEmpty) {
+            confidence = scores.reduce((a, b) => a + b) / scores.length;
+          }
+        } catch (_) {
+          // Text remains usable; confidence is omitted if hOCR is unavailable.
+        }
+        return OcrRecognitionResult(text: text, confidence: confidence);
+      } finally {
+        engine.dispose();
+        image.dispose();
+      }
     }
+
     final temp = await getTemporaryDirectory();
     final extension = sourceName.split('.').last.toLowerCase();
     final imageFile = File(
@@ -356,11 +420,20 @@ class PdfToDocumentService {
           'ছবি থেকে কোনো লেখা শনাক্ত হয়নি। পরিষ্কার ও সোজা ছবি ব্যবহার করুন।',
         );
       }
-      return recognized.trim();
+      return OcrRecognitionResult(text: recognized.trim());
     } finally {
       if (await imageFile.exists()) await imageFile.delete();
     }
   }
+
+  static Future<void>? _sandboxTesseractInitialization;
+
+  static Future<void> _initializeSandboxTesseract() =>
+      _sandboxTesseractInitialization ??= flusseract.TessData.init(
+        assetBundle: rootBundle,
+        tessDataAssetPath: 'assets/tessdata/',
+        tessConfigAssetPath: 'assets/tessdata_config.json',
+      );
 
   /// Detects the actual image container before passing embedded PDF images
   /// to OCR. PDF parsers may return JPEG, PNG, WEBP, BMP or TIFF bytes.
@@ -379,29 +452,21 @@ class PdfToDocumentService {
     List<dynamic> images, {
     String language = 'ben+eng',
   }) async {
-    final temp = await getTemporaryDirectory();
     final results = <String>[];
     for (var i = 0; i < images.length; i++) {
       final bytes = Uint8List.fromList(List<int>.from(images[i].bytes as List));
       if (bytes.isEmpty || bytes.length > maxImageBytes) continue;
       final extension = _imageExtensionFromSignature(bytes);
       if (extension == null) continue;
-      final file = File(
-        '${temp.path}/offynex_ocr_${DateTime.now().microsecondsSinceEpoch}_$i.$extension',
-      );
       try {
-        await file.writeAsBytes(bytes, flush: true);
-        final text = await TesseractOcr.extractText(
-          file.path,
-          config: OCRConfig(
-            language: language,
-            engine: OCREngine.tesseract,
-            options: const {'preserve_interword_spaces': '1'},
-          ),
+        final text = await recognizeImageBytes(
+          bytes,
+          sourceName: 'embedded_pdf_image_$i.$extension',
+          language: language,
         );
         if (text.trim().isNotEmpty) results.add(text.trim());
-      } finally {
-        if (await file.exists()) await file.delete();
+      } catch (_) {
+        // One unsupported or unreadable embedded image must not block others.
       }
     }
     return results.join('\n\n');
