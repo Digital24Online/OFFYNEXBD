@@ -1153,8 +1153,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_bn
-              ? '${editedCount}টি পৃষ্ঠা-ছবি আলাদাভাবে সম্পাদনা ও সংরক্ষণ হয়েছে। মূল PDF অপরিবর্তিত আছে।'
-              : '${editedCount} page images were edited and saved separately. The original PDF remains unchanged.'),
+              ? '$editedCountটি পৃষ্ঠা-ছবি আলাদাভাবে সম্পাদনা ও সংরক্ষণ হয়েছে। মূল PDF অপরিবর্তিত আছে।'
+              : '$editedCount page images were edited and saved separately. The original PDF remains unchanged.'),
         ));
       }
     } catch (error) {
