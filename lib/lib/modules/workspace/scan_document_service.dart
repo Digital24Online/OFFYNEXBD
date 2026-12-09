@@ -251,6 +251,29 @@ class ScanDocumentService {
     );
   }
 
+  /// Deletes only page-image copies inside OFFYNEXBD's managed Scan folder.
+  /// Paths outside that folder (including symlinks escaping it) are never removed.
+  static Future<void> deletePageImageCopies(Iterable<Object?> rawPaths) async {
+    final documents = await getApplicationDocumentsDirectory();
+    final managedDirectory = Directory(
+      '${documents.path}/OFFYNEXBD/Scans/PageImages',
+    );
+    if (!await managedDirectory.exists()) return;
+    final root = await managedDirectory.resolveSymbolicLinks();
+    for (final rawPath in rawPaths) {
+      if (rawPath is! String || rawPath.trim().isEmpty) continue;
+      try {
+        final file = File(rawPath);
+        if (!await file.exists()) continue;
+        final canonical = await file.resolveSymbolicLinks();
+        if (!canonical.startsWith('$root${Platform.pathSeparator}')) continue;
+        await File(canonical).delete();
+      } catch (_) {
+        // Cleanup is best-effort; never compromise the original PDF or record.
+      }
+    }
+  }
+
   /// Saves an independent page-image copy without modifying the imported PDF.
   static Future<String> savePageImageCopy(
     Uint8List pngBytes, {
