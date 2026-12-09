@@ -636,6 +636,82 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     }
   }
 
+  Future<void> _importScanPdf() async {
+    if (_busy || _workspaceDataBlocked) return;
+    setState(() => _busy = true);
+    try {
+      final picked = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+      );
+      if (picked == null) return;
+      final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
+      if (fileSize <= 0 || fileSize > ScanDocumentService.maxPdfBytes) {
+        throw const FormatException('PDF must be between 1 byte and 50 MB.');
+      }
+      final bytes = await picked.readAsBytes();
+      if (bytes.length != fileSize) {
+        throw const FileSystemException('The selected PDF changed while being read.');
+      }
+      final captured = await ScanDocumentService.captureImportedPdf(
+        bytes,
+        sourceName: picked.name,
+      );
+      final recognizedText = captured.recognizedText;
+      final writerDocumentId = recognizedText.isEmpty
+          ? null
+          : DateTime.now().microsecondsSinceEpoch.toString();
+      final scanRecord = <String, dynamic>{
+        'id': DateTime.now().microsecondsSinceEpoch.toString(),
+        'writerDocumentId': writerDocumentId,
+        'title': ScanDocumentService.displayTitleFromPdfFileName(picked.name),
+        'content': recognizedText,
+        'updatedAt': DateTime.now().toIso8601String(),
+        'source': 'imported_pdf_scan',
+        'scanPdfPath': captured.pdfPath,
+        'pageCount': captured.pageCount,
+        'ocrLanguage': 'ben+eng',
+        'originalFileName': picked.name,
+      };
+      final updatedScans = [scanRecord, ..._items];
+      await _save(updatedScans);
+      if (!mounted) return;
+      setState(() => _items = updatedScans);
+      if (writerDocumentId != null) {
+        final documents = await loadDocuments();
+        documents.add({
+          'id': writerDocumentId,
+          'title': scanRecord['title'],
+          'content': PdfToDocumentService.plainTextToDelta(recognizedText),
+          'updated': DateTime.now().toIso8601String(),
+          'source': 'imported_pdf_scan',
+          'scanPdfPath': captured.pdfPath,
+          'pageCount': captured.pageCount,
+          'ocrLanguage': 'ben+eng',
+        });
+        await storeDocuments(documents);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn
+            ? '${captured.pageCount} পৃষ্ঠার PDF Scan-এ সংরক্ষিত হয়েছে। ${recognizedText.isEmpty ? 'OCR লেখা পাওয়া যায়নি।' : 'OCR লেখা Writer-এও সংরক্ষিত হয়েছে।'}'
+            : 'Imported PDF saved as a ${captured.pageCount}-page scan. ${recognizedText.isEmpty ? 'No OCR text was detected.' : 'OCR text was also saved to Writer.'}'),
+        action: SnackBarAction(
+          label: _bn ? 'PDF দেখুন' : 'View PDF',
+          onPressed: () => _openScanPdf(scanRecord),
+        ),
+      ));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${_bn ? 'PDF Scan Import ব্যর্থ' : 'PDF scan import failed'}: $error'),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _scanImage() async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -1485,12 +1561,19 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                     icon: const Icon(Icons.add_circle_outline),
                     label: Text(_bn ? 'TTF / OTF ফন্ট Import করুন' : 'Import TTF / OTF font'),
                   ),
-                if (widget.module == 'Scan')
+                if (widget.module == 'Scan') ...[
                   FilledButton.icon(
-                    onPressed: _busy ? null : _scanImage,
+                    onPressed: _busy || _workspaceDataBlocked ? null : _scanImage,
                     icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.document_scanner),
-                    label: Text(_busy ? (_bn ? 'স্ক্যান হচ্ছে…' : 'Scanning…') : (_bn ? 'ছবি নির্বাচন করে OCR স্ক্যান' : 'Select image and OCR scan')),
+                    label: Text(_busy ? (_bn ? 'স্ক্যান হচ্ছে…' : 'Scanning…') : (_bn ? 'ক্যামেরা / গ্যালারি থেকে স্ক্যান' : 'Scan from camera / gallery')),
                   ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _busy || _workspaceDataBlocked ? null : _importScanPdf,
+                    icon: const Icon(Icons.picture_as_pdf_outlined),
+                    label: Text(_bn ? 'বিদ্যমান PDF Import ও OCR' : 'Import existing PDF & OCR'),
+                  ),
+                ],
                 if (widget.module == 'Cloud') _cloudPanel(),
                 if (widget.module == 'AI Assistant')
                   Card(
