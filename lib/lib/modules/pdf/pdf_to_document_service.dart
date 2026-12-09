@@ -123,6 +123,7 @@ class PdfToDocumentService {
     bool runOcr = true,
     bool includeDocx = true,
     String ocrLanguage = 'ben+eng',
+    bool allowEmptyText = false,
   }) async {
     validatePdfBytes(bytes);
     final dynamic pdf = await dc.PdfReader.loadFromBytes(bytes);
@@ -198,7 +199,7 @@ class PdfToDocumentService {
       }
     }
     if (_isEmpty(delta) && text.isNotEmpty) delta = plainTextToDelta(text);
-    if (_isEmpty(delta)) {
+    if (_isEmpty(delta) && !allowEmptyText) {
       throw const FormatException('PDF থেকে সম্পাদনাযোগ্য লেখা পাওয়া যায়নি।');
     }
     final title = sourceName.replaceFirst(
