@@ -746,6 +746,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       final captured = await ScanDocumentService.captureImportedPdf(
         bytes,
         sourceName: picked.name,
+        ocrLanguage: _scanOcrLanguage,
       );
       final recognizedText = captured.recognizedText;
       final writerDocumentId = recognizedText.isEmpty
