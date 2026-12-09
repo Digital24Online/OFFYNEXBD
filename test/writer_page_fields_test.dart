@@ -35,7 +35,7 @@ void main() {
           pages: 18,
           isBangla: false,
         ),
-        'Page { PAGE } / 18',
+        'Page 3 / 18',
       );
       expect(
         WriterPageFields.resolve(
