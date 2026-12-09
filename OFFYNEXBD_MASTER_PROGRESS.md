@@ -2944,3 +2944,10 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Android APK artifact upload: passed.
 - This verifies the CI workflow gates for the commit checked by this run. It does not replace physical-device acceptance, rendered Bengali PDF/print inspection, DOCX/ODT interoperability testing, or cross-platform acceptance.
 - The PR remains Draft, Open and Unmerged.
+
+
+## Verification record correction — 2026-12-09
+
+- The successful job details previously recorded under run ID 48317255013 were retrieved, but that run could not be matched to the current PR head SHA and therefore must not be treated as verification of PR #15's current head.
+- The run associated by GitHub with PR head `81728ad1766f863d2a2004acbd048b91becf34f4` is run 48317379340; it was cancelled during Flutter setup. Analyze, Tests, signing-key verification, Android Release Build, APK signature verification, APK package verification and keyboard integration are therefore not verified for that exact head by this run.
+- The earlier successful run remains a successful workflow execution, but its commit association is not established here. No claim of current-head verification is made.
