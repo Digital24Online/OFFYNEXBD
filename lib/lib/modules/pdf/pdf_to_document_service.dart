@@ -3,7 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:docx_creator/docx_creator.dart' as dc;
-import 'package:flusseract/flusseract.dart' as flusseract;
+import 'package:flusseract/tesseract.dart' as flusseract;
+import 'package:flusseract/pix_image.dart' show PixImage;
 import 'package:bangla_pdf/extract.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
@@ -365,11 +366,11 @@ class PdfToDocumentService {
     }
 
     if (Platform.isWindows || Platform.isMacOS) {
-      await _initializeSandboxTesseract();
-      final image = flusseract.PixImage.fromBytes(imageBytes);
+      final tessDataPath = await _initializeSandboxTesseract();
+      final image = PixImage.fromBytes(imageBytes);
       final engine = flusseract.Tesseract(
         languages: language.split('+').where((part) => part.isNotEmpty).toList(),
-        tessDataPath: flusseract.TessData.tessDataPath.toString(),
+        tessDataPath: tessDataPath,
       );
       try {
         final text = (await engine.utf8Text(image)).trim();
@@ -426,14 +427,43 @@ class PdfToDocumentService {
     }
   }
 
-  static Future<void>? _sandboxTesseractInitialization;
+  static Future<String>? _sandboxTesseractInitialization;
 
-  static Future<void> _initializeSandboxTesseract() =>
-      _sandboxTesseractInitialization ??= flusseract.TessData.init(
-        assetBundle: rootBundle,
-        tessDataAssetPath: 'assets/tessdata/',
-        tessConfigAssetPath: 'assets/tessdata_config.json',
-      );
+  /// Copies bundled Bengali and English models into the app-owned documents
+  /// container. Tesseract is loaded through in-process FFI; no shell process,
+  /// external executable or App Sandbox exception is required.
+  static Future<String> _initializeSandboxTesseract() =>
+      _sandboxTesseractInitialization ??= _copySandboxTessData();
+
+  static Future<String> _copySandboxTessData() async {
+    final documents = await getApplicationDocumentsDirectory();
+    final directory = Directory('${documents.path}/OFFYNEXBD/tessdata');
+    await directory.create(recursive: true);
+    for (final language in const ['ben', 'eng']) {
+      final asset = await rootBundle.load('assets/tessdata/$language.traineddata');
+      final target = File('${directory.path}/$language.traineddata');
+      final expectedLength = asset.lengthInBytes;
+      final needsCopy = !await target.exists() ||
+          await target.length() != expectedLength;
+      if (!needsCopy) continue;
+      final pending = File('${target.path}.pending');
+      try {
+        await pending.writeAsBytes(
+          asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes),
+          flush: true,
+        );
+        if (await pending.length() != expectedLength) {
+          throw const FileSystemException('Tesseract language data copy was incomplete.');
+        }
+        if (await target.exists()) await target.delete();
+        await pending.rename(target.path);
+      } catch (_) {
+        if (await pending.exists()) await pending.delete();
+        rethrow;
+      }
+    }
+    return directory.path;
+  }
 
   /// Detects the actual image container before passing embedded PDF images
   /// to OCR. PDF parsers may return JPEG, PNG, WEBP, BMP or TIFF bytes.
