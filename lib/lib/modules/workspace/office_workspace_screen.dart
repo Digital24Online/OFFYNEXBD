@@ -52,6 +52,194 @@ class _ScanImagePage {
   final Future<Uint8List> Function() readBytes;
 }
 
+typedef _ScanPageImageEdit = ({
+  int rotationDegrees,
+  double cropLeft,
+  double cropTop,
+  double cropRight,
+  double cropBottom,
+});
+
+class _ScanPageImageEditorDialog extends StatefulWidget {
+  const _ScanPageImageEditorDialog({
+    required this.pageImages,
+    required this.isBangla,
+  });
+
+  final List<Uint8List?> pageImages;
+  final bool isBangla;
+
+  @override
+  State<_ScanPageImageEditorDialog> createState() =>
+      _ScanPageImageEditorDialogState();
+}
+
+class _ScanPageImageEditorDialogState
+    extends State<_ScanPageImageEditorDialog> {
+  late final List<int> _rotations;
+  late final List<double> _left;
+  late final List<double> _top;
+  late final List<double> _right;
+  late final List<double> _bottom;
+  int _pageIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final count = widget.pageImages.length;
+    _rotations = List<int>.filled(count, 0);
+    _left = List<double>.filled(count, 0);
+    _top = List<double>.filled(count, 0);
+    _right = List<double>.filled(count, 0);
+    _bottom = List<double>.filled(count, 0);
+  }
+
+  List<_ScanPageImageEdit> _result() => List.generate(
+        widget.pageImages.length,
+        (index) => (
+          rotationDegrees: _rotations[index],
+          cropLeft: _left[index],
+          cropTop: _top[index],
+          cropRight: _right[index],
+          cropBottom: _bottom[index],
+        ),
+        growable: false,
+      );
+
+  Widget _cropSlider(String label, double value, ValueChanged<double> onChanged) {
+    return Row(
+      children: [
+        SizedBox(width: 74, child: Text(label)),
+        Expanded(
+          child: Slider(
+            min: 0,
+            max: 0.35,
+            divisions: 35,
+            value: value,
+            label: '${(value * 100).round()}%',
+            onChanged: widget.pageImages[_pageIndex] == null ? null : onChanged,
+          ),
+        ),
+        SizedBox(
+          width: 42,
+          child: Text('${(value * 100).round()}%'),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isBangla = widget.isBangla;
+    final imageBytes = widget.pageImages[_pageIndex];
+    return AlertDialog(
+      title: Text(isBangla
+          ? 'Imported PDF-এর পৃষ্ঠা-ছবি সম্পাদনা'
+          : 'Edit imported PDF page images'),
+      content: SizedBox(
+        width: 720,
+        height: 600,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(isBangla
+                ? 'পৃষ্ঠা ${_pageIndex + 1} / ${widget.pageImages.length}'
+                : 'Page ${_pageIndex + 1} of ${widget.pageImages.length}'),
+            const SizedBox(height: 8),
+            Expanded(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: imageBytes == null
+                    ? Center(
+                        child: Text(isBangla
+                            ? 'এই পৃষ্ঠার আলাদা ছবি পাওয়া যায়নি।'
+                            : 'No separate image is available for this page.'),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Image.memory(imageBytes, fit: BoxFit.contain),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                OutlinedButton.icon(
+                  onPressed: imageBytes == null
+                      ? null
+                      : () => setState(() =>
+                          _rotations[_pageIndex] =
+                              (_rotations[_pageIndex] + 270) % 360),
+                  icon: const Icon(Icons.rotate_left),
+                  label: Text(isBangla ? 'বামে ঘোরান' : 'Rotate left'),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: imageBytes == null
+                      ? null
+                      : () => setState(() =>
+                          _rotations[_pageIndex] =
+                              (_rotations[_pageIndex] + 90) % 360),
+                  icon: const Icon(Icons.rotate_right),
+                  label: Text(isBangla ? 'ডানে ঘোরান' : 'Rotate right'),
+                ),
+                const Spacer(),
+                IconButton(
+                  tooltip: isBangla ? 'আগের পৃষ্ঠা' : 'Previous page',
+                  onPressed: _pageIndex == 0
+                      ? null
+                      : () => setState(() => _pageIndex--),
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                IconButton(
+                  tooltip: isBangla ? 'পরের পৃষ্ঠা' : 'Next page',
+                  onPressed: _pageIndex >= widget.pageImages.length - 1
+                      ? null
+                      : () => setState(() => _pageIndex++),
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
+            _cropSlider(
+              isBangla ? 'বাম' : 'Left',
+              _left[_pageIndex],
+              (value) => setState(() => _left[_pageIndex] = value),
+            ),
+            _cropSlider(
+              isBangla ? 'উপর' : 'Top',
+              _top[_pageIndex],
+              (value) => setState(() => _top[_pageIndex] = value),
+            ),
+            _cropSlider(
+              isBangla ? 'ডান' : 'Right',
+              _right[_pageIndex],
+              (value) => setState(() => _right[_pageIndex] = value),
+            ),
+            _cropSlider(
+              isBangla ? 'নিচ' : 'Bottom',
+              _bottom[_pageIndex],
+              (value) => setState(() => _bottom[_pageIndex] = value),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(isBangla ? 'বাতিল' : 'Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _result()),
+          child: Text(isBangla ? 'ছবি সংরক্ষণ' : 'Save page images'),
+        ),
+      ],
+    );
+  }
+}
+
 /// Offline-first workspaces shared by Slides, Fonts, AI, Cloud, Forms,
 /// Scan and Database. Each module stores its own versioned records.
 class OfficeWorkspaceScreen extends StatefulWidget {
