@@ -1124,7 +1124,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       } else {
         // iOS uses VisionKit's native document camera. Desktop retains the
         // multi-image import fallback until native desktop scanner support exists.
-        final List<PlatformFile> pickedFiles;
+        final List<_ScanImagePage> pickedFiles;
         if (Platform.isIOS) {
           final useCamera = await showDialog<bool>(
             context: context,
@@ -1155,22 +1155,29 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             final paths = await _iosScanChannel.invokeListMethod<String>('scanDocument');
             if (paths == null || paths.isEmpty) return;
             temporaryScanPaths.addAll(paths);
-            pickedFiles = paths.map((path) => PlatformFile(
+            pickedFiles = paths.map((path) => _ScanImagePage(
               name: path.split(Platform.pathSeparator).last,
               path: path,
               size: File(path).lengthSync(),
+              readBytes: () => File(path).readAsBytes(),
             )).toList(growable: false);
           } else {
-            pickedFiles = await FilePicker.pickFiles(
+            final selected = await FilePicker.pickFiles(
               type: FileType.custom,
               allowedExtensions: const ['jpg', 'jpeg', 'png'],
             );
+            pickedFiles = selected
+                .map(_ScanImagePage.fromPlatformFile)
+                .toList(growable: false);
           }
         } else {
-          pickedFiles = await FilePicker.pickFiles(
+          final selected = await FilePicker.pickFiles(
             type: FileType.custom,
             allowedExtensions: const ['jpg', 'jpeg', 'png'],
           );
+          pickedFiles = selected
+              .map(_ScanImagePage.fromPlatformFile)
+              .toList(growable: false);
         }
         if (pickedFiles.isEmpty) return;
         if (pickedFiles.length > ScanDocumentService.maxPages) {
@@ -1180,10 +1187,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                 : 'You can scan up to ${ScanDocumentService.maxPages} pages at once.',
           );
         }
-        final scanPages = pickedFiles
-            .map(_ScanImagePage.fromPlatformFile)
-            .toList(growable: false);
-        final arrangedFiles = await _prepareScanImagePages(scanPages);
+        final arrangedFiles = await _prepareScanImagePages(pickedFiles);
         if (arrangedFiles == null || arrangedFiles.isEmpty) return;
         final selectedFiles = <PlatformFile>[];
         for (final original in arrangedFiles) {
