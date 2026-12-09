@@ -1589,6 +1589,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         '${temporaryDirectory.path}/offynex_physical_scan_${DateTime.now().microsecondsSinceEpoch}_$pageNumber.png',
       );
       await pageFile.writeAsBytes(bytes, flush: true);
+      if (!mounted) break;
       temporaryPaths.add(pageFile.path);
       pages.add(_ScanImagePage(
         name: 'physical_scan_page_$pageNumber.png',
