@@ -25,6 +25,7 @@ on:
       - 'pubspec.lock'
       - 'windows/**'
       - 'macos/**'
+      - 'tool/**'
       - '.github/workflows/desktop-scan-build.yml'
 
 permissions:
