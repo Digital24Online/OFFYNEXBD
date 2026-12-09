@@ -2160,7 +2160,18 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     if (headings.isEmpty) {
       var offset = 0;
       for (final line in quillController.document.toPlainText().split('\n')) {
-        final match = RegExp(r'^\s*(#{1,6})\s+(.+)
+        final match = RegExp(r'^\s*(#{1,6})\s+(.+)').firstMatch(line);
+        if (match != null) {
+          headings.add((
+            text: match.group(2)!.trim(),
+            level: match.group(1)!.length,
+            offset: offset,
+          ));
+        }
+        offset += line.length + 1;
+      }
+    }
+    final selectedOffset = await showDialog<int>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_ribbonLabel('Navigation Pane')),
