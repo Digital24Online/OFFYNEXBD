@@ -58,7 +58,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
   String get _key => 'offynex_workspace_${widget.module.toLowerCase().replaceAll(' ', '_')}_v1';
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
-  bool _busy = false;\n  String _scanOcrLanguage = 'ben+eng';
+  bool _busy = false;
+  String _scanOcrLanguage = 'ben+eng';
   bool _workspaceDataBlocked = false;
   String? _workspaceRecoveryKey;
   String _searchQuery = '';
@@ -183,6 +184,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       final imported = await OffynexFontService.importFont(
         bytes,
         sourceName: picked.name,
+        ocrLanguage: _scanOcrLanguage,
       );
       await OffynexFontService.activate(bytes, imported.family);
       final record = <String, dynamic>{
@@ -773,7 +775,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           'source': 'imported_pdf_scan',
           'scanPdfPath': captured.pdfPath,
           'pageCount': captured.pageCount,
-          'ocrLanguage': 'ben+eng',
+          'ocrLanguage': _scanOcrLanguage,
         });
         await storeDocuments(documents);
       }
@@ -837,7 +839,10 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           }
           images.add((name: file.name, bytes: bytes));
         }
-        captured = await ScanDocumentService.captureImportedImages(\n          images,\n          ocrLanguage: _scanOcrLanguage,\n        );
+        captured = await ScanDocumentService.captureImportedImages(
+          images,
+          ocrLanguage: _scanOcrLanguage,
+        );
       }
       if (captured == null) return;
 
@@ -853,7 +858,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         'source': Platform.isAndroid ? 'native_document_scan' : 'imported_image_scan',
         'scanPdfPath': captured.pdfPath,
         'pageCount': captured.pageCount,
-        'ocrLanguage': 'ben+eng',
+        'ocrLanguage': _scanOcrLanguage,
       };
       final updatedScans = [scanRecord, ..._items];
       await _save(updatedScans);
@@ -870,7 +875,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           'source': scanRecord['source'],
           'scanPdfPath': captured.pdfPath,
           'pageCount': captured.pageCount,
-          'ocrLanguage': 'ben+eng',
+          'ocrLanguage': _scanOcrLanguage,
         });
         await storeDocuments(documents);
       }
