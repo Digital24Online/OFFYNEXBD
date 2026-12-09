@@ -1131,7 +1131,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       setState(() => _items = updatedItems);
 
       final writerId = item['writerDocumentId']?.toString().trim() ?? '';
-      if (writerId.isNotEmpty && combined.isNotEmpty) {
+      if (writerId.isNotEmpty) {
         if (writerLibraryDataBlocked) {
           throw StateError('Writer library is protected because its stored data needs recovery.');
         }
