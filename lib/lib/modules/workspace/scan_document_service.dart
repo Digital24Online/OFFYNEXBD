@@ -151,6 +151,8 @@ class ScanDocumentService {
         final text = await PdfToDocumentService.recognizeImageBytes(
           images[index].bytes,
           sourceName: images[index].name,
+          language: ocrLanguage,
+          language: ocrLanguage,
         );
         if (text.trim().isNotEmpty) recognizedPages.add(text.trim());
       } catch (_) {
@@ -182,6 +184,8 @@ class ScanDocumentService {
   static Future<ScanCaptureResult> captureImportedPdf(
     Uint8List bytes, {
     required String sourceName,
+    String ocrLanguage = 'ben+eng',
+    String ocrLanguage = 'ben+eng',
   }) async {
     validateCapturedPdf(bytes, 1);
     final conversion = await PdfToDocumentService.convert(
@@ -189,6 +193,7 @@ class ScanDocumentService {
       sourceName: sourceName,
       runOcr: true,
       includeDocx: false,
+      ocrLanguage: ocrLanguage,
     );
     final savedFile = await _savePdf(bytes, preferredName: sourceName);
     return ScanCaptureResult(
@@ -314,3 +319,4 @@ class ScanDocumentService {
       .where((page) => page.isNotEmpty)
       .join('\n\n');
 }
+    String ocrLanguage = 'ben+eng',
