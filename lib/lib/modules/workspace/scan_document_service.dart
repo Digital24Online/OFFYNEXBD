@@ -17,6 +17,7 @@ class ScanCaptureResult {
     required this.pageCount,
     required this.recognizedText,
     this.recognizedPages = const [],
+    this.recognizedPageConfidence = const [],
   });
 
   final Uint8List pdfBytes;
@@ -25,6 +26,7 @@ class ScanCaptureResult {
   final int pageCount;
   final String recognizedText;
   final List<String> recognizedPages;
+  final List<double?> recognizedPageConfidence;
 }
 
 /// Android's native ML Kit document scanner: auto capture, edge detection,
@@ -149,17 +151,20 @@ class ScanDocumentService {
 
     final savedFile = await _savePdf(pdfBytes);
     final recognizedPages = <String>[];
+    final recognizedPageConfidence = <double?>[];
     for (var index = 0; index < images.length; index++) {
       try {
-        final text = await PdfToDocumentService.recognizeImageBytes(
+        final result = await PdfToDocumentService.recognizeImageWithConfidence(
           images[index].bytes,
           sourceName: images[index].name,
           language: ocrLanguage,
         );
-        recognizedPages.add(text.trim());
+        recognizedPages.add(result.text.trim());
+        recognizedPageConfidence.add(result.confidence);
       } catch (_) {
         // Keep page indexes stable even when OCR fails for an individual image.
         recognizedPages.add('');
+        recognizedPageConfidence.add(null);
       }
     }
 
@@ -170,6 +175,7 @@ class ScanDocumentService {
       pageCount: images.length,
       recognizedText: combineRecognizedPages(recognizedPages),
       recognizedPages: List.unmodifiable(recognizedPages),
+      recognizedPageConfidence: List.unmodifiable(recognizedPageConfidence),
     );
   }
 
@@ -201,11 +207,16 @@ class ScanDocumentService {
       ocrLanguage: ocrLanguage,
       allowEmptyText: true,
     );
-    final recognizedPages = await PdfToDocumentService.recognizePdfPages(
+    final pageOcrResults =
+        await PdfToDocumentService.recognizePdfPagesWithConfidence(
       bytes,
       pageCount: conversion.pageCount,
       language: ocrLanguage,
     );
+    final recognizedPages =
+        pageOcrResults.map((result) => result.text).toList(growable: false);
+    final recognizedPageConfidence =
+        pageOcrResults.map((result) => result.confidence).toList(growable: false);
     final pageOcrText = combineRecognizedPages(recognizedPages);
     final extractedText = recognizedTextFromDelta(conversion.writerDelta);
     // Preserve selectable/Bangla-aware PDF text when present. Page-aligned
@@ -221,6 +232,7 @@ class ScanDocumentService {
       pageCount: conversion.pageCount,
       recognizedText: recognizedText,
       recognizedPages: recognizedPages,
+      recognizedPageConfidence: recognizedPageConfidence,
     );
   }
 
@@ -342,6 +354,7 @@ class ScanDocumentService {
       pageCount: pdf.pageCount,
       recognizedText: combineRecognizedPages(recognizedPages),
       recognizedPages: alignRecognizedPages(recognizedPages, pdf.pageCount),
+      recognizedPageConfidence: List<double?>.filled(pdf.pageCount, null),
     );
   }
 
