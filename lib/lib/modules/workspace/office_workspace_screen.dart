@@ -28,6 +28,27 @@ import 'forms_answer_validator.dart';
 import '../writer/writer_screen.dart';
 import '../../theme/offynex_theme.dart';
 
+class _ScanImagePage {
+  const _ScanImagePage({
+    required this.name,
+    required this.path,
+    required this.size,
+    required this.readBytes,
+  });
+
+  factory _ScanImagePage.fromPlatformFile(PlatformFile file) => _ScanImagePage(
+        name: file.name,
+        path: file.path,
+        size: file.lengthSync() ?? 0,
+        readBytes: file.readAsBytes,
+      );
+
+  final String name;
+  final String? path;
+  final int size;
+  final Future<Uint8List> Function() readBytes;
+}
+
 /// Offline-first workspaces shared by Slides, Fonts, AI, Cloud, Forms,
 /// Scan and Database. Each module stores its own versioned records.
 class OfficeWorkspaceScreen extends StatefulWidget {
@@ -981,10 +1002,10 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     }
   }
 
-  Future<List<PlatformFile>?> _prepareScanImagePages(
-    List<PlatformFile> selected,
+  Future<List<_ScanImagePage>?> _prepareScanImagePages(
+    List<_ScanImagePage> selected,
   ) async {
-    final pages = List<PlatformFile>.from(selected);
+    final pages = List<_ScanImagePage>.from(selected);
     if (!mounted) return null;
     return showDialog<List<PlatformFile>>(
       context: context,
@@ -1057,7 +1078,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     );
   }
 
-  Future<PlatformFile?> _cropScanImage(PlatformFile source) async {
+  Future<_ScanImagePage?> _cropScanImage(_ScanImagePage source) async {
     final path = source.path;
     if (path == null || path.isEmpty ||
         (!Platform.isAndroid && !Platform.isIOS)) {
@@ -1083,10 +1104,11 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     if (cropped == null) return null;
     final dot = source.name.lastIndexOf('.');
     final baseName = dot > 0 ? source.name.substring(0, dot) : source.name;
-    return PlatformFile(
-      name: baseName + '_edited.jpg',
+    return _ScanImagePage(
+      name: '${baseName}_edited.jpg',
       path: cropped.path,
       size: await File(cropped.path).length(),
+      readBytes: () => File(cropped.path).readAsBytes(),
     );
   }
 
@@ -1158,7 +1180,10 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                 : 'You can scan up to ${ScanDocumentService.maxPages} pages at once.',
           );
         }
-        final arrangedFiles = await _prepareScanImagePages(pickedFiles);
+        final scanPages = pickedFiles
+            .map(_ScanImagePage.fromPlatformFile)
+            .toList(growable: false);
+        final arrangedFiles = await _prepareScanImagePages(scanPages);
         if (arrangedFiles == null || arrangedFiles.isEmpty) return;
         final selectedFiles = <PlatformFile>[];
         for (final original in arrangedFiles) {
@@ -1172,17 +1197,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         final images = <({String name, Uint8List bytes})>[];
         var totalImageBytes = 0;
         for (final file in selectedFiles) {
-          final fileSize = file.lengthSync() ?? await file.length() ?? 0;
+          final bytes = await file.readBytes();
+          final fileSize = bytes.length;
           if (fileSize <= 0 || fileSize > ScanDocumentService.maxOcrImageBytes) {
             throw const FormatException('Each scan image must be between 1 byte and 30 MB.');
           }
           totalImageBytes += fileSize;
           if (totalImageBytes > ScanDocumentService.maxPdfBytes) {
             throw const FormatException('Combined scan images exceed 50 MB.');
-          }
-          final bytes = await file.readAsBytes();
-          if (bytes.length != fileSize) {
-            throw const FileSystemException('A selected scan image changed while being read.');
           }
           images.add((name: file.name, bytes: bytes));
         }
