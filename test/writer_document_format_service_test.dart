@@ -182,7 +182,7 @@ void main() {
     addTearDown(() => directory.delete(recursive: true));
     final exported = await WriterDocumentFormatService.exportOdt(
       title: 'Page field aliases',
-      delta: [{'insert': 'Body\\n'}],
+      delta: [{'insert': 'Body\n'}],
       imageDirectory: directory,
       pageLayout: const {},
       headerText: 'পৃষ্ঠা { PAGE } / {NUMPAGES}',
