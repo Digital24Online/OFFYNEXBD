@@ -587,6 +587,7 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'urgent');
     await tester.pumpAndSettle();
     expect(find.text('Lease Agreement'), findsOneWidget);
+    expect(find.textContaining('Tags: urgent, legal'), findsOneWidget);
   });
 
 }
