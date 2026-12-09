@@ -1806,7 +1806,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                       subtitle: Text(
                         widget.module == 'Scan' && item['tags'] is List &&
                                 (item['tags'] as List).isNotEmpty
-                            ? '${item['content']?.toString() ?? ''}\\nTags: ${(item['tags'] as List).map((tag) => tag.toString()).join(', ')}'
+                            ? '${item['content']?.toString() ?? ''}\nTags: ${(item['tags'] as List).map((tag) => tag.toString()).join(', ')}'
                             : item['content']?.toString() ?? '',
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
