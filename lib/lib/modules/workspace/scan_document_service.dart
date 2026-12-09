@@ -236,7 +236,7 @@ class ScanDocumentService {
   static Future<ScanCaptureResult?> captureAndroid({
     String ocrLanguage = 'ben+eng',
   }) async {
-    if (!Platform.isAndroid)
+    if (!Platform.isAndroid) {
       throw UnsupportedError(
         'Native document scanning is currently available on Android only.',
       );
