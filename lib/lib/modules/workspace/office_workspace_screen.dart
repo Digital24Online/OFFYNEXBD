@@ -616,6 +616,11 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         : widget.module == 'Fonts'
             ? item['fontPath']
             : null;
+    if (widget.module == 'Scan' && item['pageImagePaths'] is List) {
+      await ScanDocumentService.deletePageImageCopies(
+        item['pageImagePaths'] as List,
+      );
+    }
     if ((widget.module == 'Scan' || widget.module == 'Fonts') &&
         path is String && path.isNotEmpty) {
       try {
