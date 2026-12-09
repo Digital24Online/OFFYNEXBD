@@ -45,6 +45,7 @@ class OfficeWorkspaceScreen extends StatefulWidget {
 }
 
 class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
+  static const MethodChannel _iosScanChannel = MethodChannel('com.offynexbd.offynexbd/document_scanner');
   static const _modules = <String, (String, String, IconData)>{
     'Slides': ('স্লাইডস', 'Presentations', Icons.slideshow_rounded),
     'Fonts': ('ফন্টস', 'Font library', Icons.font_download_rounded),
@@ -1066,17 +1067,30 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
   Future<void> _scanImage() async {
     if (_busy) return;
     setState(() => _busy = true);
+    final temporaryScanPaths = <String>[];
     try {
       ScanCaptureResult? captured;
       if (Platform.isAndroid) {
         captured = await ScanDocumentService.captureAndroid(ocrLanguage: _scanOcrLanguage);
       } else {
-        // iOS/desktop fallback: import multiple JPEG/PNG pages together. On iOS,
-        // crop/rotate each page and arrange the page order before PDF creation.
-        final pickedFiles = await FilePicker.pickFiles(
-          type: FileType.custom,
-          allowedExtensions: const ['jpg', 'jpeg', 'png'],
-        );
+        // iOS uses VisionKit's native document camera. Desktop retains the
+        // multi-image import fallback until native desktop scanner support exists.
+        final List<PlatformFile> pickedFiles;
+        if (Platform.isIOS) {
+          final paths = await _iosScanChannel.invokeListMethod<String>('scanDocument');
+          if (paths == null || paths.isEmpty) return;
+          temporaryScanPaths.addAll(paths);
+          pickedFiles = paths.map((path) => PlatformFile(
+            name: path.split(Platform.pathSeparator).last,
+            path: path,
+            size: File(path).lengthSync(),
+          )).toList(growable: false);
+        } else {
+          pickedFiles = await FilePicker.pickFiles(
+            type: FileType.custom,
+            allowedExtensions: const ['jpg', 'jpeg', 'png'],
+          );
+        }
         if (pickedFiles.isEmpty) return;
         if (pickedFiles.length > ScanDocumentService.maxPages) {
           throw FormatException(
@@ -1169,6 +1183,19 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         );
       }
     } finally {
+      for (final path in temporaryScanPaths) {
+        try {
+          final file = File(path);
+          if (await file.exists()) await file.delete();
+          final parent = file.parent;
+          if (await parent.exists() && await parent.list().isEmpty) {
+            await parent.delete();
+          }
+        } catch (_) {
+          // Temporary camera images are best-effort cleanup; saved scan PDFs
+          // and OCR records are stored separately and remain untouched.
+        }
+      }
       if (mounted) setState(() => _busy = false);
     }
   }
