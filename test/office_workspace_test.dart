@@ -578,6 +578,8 @@ void main() {
       home: OfficeWorkspaceScreen(module: 'Scan', isBangla: false),
     ));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Old title'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Edit name and tags'));
     await tester.pumpAndSettle();
@@ -630,6 +632,8 @@ void main() {
     await tester.pumpWidget(const MaterialApp(
       home: OfficeWorkspaceScreen(module: 'Scan', isBangla: false),
     ));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Scanned pages'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Edit OCR by page'));
