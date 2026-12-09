@@ -50,6 +50,43 @@ for platform, plugin_class in platforms.items():
 
 pubspec_path.write_text(pubspec)
 
+# Ensure the macOS source-build phase exposes the generated Leptonica headers
+# before Xcode compiles the FFI bridge. Some CMake generators leave the
+# universal include directory empty even though the arm64/x86_64 builds ran.
+if sys.platform == "darwin":
+    podspec_files = list(cache.glob("hosted/pub.dev/flusseract-0.1.3/macos/flusseract.podspec"))
+    if len(podspec_files) != 1:
+        raise SystemExit(f"Expected one Flusseract macOS podspec, found {len(podspec_files)}.")
+    podspec_path = podspec_files[0]
+    podspec = podspec_path.read_text()
+    needle = "popd\\n\\nrm -f ${SRCROOT}/flusseract/include"
+    diagnostics = """popd
+
+# Repair the universal header directory from either architecture's install.
+universal_include="${plugin_build_dir}/dist/${PLATFORM_NAME}/include"
+if [ ! -f "${universal_include}/leptonica/allheaders.h" ]; then
+  for arch in arm64 x86_64; do
+    arch_include="${plugin_build_dir}/dist/${PLATFORM_NAME}-${arch}/include"
+    if [ -f "${arch_include}/leptonica/allheaders.h" ]; then
+      mkdir -p "${universal_include}"
+      cp -R "${arch_include}/." "${universal_include}/"
+      break
+    fi
+  done
+fi
+if [ ! -f "${universal_include}/leptonica/allheaders.h" ]; then
+  echo "Leptonica allheaders.h was not installed by the Flusseract source build." >&2
+  find "${plugin_build_dir}/dist" -name allheaders.h -print
+  exit 1
+fi
+
+rm -f ${SRCROOT}/flusseract/include"""
+    if needle not in podspec:
+        raise SystemExit("Unexpected Flusseract macOS podspec script layout.")
+    if "Leptonica allheaders.h was not installed" not in podspec:
+        podspec = podspec.replace(needle, diagnostics, 1)
+        podspec_path.write_text(podspec)
+
 # Flusseract's Windows target expects system Tesseract/Leptonica libraries.
 # Resolve those from the vcpkg installation and keep its headers discoverable.
 if os.name == "nt":
