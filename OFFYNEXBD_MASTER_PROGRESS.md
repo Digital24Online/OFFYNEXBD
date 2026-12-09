@@ -2951,3 +2951,11 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - The successful job details previously recorded under run ID 48317255013 were retrieved, but that run could not be matched to the current PR head SHA and therefore must not be treated as verification of PR #15's current head.
 - The run associated by GitHub with PR head `81728ad1766f863d2a2004acbd048b91becf34f4` is run 48317379340; it was cancelled during Flutter setup. Analyze, Tests, signing-key verification, Android Release Build, APK signature verification, APK package verification and keyboard integration are therefore not verified for that exact head by this run.
 - The earlier successful run remains a successful workflow execution, but its commit association is not established here. No claim of current-head verification is made.
+
+
+## Writer page-field compatibility follow-up — 2026-12-09
+
+- Header/footer page-field resolution now accepts case-insensitive Word-style `{PAGE}` and `{NUMPAGES}` aliases, with optional whitespace inside the braces, while preserving unknown field tokens.
+- Resolved values continue to use Bangla digits when the document language is Bangla.
+- Added regression cases for uppercase Word field codes, optional whitespace, total-page aliases and Bangla numeral output. These tests have been authored but not executed in this environment.
+- This compatibility improvement does not implement live linked TOC/bibliography fields or close the remaining independent-page editing, floating-image wrapping, native notes, tracked-changes, section-layout or spellcheck gaps.
