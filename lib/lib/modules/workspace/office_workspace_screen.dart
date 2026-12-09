@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:camera/camera.dart';
+import 'package:flutter_desktop_scanner/flutter_desktop_scanner.dart' show Scanner;
 import 'package:image_cropper/image_cropper.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +13,7 @@ import 'slides_preview_screen.dart';
 import 'slides_document_codec.dart';
 import 'slides_editor_screen.dart';
 import 'scan_document_service.dart';
+import 'scan_desktop_capture_service.dart';
 import '../fonts/offynex_font_service.dart';
 import 'database_rows_dialog.dart';
 import 'database_field_codec.dart';
@@ -1068,7 +1071,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                   ? null
                   : () => Navigator.pop(
                         dialogContext,
-                        List<PlatformFile>.unmodifiable(pages),
+                        List<_ScanImagePage>.unmodifiable(pages),
                       ),
               child: Text(_bn ? 'পরবর্তী ধাপ' : 'Continue'),
             ),
@@ -1110,6 +1113,166 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       size: await File(cropped.path).length(),
       readBytes: () => File(cropped.path).readAsBytes(),
     );
+  }
+
+  Future<List<_ScanImagePage>> _captureDesktopPhysicalScannerPages() async {
+    final devices = await ScanDesktopCaptureService.discoverPhysicalScanners();
+    if (devices.isEmpty) {
+      throw StateError(_bn
+          ? 'কোনো USB/Flatbed Scanner পাওয়া যায়নি। সংযোগ ও ড্রাইভার পরীক্ষা করুন।'
+          : 'No USB/flatbed scanner was found. Check its connection and driver.');
+    }
+    final selectedDevice = await showDialog<Scanner>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(_bn ? 'Physical Scanner নির্বাচন' : 'Choose physical scanner'),
+        children: devices.map((device) => SimpleDialogOption(
+          onPressed: () => Navigator.pop(dialogContext, device),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(device.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text('${device.vendor} · ${device.model} · ${device.type}',
+                    style: const TextStyle(fontSize: 12)),
+              ],
+            ),
+          ),
+        )).toList(growable: false),
+      ),
+    );
+    if (selectedDevice == null) return const [];
+
+    final pages = <_ScanImagePage>[];
+    while (pages.length < ScanDocumentService.maxPages) {
+      final bytes = await ScanDesktopCaptureService.capturePhysicalScannerPage(
+        selectedDevice,
+      );
+      final pageNumber = pages.length + 1;
+      pages.add(_ScanImagePage(
+        name: 'physical_scan_page_$pageNumber.png',
+        path: null,
+        size: bytes.length,
+        readBytes: () async => bytes,
+      ));
+      if (pages.length >= ScanDocumentService.maxPages) break;
+      final addAnother = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(_bn ? 'আরেকটি পৃষ্ঠা Scan করবেন?' : 'Scan another page?'),
+          content: Text(_bn
+              ? 'পৃষ্ঠা $pageNumber সংরক্ষিত হয়েছে।'
+              : 'Page $pageNumber has been captured.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(_bn ? 'সম্পন্ন' : 'Finish'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(_bn ? 'পরের পৃষ্ঠা' : 'Next page'),
+            ),
+          ],
+        ),
+      );
+      if (addAnother != true) break;
+    }
+    return pages;
+  }
+
+  Future<List<_ScanImagePage>> _captureDesktopWebcamPages() async {
+    final cameras = await availableCameras();
+    if (cameras.isEmpty) {
+      throw StateError(_bn ? 'কোনো Webcam পাওয়া যায়নি।' : 'No webcam was found.');
+    }
+    final controller = CameraController(
+      cameras.first,
+      ResolutionPreset.high,
+      enableAudio: false,
+    );
+    await controller.initialize();
+    final pages = <_ScanImagePage>[];
+    try {
+      while (pages.length < ScanDocumentService.maxPages) {
+        if (!mounted) break;
+        final capturedPath = await showDialog<String>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(_bn ? 'Webcam দিয়ে পৃষ্ঠা Scan' : 'Scan page with webcam'),
+            content: SizedBox(
+              width: 760,
+              height: 480,
+              child: controller.value.isInitialized
+                  ? CameraPreview(controller)
+                  : const Center(child: CircularProgressIndicator()),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(_bn ? 'বাতিল' : 'Cancel'),
+              ),
+              FilledButton.icon(
+                onPressed: () async {
+                  try {
+                    final picture = await controller.takePicture();
+                    if (dialogContext.mounted) {
+                      Navigator.pop(dialogContext, picture.path);
+                    }
+                  } catch (error) {
+                    if (dialogContext.mounted) {
+                      ScaffoldMessenger.of(dialogContext).showSnackBar(
+                        SnackBar(content: Text(error.toString())),
+                      );
+                    }
+                  }
+                },
+                icon: const Icon(Icons.camera_alt_outlined),
+                label: Text(_bn ? 'ছবি তুলুন' : 'Capture page'),
+              ),
+            ],
+          ),
+        );
+        if (capturedPath == null) break;
+        final file = File(capturedPath);
+        if (!await file.exists()) {
+          throw const FileSystemException('The webcam image was not saved.');
+        }
+        final size = await file.length();
+        if (size <= 0 || size > ScanDocumentService.maxOcrImageBytes) {
+          throw const FormatException('The webcam image is empty or exceeds 30 MB.');
+        }
+        final pageNumber = pages.length + 1;
+        pages.add(_ScanImagePage(
+          name: 'webcam_scan_page_$pageNumber.jpg',
+          path: capturedPath,
+          size: size,
+          readBytes: () => file.readAsBytes(),
+        ));
+        if (pages.length >= ScanDocumentService.maxPages) break;
+        final addAnother = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(_bn ? 'আরেকটি পৃষ্ঠা Scan করবেন?' : 'Scan another page?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(_bn ? 'সম্পন্ন' : 'Finish'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(_bn ? 'পরের পৃষ্ঠা' : 'Next page'),
+              ),
+            ],
+          ),
+        );
+        if (addAnother != true) break;
+      }
+      return pages;
+    } finally {
+      await controller.dispose();
+    }
   }
 
   Future<void> _scanImage() async {
@@ -1171,13 +1334,50 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                 .toList(growable: false);
           }
         } else {
-          final selected = await FilePicker.pickFiles(
-            type: FileType.custom,
-            allowedExtensions: const ['jpg', 'jpeg', 'png'],
+          final desktopSource = await showDialog<String>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: Text(_bn ? 'Desktop Scan-এর উৎস' : 'Desktop scan source'),
+              content: Text(_bn
+                  ? 'Webcam, USB/Flatbed Scanner অথবা ছবি Import বেছে নিন।'
+                  : 'Choose webcam, USB/flatbed scanner, or image import.'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: Text(_bn ? 'বাতিল' : 'Cancel'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, 'import'),
+                  child: Text(_bn ? 'ছবি Import' : 'Import images'),
+                ),
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(dialogContext, 'physical'),
+                  child: Text(_bn ? 'Physical Scanner' : 'Physical scanner'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, 'webcam'),
+                  child: Text(_bn ? 'Webcam Camera' : 'Webcam camera'),
+                ),
+              ],
+            ),
           );
-          pickedFiles = selected
-              .map(_ScanImagePage.fromPlatformFile)
-              .toList(growable: false);
+          if (desktopSource == null) return;
+          if (desktopSource == 'physical') {
+            pickedFiles = await _captureDesktopPhysicalScannerPages();
+          } else if (desktopSource == 'webcam') {
+            pickedFiles = await _captureDesktopWebcamPages();
+            temporaryScanPaths.addAll(
+              pickedFiles.map((page) => page.path).whereType<String>(),
+            );
+          } else {
+            final selected = await FilePicker.pickFiles(
+              type: FileType.custom,
+              allowedExtensions: const ['jpg', 'jpeg', 'png'],
+            );
+            pickedFiles = selected
+                .map(_ScanImagePage.fromPlatformFile)
+                .toList(growable: false);
+          }
         }
         if (pickedFiles.isEmpty) return;
         if (pickedFiles.length > ScanDocumentService.maxPages) {
@@ -1189,7 +1389,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         }
         final arrangedFiles = await _prepareScanImagePages(pickedFiles);
         if (arrangedFiles == null || arrangedFiles.isEmpty) return;
-        final selectedFiles = <PlatformFile>[];
+        final selectedFiles = <_ScanImagePage>[];
         for (final original in arrangedFiles) {
           final edited = await _cropScanImage(original);
           if (edited == null) return;
