@@ -59,7 +59,7 @@ if sys.platform == "darwin":
         raise SystemExit(f"Expected one Flusseract macOS podspec, found {len(podspec_files)}.")
     podspec_path = podspec_files[0]
     podspec = podspec_path.read_text()
-    needle = "popd\\n\\nrm -f ${SRCROOT}/flusseract/include"
+    needle = "popd\n\nrm -f ${SRCROOT}/flusseract/include"
     diagnostics = """popd
 
 # Repair the universal header directory from either architecture's install.
