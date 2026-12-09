@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
+import 'package:image/image.dart' as img;
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -18,6 +19,7 @@ class ScanCaptureResult {
     required this.recognizedText,
     this.recognizedPages = const [],
     this.recognizedPageConfidence = const [],
+    this.pageImagePaths = const [],
   });
 
   final Uint8List pdfBytes;
@@ -27,6 +29,7 @@ class ScanCaptureResult {
   final String recognizedText;
   final List<String> recognizedPages;
   final List<double?> recognizedPageConfidence;
+  final List<String?> pageImagePaths;
 }
 
 /// Android's native ML Kit document scanner: auto capture, edge detection,
@@ -207,11 +210,22 @@ class ScanDocumentService {
       ocrLanguage: ocrLanguage,
       allowEmptyText: true,
     );
+    final pageImagePaths = List<String?>.filled(conversion.pageCount, null);
     final pageOcrResults =
         await PdfToDocumentService.recognizePdfPagesWithConfidence(
       bytes,
       pageCount: conversion.pageCount,
       language: ocrLanguage,
+      onPageImage: (pageIndex, pngBytes) async {
+        try {
+          pageImagePaths[pageIndex] = await savePageImageCopy(
+            pngBytes,
+            pageNumber: pageIndex + 1,
+          );
+        } catch (_) {
+          // Original PDF and OCR remain available if a page-image copy fails.
+        }
+      },
     );
     final recognizedPages =
         pageOcrResults.map((result) => result.text).toList(growable: false);
@@ -233,7 +247,94 @@ class ScanDocumentService {
       recognizedText: recognizedText,
       recognizedPages: recognizedPages,
       recognizedPageConfidence: recognizedPageConfidence,
+      pageImagePaths: List.unmodifiable(pageImagePaths),
     );
+  }
+
+  /// Saves an independent page-image copy without modifying the imported PDF.
+  static Future<String> savePageImageCopy(
+    Uint8List pngBytes, {
+    required int pageNumber,
+  }) async {
+    if (pageNumber < 1 ||
+        pngBytes.isEmpty ||
+        pngBytes.length > maxOcrImageBytes ||
+        !PdfToDocumentService.hasValidImageSignature(pngBytes, 'page.png')) {
+      throw const FormatException('Invalid or oversized Scan page image.');
+    }
+    final documents = await getApplicationDocumentsDirectory();
+    final directory = Directory(
+      '${documents.path}/OFFYNEXBD/Scans/PageImages',
+    );
+    await directory.create(recursive: true);
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final target = File(
+      '${directory.path}/page_${pageNumber}_$stamp.png',
+    );
+    final pending = File('${target.path}.pending');
+    try {
+      await pending.writeAsBytes(pngBytes, flush: true);
+      if (await pending.length() != pngBytes.length) {
+        throw const FileSystemException('Scan page image could not be fully written.');
+      }
+      return (await pending.rename(target.path)).path;
+    } catch (_) {
+      if (await pending.exists()) await pending.delete();
+      rethrow;
+    }
+  }
+
+  /// Applies independent rotation and normalized crop margins to one page.
+  static Uint8List transformPageImage(
+    Uint8List sourceBytes, {
+    int rotationDegrees = 0,
+    double cropLeft = 0,
+    double cropTop = 0,
+    double cropRight = 0,
+    double cropBottom = 0,
+  }) {
+    if (sourceBytes.isEmpty || sourceBytes.length > maxOcrImageBytes) {
+      throw const FormatException('Scan page image is empty or oversized.');
+    }
+    if (rotationDegrees % 90 != 0 ||
+        [cropLeft, cropTop, cropRight, cropBottom]
+            .any((value) => !value.isFinite || value < 0 || value > 0.45) ||
+        cropLeft + cropRight >= 0.9 ||
+        cropTop + cropBottom >= 0.9) {
+      throw const FormatException('Invalid Scan page crop or rotation settings.');
+    }
+    final decoded = img.decodeImage(sourceBytes);
+    if (decoded == null) {
+      throw const FormatException('Scan page image could not be decoded.');
+    }
+    final normalizedRotation = rotationDegrees % 360;
+    final rotated = normalizedRotation == 0
+        ? decoded
+        : img.copyRotate(decoded, angle: normalizedRotation);
+    final left = (rotated.width * cropLeft).round();
+    final top = (rotated.height * cropTop).round();
+    final right = (rotated.width * cropRight).round();
+    final bottom = (rotated.height * cropBottom).round();
+    final width = rotated.width - left - right;
+    final height = rotated.height - top - bottom;
+    if (width < 1 || height < 1) {
+      throw const FormatException('Crop margins remove the entire Scan page.');
+    }
+    final cropped = left == 0 && top == 0 &&
+            right == 0 && bottom == 0
+        ? rotated
+        : img.copyCrop(
+            rotated,
+            x: left,
+            y: top,
+            width: width,
+            height: height,
+          );
+    final output = Uint8List.fromList(img.encodePng(cropped));
+    if (output.isEmpty || output.length > maxOcrImageBytes) {
+      throw const FormatException('Edited Scan page image exceeds 30 MB.');
+    }
+    return output;
   }
 
   static Future<File> _savePdf(
