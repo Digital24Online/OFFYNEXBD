@@ -84,6 +84,7 @@ private final class DocumentScannerCoordinator: NSObject, VNDocumentCameraViewCo
     _ controller: VNDocumentCameraViewController,
     didFinishWith scan: VNDocumentCameraScan
   ) {
+    var outputDirectory: URL?
     do {
       guard scan.pageCount > 0, scan.pageCount <= 50 else {
         throw NSError(
@@ -94,6 +95,7 @@ private final class DocumentScannerCoordinator: NSObject, VNDocumentCameraViewCo
       }
       let directory = FileManager.default.temporaryDirectory
         .appendingPathComponent("OFFYNEXBD-Scan-\(UUID().uuidString)", isDirectory: true)
+      outputDirectory = directory
       try FileManager.default.createDirectory(
         at: directory,
         withIntermediateDirectories: true
@@ -115,6 +117,9 @@ private final class DocumentScannerCoordinator: NSObject, VNDocumentCameraViewCo
         self?.finish(paths)
       }
     } catch {
+      if let directory = outputDirectory {
+        try? FileManager.default.removeItem(at: directory)
+      }
       controller.dismiss(animated: true) { [weak self] in
         self?.finish(FlutterError(
           code: "SCAN_SAVE_FAILED",
