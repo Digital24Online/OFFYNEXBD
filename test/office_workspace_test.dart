@@ -554,9 +554,17 @@ void main() {
   testWidgets('Scan records can be renamed, tagged and found by tag search',
       (tester) async {
     SharedPreferences.setMockInitialValues({
-      'offynex_writer_documents': jsonEncode([\n        {\n          'id': 'writer-1',\n          'title': 'Old title',\n          'content': [{'insert': 'Recognized contract text\\n'}],\n          'updated': '2026-12-01T10:00:00Z',\n        },\n      ]),\n      'offynex_workspace_scan_v1': jsonEncode([
+      'offynex_writer_documents': jsonEncode([
+        {
+          'id': 'writer-1',
+          'title': 'Old title',
+          'content': [{'insert': 'Recognized contract text\\n'}],
+          'updated': '2026-12-01T10:00:00Z',
+        },
+      ]),
         {
           'id': 'scan-1',
+          'writerDocumentId': 'writer-1',
           'title': 'Old title',
           'content': 'Recognized contract text',
           'scanPdfPath': '/tmp/scan-1.pdf',
@@ -582,7 +590,11 @@ void main() {
       prefs.getString('offynex_workspace_scan_v1')!,
     ) as List;
     expect(records.single['title'], 'Lease Agreement');
-    expect(records.single['tags'], ['urgent', 'legal']);\n    final writerRecords = jsonDecode(\n      prefs.getString('offynex_writer_documents')!,\n    ) as List;\n    expect(writerRecords.single['title'], 'Lease Agreement');
+    expect(records.single['tags'], ['urgent', 'legal']);
+    final writerRecords = jsonDecode(
+      prefs.getString('offynex_writer_documents')!,
+    ) as List;
+    expect(writerRecords.single['title'], 'Lease Agreement');
 
     await tester.enterText(find.byType(TextField).first, 'urgent');
     await tester.pumpAndSettle();
