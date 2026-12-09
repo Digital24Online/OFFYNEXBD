@@ -117,7 +117,7 @@ class _ScanPageImageEditorDialogState
             divisions: 35,
             value: value,
             label: '${(value * 100).round()}%',
-            onChanged: widget.pageImages[_pageIndex] == null ? null : onChanged,
+            onChanged: widget.pageImagePaths[_pageIndex] == null ? null : onChanged,
           ),
         ),
         SizedBox(
@@ -164,7 +164,7 @@ class _ScanPageImageEditorDialogState
                         child: Image.file(
                           File(imagePath),
                           fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => Center(
+                          errorBuilder: (context, error, stackTrace) => Center(
                             child: Text(isBangla ? 'ছবি খোলা যায়নি।' : 'Image could not be opened.'),
                           ),
                         ),
@@ -203,7 +203,7 @@ class _ScanPageImageEditorDialogState
                 ),
                 IconButton(
                   tooltip: isBangla ? 'পরের পৃষ্ঠা' : 'Next page',
-                  onPressed: _pageIndex >= widget.pageImages.length - 1
+                  onPressed: _pageIndex >= widget.pageImagePaths.length - 1
                       ? null
                       : () => setState(() => _pageIndex++),
                   icon: const Icon(Icons.chevron_right),
