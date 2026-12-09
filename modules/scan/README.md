@@ -3,7 +3,8 @@
 ## Current implemented foundation
 - Android uses Google ML Kit Document Scanner for automatic capture, edge detection/crop, perspective correction, rotation, filters/cleanup and multi-page PDF output (up to 50 pages per session).
 - Saved PDF validation and staged/atomic storage, PDF Reader handoff, sharing and confirmed deletion exist.
-- Bengali/English OCR, scan history, Writer handoff and OCR correction synchronization foundations exist.\n- Existing PDFs can now be imported as scan records without rewriting their original pages; selectable text is extracted first and image-only pages use the existing Bengali/English OCR path. Original PDF bytes are retained in the scan archive with a sanitized source filename.
+- Bengali/English OCR, scan history, Writer handoff and OCR correction synchronization foundations exist.
+- Existing PDFs can now be imported as scan records without rewriting their original pages; selectable text is extracted first and image-only pages use the existing Bengali/English OCR path. Original PDF bytes are retained in the scan archive with a sanitized source filename.
 - Non-Android currently uses image-picker/OCR fallback; native scanner parity is not implemented.
 
 ## Remaining implementation
