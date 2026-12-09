@@ -325,7 +325,7 @@ class ScanDocumentService {
       fileName: fileName,
       pageCount: pdf.pageCount,
       recognizedText: combineRecognizedPages(recognizedPages),
-      recognizedPages: List.unmodifiable(recognizedPages),
+      recognizedPages: alignRecognizedPages(recognizedPages, pdf.pageCount),
     );
   }
 
