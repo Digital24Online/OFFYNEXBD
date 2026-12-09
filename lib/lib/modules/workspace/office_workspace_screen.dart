@@ -1820,7 +1820,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                   ? Wrap(spacing: 0, children: [
                                       IconButton(
                                         tooltip: _bn ? 'নাম ও Tags সম্পাদনা' : 'Edit name and tags',
-                                        icon: const Icon(Icons.edit_note_outlined),
+                                        icon: const Icon(Icons.edit_outlined),
                                         onPressed: () => _editScanDetails(item),
                                       ),
                                       IconButton(
