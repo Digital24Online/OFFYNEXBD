@@ -617,9 +617,13 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             ? item['fontPath']
             : null;
     if (widget.module == 'Scan' && item['pageImagePaths'] is List) {
-      await ScanDocumentService.deletePageImageCopies(
-        item['pageImagePaths'] as List,
-      );
+      try {
+        await ScanDocumentService.deletePageImageCopies(
+          item['pageImagePaths'] as List,
+        );
+      } catch (_) {
+        // Removing the library record must not fail if optional image cleanup fails.
+      }
     }
     if ((widget.module == 'Scan' || widget.module == 'Fonts') &&
         path is String && path.isNotEmpty) {
@@ -1069,6 +1073,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     );
 
     var editedCount = 0;
+    final supersededPageImages = <String>[];
     try {
       for (var index = 0; index < pageCount; index++) {
         final sourcePath = paths[index];
@@ -1101,6 +1106,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           transformed,
           pageNumber: index + 1,
         );
+        supersededPageImages.add(sourcePath);
         try {
           final recognition =
               await PdfToDocumentService.recognizeImageWithConfidence(
@@ -1134,6 +1140,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       await _save(updatedItems);
       if (!mounted) return;
       setState(() => _items = updatedItems);
+      await ScanDocumentService.deletePageImageCopies(supersededPageImages);
 
       final writerId = item['writerDocumentId']?.toString().trim() ?? '';
       if (writerId.isNotEmpty) {
