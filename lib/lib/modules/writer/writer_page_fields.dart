@@ -18,8 +18,13 @@ class WriterPageFields {
     required int pages,
     required bool isBangla,
   }) {
-    return template
-        .replaceAll('{page}', formatNumber(page, isBangla: isBangla))
-        .replaceAll('{pages}', formatNumber(pages, isBangla: isBangla));
+    return template.replaceAllMapped(
+      RegExp(r'\\{(page|pages|numpages)\\}', caseSensitive: false),
+      (match) {
+        final field = match.group(1)!.toLowerCase();
+        final value = field == 'page' ? page : pages;
+        return formatNumber(value, isBangla: isBangla);
+      },
+    );
   }
 }
