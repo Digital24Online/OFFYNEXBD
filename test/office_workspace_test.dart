@@ -562,6 +562,7 @@ void main() {
           'updated': '2026-12-01T10:00:00Z',
         },
       ]),
+      'offynex_workspace_scan_v1': jsonEncode([
         {
           'id': 'scan-1',
           'writerDocumentId': 'writer-1',
