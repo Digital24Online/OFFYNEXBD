@@ -27,6 +27,27 @@ void main() {
       );
     });
 
+    test('resolves case-insensitive Word PAGE and NUMPAGES fields', () {
+      expect(
+        WriterPageFields.resolve(
+          'Page { PAGE } / {NUMPAGES}',
+          page: 3,
+          pages: 18,
+          isBangla: false,
+        ),
+        'Page { PAGE } / 18',
+      );
+      expect(
+        WriterPageFields.resolve(
+          '{PAGE} of {NUMPAGES}',
+          page: 3,
+          pages: 18,
+          isBangla: true,
+        ),
+        '৩ of ১৮',
+      );
+    });
+
     test('leaves unknown fields unchanged', () {
       expect(
         WriterPageFields.resolve(
