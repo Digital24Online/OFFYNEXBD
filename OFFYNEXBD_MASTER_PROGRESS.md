@@ -2922,3 +2922,11 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Writer backup import performs the same signature and decoded-image validation before writing extracted assets, preventing malformed or extension-mismatched image payloads from being restored.
 - The backup-preview regression fixture now uses a valid 1×1 PNG, and a negative regression case covers rejection of invalid PNG bytes.
 - These regression tests have been authored but not executed. Analyze, Tests, signing-key verification, CI, Android Release Build, APK Signature verification and APK Package verification remain deferred as instructed.
+
+## CI transient dependency retry — 2026-12-09
+
+- The latest failed Android release build was traced to Maven Central HTTP 429 (Too Many Requests) while Gradle resolved Kotlin plugin artifacts; Flutter Analyze and the automated test step had completed successfully in that attempt.
+- Updated `.github/workflows/bootstrap.yml` so Android release builds retry up to four times only for recognized transient dependency/network failures (HTTP 429/5xx, connection reset, DNS temporary failure, or timeout). Non-transient build errors still fail immediately; retries use increasing delays.
+- Workflow change commit: `036c502787f962ea58efff7a8ae7d17a6aa522f3`.
+- A third attempt of the failed workflow run was queued after this change. Release build, APK signature/package checks, and the Android keyboard integration job remain unverified until that attempt completes.
+- This CI reliability change does not close the outstanding Writer feature gaps listed above: independent page editors, floating image anchors/wrapping, native structured footnotes/endnotes, true tracked changes, live TOC/fields, section-specific columns/layout, spellcheck, and cross-platform visual acceptance.
