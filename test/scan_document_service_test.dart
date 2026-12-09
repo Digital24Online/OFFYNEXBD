@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:offynexbd/lib/modules/workspace/scan_document_service.dart';
 
 void main() {
@@ -185,6 +186,48 @@ void main() {
         () => ScanDocumentService.validateImportedImages([
           (name: 'mislabelled.png', bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF])),
         ]),
+        throwsFormatException,
+      );
+    });
+
+    test('rotates and crops imported PDF page images independently', () {
+      final source = img.Image(width: 4, height: 2);
+      final bytes = Uint8List.fromList(img.encodePng(source));
+
+      final rotated = ScanDocumentService.transformPageImage(
+        bytes,
+        rotationDegrees: 90,
+      );
+      final rotatedImage = img.decodeImage(rotated)!;
+      expect(rotatedImage.width, 2);
+      expect(rotatedImage.height, 4);
+
+      final cropped = ScanDocumentService.transformPageImage(
+        bytes,
+        cropLeft: 0.25,
+        cropRight: 0.25,
+      );
+      final croppedImage = img.decodeImage(cropped)!;
+      expect(croppedImage.width, 2);
+      expect(croppedImage.height, 2);
+    });
+
+    test('rejects unsafe imported PDF page crop and rotation settings', () {
+      final source = img.Image(width: 4, height: 2);
+      final bytes = Uint8List.fromList(img.encodePng(source));
+      expect(
+        () => ScanDocumentService.transformPageImage(
+          bytes,
+          rotationDegrees: 45,
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => ScanDocumentService.transformPageImage(
+          bytes,
+          cropLeft: 0.45,
+          cropRight: 0.45,
+        ),
         throwsFormatException,
       );
     });
