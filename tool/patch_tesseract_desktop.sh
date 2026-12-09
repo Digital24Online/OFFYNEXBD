@@ -11,6 +11,7 @@ set -euo pipefail
 PUB_CACHE_DIR="${PUB_CACHE:-}"
 python3 - "$PUB_CACHE_DIR" <<'PY'
 from pathlib import Path
+import os
 import re
 import sys
 
@@ -19,7 +20,7 @@ if cache_value:
     cache_candidates = [Path(cache_value)]
 else:
     cache_candidates = [Path.home() / ".pub-cache"]
-    local_app_data = __import__("os").environ.get("LOCALAPPDATA")
+    local_app_data = os.environ.get("LOCALAPPDATA")
     if local_app_data:
         cache_candidates.append(Path(local_app_data) / "Pub" / "Cache")
 cache = next((candidate for candidate in cache_candidates if candidate.exists()), cache_candidates[0])
