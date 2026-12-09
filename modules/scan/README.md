@@ -6,11 +6,11 @@
 - Bengali/English OCR, scan history, Writer handoff, whole-document OCR correction and page-by-page OCR correction are available for captured/imported image pages; page indexes remain aligned to the captured PDF page count even when OCR fails or a scanner page image is unavailable.
 - Existing PDFs can be imported as scan records without rewriting their original pages; selectable text is extracted first and image-only pages use Bengali/English OCR. Original PDF bytes are retained in the scan archive with a sanitized source filename.
 - OCR language can be selected as Bengali + English, Bengali only or English only. Scan records support editable names, up to 20 tags, and search across tags, title and OCR text.
-- Non-Android currently uses image/PDF import fallback rather than the Android native camera scanner. Windows OCR is explicitly unsupported; verify Tesseract availability on each other desktop/mobile target before advertising parity.
+- Android uses the native ML Kit scanner. Imported-image workflows on Android/iOS now support per-page reorder, removal, manual crop and rotation before PDF generation; other desktop platforms retain ordered image/PDF import without the mobile cropper. Windows OCR is explicitly unsupported; verify Tesseract availability on each other desktop/mobile target before advertising parity.
 
 ## Remaining implementation
 - Verify scanner availability, first-run component download, cancellation, permissions and failure behavior across supported Android devices.
-- Add page-level OCR confidence scores and a dedicated cross-platform image-page editor (manual crop, rotate, reorder and delete). The new page-by-page text editor corrects OCR text only; it does not edit source page images. Android's native scanner provides crop, perspective, rotation, filters and page management in its own UI.
+- Add page-level OCR confidence scores and native iOS/macOS/Windows camera-document scanner parity. Imported PDF page images are not yet exposed as independently editable source images; their original PDF remains preserved. The page-by-page text editor corrects OCR text only. Android's native scanner provides crop, perspective, rotation, filters and page management in its own UI.
 - Ensure source images/PDFs are preserved until user confirms deletion; handle interrupted writes and storage-full errors. Scan PDF writes use a staged file and atomic rename, and Writer-linked PDFs are retained when a scan record is deleted.
 - Evaluate native iOS/desktop capture separately; do not label Android-only ML Kit support as cross-platform.
 - Benchmark Bengali/English OCR for clean, skewed, low-light, multi-column and small-print samples on physical devices.
