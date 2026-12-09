@@ -1068,6 +1068,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     if (_busy) return;
     setState(() => _busy = true);
     final temporaryScanPaths = <String>[];
+    var usedNativeIosScanner = false;
     try {
       ScanCaptureResult? captured;
       if (Platform.isAndroid) {
@@ -1102,6 +1103,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           );
           if (useCamera == null) return;
           if (useCamera) {
+            usedNativeIosScanner = true;
             final paths = await _iosScanChannel.invokeListMethod<String>('scanDocument');
             if (paths == null || paths.isEmpty) return;
             temporaryScanPaths.addAll(paths);
@@ -1136,6 +1138,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         for (final original in arrangedFiles) {
           final edited = await _cropScanImage(original);
           if (edited == null) return;
+          if (edited.path != null && edited.path != original.path) {
+            temporaryScanPaths.add(edited.path!);
+          }
           selectedFiles.add(edited);
         }
         final images = <({String name, Uint8List bytes})>[];
@@ -1171,7 +1176,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         'title': ScanDocumentService.displayTitleFromPdfFileName(captured.fileName),
         'content': captured.recognizedText,
         'updatedAt': DateTime.now().toIso8601String(),
-        'source': Platform.isAndroid ? 'native_document_scan' : 'imported_image_scan',
+        'source': Platform.isAndroid || usedNativeIosScanner
+            ? 'native_document_scan'
+            : 'imported_image_scan',
         'pageTexts': captured.recognizedPages,
         'scanPdfPath': captured.pdfPath,
         'pageCount': captured.pageCount,
