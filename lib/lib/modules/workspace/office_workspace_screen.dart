@@ -1073,17 +1073,25 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       } else {
         // iOS/desktop fallback: import multiple JPEG/PNG pages together. On iOS,
         // crop/rotate each page and arrange the page order before PDF creation.
-        final selectedFiles = await FilePicker.pickFiles(
+        final pickedFiles = await FilePicker.pickFiles(
           type: FileType.custom,
           allowedExtensions: const ['jpg', 'jpeg', 'png'],
         );
-        if (selectedFiles.isEmpty) return;
-        if (selectedFiles.length > ScanDocumentService.maxPages) {
+        if (pickedFiles.isEmpty) return;
+        if (pickedFiles.length > ScanDocumentService.maxPages) {
           throw FormatException(
             _bn
                 ? 'একবারে সর্বোচ্চ ${ScanDocumentService.maxPages}টি পৃষ্ঠা নেওয়া যাবে।'
                 : 'You can scan up to ${ScanDocumentService.maxPages} pages at once.',
           );
+        }
+        final arrangedFiles = await _prepareScanImagePages(pickedFiles);
+        if (arrangedFiles == null || arrangedFiles.isEmpty) return;
+        final selectedFiles = <PlatformFile>[];
+        for (final original in arrangedFiles) {
+          final edited = await _cropScanImage(original);
+          if (edited == null) return;
+          selectedFiles.add(edited);
         }
         final images = <({String name, Uint8List bytes})>[];
         var totalImageBytes = 0;
