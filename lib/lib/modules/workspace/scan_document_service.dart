@@ -198,13 +198,26 @@ class ScanDocumentService {
       includeDocx: false,
       ocrLanguage: ocrLanguage,
     );
+    final recognizedPages = await PdfToDocumentService.recognizePdfPages(
+      bytes,
+      pageCount: conversion.pageCount,
+      language: ocrLanguage,
+    );
+    final pageOcrText = combineRecognizedPages(recognizedPages);
+    final extractedText = recognizedTextFromDelta(conversion.writerDelta);
+    // Preserve selectable/Bangla-aware PDF text when present. Page-aligned
+    // OCR remains available for mixed PDFs and manual page-level correction.
+    final recognizedText = extractedText.isNotEmpty
+        ? extractedText
+        : pageOcrText;
     final savedFile = await _savePdf(bytes, preferredName: sourceName);
     return ScanCaptureResult(
       pdfBytes: bytes,
       pdfPath: savedFile.path,
       fileName: savedFile.uri.pathSegments.last,
       pageCount: conversion.pageCount,
-      recognizedText: recognizedTextFromDelta(conversion.writerDelta),
+      recognizedText: recognizedText,
+      recognizedPages: recognizedPages,
     );
   }
 
