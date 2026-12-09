@@ -1675,13 +1675,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     setState(() => _busy = true);
     final temporaryScanPaths = <String>[];
     var usedNativeIosScanner = false;
+    var usedNativeDesktopScanner = false;
     try {
       ScanCaptureResult? captured;
       if (Platform.isAndroid) {
         captured = await ScanDocumentService.captureAndroid(ocrLanguage: _scanOcrLanguage);
       } else {
-        // iOS uses VisionKit's native document camera. Desktop retains the
-        // multi-image import fallback until native desktop scanner support exists.
+        // iOS uses VisionKit; Windows/macOS offer webcam and physical-scanner
+        // capture, with image import retained as a separate fallback.
         final List<_ScanImagePage> pickedFiles;
         if (Platform.isIOS) {
           final useCamera = await showDialog<bool>(
@@ -1758,8 +1759,10 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           );
           if (desktopSource == null) return;
           if (desktopSource == 'physical') {
+            usedNativeDesktopScanner = true;
             pickedFiles = await _captureDesktopPhysicalScannerPages();
           } else if (desktopSource == 'webcam') {
+            usedNativeDesktopScanner = true;
             pickedFiles = await _captureDesktopWebcamPages();
             temporaryScanPaths.addAll(
               pickedFiles.map((page) => page.path).whereType<String>(),
@@ -1823,7 +1826,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         'title': ScanDocumentService.displayTitleFromPdfFileName(captured.fileName),
         'content': captured.recognizedText,
         'updatedAt': DateTime.now().toIso8601String(),
-        'source': Platform.isAndroid || usedNativeIosScanner
+        'source': Platform.isAndroid || usedNativeIosScanner || usedNativeDesktopScanner
             ? 'native_document_scan'
             : 'imported_image_scan',
         'pageTexts': captured.recognizedPages,
