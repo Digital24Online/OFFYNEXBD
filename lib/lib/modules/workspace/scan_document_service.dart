@@ -16,13 +16,15 @@ class ScanCaptureResult {
     required this.fileName,
     required this.pageCount,
     required this.recognizedText,
+    this.recognizedPages = const [],
   });
 
   final Uint8List pdfBytes;
   final String pdfPath;
   final String fileName;
   final int pageCount;
-  final String recognizedText;\n  final List<String> recognizedPages;
+  final String recognizedText;
+  final List<String> recognizedPages;
 }
 
 /// Android's native ML Kit document scanner: auto capture, edge detection,
@@ -166,6 +168,7 @@ class ScanDocumentService {
       fileName: savedFile.uri.pathSegments.last,
       pageCount: images.length,
       recognizedText: combineRecognizedPages(recognizedPages),
+      recognizedPages: List.unmodifiable(recognizedPages),
     );
   }
 
@@ -313,6 +316,7 @@ class ScanDocumentService {
       fileName: fileName,
       pageCount: pdf.pageCount,
       recognizedText: combineRecognizedPages(recognizedPages),
+      recognizedPages: List.unmodifiable(recognizedPages),
     );
   }
 
