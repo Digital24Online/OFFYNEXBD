@@ -1815,6 +1815,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             ? 'native_document_scan'
             : 'imported_image_scan',
         'pageTexts': captured.recognizedPages,
+        'pageConfidence': captured.recognizedPageConfidence,
         'scanPdfPath': captured.pdfPath,
         'pageCount': captured.pageCount,
         'ocrLanguage': _scanOcrLanguage,
