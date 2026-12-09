@@ -33,7 +33,7 @@ void main() {
     final bytes = await WriterDocxExportService.build(
       title: 'বাংলা Report',
       pageLayout: {'pageSize': 'A5', 'orientation': 'Landscape', 'top': 0.5, 'bottom': 0.75, 'left': 1.0, 'right': 1.25},
-      headerText: 'পরীক্ষার Header · {page}/{pages}',
+      headerText: 'পরীক্ষার Header · {page}/{pages} · { PAGE }/{NUMPAGES}',
       footerText: 'Footer text · {page} of {pages}',
       delta: [
         {'insert': 'শিরোনাম\n', 'attributes': {'header': 1}},
@@ -64,6 +64,8 @@ void main() {
     expect(headerXml, contains('পরীক্ষার Header'));
     expect(headerXml, contains('w:instr=" PAGE "'));
     expect(headerXml, contains('w:instr=" NUMPAGES "'));
+    expect(RegExp('w:instr=" PAGE "').allMatches(headerXml).length, 2);
+    expect(RegExp('w:instr=" NUMPAGES "').allMatches(headerXml).length, 2);
     expect(footerXml, contains('Footer text'));
     expect(footerXml, contains('w:instr=" PAGE "'));
     expect(footerXml, contains('w:instr=" NUMPAGES "'));
