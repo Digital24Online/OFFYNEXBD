@@ -700,11 +700,17 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       return;
     }
     try {
-      final writerId = item['writerDocumentId']?.toString().trim() ?? '';
+      final existingWriterId = item['writerDocumentId']?.toString().trim() ?? '';
+      final writerId = existingWriterId.isNotEmpty
+          ? existingWriterId
+          : combined.isNotEmpty
+              ? DateTime.now().microsecondsSinceEpoch.toString()
+              : '';
       final updatedItem = <String, dynamic>{
         ...item,
         'pageTexts': edited,
         'content': combined,
+        if (writerId.isNotEmpty) 'writerDocumentId': writerId,
         'updatedAt': DateTime.now().toIso8601String(),
       };
       final updatedItems = _items
@@ -713,19 +719,31 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       await _save(updatedItems);
       if (!mounted) return;
       setState(() => _items = updatedItems);
-      if (writerId.isNotEmpty && !writerLibraryDataBlocked) {
+      if (writerId.isNotEmpty) {
+        if (writerLibraryDataBlocked) {
+          throw StateError('Writer library is protected because its stored data needs recovery.');
+        }
         final documents = await loadDocuments();
         final index = documents.indexWhere(
           (document) => document['id']?.toString() == writerId,
         );
+        final writerRecord = <String, dynamic>{
+          if (index >= 0) ...documents[index],
+          'id': writerId,
+          'title': updatedItem['title']?.toString() ?? 'Scanned document',
+          'content': PdfToDocumentService.plainTextToDelta(combined),
+          'updated': DateTime.now().toIso8601String(),
+          'source': updatedItem['source']?.toString() ?? 'native_document_scan',
+          'scanPdfPath': updatedItem['scanPdfPath'],
+          if (updatedItem['pageCount'] is num) 'pageCount': updatedItem['pageCount'],
+          'ocrLanguage': updatedItem['ocrLanguage']?.toString() ?? 'ben+eng',
+        };
         if (index >= 0) {
-          documents[index] = {
-            ...documents[index],
-            'content': PdfToDocumentService.plainTextToDelta(combined),
-            'updated': DateTime.now().toIso8601String(),
-          };
-          await storeDocuments(documents);
+          documents[index] = writerRecord;
+        } else if (combined.isNotEmpty) {
+          documents.add(writerRecord);
         }
+        await storeDocuments(documents);
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
