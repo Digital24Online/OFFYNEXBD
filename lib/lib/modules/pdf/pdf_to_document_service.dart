@@ -7,6 +7,7 @@ import 'package:bangla_pdf/extract.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
 
@@ -68,6 +69,52 @@ class PdfToDocumentService {
         ? normalized.isEmpty ? '\n' : normalized
         : '$normalized\n';
     return <Map<String, dynamic>>[<String, dynamic>{'insert': value}];
+  }
+
+  /// Rasterizes PDF pages in document order and performs OCR page by page.
+  /// This covers mixed PDFs where some pages contain selectable text and
+  /// others are scans. OCR is deliberately capped to the Scan module's
+  /// 50-page session limit; remaining page slots stay empty and page indexes
+  /// are never shifted when a page fails.
+  static const int maxScanPdfOcrPages = 50;
+
+  static Future<List<String>> recognizePdfPages(
+    Uint8List bytes, {
+    required int pageCount,
+    String language = 'ben+eng',
+  }) async {
+    validatePdfBytes(bytes);
+    validatePageCount(pageCount);
+    final pages = List<String>.filled(pageCount, '', growable: false);
+    if (Platform.isWindows) return pages;
+    final pageLimit = pageCount < maxScanPdfOcrPages
+        ? pageCount
+        : maxScanPdfOcrPages;
+    var pageIndex = 0;
+    try {
+      await for (final raster in Printing.raster(
+        bytes,
+        pages: List<int>.generate(pageLimit, (index) => index),
+        dpi: 110,
+      )) {
+        if (pageIndex >= pageLimit) break;
+        try {
+          final png = await raster.toPng();
+          final text = await recognizeImageBytes(
+            png,
+            sourceName: 'pdf_page_${pageIndex + 1}.png',
+            language: language,
+          );
+          pages[pageIndex] = text.trim();
+        } catch (_) {
+          // Keep this page's slot empty; later pages retain their true index.
+        }
+        pageIndex++;
+      }
+    } catch (_) {
+      // A rasterization failure must not prevent preservation/import of the PDF.
+    }
+    return List.unmodifiable(pages);
   }
 
   static Future<PdfConversionResult> convert(
