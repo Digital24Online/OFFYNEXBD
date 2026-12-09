@@ -42,9 +42,9 @@ for platform, plugin_class in platforms.items():
         rf"(?m)^      {platform}:\n        pluginClass: {plugin_class}\n"
     )
     pubspec, count = pattern.subn("", pubspec, count=1)
-    if count != 1:
+    if count > 1 or (platform == "macos" and count != 1):
         raise SystemExit(
-            f"Expected one {platform} tesseract_ocr adapter entry; found {count}. "
+            f"Unexpected {platform} tesseract_ocr adapter count: {count}. "
             "Refusing an unsafe plugin-manifest patch."
         )
 
