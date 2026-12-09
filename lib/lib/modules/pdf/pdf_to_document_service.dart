@@ -105,6 +105,7 @@ class PdfToDocumentService {
     Uint8List bytes, {
     required int pageCount,
     String language = 'ben+eng',
+    Future<void> Function(int pageIndex, Uint8List pngBytes)? onPageImage,
   }) async {
     validatePdfBytes(bytes);
     validatePageCount(pageCount);
@@ -123,6 +124,13 @@ class PdfToDocumentService {
         if (pageIndex >= pageLimit) break;
         try {
           final png = await raster.toPng();
+          if (onPageImage != null) {
+            try {
+              await onPageImage(pageIndex, png);
+            } catch (_) {
+              // Keep OCR and original PDF import available if image archival fails.
+            }
+          }
           pages[pageIndex] = await recognizeImageWithConfidence(
             png,
             sourceName: 'pdf_page_${pageIndex + 1}.png',
