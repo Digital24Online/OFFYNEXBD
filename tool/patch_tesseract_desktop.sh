@@ -8,13 +8,21 @@ set -euo pipefail
 # native Tesseract installations; the macOS adapter also conflicts with the
 # app's App Sandbox requirements.
 
-PUB_CACHE_DIR="${PUB_CACHE:-$HOME/.pub-cache}"
+PUB_CACHE_DIR="${PUB_CACHE:-}"
 python3 - "$PUB_CACHE_DIR" <<'PY'
 from pathlib import Path
 import re
 import sys
 
-cache = Path(sys.argv[1])
+cache_value = sys.argv[1].strip()
+if cache_value:
+    cache_candidates = [Path(cache_value)]
+else:
+    cache_candidates = [Path.home() / ".pub-cache"]
+    local_app_data = __import__("os").environ.get("LOCALAPPDATA")
+    if local_app_data:
+        cache_candidates.append(Path(local_app_data) / "Pub" / "Cache")
+cache = next((candidate for candidate in cache_candidates if candidate.exists()), cache_candidates[0])
 candidates = list(cache.glob("hosted/pub.dev/tesseract_ocr-0.6.0/pubspec.yaml"))
 if len(candidates) != 1:
     raise SystemExit(
