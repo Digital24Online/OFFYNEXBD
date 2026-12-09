@@ -858,6 +858,30 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     }
   }
 
+  Future<void> _printScan(Map<String, dynamic> item) async {
+    final path = item['scanPdfPath'];
+    if (path is! String || path.isEmpty) return;
+    try {
+      final file = File(path);
+      if (!await file.exists()) {
+        throw const FileSystemException('Saved scan PDF was not found.');
+      }
+      final bytes = Uint8List.fromList(await file.readAsBytes());
+      PdfToDocumentService.validatePdfBytes(bytes);
+      final title = item['title']?.toString().trim();
+      await Printing.layoutPdf(
+        name: '\${title == null || title.isEmpty ? 'OFFYNEXBD-Scan' : title}.pdf',
+        onLayout: (_) async => bytes,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text((_bn ? 'PDF প্রিন্ট ব্যর্থ: ' : 'PDF print failed: ') + error.toString()),
+        ));
+      }
+    }
+  }
+
   Future<void> _shareScan(Map<String, dynamic> item) async {
     final path = item['scanPdfPath'];
     if (path is! String || path.isEmpty) return;
@@ -2190,6 +2214,11 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                         tooltip: _bn ? 'PDF শেয়ার' : 'Share PDF',
                                         icon: const Icon(Icons.share_outlined),
                                         onPressed: () => _shareScan(item),
+                                      ),
+                                      IconButton(
+                                        tooltip: _bn ? 'PDF প্রিন্ট' : 'Print PDF',
+                                        icon: const Icon(Icons.print_outlined),
+                                        onPressed: () => _printScan(item),
                                       ),
                                       IconButton(
                                         tooltip: _bn ? 'মুছুন' : 'Delete',
