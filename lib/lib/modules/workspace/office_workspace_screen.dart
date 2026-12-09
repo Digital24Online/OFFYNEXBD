@@ -1632,9 +1632,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       ResolutionPreset.high,
       enableAudio: false,
     );
-    await controller.initialize();
     final pages = <_ScanImagePage>[];
     try {
+      await controller.initialize();
       while (pages.length < ScanDocumentService.maxPages) {
         if (!mounted) break;
         final capturedPath = await showDialog<String>(
