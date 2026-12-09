@@ -909,7 +909,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         'content': recognizedText,
         'updatedAt': DateTime.now().toIso8601String(),
         'source': 'imported_pdf_scan',
-        'pageTexts': const <String>[],
+        'pageTexts': captured.recognizedPages,
         'scanPdfPath': captured.pdfPath,
         'pageCount': captured.pageCount,
         'ocrLanguage': _scanOcrLanguage,
