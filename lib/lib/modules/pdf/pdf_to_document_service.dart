@@ -384,14 +384,15 @@ class PdfToDocumentService {
       throw const FormatException('ছবির সর্বোচ্চ সাইজ ৩০ MB।');
     }
 
-    if (Platform.isWindows || Platform.isMacOS) {
+    try {
       final tessDataPath = await _initializeSandboxTesseract();
       final image = PixImage.fromBytes(imageBytes);
-      final engine = flusseract.Tesseract(
-        languages: language.split('+').where((part) => part.isNotEmpty).toList(),
-        tessDataPath: tessDataPath,
-      );
+      flusseract.Tesseract? engine;
       try {
+        engine = flusseract.Tesseract(
+          languages: language.split('+').where((part) => part.isNotEmpty).toList(),
+          tessDataPath: tessDataPath,
+        );
         final text = (await engine.utf8Text(image)).trim();
         if (text.isEmpty) {
           throw const FormatException(
@@ -407,9 +408,13 @@ class PdfToDocumentService {
         }
         return OcrRecognitionResult(text: text, confidence: confidence);
       } finally {
-        engine.dispose();
+        engine?.dispose();
         image.dispose();
       }
+    } catch (_) {
+      if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) rethrow;
+      // Android/iOS retain their existing OCR engine as a fallback if native
+      // FFI initialization fails on a device.
     }
 
     final temp = await getTemporaryDirectory();
