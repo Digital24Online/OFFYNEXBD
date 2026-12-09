@@ -49,7 +49,39 @@ for platform, plugin_class in platforms.items():
         )
 
 pubspec_path.write_text(pubspec)
-print("Excluded desktop tesseract_ocr adapters; Android/iOS OCR adapters remain enabled.")
+
+# Flusseract's Windows target expects system Tesseract/Leptonica libraries.
+# Resolve those from the vcpkg installation and keep its headers discoverable.
+if os.name == "nt":
+    vcpkg_root = os.environ.get("VCPKG_ROOT")
+    if not vcpkg_root:
+        raise SystemExit("VCPKG_ROOT is required before preparing Windows Flusseract.")
+    flusseract_files = list(cache.glob("hosted/pub.dev/flusseract-0.1.3/src/CMakeLists.txt"))
+    if len(flusseract_files) != 1:
+        raise SystemExit(
+            f"Expected one Flusseract CMakeLists.txt, found {len(flusseract_files)}."
+        )
+    cmake_path = flusseract_files[0]
+    cmake = cmake_path.read_text()
+    replacements = [
+        (
+            'set(LIB_SEARCH_PATHS "/usr/local/lib")',
+            'set(LIB_SEARCH_PATHS "$ENV{VCPKG_ROOT}/installed/x64-windows/lib" "/usr/local/lib")',
+        ),
+        (
+            'set(INCLUDE_PATHS "/usr/local/include")',
+            'set(INCLUDE_PATHS "$ENV{VCPKG_ROOT}/installed/x64-windows/include" "/usr/local/include")',
+        ),
+        ("NAMES leptonica", "NAMES leptonica leptonica-1.87.0"),
+        ("NAMES tesseract", "NAMES tesseract tesseract55"),
+    ]
+    for old, new in replacements:
+        if old not in cmake:
+            raise SystemExit(f"Unexpected Flusseract CMake layout; missing {old!r}.")
+        cmake = cmake.replace(old, new, 1)
+    cmake_path.write_text(cmake)
+
+print("Prepared desktop OCR adapters; Android/iOS OCR adapters remain enabled.")
 PY
 
 # Rebuild generated plugin metadata using the patched cached package manifest.
