@@ -117,6 +117,12 @@ jobs:
       - name: Analyze Project
         run: flutter analyze
 
+      - name: Run Scan unit tests
+        run: flutter test test/scan_document_service_test.dart test/pdf_to_document_test.dart
+
+      - name: Run Scan workspace tests
+        run: flutter test test/office_workspace_test.dart --plain-name "Scan"
+
       - name: Run Tests
         run: flutter test
 
