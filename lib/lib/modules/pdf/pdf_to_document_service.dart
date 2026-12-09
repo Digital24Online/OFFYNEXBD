@@ -331,6 +331,7 @@ class PdfToDocumentService {
     List<dynamic> images, {
     String language = 'ben+eng',
   }) async {
+    final temp = await getTemporaryDirectory();
     final results = <String>[];
     for (var i = 0; i < images.length; i++) {
       final bytes = Uint8List.fromList(List<int>.from(images[i].bytes as List));
