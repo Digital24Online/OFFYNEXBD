@@ -1475,39 +1475,79 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
 
   Future<_ScanImagePage?> _cropScanImage(_ScanImagePage source) async {
     final path = source.path;
-    if (path == null || path.isEmpty ||
-        (!Platform.isAndroid && !Platform.isIOS)) {
-      return source;
-    }
-    final cropped = await ImageCropper().cropImage(
-      sourcePath: path,
-      compressFormat: ImageCompressFormat.jpg,
-      compressQuality: 92,
-      uiSettings: [
-        AndroidUiSettings(
-          toolbarTitle: _bn ? 'স্ক্যান পৃষ্ঠা Crop ও Rotate' : 'Crop and rotate page',
-          lockAspectRatio: false,
-          hideBottomControls: false,
-        ),
-        IOSUiSettings(
-          title: _bn ? 'স্ক্যান পৃষ্ঠা Crop ও Rotate' : 'Crop and rotate page',
-          rotateButtonsHidden: false,
-          rotateClockwiseButtonHidden: false,
-        ),
-      ],
-    );
-    if (cropped == null) return null;
+    if (path == null || path.isEmpty) return source;
     final dot = source.name.lastIndexOf('.');
     final baseName = dot > 0 ? source.name.substring(0, dot) : source.name;
+
+    if (Platform.isAndroid || Platform.isIOS) {
+      final cropped = await ImageCropper().cropImage(
+        sourcePath: path,
+        compressFormat: ImageCompressFormat.jpg,
+        compressQuality: 92,
+        uiSettings: [
+          AndroidUiSettings(
+            toolbarTitle: _bn ? 'স্ক্যান পৃষ্ঠা Crop ও Rotate' : 'Crop and rotate page',
+            lockAspectRatio: false,
+            hideBottomControls: false,
+          ),
+          IOSUiSettings(
+            title: _bn ? 'স্ক্যান পৃষ্ঠা Crop ও Rotate' : 'Crop and rotate page',
+            rotateButtonsHidden: false,
+            rotateClockwiseButtonHidden: false,
+          ),
+        ],
+      );
+      if (cropped == null) return null;
+      return _ScanImagePage(
+        name: '${baseName}_edited.jpg',
+        path: cropped.path,
+        size: await File(cropped.path).length(),
+        readBytes: () => File(cropped.path).readAsBytes(),
+      );
+    }
+
+    if (!Platform.isWindows && !Platform.isMacOS) return source;
+    final edits = await showDialog<List<_ScanPageImageEdit>>(
+      context: context,
+      builder: (_) => _ScanPageImageEditorDialog(
+        pageImagePaths: [path],
+        isBangla: _bn,
+      ),
+    );
+    if (edits == null || edits.isEmpty) return null;
+    final edit = edits.first;
+    final changed = edit.rotationDegrees != 0 ||
+        edit.cropLeft != 0 ||
+        edit.cropTop != 0 ||
+        edit.cropRight != 0 ||
+        edit.cropBottom != 0;
+    if (!changed) return source;
+
+    final originalBytes = await source.readBytes();
+    final transformed = ScanDocumentService.transformPageImage(
+      originalBytes,
+      rotationDegrees: edit.rotationDegrees,
+      cropLeft: edit.cropLeft,
+      cropTop: edit.cropTop,
+      cropRight: edit.cropRight,
+      cropBottom: edit.cropBottom,
+    );
+    final temporaryDirectory = await getTemporaryDirectory();
+    final editedFile = File(
+      '${temporaryDirectory.path}/offynex_scan_page_${DateTime.now().microsecondsSinceEpoch}.png',
+    );
+    await editedFile.writeAsBytes(transformed, flush: true);
     return _ScanImagePage(
-      name: '${baseName}_edited.jpg',
-      path: cropped.path,
-      size: await File(cropped.path).length(),
-      readBytes: () => File(cropped.path).readAsBytes(),
+      name: '${baseName}_edited.png',
+      path: editedFile.path,
+      size: transformed.length,
+      readBytes: () => editedFile.readAsBytes(),
     );
   }
 
-  Future<List<_ScanImagePage>> _captureDesktopPhysicalScannerPages() async {
+  Future<List<_ScanImagePage>> _captureDesktopPhysicalScannerPages({
+    required List<String> temporaryPaths,
+  }) async {
     final devices = await ScanDesktopCaptureService.discoverPhysicalScanners();
     if (!mounted) return const [];
     if (devices.isEmpty) {
@@ -1544,11 +1584,17 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       );
       if (!mounted) break;
       final pageNumber = pages.length + 1;
+      final temporaryDirectory = await getTemporaryDirectory();
+      final pageFile = File(
+        '${temporaryDirectory.path}/offynex_physical_scan_${DateTime.now().microsecondsSinceEpoch}_$pageNumber.png',
+      );
+      await pageFile.writeAsBytes(bytes, flush: true);
+      temporaryPaths.add(pageFile.path);
       pages.add(_ScanImagePage(
         name: 'physical_scan_page_$pageNumber.png',
-        path: null,
+        path: pageFile.path,
         size: bytes.length,
-        readBytes: () async => bytes,
+        readBytes: () => pageFile.readAsBytes(),
       ));
       if (pages.length >= ScanDocumentService.maxPages) break;
       final addAnother = await showDialog<bool>(
@@ -1760,7 +1806,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           if (desktopSource == null) return;
           if (desktopSource == 'physical') {
             usedNativeDesktopScanner = true;
-            pickedFiles = await _captureDesktopPhysicalScannerPages();
+            pickedFiles = await _captureDesktopPhysicalScannerPages(
+              temporaryPaths: temporaryScanPaths,
+            );
           } else if (desktopSource == 'webcam') {
             usedNativeDesktopScanner = true;
             pickedFiles = await _captureDesktopWebcamPages();
