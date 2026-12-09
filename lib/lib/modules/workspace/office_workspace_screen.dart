@@ -637,6 +637,104 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     }
   }
 
+  Future<void> _editScanPages(Map<String, dynamic> item) async {
+    if (_workspaceDataBlocked) return;
+    final rawPages = item['pageTexts'];
+    if (rawPages is! List || rawPages.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn ? 'এই PDF-এর জন্য আলাদা পৃষ্ঠা OCR লেখা নেই.' : 'Page-by-page OCR text is not available for this PDF.'),
+      ));
+      return;
+    }
+    final controllers = rawPages
+        .map((value) => TextEditingController(text: value?.toString() ?? ''))
+        .toList();
+    final edited = await showDialog<List<String>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_bn ? 'পৃষ্ঠা অনুযায়ী OCR সংশোধন' : 'Edit OCR by page'),
+        content: SizedBox(
+          width: 620,
+          height: 520,
+          child: ListView.separated(
+            itemCount: controllers.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            itemBuilder: (_, index) => TextField(
+              controller: controllers[index],
+              minLines: 3,
+              maxLines: 7,
+              maxLength: 30000,
+              decoration: InputDecoration(
+                labelText: _bn ? 'পৃষ্ঠা \${index + 1}' : 'Page \${index + 1}',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(_bn ? 'বাতিল' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              dialogContext,
+              controllers.map((controller) => controller.text).toList(),
+            ),
+            child: Text(_bn ? 'সংরক্ষণ' : 'Save'),
+          ),
+        ],
+      ),
+    );
+    for (final controller in controllers) {
+      controller.dispose();
+    }
+    if (edited == null || !mounted) return;
+    final combined = ScanDocumentService.combineRecognizedPages(edited);
+    try {
+      final writerId = item['writerDocumentId']?.toString().trim() ?? '';
+      final updatedItem = <String, dynamic>{
+        ...item,
+        'pageTexts': edited,
+        'content': combined,
+        'updatedAt': DateTime.now().toIso8601String(),
+      };
+      final updatedItems = _items
+          .map((entry) => entry['id'] == item['id'] ? updatedItem : entry)
+          .toList(growable: false);
+      await _save(updatedItems);
+      if (!mounted) return;
+      setState(() => _items = updatedItems);
+      if (writerId.isNotEmpty && !writerLibraryDataBlocked) {
+        final documents = await loadDocuments();
+        final index = documents.indexWhere(
+          (document) => document['id']?.toString() == writerId,
+        );
+        if (index >= 0) {
+          documents[index] = {
+            ...documents[index],
+            'content': PdfToDocumentService.plainTextToDelta(combined),
+            'updated': DateTime.now().toIso8601String(),
+          };
+          await storeDocuments(documents);
+        }
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_bn
+              ? 'পৃষ্ঠা অনুযায়ী OCR সংশোধন সংরক্ষিত হয়েছে।'
+              : 'Page-by-page OCR corrections saved.'),
+        ));
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text((_bn ? 'পৃষ্ঠা সংশোধন সংরক্ষণ ব্যর্থ: ' : 'Could not save page corrections: ') + error.toString()),
+        ));
+      }
+    }
+  }
+
   Future<void> _openScanInWriter(Map<String, dynamic> item) async {
     if (_workspaceDataBlocked) return;
     try {
@@ -1868,6 +1966,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                         icon: const Icon(Icons.text_snippet_outlined),
                                         onPressed: () => _reviewScanText(item),
                                       ),
+                                      if (item['pageTexts'] is List && (item['pageTexts'] as List).isNotEmpty)
+                                        IconButton(
+                                          tooltip: _bn ? 'পৃষ্ঠা অনুযায়ী OCR সম্পাদনা' : 'Edit OCR by page',
+                                          icon: const Icon(Icons.auto_stories_outlined),
+                                          onPressed: () => _editScanPages(item),
+                                        ),
                                       IconButton(
                                         tooltip: _bn ? 'PDF দেখুন' : 'View PDF',
                                         icon: const Icon(Icons.picture_as_pdf_outlined),
