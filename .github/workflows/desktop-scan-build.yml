@@ -12,6 +12,7 @@ on:
       - 'pubspec.lock'
       - 'windows/**'
       - 'macos/**'
+      - 'tool/**'
       - '.github/workflows/desktop-scan-build.yml'
   push:
     branches:
@@ -81,6 +82,11 @@ jobs:
 
       - name: Resolve Flutter dependencies
         run: flutter pub get
+
+      - name: Keep macOS OCR sandbox-safe
+        if: runner.os == 'macOS'
+        shell: bash
+        run: bash tool/patch_tesseract_macos.sh
 
       - name: Analyze desktop target
         run: flutter analyze
