@@ -58,7 +58,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
   String get _key => 'offynex_workspace_${widget.module.toLowerCase().replaceAll(' ', '_')}_v1';
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
-  bool _busy = false;
+  bool _busy = false;\n  String _scanOcrLanguage = 'ben+eng';
   bool _workspaceDataBlocked = false;
   String? _workspaceRecoveryKey;
   String _searchQuery = '';
@@ -756,7 +756,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         'source': 'imported_pdf_scan',
         'scanPdfPath': captured.pdfPath,
         'pageCount': captured.pageCount,
-        'ocrLanguage': 'ben+eng',
+        'ocrLanguage': _scanOcrLanguage,
         'originalFileName': picked.name,
       };
       final updatedScans = [scanRecord, ..._items];
@@ -804,7 +804,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     try {
       ScanCaptureResult? captured;
       if (Platform.isAndroid) {
-        captured = await ScanDocumentService.captureAndroid();
+        captured = await ScanDocumentService.captureAndroid(ocrLanguage: _scanOcrLanguage);
       } else {
         // iOS/desktop fallback: import multiple JPEG/PNG pages together and
         // preserve them as one ordered, multi-page PDF with OCR text.
@@ -837,7 +837,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           }
           images.add((name: file.name, bytes: bytes));
         }
-        captured = await ScanDocumentService.captureImportedImages(images);
+        captured = await ScanDocumentService.captureImportedImages(\n          images,\n          ocrLanguage: _scanOcrLanguage,\n        );
       }
       if (captured == null) return;
 
@@ -1652,6 +1652,35 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                     onPressed: _busy ? null : _importFont,
                     icon: const Icon(Icons.add_circle_outline),
                     label: Text(_bn ? 'TTF / OTF ফন্ট Import করুন' : 'Import TTF / OTF font'),
+                  ),
+                if (widget.module == 'Scan')
+                  DropdownButtonFormField<String>(
+                    value: _scanOcrLanguage,
+                    decoration: InputDecoration(
+                      labelText: _bn ? 'OCR ভাষা' : 'OCR language',
+                      border: const OutlineInputBorder(),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'ben+eng',
+                        child: Text(_bn ? 'বাংলা + English' : 'Bengali + English'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'ben',
+                        child: Text(_bn ? 'শুধু বাংলা' : 'Bengali only'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'eng',
+                        child: Text(_bn ? 'শুধু English' : 'English only'),
+                      ),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (value) {
+                            if (value != null) {
+                              setState(() => _scanOcrLanguage = value);
+                            }
+                          },
                   ),
                 if (widget.module == 'Scan') ...[
                   FilledButton.icon(
