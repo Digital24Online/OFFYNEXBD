@@ -665,7 +665,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
               maxLines: 7,
               maxLength: 30000,
               decoration: InputDecoration(
-                labelText: _bn ? 'পৃষ্ঠা \${index + 1}' : 'Page \${index + 1}',
+                labelText: _bn ? 'পৃষ্ঠা ${index + 1}' : 'Page ${index + 1}',
                 border: const OutlineInputBorder(),
               ),
             ),
