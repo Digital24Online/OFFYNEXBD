@@ -558,7 +558,7 @@ void main() {
         {
           'id': 'writer-1',
           'title': 'Old title',
-          'content': [{'insert': 'Recognized contract text\\n'}],
+          'content': [{'insert': 'Recognized contract text\n'}],
           'updated': '2026-12-01T10:00:00Z',
         },
       ]),
