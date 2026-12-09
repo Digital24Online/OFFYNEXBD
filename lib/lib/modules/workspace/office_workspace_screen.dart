@@ -869,8 +869,10 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       final bytes = Uint8List.fromList(await file.readAsBytes());
       PdfToDocumentService.validatePdfBytes(bytes);
       final title = item['title']?.toString().trim();
+      final safeTitle = (title == null || title.isEmpty ? 'OFFYNEXBD-Scan' : title)
+          .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
       await Printing.layoutPdf(
-        name: '${title == null || title.isEmpty ? 'OFFYNEXBD-Scan' : title}.pdf',
+        name: '$safeTitle.pdf',
         onLayout: (_) async => bytes,
       );
     } catch (error) {
