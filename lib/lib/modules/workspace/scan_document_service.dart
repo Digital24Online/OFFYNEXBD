@@ -329,6 +329,20 @@ class ScanDocumentService {
     );
   }
 
+  static List<String> alignRecognizedPages(
+    Iterable<String> pages,
+    int pageCount,
+  ) {
+    if (pageCount < 0 || pageCount > maxPages) {
+      throw RangeError.range(pageCount, 0, maxPages, 'pageCount');
+    }
+    final aligned = pages.take(pageCount).toList(growable: true);
+    while (aligned.length < pageCount) {
+      aligned.add('');
+    }
+    return List.unmodifiable(aligned);
+  }
+
   static String combineRecognizedPages(Iterable<String> pages) => pages
       .map((page) => page.trim())
       .where((page) => page.isNotEmpty)
