@@ -105,7 +105,7 @@ void main() {
       );
       expect(
         () => ScanDocumentService.alignRecognizedPages([], 51),
-        throwsRangeError,
+        throwsA(isA<RangeError>()),
       );
     });
 
