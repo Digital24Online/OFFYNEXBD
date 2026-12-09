@@ -22,7 +22,7 @@ class ScanCaptureResult {
   final String pdfPath;
   final String fileName;
   final int pageCount;
-  final String recognizedText;
+  final String recognizedText;\n  final List<String> recognizedPages;
 }
 
 /// Android's native ML Kit document scanner: auto capture, edge detection,
