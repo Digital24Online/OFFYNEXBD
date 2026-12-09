@@ -66,6 +66,19 @@ jobs:
         with:
           channel: stable
 
+      - name: Install Windows Tesseract and Leptonica libraries
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $root = $env:VCPKG_INSTALLATION_ROOT
+          if (-not $root -or -not (Test-Path (Join-Path $root 'vcpkg.exe'))) {
+            $root = Join-Path $env:RUNNER_TEMP 'vcpkg'
+            git clone --depth 1 https://github.com/microsoft/vcpkg.git $root
+            & (Join-Path $root 'bootstrap-vcpkg.bat') -disableMetrics
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "VCPKG_ROOT=$root"
+          & (Join-Path $root 'vcpkg.exe') install tesseract:x64-windows
+
       - name: Prepare Bengali and English OCR models
         shell: bash
         run: |
