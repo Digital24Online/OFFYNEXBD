@@ -987,6 +987,185 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     }
   }
 
+  Future<void> _editScanPageImages(Map<String, dynamic> item) async {
+    if (_workspaceDataBlocked) return;
+    final rawPaths = item['pageImagePaths'];
+    if (rawPaths is! List || rawPaths.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn
+            ? 'এই Imported PDF-এর আলাদা পৃষ্ঠা-ছবি নেই।'
+            : 'Separate page images are not available for this imported PDF.'),
+      ));
+      return;
+    }
+
+    final pageCount = item['pageCount'] is num
+        ? (item['pageCount'] as num).toInt()
+        : rawPaths.length;
+    final paths = List<String?>.filled(pageCount, null);
+    for (var index = 0; index < rawPaths.length && index < pageCount; index++) {
+      final value = rawPaths[index];
+      if (value is String && value.trim().isNotEmpty) paths[index] = value;
+    }
+
+    final pageImages = <Uint8List?>[];
+    for (final path in paths) {
+      if (path == null) {
+        pageImages.add(null);
+        continue;
+      }
+      try {
+        final file = File(path);
+        if (!await file.exists()) {
+          pageImages.add(null);
+          continue;
+        }
+        final bytes = await file.readAsBytes();
+        pageImages.add(
+          bytes.isNotEmpty &&
+                  bytes.length <= ScanDocumentService.maxOcrImageBytes &&
+                  PdfToDocumentService.hasValidImageSignature(bytes, 'page.png')
+              ? bytes
+              : null,
+        );
+      } catch (_) {
+        pageImages.add(null);
+      }
+    }
+    if (!mounted) return;
+    if (!pageImages.any((bytes) => bytes != null)) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn
+            ? 'পৃষ্ঠা-ছবির ফাইল পাওয়া যায়নি। মূল PDF অক্ষত আছে।'
+            : 'Page-image files could not be found. The original PDF is unchanged.'),
+      ));
+      return;
+    }
+
+    final edits = await showDialog<List<_ScanPageImageEdit>>(
+      context: context,
+      builder: (_) => _ScanPageImageEditorDialog(
+        pageImages: pageImages,
+        isBangla: _bn,
+      ),
+    );
+    if (edits == null || !mounted) return;
+
+    final rawTexts = item['pageTexts'] is List
+        ? item['pageTexts'] as List
+        : const [];
+    final pageTexts = ScanDocumentService.alignRecognizedPages(
+      rawTexts.map((value) => value?.toString() ?? ''),
+      pageCount,
+    ).toList(growable: true);
+    final rawScores = item['pageConfidence'] is List
+        ? item['pageConfidence'] as List
+        : const [];
+    final pageConfidence = List<double?>.generate(
+      pageCount,
+      (index) {
+        if (index >= rawScores.length) return null;
+        final value = rawScores[index];
+        return value is num ? value.toDouble() : null;
+      },
+      growable: true,
+    );
+
+    var editedCount = 0;
+    try {
+      for (var index = 0; index < pageCount; index++) {
+        final source = pageImages[index];
+        if (source == null) continue;
+        final edit = edits[index];
+        final changed = edit.rotationDegrees != 0 ||
+            edit.cropLeft != 0 ||
+            edit.cropTop != 0 ||
+            edit.cropRight != 0 ||
+            edit.cropBottom != 0;
+        if (!changed) continue;
+
+        final transformed = ScanDocumentService.transformPageImage(
+          source,
+          rotationDegrees: edit.rotationDegrees,
+          cropLeft: edit.cropLeft,
+          cropTop: edit.cropTop,
+          cropRight: edit.cropRight,
+          cropBottom: edit.cropBottom,
+        );
+        paths[index] = await ScanDocumentService.savePageImageCopy(
+          transformed,
+          pageNumber: index + 1,
+        );
+        try {
+          final recognition =
+              await PdfToDocumentService.recognizeImageWithConfidence(
+            transformed,
+            sourceName: 'edited_pdf_page_${index + 1}.png',
+            language: item['ocrLanguage']?.toString() ?? 'ben+eng',
+          );
+          pageTexts[index] = recognition.text;
+          pageConfidence[index] = recognition.confidence;
+        } catch (_) {
+          // Do not leave OCR text claiming to represent an edited image.
+          pageTexts[index] = '';
+          pageConfidence[index] = null;
+        }
+        editedCount++;
+      }
+
+      if (editedCount == 0) return;
+      final combined = ScanDocumentService.combineRecognizedPages(pageTexts);
+      final updatedItem = <String, dynamic>{
+        ...item,
+        'pageImagePaths': paths,
+        'pageTexts': pageTexts,
+        'pageConfidence': pageConfidence,
+        'content': combined,
+        'updatedAt': DateTime.now().toIso8601String(),
+      };
+      final updatedItems = _items
+          .map((entry) => entry['id'] == item['id'] ? updatedItem : entry)
+          .toList(growable: false);
+      await _save(updatedItems);
+      if (!mounted) return;
+      setState(() => _items = updatedItems);
+
+      final writerId = item['writerDocumentId']?.toString().trim() ?? '';
+      if (writerId.isNotEmpty && combined.isNotEmpty) {
+        if (writerLibraryDataBlocked) {
+          throw StateError('Writer library is protected because its stored data needs recovery.');
+        }
+        final documents = await loadDocuments();
+        final writerIndex = documents.indexWhere(
+          (document) => document['id']?.toString() == writerId,
+        );
+        if (writerIndex >= 0) {
+          documents[writerIndex] = {
+            ...documents[writerIndex],
+            'content': PdfToDocumentService.plainTextToDelta(combined),
+            'updated': DateTime.now().toIso8601String(),
+            'ocrLanguage': item['ocrLanguage']?.toString() ?? 'ben+eng',
+            'pageCount': pageCount,
+          };
+          await storeDocuments(documents);
+        }
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_bn
+              ? '${editedCount}টি পৃষ্ঠা-ছবি আলাদাভাবে সম্পাদনা ও সংরক্ষণ হয়েছে। মূল PDF অপরিবর্তিত আছে।'
+              : '${editedCount} page images were edited and saved separately. The original PDF remains unchanged.'),
+        ));
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text((_bn ? 'পৃষ্ঠা-ছবি সম্পাদনা ব্যর্থ: ' : 'Page-image editing failed: ') + error.toString()),
+        ));
+      }
+    }
+  }
+
   Future<void> _openScanInWriter(Map<String, dynamic> item) async {
     if (_workspaceDataBlocked) return;
     try {
@@ -1162,6 +1341,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         'source': 'imported_pdf_scan',
         'pageTexts': captured.recognizedPages,
         'pageConfidence': captured.recognizedPageConfidence,
+        'pageImagePaths': captured.pageImagePaths,
         'scanPdfPath': captured.pdfPath,
         'pageCount': captured.pageCount,
         'ocrLanguage': _scanOcrLanguage,
@@ -2635,6 +2815,15 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                           tooltip: _bn ? 'পৃষ্ঠা অনুযায়ী OCR সম্পাদনা' : 'Edit OCR by page',
                                           icon: const Icon(Icons.auto_stories_outlined),
                                           onPressed: () => _editScanPages(item),
+                                        ),
+                                      if (item['pageImagePaths'] is List &&
+                                          (item['pageImagePaths'] as List).any(
+                                            (path) => path is String && path.isNotEmpty,
+                                          ))
+                                        IconButton(
+                                          tooltip: _bn ? 'Imported PDF-এর পৃষ্ঠা-ছবি সম্পাদনা' : 'Edit imported PDF page images',
+                                          icon: const Icon(Icons.image_outlined),
+                                          onPressed: () => _editScanPageImages(item),
                                         ),
                                       IconButton(
                                         tooltip: _bn ? 'PDF দেখুন' : 'View PDF',
