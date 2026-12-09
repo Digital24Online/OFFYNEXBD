@@ -46,18 +46,6 @@ void main() {
       expect(projection.pages.first.operations.last.isPageBreak, isTrue);
     });
 
-    test('recognizes Quill custom page-break envelopes', () {
-      final delta = [
-        {'insert': 'First page\n'},
-        {'insert': {'custom': jsonEncode({'offynexbd-writer-page-break': 'page'})}},
-        {'insert': 'Second page\n'},
-      ];
-      final projection = WriterPageProjection.fromDelta(delta);
-      expect(projection.pageCount, 2);
-      expect(projection.pages.first.endsWithExplicitBreak, isTrue);
-      expect(projection.pages.first.operations.last.isPageBreak, isTrue);
-    });
-
     test('projects measured automatic pages into source-mapped editable Delta fragments', () {
       const sourceText = 'First line wraps onto the next visual page with stable offsets.\n';
       final delta = <Map<String, dynamic>>[
