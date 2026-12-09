@@ -2795,10 +2795,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                 )
                               : widget.module == 'Scan'
                                   ? Wrap(spacing: 0, children: [
-                                      IconButton(
-                                        tooltip: _bn ? 'নাম ও Tags সম্পাদনা' : 'Edit name and tags',
-                                        icon: const Icon(Icons.edit_outlined),
-                                        onPressed: () => _editScanDetails(item),
+                                      Tooltip(
+                                        message: _bn ? 'নাম ও Tags সম্পাদনা' : 'Edit name and tags',
+                                        child: IconButton(
+                                          icon: const Icon(Icons.edit_outlined),
+                                          onPressed: () => _editScanDetails(item),
+                                        ),
                                       ),
                                       IconButton(
                                         tooltip: _bn ? 'Writer-এ খুলুন' : 'Open in Writer',
@@ -2811,10 +2813,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                         onPressed: () => _reviewScanText(item),
                                       ),
                                       if (item['pageTexts'] is List && (item['pageTexts'] as List).isNotEmpty)
-                                        IconButton(
-                                          tooltip: _bn ? 'পৃষ্ঠা অনুযায়ী OCR সম্পাদনা' : 'Edit OCR by page',
-                                          icon: const Icon(Icons.auto_stories_outlined),
-                                          onPressed: () => _editScanPages(item),
+                                        Tooltip(
+                                          message: _bn ? 'পৃষ্ঠা অনুযায়ী OCR সম্পাদনা' : 'Edit OCR by page',
+                                          child: IconButton(
+                                            icon: const Icon(Icons.auto_stories_outlined),
+                                            onPressed: () => _editScanPages(item),
+                                          ),
                                         ),
                                       if (item['pageImagePaths'] is List &&
                                           (item['pageImagePaths'] as List).any(
