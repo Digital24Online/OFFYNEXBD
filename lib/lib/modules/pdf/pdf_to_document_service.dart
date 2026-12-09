@@ -196,9 +196,7 @@ class PdfToDocumentService {
     var ocrUsed = false;
     String? warning;
     if (text.isEmpty && banglaText.isEmpty && runOcr) {
-      if (Platform.isWindows) {
-        warning = 'এই Windows সংস্করণে OCR ইঞ্জিন এখনো যুক্ত হয়নি।';
-      } else if (images.isEmpty) {
+      if (images.isEmpty) {
         warning = 'স্ক্যান পৃষ্ঠা-ছবি পাওয়া যায়নি; OCR করা সম্ভব হয়নি।';
       } else {
         try {
@@ -338,6 +336,19 @@ class PdfToDocumentService {
     );
   }
 
+  /// Returns the arithmetic mean of Tesseract's per-word hOCR confidence
+  /// values (x_wconf, 0–100). Returns null when the engine supplied none.
+  static double? confidenceFromHocr(String hocr) {
+    final scores = RegExp(r'x_wconf\s+(\d+)')
+        .allMatches(hocr)
+        .map((match) => double.tryParse(match.group(1) ?? ''))
+        .whereType<double>()
+        .where((score) => score >= 0 && score <= 100)
+        .toList(growable: false);
+    if (scores.isEmpty) return null;
+    return scores.reduce((a, b) => a + b) / scores.length;
+  }
+
   static Future<String> recognizeImageBytes(
     Uint8List imageBytes, {
     required String sourceName,
@@ -382,15 +393,7 @@ class PdfToDocumentService {
         double? confidence;
         try {
           final hocr = await engine.hocrText(image);
-          final scores = RegExp(r'x_wconf\s+(\d+)')
-              .allMatches(hocr)
-              .map((match) => double.tryParse(match.group(1) ?? ''))
-              .whereType<double>()
-              .where((score) => score >= 0 && score <= 100)
-              .toList(growable: false);
-          if (scores.isNotEmpty) {
-            confidence = scores.reduce((a, b) => a + b) / scores.length;
-          }
+          confidence = confidenceFromHocr(hocr);
         } catch (_) {
           // Text remains usable; confidence is omitted if hOCR is unavailable.
         }
