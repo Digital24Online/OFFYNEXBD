@@ -1077,14 +1077,45 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         // multi-image import fallback until native desktop scanner support exists.
         final List<PlatformFile> pickedFiles;
         if (Platform.isIOS) {
-          final paths = await _iosScanChannel.invokeListMethod<String>('scanDocument');
-          if (paths == null || paths.isEmpty) return;
-          temporaryScanPaths.addAll(paths);
-          pickedFiles = paths.map((path) => PlatformFile(
-            name: path.split(Platform.pathSeparator).last,
-            path: path,
-            size: File(path).lengthSync(),
-          )).toList(growable: false);
+          final useCamera = await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: Text(_bn ? 'স্ক্যানের উৎস বেছে নিন' : 'Choose scan source'),
+              content: Text(_bn
+                  ? 'ক্যামেরা দিয়ে কাগজ স্ক্যান করুন অথবা Photos থেকে ছবি নিন।'
+                  : 'Scan paper with the document camera or import images from Photos.'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, null),
+                  child: Text(_bn ? 'বাতিল' : 'Cancel'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: Text(_bn ? 'ছবি Import' : 'Import images'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: Text(_bn ? 'ক্যামেরা Scan' : 'Camera scan'),
+                ),
+              ],
+            ),
+          );
+          if (useCamera == null) return;
+          if (useCamera) {
+            final paths = await _iosScanChannel.invokeListMethod<String>('scanDocument');
+            if (paths == null || paths.isEmpty) return;
+            temporaryScanPaths.addAll(paths);
+            pickedFiles = paths.map((path) => PlatformFile(
+              name: path.split(Platform.pathSeparator).last,
+              path: path,
+              size: File(path).lengthSync(),
+            )).toList(growable: false);
+          } else {
+            pickedFiles = await FilePicker.pickFiles(
+              type: FileType.custom,
+              allowedExtensions: const ['jpg', 'jpeg', 'png'],
+            );
+          }
         } else {
           pickedFiles = await FilePicker.pickFiles(
             type: FileType.custom,
