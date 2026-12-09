@@ -167,7 +167,43 @@ class ScanDocumentService {
     );
   }
 
-  static Future<File> _savePdf(Uint8List bytes) async {
+  static String recognizedTextFromDelta(Iterable<Map<String, dynamic>> delta) =>
+      delta
+          .map((operation) => operation['insert'])
+          .whereType<String>()
+          .join()
+          .replaceAll('\\r\\n', '\\n')
+          .replaceAll('\\r', '\\n')
+          .trim();
+
+  /// Imports an existing PDF as a first-class scan record without rasterizing
+  /// or rewriting its source pages. OCR is best-effort; the original PDF is
+  /// saved even when no selectable text can be extracted.
+  static Future<ScanCaptureResult> captureImportedPdf(
+    Uint8List bytes, {
+    required String sourceName,
+  }) async {
+    validateCapturedPdf(bytes, 1);
+    final conversion = await PdfToDocumentService.convert(
+      bytes,
+      sourceName: sourceName,
+      runOcr: true,
+      includeDocx: false,
+    );
+    final savedFile = await _savePdf(bytes, preferredName: sourceName);
+    return ScanCaptureResult(
+      pdfBytes: bytes,
+      pdfPath: savedFile.path,
+      fileName: savedFile.uri.pathSegments.last,
+      pageCount: conversion.pageCount,
+      recognizedText: recognizedTextFromDelta(conversion.writerDelta),
+    );
+  }
+
+  static Future<File> _savePdf(
+    Uint8List bytes, {
+    String? preferredName,
+  }) async {
     final documents = await getApplicationDocumentsDirectory();
     final scansDirectory = Directory('${documents.path}/OFFYNEXBD/Scans');
     await scansDirectory.create(recursive: true);
