@@ -74,10 +74,6 @@ jobs:
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
-      - name: Prepare native FFI bindings
-        shell: bash
-        run: bash tool/patch_flusseract.sh
-
       - name: Analyze desktop target
         run: flutter analyze
 
