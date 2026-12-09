@@ -126,9 +126,9 @@ class ScanDocumentService {
   /// the native ML Kit scanner is unavailable. JPEG/PNG originals are embedded
   /// in the PDF; OCR failures never discard the saved scan.
   static Future<ScanCaptureResult> captureImportedImages(
-    List<({String name, Uint8List bytes})> images,
-    {String ocrLanguage = 'ben+eng'},
-  ) async {
+    List<({String name, Uint8List bytes})> images, {
+    String ocrLanguage = 'ben+eng',
+  }) async {
     validateImportedImages(images);
 
     final document = pw.Document();
@@ -184,6 +184,7 @@ class ScanDocumentService {
   static Future<ScanCaptureResult> captureImportedPdf(
     Uint8List bytes, {
     required String sourceName,
+    String ocrLanguage = 'ben+eng',
   }) async {
     PdfToDocumentService.validatePdfBytes(bytes);
     final conversion = await PdfToDocumentService.convert(
@@ -233,7 +234,9 @@ class ScanDocumentService {
   }
 
   static Future<ScanCaptureResult?> captureAndroid({
-    if (!Platform.isAndroid) {
+    String ocrLanguage = 'ben+eng',
+  }) async {
+    if (!Platform.isAndroid)
       throw UnsupportedError(
         'Native document scanning is currently available on Android only.',
       );
