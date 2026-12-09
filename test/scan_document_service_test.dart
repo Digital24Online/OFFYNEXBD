@@ -69,6 +69,28 @@ void main() {
       expect(ScanDocumentService.displayTitleFromPdfFileName('  scan.pdf  '), 'scan');
     });
 
+    test('extracts plain OCR text from Writer Delta without losing line breaks', () {
+      expect(
+        ScanDocumentService.recognizedTextFromDelta([
+          {'insert': 'বাংলা প্রথম লাইন\\n'},
+          {'insert': 'English second line\\n'},
+          {'insert': {'image': '/tmp/ignored.png'}},
+          {'insert': '  '},
+        ]),
+        'বাংলা প্রথম লাইন\\nEnglish second line',
+      );
+    });
+
+    test('returns empty OCR text for image-only or empty Writer Delta', () {
+      expect(
+        ScanDocumentService.recognizedTextFromDelta([
+          {'insert': {'image': '/tmp/scan.png'}},
+        ]),
+        isEmpty,
+      );
+      expect(ScanDocumentService.recognizedTextFromDelta(const []), isEmpty);
+    });
+
     test('combines recognized pages in order and separates page text', () {
       expect(
         ScanDocumentService.combineRecognizedPages([
