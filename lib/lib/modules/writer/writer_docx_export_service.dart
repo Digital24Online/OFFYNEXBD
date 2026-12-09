@@ -899,7 +899,10 @@ class WriterDocxExportService {
 
   static String _headerFooterRuns(String value) {
     final output = StringBuffer();
-    final fields = RegExp(r'\{(page|pages)\}');
+    final fields = RegExp(
+      r'\{\s*(page|pages|numpages)\s*\}',
+      caseSensitive: false,
+    );
     var cursor = 0;
     var wroteAny = false;
     for (final match in fields.allMatches(value)) {
@@ -907,7 +910,8 @@ class WriterDocxExportService {
         output.write('<w:r><w:t xml:space="preserve">${_escape(value.substring(cursor, match.start))}</w:t></w:r>');
         wroteAny = true;
       }
-      final instruction = match.group(1) == 'page' ? ' PAGE ' : ' NUMPAGES ';
+      final field = match.group(1)!.toLowerCase();
+      final instruction = field == 'page' ? ' PAGE ' : ' NUMPAGES ';
       output.write('<w:fldSimple w:instr="$instruction"><w:r><w:t>1</w:t></w:r></w:fldSimple>');
       wroteAny = true;
       cursor = match.end;
