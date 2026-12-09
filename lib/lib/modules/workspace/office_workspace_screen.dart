@@ -706,6 +706,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           : combined.isNotEmpty
               ? DateTime.now().microsecondsSinceEpoch.toString()
               : '';
+      if (writerId.isNotEmpty && writerLibraryDataBlocked) {
+        throw StateError('Writer library is protected because its stored data needs recovery.');
+      }
       final updatedItem = <String, dynamic>{
         ...item,
         'pageTexts': edited,
@@ -720,9 +723,6 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (!mounted) return;
       setState(() => _items = updatedItems);
       if (writerId.isNotEmpty) {
-        if (writerLibraryDataBlocked) {
-          throw StateError('Writer library is protected because its stored data needs recovery.');
-        }
         final documents = await loadDocuments();
         final index = documents.indexWhere(
           (document) => document['id']?.toString() == writerId,
