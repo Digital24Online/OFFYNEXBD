@@ -72,12 +72,12 @@ void main() {
     test('extracts plain OCR text from Writer Delta without losing line breaks', () {
       expect(
         ScanDocumentService.recognizedTextFromDelta([
-          {'insert': 'বাংলা প্রথম লাইন\\n'},
-          {'insert': 'English second line\\n'},
+          {'insert': 'বাংলা প্রথম লাইন\n'},
+          {'insert': 'English second line\n'},
           {'insert': {'image': '/tmp/ignored.png'}},
           {'insert': '  '},
         ]),
-        'বাংলা প্রথম লাইন\\nEnglish second line',
+          {'insert': 'বাংলা প্রথম লাইন\n'},
       );
     });
 
