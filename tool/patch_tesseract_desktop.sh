@@ -101,7 +101,7 @@ rm -f ${SRCROOT}/flusseract/include"""
     zstd_cmake = zstd_cmake_path.read_text()
     zstd_cmake, count = re.subn(
         r"(?m)^(cmake_minimum_required\(VERSION )([0-3](?:\.[0-4])?(?:\.[0-9]+)?)(\))$",
-        r"\\g<1>3.5\\g<3>",
+        r"\g<1>3.5\g<3>",
         zstd_cmake,
         count=1,
     )
