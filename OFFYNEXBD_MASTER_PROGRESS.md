@@ -2932,20 +2932,6 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - This CI reliability change does not close the outstanding Writer feature gaps listed above: independent page editors, floating image anchors/wrapping, native structured footnotes/endnotes, true tracked changes, live TOC/fields, section-specific columns/layout, spellcheck, and cross-platform visual acceptance.
 
 
-## Verification checkpoint — 2026-12-09 (current Draft PR #15 head)
-
-- Workflow run 48317255013 completed with conclusion SUCCESS for the current PR branch head.
-- Flutter Analyze: passed.
-- Automated Tests: passed (the workflow's Run Tests step completed successfully; the Android keyboard integration test also completed successfully).
-- Android signing key decode and pre-build signing-key verification: passed.
-- Android Release APK build: passed.
-- APK signature and install metadata verification: passed.
-- APK package contents verification: passed.
-- Android APK artifact upload: passed.
-- This verifies the CI workflow gates for the commit checked by this run. It does not replace physical-device acceptance, rendered Bengali PDF/print inspection, DOCX/ODT interoperability testing, or cross-platform acceptance.
-- The PR remains Draft, Open and Unmerged.
-
-
 ## Verification record correction — 2026-12-09
 
 - The successful job details previously recorded under run ID 48317255013 were retrieved, but that run could not be matched to the current PR head SHA and therefore must not be treated as verification of PR #15's current head.
