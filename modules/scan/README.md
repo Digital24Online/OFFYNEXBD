@@ -6,7 +6,7 @@
 - Bengali/English OCR, scan history, Writer handoff and OCR correction synchronization foundations exist.
 - Existing PDFs can be imported as scan records without rewriting their original pages; selectable text is extracted first and image-only pages use Bengali/English OCR. Original PDF bytes are retained in the scan archive with a sanitized source filename.
 - OCR language can be selected as Bengali + English, Bengali only or English only. Scan records support editable names, up to 20 tags, and search across tags, title and OCR text.
-- Non-Android currently uses image-picker/OCR fallback; native scanner parity is not implemented.
+- Non-Android currently uses image/PDF import fallback rather than the Android native camera scanner. Windows OCR is explicitly unsupported; verify Tesseract availability on each other desktop/mobile target before advertising parity.
 
 ## Remaining implementation
 - Verify scanner availability, first-run component download, cancellation, permissions and failure behavior across supported Android devices.
