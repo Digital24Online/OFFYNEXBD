@@ -550,4 +550,43 @@ void main() {
   });
 
 
+
+  testWidgets('Scan records can be renamed, tagged and found by tag search',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'offynex_workspace_scan_v1': jsonEncode([
+        {
+          'id': 'scan-1',
+          'title': 'Old title',
+          'content': 'Recognized contract text',
+          'scanPdfPath': '/tmp/scan-1.pdf',
+          'pageCount': 2,
+          'updatedAt': '2026-12-01T10:00:00Z',
+        },
+      ]),
+    });
+    await tester.pumpWidget(const MaterialApp(
+      home: OfficeWorkspaceScreen(module: 'Scan', isBangla: false),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Edit name and tags'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(1), 'Lease Agreement');
+    await tester.enterText(find.byType(TextField).at(2), 'urgent, legal');
+    await tester.tap(find.text('Save').last);
+    await tester.pumpAndSettle();
+
+    final prefs = await SharedPreferences.getInstance();
+    final records = jsonDecode(
+      prefs.getString('offynex_workspace_scan_v1')!,
+    ) as List;
+    expect(records.single['title'], 'Lease Agreement');
+    expect(records.single['tags'], ['urgent', 'legal']);
+
+    await tester.enterText(find.byType(TextField).first, 'urgent');
+    await tester.pumpAndSettle();
+    expect(find.text('Lease Agreement'), findsOneWidget);
+  });
+
 }
