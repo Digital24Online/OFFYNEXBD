@@ -158,7 +158,8 @@ class ScanDocumentService {
         );
         recognizedPages.add(text.trim());
       } catch (_) {
-        // Keep the complete PDF even if OCR fails on one or more pages.
+        // Keep page indexes stable even when OCR fails for an individual image.
+        recognizedPages.add('');
       }
     }
 
