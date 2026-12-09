@@ -1010,7 +1010,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
   ) async {
     final pages = List<_ScanImagePage>.from(selected);
     if (!mounted) return null;
-    return showDialog<List<PlatformFile>>(
+    return showDialog<List<_ScanImagePage>>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
