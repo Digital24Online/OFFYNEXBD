@@ -51,6 +51,14 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Install unzip for Flutter SDK setup on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install unzip -y --no-progress
+          $unzip = Get-Command unzip.exe -ErrorAction Stop
+          Add-Content -Path $env:GITHUB_PATH -Value (Split-Path $unzip.Source)
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
