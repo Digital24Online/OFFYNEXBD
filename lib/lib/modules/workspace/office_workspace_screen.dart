@@ -1071,8 +1071,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (Platform.isAndroid) {
         captured = await ScanDocumentService.captureAndroid(ocrLanguage: _scanOcrLanguage);
       } else {
-        // iOS/desktop fallback: import multiple JPEG/PNG pages together and
-        // preserve them as one ordered, multi-page PDF with OCR text.
+        // iOS/desktop fallback: import multiple JPEG/PNG pages together. On iOS,
+        // crop/rotate each page and arrange the page order before PDF creation.
         final selectedFiles = await FilePicker.pickFiles(
           type: FileType.custom,
           allowedExtensions: const ['jpg', 'jpeg', 'png'],
@@ -1348,7 +1348,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           ? 'বাংলা/ইংরেজি নির্দেশনা ও কাজের খসড়া সংরক্ষণ করুন। প্রকৃত AI উত্তর পেতে নিরাপদ AI service connection প্রয়োজন; এখনো সংযুক্ত নয়।'
           : 'Save Bangla/English prompts and drafts. A secure AI service connection is required for generated answers and is not connected yet.',
       'Scan' => _bn
-          ? 'Android-এ ক্যামেরা/গ্যালারি দিয়ে Auto Capture, Edge Detection, Crop, Perspective Correction, Rotation, Image Cleanup ও Multi-page PDF স্ক্যান করুন। JPG/PNG batch ও বিদ্যমান PDF Import করা যায়। OCR ভাষা বাংলা+English, শুধু বাংলা বা শুধু English নির্বাচন করুন। Scan-এর নাম, Tags ও OCR লেখা খুঁজুন; সম্পূর্ণ OCR লেখা বা ছবি-ভিত্তিক স্ক্যানের প্রতিটি পৃষ্ঠার OCR আলাদাভাবে সংশোধন করুন—Writer-এর লিঙ্কড কপিও আপডেট হয়। iOS/Windows/macOS-এ বর্তমানে ছবি/PDF Import-ভিত্তিক fallback; Android-এর native camera scanner parity নেই। Windows-এ OCR ইঞ্জিন এখনো যুক্ত হয়নি।'
+          ? 'Android-এ ক্যামেরা/গ্যালারি দিয়ে Auto Capture, Edge Detection, Perspective Correction, Rotation, Image Cleanup ও Multi-page PDF স্ক্যান করুন। Android/iOS-এ JPG/PNG পৃষ্ঠা সাজানো, বাদ দেওয়া, Crop ও Rotate করা যায়; বিদ্যমান PDF Import-ও করা যায়। OCR ভাষা বাংলা+English, শুধু বাংলা বা শুধু English নির্বাচন করুন। Scan-এর নাম, Tags ও OCR লেখা খুঁজুন; সম্পূর্ণ OCR লেখা বা ছবি-ভিত্তিক স্ক্যানের প্রতিটি পৃষ্ঠার OCR আলাদাভাবে সংশোধন করুন—Writer-এর লিঙ্কড কপিও আপডেট হয়। iOS/Windows/macOS-এ বর্তমানে ছবি/PDF Import-ভিত্তিক fallback; Android-এর native camera scanner parity নেই। Windows-এ OCR ইঞ্জিন এখনো যুক্ত হয়নি।'
           : 'On Android, scan with camera/gallery using auto capture, edge detection, crop, perspective correction, rotation, image cleanup and multi-page PDF. Batch-import JPG/PNG images or existing PDFs. Choose Bengali+English, Bengali-only or English-only OCR. Rename and tag scans, search tags and OCR text, correct the full OCR text or each image-scan page separately, and sync corrections to the linked Writer copy. iOS/Windows/macOS currently use image/PDF import fallback; native camera-scanner parity is not yet available. Windows OCR is not yet supported.',
       'Forms' => _bn
           ? 'প্রতি লাইনে একটি প্রশ্ন লিখুন। সাধারণ লেখা optional short-answer। প্রয়োজন হলে `required text: নাম`, `email: ইমেইল`, `number: বয়স`, `date: তারিখ`, অথবা `choice: বিভাগ | বিকল্প ১ | বিকল্প ২` ব্যবহার করুন। উত্তর স্থানীয়ভাবে সংরক্ষিত হবে; অনলাইন শেয়ারিং এখনো যুক্ত হয়নি।'
