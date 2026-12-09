@@ -672,6 +672,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       ));
       return;
     }
+    final rawConfidence = item['pageConfidence'];
+    final confidenceValues = rawConfidence is List ? rawConfidence : const [];
     final controllers = rawPages
         .map((value) => TextEditingController(text: value?.toString() ?? ''))
         .toList();
@@ -685,16 +687,26 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           child: ListView.separated(
             itemCount: controllers.length,
             separatorBuilder: (_, __) => const SizedBox(height: 12),
-            itemBuilder: (_, index) => TextField(
-              controller: controllers[index],
-              minLines: 3,
-              maxLines: 7,
-              maxLength: 30000,
-              decoration: InputDecoration(
-                labelText: _bn ? 'পৃষ্ঠা ${index + 1}' : 'Page ${index + 1}',
-                border: const OutlineInputBorder(),
-              ),
-            ),
+            itemBuilder: (_, index) {
+              final rawScore = index < confidenceValues.length
+                  ? confidenceValues[index]
+                  : null;
+              final scoreLabel = rawScore is num
+                  ? '${rawScore.toStringAsFixed(0)}%'
+                  : (_bn ? 'পাওয়া যায়নি' : 'Unavailable');
+              return TextField(
+                controller: controllers[index],
+                minLines: 3,
+                maxLines: 7,
+                maxLength: 30000,
+                decoration: InputDecoration(
+                  labelText: _bn
+                      ? 'পৃষ্ঠা ${index + 1} · OCR Confidence: $scoreLabel'
+                      : 'Page ${index + 1} · OCR confidence: $scoreLabel',
+                  border: const OutlineInputBorder(),
+                ),
+              );
+            },
           ),
         ),
         actions: [
@@ -961,6 +973,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         'updatedAt': DateTime.now().toIso8601String(),
         'source': 'imported_pdf_scan',
         'pageTexts': captured.recognizedPages,
+        'pageConfidence': captured.recognizedPageConfidence,
         'scanPdfPath': captured.pdfPath,
         'pageCount': captured.pageCount,
         'ocrLanguage': _scanOcrLanguage,
