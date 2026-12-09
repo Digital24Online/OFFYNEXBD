@@ -194,7 +194,9 @@ class ScanDocumentService {
     final conversion = await PdfToDocumentService.convert(
       bytes,
       sourceName: sourceName,
-      runOcr: true,
+      // Page-aligned OCR below is the single OCR pass for scan imports.
+      // Avoid a second full-document OCR pass that duplicates CPU and I/O.
+      runOcr: false,
       includeDocx: false,
       ocrLanguage: ocrLanguage,
       allowEmptyText: true,
