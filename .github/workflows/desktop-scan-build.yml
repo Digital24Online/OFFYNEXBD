@@ -84,10 +84,10 @@ jobs:
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
-      - name: Keep macOS OCR sandbox-safe
+      - name: Keep desktop OCR on Flusseract
         if: runner.os == 'macOS'
         shell: bash
-        run: bash tool/patch_tesseract_macos.sh
+        run: bash tool/patch_tesseract_desktop.sh
 
       - name: Analyze desktop target
         run: flutter analyze
