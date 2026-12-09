@@ -10,8 +10,6 @@
 
 ## Remaining implementation
 - Verify scanner availability, first-run component download, cancellation, permissions and failure behavior across supported Android devices.
-- Add/complete manual crop, rotate, reorder/delete page, brightness/contrast, shadow/glare removal and filter presets where native SDK does not provide required controls.
-- Improve OCR review with page-by-page confidence, text correction, language selection and reliable Writer synchronization.
 - Add page-level OCR confidence/review and a dedicated cross-platform page editor. Android's native scanner already provides its own crop, perspective, rotation, filter and page-management UI; equivalent custom controls are not yet available on other platforms.
 - Ensure source images/PDFs are preserved until user confirms deletion; handle interrupted writes and storage-full errors. Scan PDF writes use a staged file and atomic rename, and Writer-linked PDFs are retained when a scan record is deleted.
 - Evaluate native iOS/desktop capture separately; do not label Android-only ML Kit support as cross-platform.
