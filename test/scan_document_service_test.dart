@@ -77,7 +77,7 @@ void main() {
           {'insert': {'image': '/tmp/ignored.png'}},
           {'insert': '  '},
         ]),
-          {'insert': 'বাংলা প্রথম লাইন\n'},
+        'বাংলা প্রথম লাইন\nEnglish second line',
       );
     });
 
