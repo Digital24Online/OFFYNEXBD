@@ -384,8 +384,9 @@ class PdfToDocumentService {
       throw const FormatException('ছবির সর্বোচ্চ সাইজ ৩০ MB।');
     }
 
-    try {
-      final tessDataPath = await _initializeSandboxTesseract();
+    if (Platform.isWindows || Platform.isMacOS || Platform.isIOS || Platform.isLinux) {
+      try {
+        final tessDataPath = await _initializeSandboxTesseract();
       final image = PixImage.fromBytes(imageBytes);
       flusseract.Tesseract? engine;
       try {
@@ -411,10 +412,12 @@ class PdfToDocumentService {
         engine?.dispose();
         image.dispose();
       }
-    } catch (_) {
-      if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) rethrow;
-      // Android/iOS retain their existing OCR engine as a fallback if native
-      // FFI initialization fails on a device.
+      } catch (_) {
+        if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) rethrow;
+        // iOS retains its existing OCR engine as a fallback if native FFI
+        // initialization fails. Android intentionally uses its existing OCR
+        // engine so the app can continue supporting minSdk 24.
+      }
     }
 
     final temp = await getTemporaryDirectory();
