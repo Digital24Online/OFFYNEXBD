@@ -127,6 +127,7 @@ class ScanDocumentService {
   /// in the PDF; OCR failures never discard the saved scan.
   static Future<ScanCaptureResult> captureImportedImages(
     List<({String name, Uint8List bytes})> images,
+    {String ocrLanguage = 'ben+eng'},
   ) async {
     validateImportedImages(images);
 
@@ -151,7 +152,6 @@ class ScanDocumentService {
         final text = await PdfToDocumentService.recognizeImageBytes(
           images[index].bytes,
           sourceName: images[index].name,
-          language: ocrLanguage,
           language: ocrLanguage,
         );
         if (text.trim().isNotEmpty) recognizedPages.add(text.trim());
@@ -184,10 +184,8 @@ class ScanDocumentService {
   static Future<ScanCaptureResult> captureImportedPdf(
     Uint8List bytes, {
     required String sourceName,
-    String ocrLanguage = 'ben+eng',
-    String ocrLanguage = 'ben+eng',
   }) async {
-    validateCapturedPdf(bytes, 1);
+    PdfToDocumentService.validatePdfBytes(bytes);
     final conversion = await PdfToDocumentService.convert(
       bytes,
       sourceName: sourceName,
@@ -234,7 +232,7 @@ class ScanDocumentService {
     }
   }
 
-  static Future<ScanCaptureResult?> captureAndroid() async {
+  static Future<ScanCaptureResult?> captureAndroid({
     if (!Platform.isAndroid) {
       throw UnsupportedError(
         'Native document scanning is currently available on Android only.',
@@ -298,6 +296,7 @@ class ScanDocumentService {
         final text = await PdfToDocumentService.recognizeImageBytes(
           imageBytes,
           sourceName: 'scan_page_${index + 1}.jpg',
+          language: ocrLanguage,
         );
         if (text.trim().isNotEmpty) recognizedPages.add(text.trim());
       } catch (_) {
@@ -319,4 +318,3 @@ class ScanDocumentService {
       .where((page) => page.isNotEmpty)
       .join('\n\n');
 }
-    String ocrLanguage = 'ben+eng',
