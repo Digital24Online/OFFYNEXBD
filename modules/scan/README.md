@@ -23,3 +23,11 @@
 - OCR quality samples, confidence-score validity, correction persistence and linked Writer synchronization tests.
 - Storage integrity, large-file, cancellation and low-storage tests.
 - Analyze, full tests and signed Android build pass; Windows/macOS builds and platform parity are verified independently.
+
+## Desktop capture and page-image preservation
+
+Windows and macOS provide separate webcam and physical-scanner capture paths. Webcam pages can be captured one by one; physical scanners are discovered through the platform scanner bridge (Windows WIA / macOS ImageCaptureCore). Captured desktop pages can be cropped and rotated before PDF creation.
+
+Imported PDFs are retained byte-for-byte. Their pages are independently rasterized into managed PNG copies for page-level crop/rotation and OCR refresh. Portable workspace backup includes those page-image copies and restores them into the managed Scan image folder. Removing a Scan record or replacing an edited page image only removes files inside that managed folder.
+
+The in-process Flusseract engine uses bundled Bengali and English traineddata in the app-owned documents container for Windows and macOS. macOS App Sandbox stays enabled; no external Tesseract CLI process is launched. OCR confidence is calculated from real hOCR word scores where the engine exposes them; unsupported engines/pages report no score rather than a fabricated value.
