@@ -172,8 +172,8 @@ class ScanDocumentService {
           .map((operation) => operation['insert'])
           .whereType<String>()
           .join()
-          .replaceAll('\\r\\n', '\\n')
-          .replaceAll('\\r', '\\n')
+          .replaceAll('\r\n', '\n')
+          .replaceAll('\r', '\n')
           .trim();
 
   /// Imports an existing PDF as a first-class scan record without rasterizing
