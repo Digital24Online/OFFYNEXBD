@@ -10,7 +10,7 @@
 
 ## Remaining implementation
 - Verify scanner availability, first-run component download, cancellation, permissions and failure behavior across supported Android devices.
-- Add page-level OCR confidence scores and native macOS/Windows camera-document scanner parity. iOS VisionKit and Android ML Kit provide native document capture; macOS/Windows still use file import. Imported PDF page images are not yet exposed as independently editable source images; their original PDF remains preserved. The page-by-page text editor corrects OCR text only. Android's native scanner provides crop, perspective, rotation, filters and page management in its own UI.
+- Add page-level OCR confidence scores and native macOS/Windows camera-document scanner parity. iOS VisionKit and Android ML Kit provide native document capture; macOS/Windows still use file import. Imported PDF page images are not yet exposed as independently editable source images; their original PDF remains preserved. The page-by-page text editor corrects OCR text only. Android's native scanner provides crop, perspective, rotation, filters and page management in its own UI. macOS OCR also needs a sandbox-compatible engine integration; App Sandbox must not be disabled merely to claim support.
 - Ensure source images/PDFs are preserved until user confirms deletion; handle interrupted writes and storage-full errors. Scan PDF writes use a staged file and atomic rename, and Writer-linked PDFs are retained when a scan record is deleted.
 - Benchmark Bengali/English OCR for clean, skewed, low-light, multi-column and small-print samples on physical devices.
 
