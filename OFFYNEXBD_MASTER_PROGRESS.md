@@ -2930,3 +2930,17 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Workflow change commit: `036c502787f962ea58efff7a8ae7d17a6aa522f3`.
 - A third attempt of the failed workflow run was queued after this change. Release build, APK signature/package checks, and the Android keyboard integration job remain unverified until that attempt completes.
 - This CI reliability change does not close the outstanding Writer feature gaps listed above: independent page editors, floating image anchors/wrapping, native structured footnotes/endnotes, true tracked changes, live TOC/fields, section-specific columns/layout, spellcheck, and cross-platform visual acceptance.
+
+
+## Verification checkpoint — 2026-12-09 (current Draft PR #15 head)
+
+- Workflow run 48317255013 completed with conclusion SUCCESS for the current PR branch head.
+- Flutter Analyze: passed.
+- Automated Tests: passed (the workflow's Run Tests step completed successfully; the Android keyboard integration test also completed successfully).
+- Android signing key decode and pre-build signing-key verification: passed.
+- Android Release APK build: passed.
+- APK signature and install metadata verification: passed.
+- APK package contents verification: passed.
+- Android APK artifact upload: passed.
+- This verifies the CI workflow gates for the commit checked by this run. It does not replace physical-device acceptance, rendered Bengali PDF/print inspection, DOCX/ODT interoperability testing, or cross-platform acceptance.
+- The PR remains Draft, Open and Unmerged.
