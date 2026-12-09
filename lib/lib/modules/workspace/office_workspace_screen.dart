@@ -691,6 +691,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     }
     if (edited == null || !mounted) return;
     final combined = ScanDocumentService.combineRecognizedPages(edited);
+    if (combined.length > 100000) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn
+            ? 'সব পৃষ্ঠার OCR লেখা সর্বোচ্চ ১,০০,০০০ অক্ষরের মধ্যে রাখুন।'
+            : 'Combined page OCR text must not exceed 100,000 characters.'),
+      ));
+      return;
+    }
     try {
       final writerId = item['writerDocumentId']?.toString().trim() ?? '';
       final updatedItem = <String, dynamic>{
