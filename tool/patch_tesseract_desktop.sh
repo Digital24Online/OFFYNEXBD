@@ -88,39 +88,37 @@ rm -f ${SRCROOT}/flusseract/include"""
         podspec_path.write_text(podspec)
 
     # CMake 4.x removed compatibility with projects declaring a policy
-    # baseline older than 3.5. Flusseract vendors zstd with that legacy
-    # declaration; raise only the minimum policy baseline, not its API/ABI.
-    # Flusseract 0.1.3 vendors zstd with its top-level CMakeLists.txt
-    # directly under src/libzstd (not the upstream source-tree subpath).
-    zstd_cmake_files = list(cache.glob(
-        "hosted/pub.dev/flusseract-0.1.3/src/libzstd/CMakeLists.txt"
-    ))
-    if len(zstd_cmake_files) != 1:
-        raise SystemExit(
-            f"Expected one vendored zstd CMakeLists.txt, found {len(zstd_cmake_files)}."
+    # baseline older than 3.5. Flusseract vendors zstd with nested CMake
+    # projects; patch every vendored CMakeLists that declares an older
+    # baseline or omits one, including src/build/cmake/CMakeLists.txt.
+    zstd_root = cache / "hosted/pub.dev/flusseract-0.1.3/src/libzstd"
+    zstd_cmake_files = sorted(zstd_root.rglob("CMakeLists.txt"))
+    if not zstd_cmake_files:
+        raise SystemExit(f"No vendored zstd CMakeLists.txt files found under {zstd_root}.")
+    patched_zstd_files = []
+    for zstd_cmake_path in zstd_cmake_files:
+        zstd_cmake = zstd_cmake_path.read_text()
+        minimum_match = re.search(
+            r"cmake_minimum_required\\s*\\(\\s*VERSION\\s+([0-9]+(?:\\.[0-9]+){1,2})",
+            zstd_cmake,
+            flags=re.IGNORECASE,
         )
-    zstd_cmake_path = zstd_cmake_files[0]
-    zstd_cmake = zstd_cmake_path.read_text()
-    minimum_match = re.search(
-        r"cmake_minimum_required\s*\(\s*VERSION\s+([0-9]+(?:\.[0-9]+){1,2})",
-        zstd_cmake,
-        flags=re.IGNORECASE,
-    )
-    if minimum_match is None:
-        # Some packaged zstd snapshots omit the minimum-version declaration.
-        # CMake 4.x then applies its legacy-policy compatibility check to the
-        # first project() call. Add an explicit baseline before that call.
-        zstd_cmake = "cmake_minimum_required(VERSION 3.5)\n" + zstd_cmake
-        zstd_cmake_path.write_text(zstd_cmake)
-    else:
-        current_version = tuple(int(part) for part in minimum_match.group(1).split("."))
-        if current_version < (3, 5):
-            zstd_cmake = (
-                zstd_cmake[:minimum_match.start(1)]
-                + "3.5"
-                + zstd_cmake[minimum_match.end(1):]
-            )
-            zstd_cmake_path.write_text(zstd_cmake)
+        if minimum_match is None:
+            if re.search(r"\\bproject\\s*\\(", zstd_cmake, flags=re.IGNORECASE):
+                zstd_cmake = "cmake_minimum_required(VERSION 3.5)\\n" + zstd_cmake
+                zstd_cmake_path.write_text(zstd_cmake)
+                patched_zstd_files.append(str(zstd_cmake_path))
+        else:
+            current_version = tuple(int(part) for part in minimum_match.group(1).split("."))
+            if current_version < (3, 5):
+                zstd_cmake = (
+                    zstd_cmake[:minimum_match.start(1)]
+                    + "3.5"
+                    + zstd_cmake[minimum_match.end(1):]
+                )
+                zstd_cmake_path.write_text(zstd_cmake)
+                patched_zstd_files.append(str(zstd_cmake_path))
+    print(f"Checked {len(zstd_cmake_files)} vendored zstd CMake files; patched {len(patched_zstd_files)}.")
 
 # Flusseract's Windows target expects system Tesseract/Leptonica libraries.
 # Resolve those from the vcpkg installation and keep its headers discoverable.
