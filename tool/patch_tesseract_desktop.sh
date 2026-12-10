@@ -99,13 +99,13 @@ rm -f ${SRCROOT}/flusseract/include"""
     for zstd_cmake_path in zstd_cmake_files:
         zstd_cmake = zstd_cmake_path.read_text()
         minimum_match = re.search(
-            r"cmake_minimum_required\\s*\\(\\s*VERSION\\s+([0-9]+(?:\\.[0-9]+){1,2})",
+            r"cmake_minimum_required\s*\(\s*VERSION\s+([0-9]+(?:\.[0-9]+){1,2})",
             zstd_cmake,
             flags=re.IGNORECASE,
         )
         if minimum_match is None:
-            if re.search(r"\\bproject\\s*\\(", zstd_cmake, flags=re.IGNORECASE):
-                zstd_cmake = "cmake_minimum_required(VERSION 3.5)\\n" + zstd_cmake
+            if re.search(r"\bproject\s*\(", zstd_cmake, flags=re.IGNORECASE):
+                zstd_cmake = "cmake_minimum_required(VERSION 3.5)\n" + zstd_cmake
                 zstd_cmake_path.write_text(zstd_cmake)
                 patched_zstd_files.append(str(zstd_cmake_path))
         else:
