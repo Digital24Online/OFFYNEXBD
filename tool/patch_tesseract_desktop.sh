@@ -91,10 +91,10 @@ rm -f ${SRCROOT}/flusseract/include"""
     # baseline older than 3.5. Flusseract vendors zstd with nested CMake
     # projects; patch every vendored CMakeLists that declares an older
     # baseline or omits one, including src/build/cmake/CMakeLists.txt.
-    zstd_root = cache / "hosted/pub.dev/flusseract-0.1.3/src/libzstd"
-    zstd_cmake_files = sorted(zstd_root.rglob("CMakeLists.txt"))
+    flusseract_src = cache / "hosted/pub.dev/flusseract-0.1.3/src"
+    zstd_cmake_files = sorted(flusseract_src.rglob("CMakeLists.txt"))
     if not zstd_cmake_files:
-        raise SystemExit(f"No vendored zstd CMakeLists.txt files found under {zstd_root}.")
+        raise SystemExit(f"No Flusseract source CMakeLists.txt files found under {flusseract_src}.")
     patched_zstd_files = []
     for zstd_cmake_path in zstd_cmake_files:
         zstd_cmake = zstd_cmake_path.read_text()
