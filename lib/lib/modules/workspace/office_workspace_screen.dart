@@ -1140,7 +1140,6 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       await _save(updatedItems);
       if (!mounted) return;
       setState(() => _items = updatedItems);
-      await ScanDocumentService.deletePageImageCopies(supersededPageImages);
 
       final writerId = item['writerDocumentId']?.toString().trim() ?? '';
       if (writerId.isNotEmpty) {
@@ -1162,6 +1161,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           await storeDocuments(documents);
         }
       }
+      // Retain superseded page images until the linked Writer update succeeds.
+      // A failed Writer sync must not destroy the previous recoverable copies.
+      await ScanDocumentService.deletePageImageCopies(supersededPageImages);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_bn
