@@ -101,16 +101,19 @@ rm -f ${SRCROOT}/flusseract/include"""
         )
     zstd_cmake_path = zstd_cmake_files[0]
     zstd_cmake = zstd_cmake_path.read_text()
-    zstd_cmake, count = re.subn(
-        r"(?m)^(cmake_minimum_required\(VERSION )([0-3](?:\.[0-4])?(?:\.[0-9]+)?)(\))$",
-        r"\g<1>3.5\g<3>",
+    minimum_match = re.search(
+        r"(?m)^\\s*cmake_minimum_required\\(VERSION\\s+([0-9]+(?:\\.[0-9]+){1,2})(?:\\s+FATAL_ERROR)?\\)\\s*$",
         zstd_cmake,
-        count=1,
     )
-    if count != 1:
-        if not re.search(r"(?m)^cmake_minimum_required\(VERSION 3\.5\)$", zstd_cmake):
-            raise SystemExit("Unexpected vendored zstd CMake minimum-version declaration.")
-    else:
+    if minimum_match is None:
+        raise SystemExit("Could not safely identify vendored zstd CMake minimum-version declaration.")
+    current_version = tuple(int(part) for part in minimum_match.group(1).split("."))
+    if current_version < (3, 5):
+        zstd_cmake = (
+            zstd_cmake[:minimum_match.start(1)]
+            + "3.5"
+            + zstd_cmake[minimum_match.end(1):]
+        )
         zstd_cmake_path.write_text(zstd_cmake)
 
 # Flusseract's Windows target expects system Tesseract/Leptonica libraries.
