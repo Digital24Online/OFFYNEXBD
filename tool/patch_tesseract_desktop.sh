@@ -102,11 +102,14 @@ rm -f ${SRCROOT}/flusseract/include"""
     zstd_cmake_path = zstd_cmake_files[0]
     zstd_cmake = zstd_cmake_path.read_text()
     minimum_match = re.search(
-        r"(?m)^\s*cmake_minimum_required\(VERSION\s+([0-9]+(?:\.[0-9]+){1,2})(?:\.\.\.[0-9]+(?:\.[0-9]+){1,2})?(?:\s+FATAL_ERROR)?\)\s*$",
+        r"cmake_minimum_required\s*\(\s*VERSION\s+([0-9]+(?:\.[0-9]+){1,2})",
         zstd_cmake,
+        flags=re.IGNORECASE,
     )
     if minimum_match is None:
-        raise SystemExit("Could not safely identify vendored zstd CMake minimum-version declaration.")
+        raise SystemExit(
+            "Could not find cmake_minimum_required(VERSION ...) in vendored zstd CMakeLists.txt."
+        )
     current_version = tuple(int(part) for part in minimum_match.group(1).split("."))
     if current_version < (3, 5):
         zstd_cmake = (
