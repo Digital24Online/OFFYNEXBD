@@ -107,17 +107,20 @@ rm -f ${SRCROOT}/flusseract/include"""
         flags=re.IGNORECASE,
     )
     if minimum_match is None:
-        raise SystemExit(
-            "Could not find cmake_minimum_required(VERSION ...) in vendored zstd CMakeLists.txt."
-        )
-    current_version = tuple(int(part) for part in minimum_match.group(1).split("."))
-    if current_version < (3, 5):
-        zstd_cmake = (
-            zstd_cmake[:minimum_match.start(1)]
-            + "3.5"
-            + zstd_cmake[minimum_match.end(1):]
-        )
+        # Some packaged zstd snapshots omit the minimum-version declaration.
+        # CMake 4.x then applies its legacy-policy compatibility check to the
+        # first project() call. Add an explicit baseline before that call.
+        zstd_cmake = "cmake_minimum_required(VERSION 3.5)\\n" + zstd_cmake
         zstd_cmake_path.write_text(zstd_cmake)
+    else:
+        current_version = tuple(int(part) for part in minimum_match.group(1).split("."))
+        if current_version < (3, 5):
+            zstd_cmake = (
+                zstd_cmake[:minimum_match.start(1)]
+                + "3.5"
+                + zstd_cmake[minimum_match.end(1):]
+            )
+            zstd_cmake_path.write_text(zstd_cmake)
 
 # Flusseract's Windows target expects system Tesseract/Leptonica libraries.
 # Resolve those from the vcpkg installation and keep its headers discoverable.
