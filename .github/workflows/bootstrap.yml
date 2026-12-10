@@ -19,6 +19,7 @@ on:
       - 'macos/**'
       - '.github/workflows/bootstrap.yml'
       - '.github/scripts/**'
+      - 'tool/**'
       - 'integration_test/**'
   pull_request:
     branches:
@@ -36,6 +37,7 @@ on:
       - 'macos/**'
       - '.github/workflows/bootstrap.yml'
       - '.github/scripts/**'
+      - 'tool/**'
       - 'integration_test/**'
 
 permissions:
