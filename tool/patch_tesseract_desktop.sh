@@ -110,7 +110,7 @@ rm -f ${SRCROOT}/flusseract/include"""
         # Some packaged zstd snapshots omit the minimum-version declaration.
         # CMake 4.x then applies its legacy-policy compatibility check to the
         # first project() call. Add an explicit baseline before that call.
-        zstd_cmake = "cmake_minimum_required(VERSION 3.5)\\n" + zstd_cmake
+        zstd_cmake = "cmake_minimum_required(VERSION 3.5)\n" + zstd_cmake
         zstd_cmake_path.write_text(zstd_cmake)
     else:
         current_version = tuple(int(part) for part in minimum_match.group(1).split("."))
