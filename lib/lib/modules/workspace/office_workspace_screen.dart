@@ -733,6 +733,10 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         ],
       ),
     );
+    // Keep controllers alive until the dialog's reverse transition has removed
+    // its TextFields from the tree; disposing immediately after Navigator.pop
+    // triggers use-after-dispose assertions during the exit animation.
+    await Future<void>.delayed(const Duration(milliseconds: 250));
     titleController.dispose();
     tagsController.dispose();
     if (edited == null || !mounted) return;
@@ -816,6 +820,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         ],
       ),
     );
+    // showDialog completes at pop time, before its reverse transition finishes.
+    await Future<void>.delayed(const Duration(milliseconds: 250));
     controller.dispose();
     if (edited == null || !mounted) return;
     try {
@@ -928,6 +934,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         ],
       ),
     );
+    // Do not dispose TextEditingControllers while the closing dialog still
+    // has mounted TextFields during its reverse transition.
+    await Future<void>.delayed(const Duration(milliseconds: 250));
     for (final controller in controllers) {
       controller.dispose();
     }
