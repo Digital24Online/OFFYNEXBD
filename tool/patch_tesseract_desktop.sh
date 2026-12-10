@@ -90,8 +90,10 @@ rm -f ${SRCROOT}/flusseract/include"""
     # CMake 4.x removed compatibility with projects declaring a policy
     # baseline older than 3.5. Flusseract vendors zstd with that legacy
     # declaration; raise only the minimum policy baseline, not its API/ABI.
+    # Flusseract 0.1.3 vendors zstd with its top-level CMakeLists.txt
+    # directly under src/libzstd (not the upstream source-tree subpath).
     zstd_cmake_files = list(cache.glob(
-        "hosted/pub.dev/flusseract-0.1.3/src/libzstd/src/build/cmake/CMakeLists.txt"
+        "hosted/pub.dev/flusseract-0.1.3/src/libzstd/CMakeLists.txt"
     ))
     if len(zstd_cmake_files) != 1:
         raise SystemExit(
