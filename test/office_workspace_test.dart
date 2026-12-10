@@ -579,9 +579,12 @@ void main() {
     ));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Old title'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Old title'), findsOneWidget);
-    await tester.ensureVisible(find.text('Old title'));
-    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Edit name and tags'));
     await tester.pumpAndSettle();
@@ -636,9 +639,12 @@ void main() {
     ));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Scanned pages'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Scanned pages'), findsOneWidget);
-    await tester.ensureVisible(find.text('Scanned pages'));
-    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Edit OCR by page'));
     await tester.pumpAndSettle();
