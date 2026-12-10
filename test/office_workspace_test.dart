@@ -553,10 +553,8 @@ void main() {
 
   testWidgets('Scan records can be renamed, tagged and found by tag search',
       (tester) async {
-    final fixturePrefs = await SharedPreferences.getInstance();
-    await fixturePrefs.setString(
-      'offynex_writer_documents',
-      jsonEncode([
+    SharedPreferences.setMockInitialValues({
+      'offynex_writer_documents': jsonEncode([
         {
           'id': 'writer-1',
           'title': 'Old title',
@@ -564,10 +562,7 @@ void main() {
           'updated': '2026-12-01T10:00:00Z',
         },
       ]),
-    );
-    await fixturePrefs.setString(
-      'offynex_workspace_scan_v1',
-      jsonEncode([
+      'offynex_workspace_scan_v1': jsonEncode([
         {
           'id': 'scan-1',
           'writerDocumentId': 'writer-1',
@@ -578,7 +573,7 @@ void main() {
           'updatedAt': '2026-12-01T10:00:00Z',
         },
       ]),
-    );
+    });
     await tester.pumpWidget(const MaterialApp(
       home: OfficeWorkspaceScreen(module: 'Scan', isBangla: false),
     ));
@@ -614,10 +609,8 @@ void main() {
 
   testWidgets('Scan page OCR corrections persist in order and update linked Writer text',
       (tester) async {
-    final fixturePrefs = await SharedPreferences.getInstance();
-    await fixturePrefs.setString(
-      'offynex_writer_documents',
-      jsonEncode([
+    SharedPreferences.setMockInitialValues({
+      'offynex_writer_documents': jsonEncode([
         {
           'id': 'writer-pages',
           'title': 'Scanned pages',
@@ -625,10 +618,7 @@ void main() {
           'updated': '2026-12-01T10:00:00Z',
         },
       ]),
-    );
-    await fixturePrefs.setString(
-      'offynex_workspace_scan_v1',
-      jsonEncode([
+      'offynex_workspace_scan_v1': jsonEncode([
         {
           'id': 'scan-pages',
           'writerDocumentId': 'writer-pages',
@@ -640,7 +630,7 @@ void main() {
           'updatedAt': '2026-12-01T10:00:00Z',
         },
       ]),
-    );
+    });
     await tester.pumpWidget(const MaterialApp(
       home: OfficeWorkspaceScreen(module: 'Scan', isBangla: false),
     ));
