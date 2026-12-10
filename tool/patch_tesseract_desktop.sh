@@ -102,7 +102,7 @@ rm -f ${SRCROOT}/flusseract/include"""
     zstd_cmake_path = zstd_cmake_files[0]
     zstd_cmake = zstd_cmake_path.read_text()
     minimum_match = re.search(
-        r"(?m)^\s*cmake_minimum_required\(VERSION\s+([0-9]+(?:\.[0-9]+){1,2})(?:\s+FATAL_ERROR)?\)\s*$",
+        r"(?m)^\s*cmake_minimum_required\(VERSION\s+([0-9]+(?:\.[0-9]+){1,2})(?:\.\.\.[0-9]+(?:\.[0-9]+){1,2})?(?:\s+FATAL_ERROR)?\)\s*$",
         zstd_cmake,
     )
     if minimum_match is None:
