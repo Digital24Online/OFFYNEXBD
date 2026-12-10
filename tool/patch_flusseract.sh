@@ -20,6 +20,7 @@ import sys
 
 bindings_path = Path(sys.argv[1])
 pubspec_path = Path(sys.argv[2])
+package_dir = bindings_path.parent.parent
 
 source = bindings_path.read_text()
 if "late final FlusseractBindings flusseract =" not in source:
@@ -45,6 +46,27 @@ android_plugin = "      android:\n        ffiPlugin: true\n"
 if android_plugin in pubspec:
     pubspec = pubspec.replace(android_plugin, "", 1)
     pubspec_path.write_text(pubspec)
+
+# Flusseract declares ExternalProject builds for every Android, iOS and
+# macOS architecture in each platform CMake configure. On Windows, CMake
+# otherwise adds all of those unrelated cross-platform downloads to the
+# default build and fails trying to invoke Apple/Android toolchains. Keep
+# those projects out of the default target; the plugin's explicit Apple and
+# Android aggregate targets still build their required dependencies.
+build_functions_path = package_dir / "src" / "cmake" / "BuildFunctions.cmake"
+if build_functions_path.is_file():
+    build_functions = build_functions_path.read_text()
+    external_project_call = 'externalproject_add("ext_${TARGET}"'
+    replacement = external_project_call + "\n    EXCLUDE_FROM_ALL TRUE"
+    if "EXCLUDE_FROM_ALL TRUE" not in build_functions:
+        count = build_functions.count(external_project_call)
+        if count != 2:
+            raise SystemExit(
+                "Unexpected Flusseract BuildFunctions.cmake layout; "
+                f"expected 2 ExternalProject declarations, found {count}."
+            )
+        build_functions = build_functions.replace(external_project_call, replacement)
+        build_functions_path.write_text(build_functions)
 
 print("Prepared lazy Flusseract FFI loading and retained Android minSdk 24.")
 PY
