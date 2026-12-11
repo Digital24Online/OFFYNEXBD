@@ -160,6 +160,31 @@ rm -f ${SRCROOT}/flusseract/include"""
                 patched_zstd_files.append(str(zstd_cmake_path))
     print(f"Checked {len(zstd_cmake_files)} vendored zstd CMake files; patched {len(patched_zstd_files)}.")
 
+# Prevent CMake's default desktop build from compiling the plugin's unrelated
+# Android/iOS/macOS cross-architecture ExternalProjects. The platform-specific
+# aggregate targets remain explicitly buildable by the Apple podspec/toolchain.
+build_functions_files = list(
+    cache.glob("hosted/pub.dev/flusseract-0.1.3/src/cmake/BuildFunctions.cmake")
+)
+if len(build_functions_files) != 1:
+    raise SystemExit(
+        "Expected one Flusseract BuildFunctions.cmake, "
+        f"found {len(build_functions_files)}."
+    )
+build_functions_path = build_functions_files[0]
+build_functions = build_functions_path.read_text()
+external_project_call = 'externalproject_add("ext_${TARGET}"'
+replacement = external_project_call + "\\n    EXCLUDE_FROM_ALL TRUE"
+if "EXCLUDE_FROM_ALL TRUE" not in build_functions:
+    count = build_functions.count(external_project_call)
+    if count != 2:
+        raise SystemExit(
+            "Unexpected Flusseract BuildFunctions.cmake layout; "
+            f"expected 2 ExternalProject declarations, found {count}."
+        )
+    build_functions = build_functions.replace(external_project_call, replacement)
+    build_functions_path.write_text(build_functions)
+
 # Flusseract's Windows target expects system Tesseract/Leptonica libraries.
 # Resolve those from the vcpkg installation and keep its headers discoverable.
 if os.name == "nt":
