@@ -5,6 +5,7 @@ import 'package:dart_pdf_editor_secure_storage/dart_pdf_editor_secure_storage.da
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
+import 'package:pdf_document/pdf_document.dart' show PdfMetadata;
 
 import '../../theme/offynex_theme.dart';
 import 'pdf_to_document_service.dart';
@@ -58,6 +59,76 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
       dialogContext,
       store: _identities,
     );
+  }
+
+  Future<void> _editMetadata(BuildContext dialogContext) async {
+    final current = _editing.document.metadata;
+    final title = TextEditingController(text: current.title ?? '');
+    final author = TextEditingController(text: current.author ?? '');
+    final subject = TextEditingController(text: current.subject ?? '');
+    final keywords = TextEditingController(text: current.keywords ?? '');
+    final creator = TextEditingController(text: current.creator ?? '');
+    final producer = TextEditingController(text: current.producer ?? '');
+    try {
+      final updated = await showDialog<PdfMetadata>(
+        context: dialogContext,
+        builder: (context) => AlertDialog(
+          title: Text(widget.isBangla ? 'PDF তথ্য সম্পাদনা' : 'Edit PDF metadata'),
+          content: SizedBox(
+            width: 480,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(controller: title, decoration: InputDecoration(labelText: widget.isBangla ? 'শিরোনাম' : 'Title')),
+                  TextField(controller: author, decoration: InputDecoration(labelText: widget.isBangla ? 'লেখক' : 'Author')),
+                  TextField(controller: subject, decoration: InputDecoration(labelText: widget.isBangla ? 'বিষয়' : 'Subject')),
+                  TextField(controller: keywords, decoration: InputDecoration(labelText: widget.isBangla ? 'কীওয়ার্ড' : 'Keywords')),
+                  TextField(controller: creator, decoration: InputDecoration(labelText: widget.isBangla ? 'তৈরিকারী' : 'Creator')),
+                  TextField(controller: producer, decoration: InputDecoration(labelText: widget.isBangla ? 'প্রস্তুতকারক' : 'Producer')),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(widget.isBangla ? 'বাতিল' : 'Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                context,
+                PdfMetadata(
+                  title: title.text.trim().isEmpty ? null : title.text.trim(),
+                  author: author.text.trim().isEmpty ? null : author.text.trim(),
+                  subject: subject.text.trim().isEmpty ? null : subject.text.trim(),
+                  keywords: keywords.text.trim().isEmpty ? null : keywords.text.trim(),
+                  creator: creator.text.trim().isEmpty ? null : creator.text.trim(),
+                  producer: producer.text.trim().isEmpty ? null : producer.text.trim(),
+                  creationDate: current.creationDate,
+                  modificationDate: DateTime.now(),
+                ),
+              ),
+              child: Text(widget.isBangla ? 'সংরক্ষণ' : 'Apply'),
+            ),
+          ],
+        ),
+      );
+      if (updated == null || !mounted) return;
+      final changed = _editing.apply((editor) => editor.setMetadata(updated));
+      if (changed && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(widget.isBangla ? 'PDF তথ্য হালনাগাদ হয়েছে।' : 'PDF metadata updated.')),
+        );
+      }
+    } finally {
+      title.dispose();
+      author.dispose();
+      subject.dispose();
+      keywords.dispose();
+      creator.dispose();
+      producer.dispose();
+    }
   }
 
   Future<void> _placeDigitalSignature(
@@ -305,6 +376,13 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
         ],
       ),
       body: PdfEditorView(
+        toolbarTrailing: [
+          (context, editing, viewer) => IconButton(
+            tooltip: widget.isBangla ? 'PDF তথ্য' : 'Document metadata',
+            icon: const Icon(Icons.description_outlined),
+            onPressed: () => _editMetadata(context),
+          ),
+        ],
         controller: _editing,
         documentId: widget.fileName,
         onSave: (bytes) => _saveBytes(
