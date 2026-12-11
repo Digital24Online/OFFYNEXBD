@@ -69,23 +69,23 @@ if build_functions_path.is_file():
         build_functions_path.write_text(build_functions)
 
 
+
 # flutter_quill 11.6.0 schedules caret-reveal work after the frame and checks
 # State.mounted, but its RenderEditor can already be detached when the callback
 # runs (for example, when Writer closes or replaces a page). Guard the render
-# object and viewport before querying geometry; otherwise CI and real navigation
-# can throw RenderObject.getTransformTo('attached') assertions.
-quill_file="$(find "$PUB_CACHE_DIR/hosted/pub.dev" -path '*/flutter_quill-*/lib/src/editor/raw_editor/raw_editor_state.dart' -print -quit)"
-if [[ -z "$quill_file" || ! -f "$quill_file" ]]; then
-  echo "flutter_quill raw editor source was not found in PUB_CACHE." >&2
-  exit 1
-fi
-python3 - "$quill_file" <<'PY'
-from pathlib import Path
-import sys
-
-path = Path(sys.argv[1])
-source = path.read_text()
-old = """    SchedulerBinding.instance.addPostFrameCallback((_) {
+# object and viewport before querying geometry.
+quill_cache = package_dir.parent.parent.parent / "hosted" / "pub.dev"
+quill_candidates = list(quill_cache.glob(
+    "flutter_quill-*/lib/src/editor/raw_editor/raw_editor_state.dart"
+))
+if len(quill_candidates) != 1:
+    raise SystemExit(
+        "Expected exactly one flutter_quill raw editor source, "
+        f"found {len(quill_candidates)}."
+    )
+quill_path = quill_candidates[0]
+quill_source = quill_path.read_text()
+old_caret = """    SchedulerBinding.instance.addPostFrameCallback((_) {
       if (widget.config.scrollable || _scrollController.hasClients) {
         _showCaretOnScreenScheduled = false;
 
@@ -96,7 +96,7 @@ old = """    SchedulerBinding.instance.addPostFrameCallback((_) {
         final viewport = RenderAbstractViewport.of(renderEditor);
         final editorOffset = renderEditor.localToGlobal(
 """
-new = """    SchedulerBinding.instance.addPostFrameCallback((_) {
+new_caret = """    SchedulerBinding.instance.addPostFrameCallback((_) {
       _showCaretOnScreenScheduled = false;
       if (!mounted || !_scrollController.hasClients) {
         return;
@@ -114,22 +114,22 @@ new = """    SchedulerBinding.instance.addPostFrameCallback((_) {
       }
       final editorOffset = editor.localToGlobal(
 """
-if old in source:
-    source = source.replace(old, new, 1)
-    source = source.replace(
-        "final offset = renderEditor.getOffsetToRevealCursor(",
-        "final offset = editor.getOffsetToRevealCursor(",
-        1,
+if old_caret in quill_source:
+    quill_source = quill_source.replace(old_caret, new_caret, 1)
+    reveal_call = "final offset = renderEditor.getOffsetToRevealCursor("
+    if quill_source.count(reveal_call) != 1:
+        raise SystemExit("Unexpected flutter_quill caret-reveal call count.")
+    quill_source = quill_source.replace(
+        reveal_call, "final offset = editor.getOffsetToRevealCursor(", 1
     )
-elif "final editorObject = editorContext?.findRenderObject();" in source:
+elif "final editorObject = editorContext?.findRenderObject();" in quill_source:
     print("flutter_quill detached-render caret guard is already installed.")
 else:
     raise SystemExit(
         "Unexpected flutter_quill _showCaretOnScreen layout; refusing an unsafe patch."
     )
-path.write_text(source)
+quill_path.write_text(quill_source)
 print("Patched flutter_quill caret reveal to ignore detached render objects.")
-PY
 
 print("Prepared lazy Flusseract FFI loading and retained Android minSdk 24.")
 PY
