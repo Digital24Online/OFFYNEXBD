@@ -25,6 +25,7 @@ void main() {
         build: (_) => pw.Center(child: pw.Text('PDF conversion integration test')),
       ));
       final bytes = Uint8List.fromList(await source.save());
+      expect(await PdfToDocumentService.readPageCount(bytes), 1);
       final converted = await PdfToDocumentService.convert(
         bytes,
         sourceName: 'integration.pdf',
@@ -249,6 +250,13 @@ void main() {
           cancelToken: token,
         ),
         throwsA(isA<PdfOcrCancelledException>()),
+      );
+    });
+
+    test('enforces the per-run OCR page selection limit', () {
+      expect(
+        () => PdfToDocumentService.parseOcrPageSelection('1-51', 100),
+        throwsFormatException,
       );
     });
 
