@@ -364,7 +364,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
       setState(() => _saving = false);
       await _saveBytes(
         reducedBytes,
-        suggestedName: '${_baseName}-compressed.pdf',
+        suggestedName: '$_baseName-compressed.pdf',
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -525,7 +525,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
           ],
         ),
       );
-      if (method == null || !mounted) return;
+      if (method == null || !mounted || !dialogContext.mounted) return;
       final appearance = PdfSignatureAppearance(
         page: pageIndex,
         rect: pageRect,
@@ -745,7 +745,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
   }
 
   Future<void> _saveExport(Uint8List bytes, String suffix) =>
-      _saveBytes(bytes, suggestedName: '${_baseName}-${suffix}.pdf');
+      _saveBytes(bytes, suggestedName: '$_baseName-$suffix.pdf');
 
   Future<void> _saveSplitParts(List<Uint8List> parts) async {
     for (var index = 0; index < parts.length; index++) {
@@ -798,11 +798,11 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
         documentId: widget.fileName,
         onSave: (bytes) => _saveBytes(
           bytes,
-          suggestedName: '${_baseName}-edited.pdf',
+          suggestedName: '$_baseName-edited.pdf',
         ),
         onSaveAs: (bytes) => _saveBytes(
           bytes,
-          suggestedName: '${_baseName}-copy.pdf',
+          suggestedName: '$_baseName-copy.pdf',
         ),
         alwaysAllowSave: true,
         onPlaceSignature: _placeDigitalSignature,

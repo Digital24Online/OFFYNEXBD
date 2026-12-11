@@ -31,7 +31,7 @@ class WriterDocumentBackupService {
         'Writer backup image bytes do not match the declared image type.',
       );
     }
-    await PdfToDocumentService.validateImageBytes(
+    PdfToDocumentService.validateImageBytes(
       imageBytes,
       sourceName: 'writer-backup.$normalized',
     );

@@ -5,7 +5,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:printing/printing.dart';
-import 'package:pdf_document/pdf_document.dart';
 
 import 'pdf_to_document_service.dart';
 import 'pdf_editor_screen.dart';
