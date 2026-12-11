@@ -54,7 +54,11 @@ class PdfConversionResult {
     required this.ocrUsed,
     this.ocrWarning,
     this.ocrPageConfidence = const <int, double?>{},
-  });
+    Uint8List? baseDocxBytes,
+    List<Map<String, dynamic>>? baseWriterDelta,
+    this.ocrPages = const <int, OcrRecognitionResult>{},
+  }) : baseDocxBytes = baseDocxBytes ?? docxBytes,
+       baseWriterDelta = baseWriterDelta ?? writerDelta;
   final String title;
   final int pageCount;
   final int imageCount;
@@ -64,6 +68,28 @@ class PdfConversionResult {
   final String? ocrWarning;
   /// Zero-based PDF page index to mean hOCR confidence (0–100).
   final Map<int, double?> ocrPageConfidence;
+  final Uint8List baseDocxBytes;
+  final List<Map<String, dynamic>> baseWriterDelta;
+  final Map<int, OcrRecognitionResult> ocrPages;
+
+  PdfConversionResult copyWith({
+    List<Map<String, dynamic>>? writerDelta,
+    Uint8List? docxBytes,
+    Map<int, OcrRecognitionResult>? ocrPages,
+    String? ocrWarning,
+  }) => PdfConversionResult(
+    title: title,
+    pageCount: pageCount,
+    imageCount: imageCount,
+    writerDelta: writerDelta ?? this.writerDelta,
+    docxBytes: docxBytes ?? this.docxBytes,
+    ocrUsed: ocrUsed,
+    ocrWarning: ocrWarning ?? this.ocrWarning,
+    ocrPageConfidence: ocrPageConfidence,
+    baseDocxBytes: baseDocxBytes,
+    baseWriterDelta: baseWriterDelta,
+    ocrPages: ocrPages ?? this.ocrPages,
+  );
 }
 
 class PdfToDocumentService {
@@ -264,9 +290,14 @@ class PdfToDocumentService {
         ...preservedEmbeds,
       ];
     }
+    final baseDocxBytes = Uint8List.fromList(docxBytes);
+    final baseWriterDelta = delta
+        .map((operation) => Map<String, dynamic>.from(operation))
+        .toList(growable: false);
     var ocrUsed = false;
     String? warning;
     final ocrPageConfidence = <int, double?>{};
+    final ocrPages = <int, OcrRecognitionResult>{};
     if (runOcr) {
       final scannedPages = <int>[];
       try {
@@ -313,6 +344,7 @@ class PdfToDocumentService {
           ocrPageConfidence[pageIndex] = recognized.confidence;
         }
         if (successfulPages.isNotEmpty) {
+          ocrPages.addAll(successfulPages);
           delta = appendOcrPagesToDelta(delta, successfulPages);
           ocrUsed = true;
           if (includeDocx) {
@@ -351,6 +383,7 @@ class PdfToDocumentService {
             final appendix = <int, OcrRecognitionResult>{
               -1: OcrRecognitionResult(text: recognized.trim()),
             };
+            ocrPages.addAll(appendix);
             delta = appendOcrPagesToDelta(delta, appendix);
             ocrUsed = true;
             if (includeDocx) {
@@ -387,6 +420,9 @@ class PdfToDocumentService {
       ocrUsed: ocrUsed,
       ocrWarning: warning,
       ocrPageConfidence: Map.unmodifiable(ocrPageConfidence),
+      baseDocxBytes: baseDocxBytes,
+      baseWriterDelta: baseWriterDelta,
+      ocrPages: Map.unmodifiable(ocrPages),
     );
   }
 
@@ -412,6 +448,40 @@ class PdfToDocumentService {
       ...original.map((operation) => Map<String, dynamic>.from(operation)),
       <String, dynamic>{'insert': appendix.toString()},
     ];
+  }
+
+  static Future<PdfConversionResult> applyOcrCorrections(
+    PdfConversionResult current,
+    Map<int, String> correctedText,
+  ) async {
+    final correctedPages = <int, OcrRecognitionResult>{};
+    for (final entry in current.ocrPages.entries) {
+      final text = correctedText[entry.key] ?? entry.value.text;
+      correctedPages[entry.key] = OcrRecognitionResult(
+        text: text.trim(),
+        confidence: entry.value.confidence,
+      );
+    }
+    final nonEmpty = correctedPages.entries
+        .where((entry) => entry.value.text.isNotEmpty)
+        .toList(growable: false);
+    final corrected = Map<int, OcrRecognitionResult>.fromEntries(nonEmpty);
+    final delta = appendOcrPagesToDelta(current.baseWriterDelta, corrected);
+    var docx = current.baseDocxBytes;
+    String? warning;
+    if (nonEmpty.isNotEmpty && isValidDocxBytes(docx)) {
+      try {
+        docx = await appendOcrPagesToDocx(docx, corrected);
+      } catch (error) {
+        warning = 'OCR সংশোধন Writer-এ রাখা হয়েছে, DOCX আপডেট হয়নি: $error';
+      }
+    }
+    return current.copyWith(
+      writerDelta: delta,
+      docxBytes: docx,
+      ocrPages: Map.unmodifiable(correctedPages),
+      ocrWarning: warning,
+    );
   }
 
   /// Appends OCR as structured paragraphs to the existing DOCX AST. This
