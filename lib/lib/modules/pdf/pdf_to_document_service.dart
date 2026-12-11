@@ -651,13 +651,21 @@ class PdfToDocumentService {
       sourceName: '${title.isEmpty ? 'Image Document' : title}.pdf',
       runOcr: false,
     );
+    final imageOcr = <int, OcrRecognitionResult>{
+      -1: recognized,
+    };
+    final baseDocx = await buildDocxFromPlainText('');
     return PdfConversionResult(
       title: title.isEmpty ? 'Image Document' : title,
       pageCount: converted.pageCount,
       imageCount: 1,
-      writerDelta: plainTextToDelta(recognized.trim()),
+      writerDelta: plainTextToDelta(recognized.text.trim()),
       docxBytes: converted.docxBytes,
       ocrUsed: true,
+      ocrPageConfidence: <int, double?>{-1: recognized.confidence},
+      baseDocxBytes: baseDocx,
+      baseWriterDelta: plainTextToDelta(''),
+      ocrPages: Map.unmodifiable(imageOcr),
     );
   }
 
