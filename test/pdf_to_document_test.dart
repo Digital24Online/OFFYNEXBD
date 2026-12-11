@@ -247,7 +247,18 @@ void main() {
       expect(text, contains('Original selectable PDF text'));
       expect(text, contains('Corrected Bangla OCR text'));
       expect(text, isNot(contains('Wrong OCR text')));
+      expect(corrected.ocrPages[0]?.confidence, 72);
       expect(PdfToDocumentService.isValidDocxBytes(corrected.docxBytes), isTrue);
+      final cleared = await PdfToDocumentService.applyOcrCorrections(
+        corrected,
+        const {0: ''},
+      );
+      final clearedText = cleared.writerDelta
+          .where((operation) => operation['insert'] is String)
+          .map((operation) => operation['insert'] as String)
+          .join();
+      expect(clearedText, contains('Original selectable PDF text'));
+      expect(clearedText, isNot(contains('OCR — scanned PDF pages')));
     });
 
     test('cancels PDF OCR before rasterizing pages when requested', () async {
