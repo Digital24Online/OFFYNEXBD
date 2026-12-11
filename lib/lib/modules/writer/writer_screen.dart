@@ -4688,9 +4688,19 @@ Future<void> insertWriterImage() async {
   void dispose() {
     saveTimer?.cancel();
 
+    // Cancel Quill's deferred caret-scroll work before its render tree and
+    // controller are detached. This also applies to the read-only recovery
+    // editor, where no final document save is permitted.
+    editorFocusNode.unfocus();
+    quillController.removeListener(onEditorChanged);
+
     // The recovery-only view must never persist its temporary empty editor,
     // including through the final save normally performed during disposal.
     if (_documentContentBlocked) {
+      final documentSubscription = _documentChangeSubscription;
+      if (documentSubscription != null) {
+        unawaited(documentSubscription.cancel());
+      }
       _pageTransformController.dispose();
       editorFocusNode.dispose();
       titleFocusNode.dispose();
@@ -4707,7 +4717,6 @@ Future<void> insertWriterImage() async {
     final writerMeta = _writerMetaToJson();
     final id = widget.document['id'];
 
-    quillController.removeListener(onEditorChanged);
     final documentSubscription = _documentChangeSubscription;
     if (documentSubscription != null) {
       unawaited(documentSubscription.cancel());
