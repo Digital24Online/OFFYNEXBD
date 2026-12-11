@@ -77,6 +77,7 @@ class PdfConversionResult {
     Uint8List? docxBytes,
     Map<int, OcrRecognitionResult>? ocrPages,
     String? ocrWarning,
+    bool clearOcrWarning = false,
   }) => PdfConversionResult(
     title: title,
     pageCount: pageCount,
@@ -84,7 +85,7 @@ class PdfConversionResult {
     writerDelta: writerDelta ?? this.writerDelta,
     docxBytes: docxBytes ?? this.docxBytes,
     ocrUsed: ocrUsed,
-    ocrWarning: ocrWarning ?? this.ocrWarning,
+    ocrWarning: clearOcrWarning ? null : ocrWarning ?? this.ocrWarning,
     ocrPageConfidence: ocrPageConfidence,
     baseDocxBytes: baseDocxBytes,
     baseWriterDelta: baseWriterDelta,
