@@ -64,6 +64,53 @@ class PdfReaderScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _openWithPassword(BuildContext context) async {
+    final passwordController = TextEditingController();
+    try {
+      final password = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(isBangla ? 'PDF পাসওয়ার্ড' : 'PDF password'),
+          content: TextField(
+            controller: passwordController,
+            autofocus: true,
+            obscureText: true,
+            onSubmitted: (value) => Navigator.pop(dialogContext, value),
+            decoration: InputDecoration(
+              labelText: isBangla ? 'পাসওয়ার্ড লিখুন' : 'Enter password',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(isBangla ? 'বাতিল' : 'Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                dialogContext,
+                passwordController.text,
+              ),
+              child: Text(isBangla ? 'খুলুন' : 'Open'),
+            ),
+          ],
+        ),
+      );
+      if (password == null || !context.mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PdfEditorScreen(
+            bytes: bytes,
+            fileName: fileName,
+            isBangla: isBangla,
+            password: password,
+          ),
+        ),
+      );
+    } finally {
+      passwordController.dispose();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     PdfToDocumentService.validatePdfBytes(bytes);
@@ -110,9 +157,22 @@ class PdfReaderScreen extends StatelessWidget {
         onError: (context, error) => Center(
           child: Padding(
             padding: const EdgeInsets.all(20),
-            child: Text(
-              (isBangla ? 'PDF খোলা যায়নি: ' : 'Could not open PDF: ') + error.toString(),
-              textAlign: TextAlign.center,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  (isBangla ? 'PDF খোলা যায়নি: ' : 'Could not open PDF: ') + error.toString(),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () => _openWithPassword(context),
+                  icon: const Icon(Icons.lock_open),
+                  label: Text(
+                    isBangla ? 'পাসওয়ার্ড দিয়ে খুলুন' : 'Open with password',
+                  ),
+                ),
+              ],
             ),
           ),
         ),
