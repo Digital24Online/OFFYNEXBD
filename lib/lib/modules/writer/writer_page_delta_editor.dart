@@ -37,13 +37,21 @@ class WriterPageDeltaEditor {
     var length = 0;
     for (final operation in operations) {
       final insert = operation['insert'];
-      if (insert is String) {
+      if (operation.containsKey('attributes') &&
+          operation['attributes'] is! Map) {
+        throw const FormatException(
+          'Canonical Writer Delta attributes must be a map.',
+        );
+      }
+      if (insert is String && insert.isNotEmpty) {
         length += insert.length;
-      } else if (insert is Map && insert.length == 1) {
+      } else if (insert is Map &&
+          insert.length == 1 &&
+          insert.keys.single is String) {
         length++;
       } else {
         throw const FormatException(
-          'Canonical Writer Delta must contain valid insert operations.',
+          'Canonical Writer Delta must contain non-empty text or one-key embeds.',
         );
       }
     }
@@ -53,9 +61,12 @@ class WriterPageDeltaEditor {
   static void _validateReplacement(List<Map<String, dynamic>> operations) {
     for (final operation in operations) {
       final insert = operation['insert'];
-      if (insert is! String && !(insert is Map && insert.length == 1)) {
+      if (!(insert is String && insert.isNotEmpty) &&
+          !(insert is Map &&
+              insert.length == 1 &&
+              insert.keys.single is String)) {
         throw const FormatException(
-          'Page replacement contains an invalid insert operation.',
+          'Page replacement must contain non-empty text or one-key embeds.',
         );
       }
       if (operation.containsKey('attributes') &&
