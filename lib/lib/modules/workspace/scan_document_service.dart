@@ -129,6 +129,11 @@ class ScanDocumentService {
     List<({String name, Uint8List bytes})> images,
   ) async {
     validateImportedImages(images);
+    // Enforce decoded-pixel limits before the PDF renderer or OCR engine
+    // allocates image surfaces; compressed byte limits alone are insufficient.
+    for (final image in images) {
+      await PdfToDocumentService.validateImageBytes(image.bytes);
+    }
 
     final document = pw.Document();
     for (final image in images) {
@@ -229,6 +234,9 @@ class ScanDocumentService {
       throw const FormatException('Scan PDF is empty or exceeds the 50 MB limit.');
     }
     final pdfBytes = await sourcePdf.readAsBytes();
+    if (pdfBytes.length != pdfSize) {
+      throw const FileSystemException('The captured scan PDF changed while being read.');
+    }
     validateCapturedPdf(pdfBytes, pdf.pageCount);
 
     // Save the PDF before OCR so recognition failures cannot discard the scan.

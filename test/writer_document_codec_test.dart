@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/writer/writer_document_codec.dart';
 import 'package:offynexbd/lib/modules/writer/writer_page_break.dart';
 import 'package:offynexbd/lib/modules/writer/writer_shapes.dart';
+import 'package:offynexbd/lib/modules/writer/writer_table.dart';
 
 void main() {
   final documents = <Map<String, dynamic>>[
@@ -22,6 +25,11 @@ void main() {
       },
     },
   ];
+
+  test('Writer local library serialization preserves complete records', () {
+    final encoded = WriterDocumentCodec.encodeLibraryRecords(documents);
+    expect(jsonDecode(encoded), documents);
+  });
 
   test('Writer document codec preserves full document content and metadata', () {
     final encoded = WriterDocumentCodec.encode(
@@ -139,9 +147,47 @@ void main() {
     );
   });
 
+  test('Writer document codec validates Quill custom block embed envelopes', () {
+    final table = WriterTableBlockEmbed.fromData({'rows': <List<String>>[['A', 'B']], 'headerRow': true});
+    final shape = WriterShapeEmbed.fromData({'type': 'arrow', 'text': 'Label'});
+    final custom = <Map<String, dynamic>>[{
+      'id': 'custom-blocks', 'title': 'Custom blocks',
+      'content': [
+        {'insert': {'custom': table.toJsonString()}},
+        {'insert': {'custom': shape.toJsonString()}},
+        {'insert': {'custom': jsonEncode({WriterPageBreakEmbed.embedType: 'page'})}},
+      ],
+    }];
+    expect(WriterDocumentCodec.decode(WriterDocumentCodec.encode(custom)), custom);
+  });
+
   test('Writer document codec rejects duplicate IDs', () {
     expect(
       () => WriterDocumentCodec.encode([documents.single, documents.single]),
+      throwsFormatException,
+    );
+  });
+
+  test('Writer document codec bounds IDs, titles and the stored library', () {
+    expect(
+      () => WriterDocumentCodec.validateLibraryRecords([
+        {'id': ''.padRight(129, 'x'), 'title': 'Title', 'content': ''},
+      ]),
+      throwsFormatException,
+    );
+    expect(
+      () => WriterDocumentCodec.validateLibraryRecords([
+        {'id': 'title-limit', 'title': ''.padRight(501, 'x'), 'content': ''},
+      ]),
+      throwsFormatException,
+    );
+  });
+
+  test('Writer document codec rejects non-JSON metadata', () {
+    expect(
+      () => WriterDocumentCodec.validateLibraryRecords([
+        {'id': 'unsupported-meta', 'title': 'Invalid metadata', 'content': '', 'writerMeta': {'bad': Object()}},
+      ]),
       throwsFormatException,
     );
   });

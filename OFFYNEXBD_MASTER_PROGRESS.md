@@ -2629,3 +2629,326 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Added image-block alignment choices (left, center, right) to the image embed action controls. The command formats the image's paragraph terminator in the canonical Quill Delta, so alignment persists through document save/reload and is available in both the main editor and Print Preview edit mode.
 - This is paragraph alignment for block images only; it does not implement floating anchors, inline positioning, width/height layout metadata or text wrapping.
 - Source commits: `ecb9e0cf6f88cdaa78e804a7ae156d40c6154b0d` (alignment UI and callbacks) and `6f182d661ad26e961478cfe76e000ffa8df936f6` (remove a second malformed duplicate tail exposed during the large-file update); widget regression-test commit: `41963ae7c1a9144617af15bd77b7716a7935e267`. Test is authored but not run.
+
+
+## Writer import fidelity and measured-page source coverage — 2026-12-07
+
+- Hardened measured-page projection so fragments must form an exact, contiguous partition of each page's canonical UTF-16 source range. Text fragment length must equal its source substring length; gaps, overlaps, page escape and incomplete page coverage are rejected before a page projection can be used.
+- Added a per-page source-coverage regression for mixed Bangla text, image embeds and multi-page wrapping.
+- DOCX import now resolves paragraph and character style inheritance from `word/styles.xml`, including the default paragraph style and document-level `docDefaults/rPrDefault`. Explicit direct `off` values for bold/italic/underline/strike and baseline vertical alignment override inherited formatting instead of leaving stale parent styling.
+- DOCX section properties with non-continuous section type are retained as explicit page-break embeds; DOCX superscript/subscript run attributes are imported.
+- ODT import resolves named style inheritance across package-level `styles.xml` and `content.xml` automatic styles, applies default text/paragraph styles, and honors explicit normal/off overrides. ODT superscript/subscript positions are preserved through import/export.
+- Added source-level regressions for page coverage, DOCX document defaults and explicit style overrides, inherited paragraph/character styles, section boundaries, script formatting, and ODT style inheritance/defaults/script round-trip.
+- Changes are on Draft PR #15, branch `writer/completion-hardening-20261207`, based on the current Writer completion branch. Regression tests are authored only; they have not been run.
+- Still open: independent page-by-page editing (the current editor remains one continuous Quill surface), floating image anchors/text wrapping and persisted image dimensions, section-specific page layouts/columns, native footnote/endnote regions, live TOC/citation fields, durable tracked changes and range-anchored comments, Bangla spellcheck/font manager, rich table-cell formatting, full DOCX/ODT/PDF visual fidelity, and physical-device/printer/interoperability acceptance.
+- Per current instruction, Analyze, Tests, signing-key verification, CI, Android release build, APK signature verification and APK package verification remain intentionally unrun. No completion or verification claim is made.
+
+
+## Writer DOCX/ODT style override and Bengali font preservation — 2026-12-07
+
+- DOCX paragraph imports now preserve explicit reset values for zero before/after spacing, left alignment and zero indentation instead of accidentally retaining inherited style values.
+- ODT paragraph style inheritance now honors explicit zero spacing and indentation. Character-style inheritance now honors explicit normal/off values for bold, italic, underline and strike, including numeric semibold weights and oblique font styles.
+- DOCX document defaults (`docDefaults/rPrDefault`) are applied before paragraph/character styles and direct run formatting. Explicit direct off values correctly override inherited bold/italic/underline/strike.
+- DOCX/ODT font import now preserves named Bengali typefaces such as Noto Sans Bengali and Noto Serif Bengali instead of collapsing them to generic sans/serif categories. ODT font-face declarations are resolved through `style:font-name`.
+- Added regressions for DOCX and ODT explicit zero/reset overrides, document-default run formatting, and named Bengali font preservation. Tests remain authored but unexecuted.
+- A malformed duplicate tail that had been appended after the Writer format service class was removed; the source was re-fetched and duplicate top-level service helper declarations were checked by source inspection. No Analyze or test execution was performed.
+- The current source work remains on Draft PR #15. True independent page-by-page editing and all remaining Writer acceptance gaps remain open.
+
+
+## Writer Unicode font export preservation — 2026-12-07
+
+- DOCX export no longer strips non-ASCII characters from named font families before building CSS/Word run properties. A bounded Unicode-safe family validator now rejects control/CSS-injection characters while preserving Bengali typeface names in `w:rFonts`.
+- ODT export likewise retains Unicode font-family names in `fo:font-family` attributes instead of filtering them to ASCII.
+- Added DOCX and ODT export regression cases for a Bengali-script font family name. Tests remain authored and have not been executed.
+
+
+## Writer DOCX document-default paragraph fidelity — 2026-12-07
+
+- DOCX `docDefaults/pPrDefault` paragraph properties are now resolved and applied beneath named/default paragraph styles and direct paragraph overrides. Supported defaults include spacing, line-height, alignment, indentation and numbering attributes.
+- Added a DOCX import regression for document-default paragraph spacing and alignment when the paragraph has no explicit paragraph style.
+- ODT font-face references without a matching declaration retain the declared face name rather than silently dropping the font attribute.
+- Regression source remains unexecuted per the current instruction.
+
+
+## Writer PDF/print named Bengali font selection — 2026-12-07
+
+- PDF/print font selection now recognizes imported `Noto Serif Bengali` and `Noto Sans Bengali` names and maps them to the corresponding bundled Bengali OpenType fonts when no user-imported exact font is registered.
+- Generic `serif` and `sans-serif` choices now apply consistently to Latin-only and Bengali runs; registered user fonts still take precedence by exact family name.
+- Added PDF export/extraction coverage for both named Noto Bengali families. The test source has not been run.
+
+
+## Writer page-local selection reverse mapping — 2026-12-07
+
+- Added the reverse mapping from a page-local UTF-16 selection offset to the canonical Quill document offset, plus a page-aware location lookup that preserves the requested page at shared boundaries and on empty explicit-break pages.
+- Added a regression for multi-page selection mapping and out-of-range page indexes. This supports the future independent page-editor architecture; the current Quill editing surface remains continuous.
+
+
+## Writer ODT paragraph page-break preservation — 2026-12-07
+
+- ODT paragraph styles now preserve `fo:break-before="page"` and `fo:break-after="page"` as canonical Writer page-break embeds, including inherited named/automatic paragraph styles and list paragraphs. A leading break is suppressed at document start to avoid an accidental blank first page.
+- Added an ODT import regression covering both break-before and break-after.
+
+
+## Writer font-size point/pixel round-trip correction — 2026-12-07
+
+- Normalized Writer font-size storage as CSS pixels (points × 4/3): DOCX `w:sz` and ODT `fo:font-size` imports now convert points back to pixels; DOCX HTML export emits the stored CSS pixel size; ODT export converts pixels back to points. PDF already converts stored pixels to points.
+- Added DOCX and ODT import/export size-conversion regressions to prevent 25% size drift across round-trips.
+
+
+## Writer complex-script Bengali font metrics — 2026-12-07
+
+- DOCX import now reads `w:szCs` before `w:sz` for complex-script run sizing, and continues to prioritize `w:rFonts/@w:cs` for Bengali typefaces.
+- ODT import now recognizes `fo:font-size-complex`, `style:font-name-complex`, and `fo:font-family-complex` before Latin-only font properties.
+- Updated DOCX/ODT import fixtures to exercise the complex-script properties directly; tests remain unexecuted.
+
+
+## Writer complex-script font-size export preservation — 2026-12-07
+
+- ODT export now writes the normalized point size to both `fo:font-size` and `fo:font-size-complex`, retaining consistent Bengali complex-script sizing.
+- Added an ODT export regression for the complex-script font-size attribute.
+
+
+## Writer autosave completion-state race hardening — 2026-12-07
+
+- Added a monotonic save-request revision so a completed older queued snapshot cannot mark the document as saved while a newer edit is waiting for its debounce timer or save queue. The same revision guard prevents stale failures from overwriting the latest save state.
+
+
+## Writer ODT automatic list-style resolution — 2026-12-07
+
+- ODT list-style detection now checks both package-level `styles.xml` and `content.xml` automatic styles, so ordered lists declared in the document's automatic-style section are not silently imported as bullets.
+- Added an ODT import regression for an automatic ordered list style.
+
+
+## Writer quoted ODT font-family normalization — 2026-12-07
+
+- ODT import now normalizes quoted/comma-separated `fo:font-family` values before resolving the named family, preventing quote characters or fallback lists from defeating Bengali font matching.
+- Added a quoted Noto Sans Bengali font-family import regression.
+
+
+## Writer Android automatic multi-page document scanner — 2026-12-07
+
+- Wired the already-declared Google ML Kit document-scanner dependency into the Writer File ribbon. Android scan mode requests JPEG pages and a consolidated PDF, full editing mode, gallery import and up to 100 pages.
+- Each returned page image is validated and passed through the existing Bangla+English Tesseract OCR pipeline; partial page failures are retained as a partial scan rather than discarding all recognized pages. If page images are unavailable, the returned PDF is passed through the existing PDF/OCR conversion path.
+- Scanner resource cleanup is guarded so a native cleanup error does not overwrite the import result. Scanner image/PDF paths accept both raw paths and file URIs.
+- Added a widget regression for the ribbon entry and the unsupported-platform fallback. The test is authored only.
+- Platform limitation: the installed `google_mlkit_document_scanner 0.4.1` dependency is Android-only. iOS/macOS/Windows scanner capture is not claimed complete; those platforms retain the existing Image-to-Text/PDF-to-Document import paths until a cross-platform scanner integration and its iOS permission setup are implemented.
+
+
+## Writer scanned PDF preservation option — 2026-12-07
+
+- The Android scanner flow now retains the native multi-page PDF result and offers an optional share action alongside the editable OCR Writer document. Sharing failure is isolated and does not cancel the editable import.
+
+
+## Writer stale-layout source fingerprint protection — 2026-12-07
+
+- Measured page layouts now carry a deterministic two-lane source-Delta fingerprint. Projection rejects a stale layout if the Delta changed in text, embeds, or formatting even when total UTF-16 length and operation boundaries remain identical.
+- Added a regression for same-length/same-segmentation text changes that can alter glyph widths and page wrapping.
+
+
+## Writer multi-image OCR fallback for non-Android platforms — 2026-12-07
+
+- Expanded Image to Text from single-image selection to multi-select (up to 100 pages), processing images in selection order and combining recognized page text into one Writer document.
+- Invalid/oversized images and per-page OCR failures are skipped without discarding successfully recognized pages; partial extraction is marked in the imported document format.
+- This provides multi-page gallery-based OCR on iOS/desktop as a fallback while native auto-capture scanning remains Android-only.
+
+
+## Writer DOCX complex-script font-size export — 2026-12-07
+
+- DOCX export now post-processes each matching text run to write both `w:sz` and `w:szCs` from the canonical CSS-pixel font size, so Bengali complex-script glyphs do not fall back to a different inherited size.
+- The same run-format repair path now preserves font-family and size attributes together when both are present.
+- Added an export regression asserting both Word size properties.
+
+
+## Writer stale formatting-layout regression — 2026-12-07
+
+- Added a second stale-layout regression where the visible text and total document length are unchanged but only font size differs, ensuring the source fingerprint covers layout-affecting formatting as well as text and embeds.
+
+
+## Writer ODT complex-script font-face export — 2026-12-07
+
+- ODT export now emits package-level `office:font-face-decls` for each used font and references the generated face from both `style:font-name` and `style:font-name-complex`, while retaining the Unicode `fo:font-family` value.
+- This closes the ODT round-trip gap for Bengali complex-script font-face names; the regression checks the declaration, complex-script reference and Unicode family.
+
+
+## Writer ODT Unicode complex-script font round-trip regression — 2026-12-07
+
+- Extended the ODT Unicode font export regression to re-import the generated package and assert that the Bengali-script font family and point size return to the original Writer Delta values.
+
+## Writer image-edit memory and input bounds — 2026-12-07
+
+- Added a pre-read 15 MB source-file limit to the non-destructive Writer image editor, preventing oversized image files from being fully loaded into memory before rejection.
+- Added a decoded-source pixel ceiling of 40 megapixels before requesting a decoded frame, reducing decompression-bomb and excessive-memory risk.
+- Capped edited output to 24 megapixels in addition to the existing maximum width/height and scale limits.
+- Added regression tests for empty and over-15 MB source files. Tests are authored only and were not run, per the current instruction.
+- This hardens image editing resource safety; it does not implement persisted image dimensions, floating anchors or text wrapping.
+
+- Follow-up hardening: dispose the native image codec if frame decoding throws, and remove obsolete image alt-text metadata only after the last embed referencing the original image path has been replaced. Repeated embeds keep their shared alt text until none remain.
+
+## Writer image insertion decompression and dimension safety — 2026-12-07
+
+- Image insertion now rejects empty source files before decoding.
+- PNG/JPEG and converted image formats all pass the same decoded-dimension guard before being persisted; compressed files up to the existing 15 MB limit cannot bypass the 40-megapixel source ceiling.
+- Shared the dimension validator with the non-destructive image editor so insertion and editing use one consistent boundary rule.
+- Added boundary regression coverage for exactly 40 megapixels and invalid/over-limit dimensions. Tests have not been run, per the requested exclusion of Analyze/Tests/build verification.
+
+- Image editor output now enforces the same 15 MB portable-image ceiling before writing. It commits the completed PNG via a same-directory temporary file and rename; failed writes clean up partial output rather than leaving orphaned files.
+
+
+## Writer export and recovery hardening — 2026-12-07
+
+- PDF and DOCX export now independently validate decoded image dimensions against the 40-megapixel ceiling. This protects older/imported documents that may bypass the current Writer image-insertion guard; PDF validates PNG/JPEG too rather than trusting file signatures.
+- Added regression source coverage for the exact 40-megapixel boundary and invalid/over-limit dimensions in both export services. Tests are authored only and were not run.
+- Writer backup import now registers each extraction target for rollback cleanup before writing bytes, so a failed/partial disk write is also eligible for cleanup.
+- Android scan OCR now counts pages that return an empty recognition result as skipped/partial pages, rather than silently omitting them from the partial-import count.
+- Source commits: `5660df2cd315332e2253dd76c76f74c38a0b30b4`, `b01f2176b29c65847400bde7db0b615c0cad5d73`, `40a255c18341e3e55a8c613debb36dfabdc8aeea`, `768b82e93cc20fd3446ad319d706be9980cfa07f`, `fcfeee21cc4c05ea3d50519f6b2843c5bd810598`, and `a1b2164d6750408a56617e545e6311fb1ef7ac85`. Test-source commits: `58e06a312d2c27a4a8d909f464a0c4498c28cf40` and `2a5a4dd96a6b208728652d1f9309de21e7628dff`.
+- Analyze, Tests, signing-key verification, CI, Android Release Build, APK Signature verification and APK Package verification remain intentionally unrun under the current instruction.
+
+
+- Additional export-memory hardening: PDF, DOCX and ODT exporters now check the on-disk image length before reading image bytes into memory. This ensures legacy/imported image paths cannot bypass the 15 MB pre-read ceiling. Source commits: `f78cca31feef5c69ba36d8e1c2944e1999439cfc`, `1f930b4382e8b2b18ed14fc4d91cdf990062fd88`, and `72b2ed18760088bb6ade19ba06489f4326ea34ea`.
+
+
+## Cross-module import, image and archive safety hardening — 2026-12-07
+
+- Added a shared ZIP central-directory preflight guard. DOCX/ODT, Writer backups, portable workspace backups and XLSX imports now reject encrypted/multi-disk/ZIP64 archives, unsafe archive paths, invalid central-directory metadata, excessive entry counts and expanded-size bombs before the archive decoder is invoked.
+- Added ZIP guard regression source coverage for valid Office-style archives, malformed input, path traversal, entry-count limits and expanded-size limits. Test source has not been run.
+- DOCX/ODT image import now checks decoded dimensions (40 MP ceiling) even for PNG/JPEG signatures, preserves the legacy undecodable-image compatibility path, and writes extracted images atomically with partial-file cleanup.
+- PDF-to-Writer conversion and OCR now enforce decoded image pixel limits before OCR or persistent image embedding; embedded Writer images are stored atomically. TIFF-to-Tesseract remains supported when the platform image codec cannot decode TIFF headers.
+- Native and gallery scan paths now validate imported image dimensions before PDF rendering/OCR and verify scan PDF length stability after reading.
+- Writer import, PDF import, font loading, DOCX/ODT import and image insertion now verify file sizes before reads and check that the file did not change during the read. Writer image insertion commits through a same-directory pending file and rename.
+- Sheets CSV, Database CSV and workspace record/backup/font imports now preflight file lengths before reading; PDF open/share flows verify scan file sizes before loading bytes.
+- Writer and portable backup exports now preflight each asset and total expanded limits before reading image/PDF assets; backup restore writes assets atomically and tracks partial targets before writing.
+- Related source commits include: `ad2524757906395d47a83e98904a663446f09297`, `b20c1d0097af88d467a53865e2f5e0a20f6dcb7d`, `76296a09eaba7878d06cdca0589ef1d138856926`, `e5c57bc3a1ce1b444b76b8160b55dc3c022c84fc`, `053a79a1b522e464b3e6e59afaf5de719573b30f`, `29d8babcc97f4e66e732a3d880e99ffb0eb8338f`, `8c0bb1252abec225414c5138e8e452970949dbdd`, `ee19ca7a880b68e1475bed1e4bba0a06094b2bce`, `f8aa3c3b097540992f452d8bc00e6e2e6b676b0b`, `903fdcdb88e2c76c6e6e11041748d8a0067087c3`, `d05b0914e9bdce0ec3cd8b9b2542074b56ecf094`, `51006961805223237430ee68cea0d9faaae65ecb`, `82ecb0daf4a7af214a8b3eb17196209724d03d9c`, `59974a136e6a1c79df14ba5e3d21e773713202ff`, `7097f1e3fa216d01155179bb13a3710d95f85ee2`, `6c479a2e7e6a76bf0b5bda3431b36abd310d8696`, `1946fac0db175ef6b038699975413f6e83786a36`, `46819d3c92cd79bb903e0af6450e74d6f0f7c15c`, `e6d60626b9fc4c36b9da49e2159362dd1c25a1c7`, `164849d4823d763ff119b98422bdfcf4d52a2731`, `3cfd070a65af2a58fba722309cb4a0739b7fd108`, and `fcda6fda0b60b266a1f0b36f5b22403f21ead1e9`.
+- These are source and test-authoring changes only. Analyze, Tests, signing-key verification, CI, Android Release Build, APK Signature verification and APK Package verification remain intentionally unrun as instructed. Manual Android, PDF visual, printer and DOCX/ODT interoperability acceptance remain pending.
+
+
+- ZIP preflight follow-up: encrypted and strong-encrypted entries are rejected, and the preflight utility is shared by all four import paths listed above. Added `lib/lib/modules/workspace/zip_archive_guard.dart` and `test/zip_archive_guard_test.dart`. ZIP guard/source integration commits: `51006961805223237430ee68cea0d9faaae65ecb`, `82ecb0daf4a7af214a8b3eb17196209724d03d9c`, `59974a136e6a1c79df14ba5e3d21e773713202ff`, `7097f1e3fa216d01155179bb13a3710d95f85ee2`, `6c479a2e7e6a76bf0b5bda3431b36abd310d8696`, `1946fac0db175ef6b038699975413f6e83786a36`, `75628e4cdd656e9c6f89cf7f26b20cfa33b963e0`, `586ede415b7adf7bd2f5d73da87bfda695b58129`, `9410a11f427ea401779c1a03ff2dd9ec4d154bb0`, `7b95da02fe338c47e717a1a4bfa36ef3b157f694`, and `1b08f8f1dc41cf9710d9a22ca605429e92472415`. Import-order cleanup commits: `0265bff7c25ad3798fc368af24c9089333c146e6`, `341536fa591998a9c33e28d160b201ed41f5acb4`, `a1fc4d498bc486821e02e84336e881cd426adb3a`, `881ed4e11cdf2ed824d1bfa76727ea209e83a492`, `586f7e5b524aea37a2d04942b005cec0f188db4e`, and `4abad0ab86a9f787df079bec3313f6652cfcbdf4`.
+
+
+- Final read-stability follow-up: Writer image editing and PDF/DOCX export now compare the bytes actually read with the preflight file length. ZIP preflight also enforces a per-entry expanded-size ceiling; Writer and portable backup restoration check each archive entry's declared size before extracting its bytes. Regression source now covers the per-entry ceiling. Test execution remains intentionally pending.
+- Follow-up commits: `95012d07820fb089106ff2fcb4ad67fa98d78906`, `73bf471e00fb2849e5e742f5934850b73beedeb6`, `df72a96db2c8d906181d30d7b4f13a9b25b6553c`, `2adc0b24ec8f893e9c14ea8feb25f958efe59bf0`, `2c9d91a0fd166ad74702cae9655efadcab95c988`, `c722a5ea03ef3d709fe751482c645b16f5e4b16d`, `b2910be063a9db62d6f8c8b106b381b83293c3de`, `81bb2ca4e6753c74c2b7946aac9d31dddae37def`, `da437414a9af9a317de2d27e1bdbbe5fafbcb464`, `c0e566627fa0cad8e0be7683be40303b47ac08ce`, and `7ec0267b90afb73af11038860f9caaeb19b83515`.
+
+
+- ZIP encryption follow-up: the shared archive guard now rejects both traditional and strong-encryption flag bits. Writer image edit and PDF/DOCX export also verify source file length after reading, and archive extraction checks entry sizes before materializing bytes. Latest related commits: `7cd696d65c49b7884d2dd95494f6de07b9d45f9c`, `d599a2d1a947496d11e8e9f21932a7f97f0433c9`.
+
+
+- Writer-backup archive audit: import now requires exactly one manifest, unique archive paths and only bounded `images/image_N.<supported-format>` assets before extracting any image. Added a regression for unexpected archive entries and verified the export method signature/source block after the edit. Source commits: `37366737e8e3be1d6e05e387ddc6dd465d910b82`, `444a31d3b33145e2d82c5889563671290292e4f0`, and `ddbd72f3deb8d68143af9a7fe1c6072a1f3351e8`; test commit: `f2a7501bd8d4d59c3f892800a3a80c121a81bacd`. Tests remain unexecuted.
+
+
+- Compatibility/repair follow-up: DOCX/ODT image normalization now separates the 40 MP rejection path from legacy undecodable-image fallback, preserving backward compatibility for older malformed payloads without allowing valid oversized images through. Writer backup archive validation was repaired and source re-fetched to confirm one complete class/export/import implementation with no duplicated trailing source fragment. Commits: `75be06d3061c0c7c92b9e4f4940b91bdc49589dd`, `6c37f4f4e2aaae22ee2d4c7d0c3a4cb1c2ef5346`, and `ddbd72f3deb8d68143af9a7fe1c6072a1f3351e8`.
+
+
+## Integrated Workspace and Sheets Data-Integrity Hardening — 2026-12-07
+
+- Hardened Database typed-field validation: finite numbers only, strict real YYYY-MM-DD dates, bounded values, explicit rejection of unknown field types, and case-insensitive unique choice options with no empty/oversized entries.
+- Hardened Forms definition parsing with a 100 KB UTF-8 source ceiling and the same 200-character label ceiling for legacy and typed questions; added regression coverage.
+- Hardened Sheets workbook persistence by requiring whole-number worksheet dimensions and running the serialized workbook through the strict import decoder before returning it. Invalid cell bounds, chart/pivot metadata, references, or other non-round-trippable state can no longer be silently saved as a workbook that fails on reopen.
+- Hardened Database CSV parsing to reject quote characters embedded in unquoted fields; added regression coverage.
+- Added regression cases for non-finite numbers, impossible/non-canonical dates, duplicate/empty choice options, oversized Forms definitions, fractional worksheet dimensions, invalid workbook cells, and malformed CSV quoting.
+- Tests were authored/updated but deliberately not run, as instructed. Analyze, Tests, Signing Key verification, CI, Android Release Build, APK Signature verification and APK Package verification remain excluded and were not run.
+- These changes improve source-level validation and data integrity; they do not complete the unimplemented production AI backend, authenticated cloud synchronization, full Slides/PPTX parity, or end-to-end platform/print acceptance.
+
+- Additional workbook integrity guard: reject case-normalized duplicate cell, style, and dropdown-validation keys (for example A1/a1) instead of silently overwriting one entry; regression tests added.
+- Unified the Database row editor with the strict shared field validator, so interactive entry now rejects non-finite numbers, impossible/non-canonical dates, and overlong values consistently with CSV import.
+- Bounded Forms response archives to 25 MB / 100,000 responses / 100 answers per response, with per-answer question/text limits and pre-save size checks; oversized or malformed legacy archives are preserved as recovery copies instead of being overwritten. Database row archives now receive equivalent 25 MB / 100,000-row / field-value bounds on read and write, while preserving the previous archive if a new save would exceed the limit.
+- Database row count is now checked again at the final save boundary, preventing manual additions from creating an archive that the next load would reject.
+- Forms and Database validators now reject unsupported field types even when an optional value is blank; regression coverage added.
+- Database recovery-copy failures are now handled without masking the original data, and the 100,000-row ceiling is enforced before manual row creation and CSV import as well as at persistence.
+- Portable backup import/export now validates actual image signatures and decoded pixel dimensions (including GIF signature handling) and validates scan PDF headers before packaging/restoring assets; malformed content cannot pass solely by using a permitted filename extension. The portable-backup fixture now uses a real 1×1 PNG and includes malformed-image regression coverage.
+- Font import validation now rejects unsupported legacy Type 1 signatures and unsafe/control-character or overlong font-family metadata before registration or persistence.
+- Sheets CSV parsing now aborts during tokenization when the worksheet exceeds 1,000 rows, 100 columns, or 1,000,000 characters in a single cell, instead of fully allocating an oversized grid before the screen-level dimension check; regression cases added.
+
+
+## Writer Range Anchors and Local Library Integrity — 2026-12-07
+
+- Added a shared UTF-16-safe Writer text-anchor service. Comment ranges and bookmarks now store bounded left/right text context, relocate repeated selected text using both contexts, and fall back safely when the original selection no longer exists. Legacy comments/bookmarks without context continue to use their existing offsets/anchorText fallback.
+- Comment records now receive stable IDs and preserve selected text plus context metadata; bookmark records retain the legacy anchor fields while adding contextual anchors.
+- Writer library loading now checks the 25 MB storage ceiling before JSON decoding and safely handles recovery-copy write failures without masking the original unreadable library.
+- Writer document validation now bounds document IDs and titles, validates the aggregate serialized library size before persistence, and keeps existing Quill Delta/embed compatibility intact.
+- Added regression coverage for repeated text relocation, edits before anchors, collapsed bookmark relocation, UTF-16 surrogate boundaries, deleted selection fallback, and Writer library size/metadata limits. Tests were not run.
+- The editor still uses one continuous Quill editing surface over a measured multi-page visual projection; this batch does not falsely claim independent page-by-page editing, true floating image/text wrapping, native structured footnote/endnote fields, or full Word desktop parity. Analyze, Tests, signing-key verification, CI, Android Release Build, APK Signature verification and APK Package verification remain intentionally excluded and unrun.
+- Writer comment anchors now store only a bounded selected-text excerpt (2,048 UTF-16 units by default) plus the full selected-range length and surrounding context; the complete range can still be restored without duplicating very large selections into metadata. Regression coverage added.
+- Writer revision snapshots now capture and restore comments and citation-source metadata along with content, page layout, bookmarks, image alt text and headers/footers; legacy snapshots lacking those fields continue to preserve current metadata.
+- Writer reference/note/review inputs now have bounded author/title/year, note, caption, comment and bookmark-name lengths; citation years accept Bengali digits and are normalized to validated 1–9999 values before source persistence.
+- Writer's saved Header/Footer fields are now also rendered in the live multi-page editing canvas on every page, with `{page}` and `{pages}` placeholders resolved per page; the painter responds to text, page count, margins, scale, and text-direction changes. PDF/print output retains its existing header/footer path.
+- Live page header/footer rendering now localizes `{page}` and `{pages}` values to Bengali numerals when the document language is Bangla, while retaining Latin numerals in English mode.
+- Writer reference year validation accepts Bengali numerals and normalizes them before storage; author/title/note/caption/comment/bookmark inputs have explicit size ceilings.
+- Writer inline images now use a display-resolution decode width capped at 4,096 pixels (while retaining original source files for editing/export), reducing repeated full-resolution image decoding during normal page editing.
+- Extracted page-field expansion into a pure WriterPageFields utility and added regression coverage for English/Bengali page-number formatting and unknown-field preservation.
+- Writer's 10,000-document library ceiling is now enforced before new-document creation and backup import; all document-title editing fields enforce the same 500-character limit as the storage codec.
+- Writer text-anchor relocation now searches bidirectionally near the saved offset first, then uses bounded left- and right-context scans for ranges shifted a long distance; each comparison inspects only bounded context instead of repeatedly copying the entire preceding document. Additional regression coverage verifies right-context-only relocation.
+- Collapsed bookmark relocation also now uses bounded local context slices and a candidate ceiling, avoiding repeated whole-document substring copies when similar context occurs many times.
+- Persisted Writer comment/bookmark offsets and selected-range lengths are now finite-checked and clamped before navigation, so malformed numeric metadata cannot trigger invalid selection offsets.
+- The Writer title limit is enforced consistently in the library rename dialog, editor title bars and persistence codec; imports/new-document creation are blocked before they can exceed the 10,000-record library ceiling.
+- Page header/footer placeholder expansion is covered by a standalone testable helper for Bengali and English numeral rendering; the live painter uses explicit finite double geometry.
+- Writer library creation, rename and delete actions now surface persistence failures instead of leaving uncaught asynchronous errors; in-memory document lists remain unchanged when the underlying save fails.
+- Writer library serialization now encodes the complete validated record set once for JSON-safety and aggregate-size checks, avoiding repeated per-document serialization allocations; added a regression for unsupported non-JSON metadata.
+- Writer autosave failures now surface one actionable error message per failure streak, while successful persistence clears the notification latch; print-triggered saves continue to use the print flow's own error handling to avoid duplicate alerts.
+- Writer table editing now caps growth at 100 rows and 50 columns, matching the existing DOCX/ODT table import ceiling; cell entry is bounded at 100,000 user-perceived characters while retaining any larger legacy cell value without truncation. Row/column insertion controls all enforce the limits, with regression coverage for constants and legacy data preservation.
+- Writer local library persistence now uses a dedicated single-pass JSON serialization API that validates record structure, JSON compatibility and the 25 MB aggregate ceiling before writing SharedPreferences; load-time validation uses the same codec rules, and regression coverage verifies complete record serialization.
+- DOCX/ODT table import now references the same shared row/column constants as the Writer table editor, preventing the supported table-size limits from drifting between import and interactive editing.
+
+## Writer Implementation Checkpoint — 2026-12-08
+
+- [x] Added a Writer Home-ribbon font-import action for validated TTF/OTF files.
+- [x] Font import enforces the shared 25 MB limit, validates font table bounds and family metadata, rejects duplicate/built-in family names, activates the font, and persists the font catalogue only after successful validation.
+- [x] Added a widget-level regression assertion that the font-import action is exposed in the Home ribbon.
+- [ ] The new font-import UI and its regression assertion have not been executed; Analyze, Tests, signing verification, CI, Android release build, APK signature and package verification remain intentionally deferred under the current user instruction.
+- [ ] True independent page-by-page editing remains incomplete: the current Writer still uses one continuous Quill editor over a measured page canvas. The page-projection helpers are not yet wired into independent editable page surfaces.
+- [ ] Native Bangla/English spellcheck, persistent image sizing/wrapping, native structured footnotes/endnotes, true tracked changes, live linked TOC/bibliography fields, section-specific layout and complete DOCX/ODT/PDF visual fidelity remain open acceptance items.
+
+
+## Writer Backup Import Safety — 2026-12-08
+
+- [x] Added a side-effect-free archive preview that validates the ZIP structure and Writer manifest without extracting bundled image assets.
+- [x] Changed Writer import flow to show the document-count/duplicate confirmation before extracting any image files.
+- [x] A cancelled import or an archive containing only duplicate document IDs no longer leaves extracted image files behind.
+- [x] Added a regression test covering preview-without-extraction followed by confirmed extraction.
+- [ ] Regression test has not been run, per the user's explicit exclusion of Tests at this stage.
+- [ ] True independent page-by-page editing, native Bangla spellcheck, full image wrapping/positioning, native footnote/endnote structures, true tracked changes, live reference fields and complete DOCX/ODT/PDF fidelity remain outstanding.
+
+
+## Writer Scan OCR Recovery — 2026-12-08
+
+- [x] Writer's Android document-scan flow now retries the complete scanned PDF when one or more page-image OCR attempts fail.
+- [x] A successful full-PDF retry replaces the partial page OCR only when it produces more recognized text; if retry fails, already recognized page text is retained.
+- [ ] This scan-flow change remains unverified by automated tests and on-device scanning; those checks remain deferred with the explicitly excluded verification gates.
+
+- Added ODT regression coverage for tracked changes, annotations, notes and embedded objects; test authored but not executed.
+
+
+## Writer Backup Image Integrity — 2026-12-08
+
+- Writer backup export now validates each image's actual file signature against its declared extension and decodes it to enforce valid image data/dimensions before adding it to the archive.
+- Writer backup import performs the same signature and decoded-image validation before writing extracted assets, preventing malformed or extension-mismatched image payloads from being restored.
+- The backup-preview regression fixture now uses a valid 1×1 PNG, and a negative regression case covers rejection of invalid PNG bytes.
+- These regression tests have been authored but not executed. Analyze, Tests, signing-key verification, CI, Android Release Build, APK Signature verification and APK Package verification remain deferred as instructed.
+
+## CI transient dependency retry — 2026-12-09
+
+- The latest failed Android release build was traced to Maven Central HTTP 429 (Too Many Requests) while Gradle resolved Kotlin plugin artifacts; Flutter Analyze and the automated test step had completed successfully in that attempt.
+- Updated `.github/workflows/bootstrap.yml` so Android release builds retry up to four times only for recognized transient dependency/network failures (HTTP 429/5xx, connection reset, DNS temporary failure, or timeout). Non-transient build errors still fail immediately; retries use increasing delays.
+- Workflow change commit: `036c502787f962ea58efff7a8ae7d17a6aa522f3`.
+- A third attempt of the failed workflow run was queued after this change. Release build, APK signature/package checks, and the Android keyboard integration job remain unverified until that attempt completes.
+- This CI reliability change does not close the outstanding Writer feature gaps listed above: independent page editors, floating image anchors/wrapping, native structured footnotes/endnotes, true tracked changes, live TOC/fields, section-specific columns/layout, spellcheck, and cross-platform visual acceptance.
+
+
+## Verification record correction — 2026-12-09
+
+- The successful job details previously recorded under run ID 48317255013 were retrieved, but that run could not be matched to the current PR head SHA and therefore must not be treated as verification of PR #15's current head.
+- The run associated by GitHub with PR head `81728ad1766f863d2a2004acbd048b91becf34f4` is run 48317379340; it was cancelled during Flutter setup. Analyze, Tests, signing-key verification, Android Release Build, APK signature verification, APK package verification and keyboard integration are therefore not verified for that exact head by this run.
+- The earlier successful run remains a successful workflow execution, but its commit association is not established here. No claim of current-head verification is made.
+
+
+## Writer page-field compatibility follow-up — 2026-12-09
+
+- Header/footer page-field resolution now accepts case-insensitive Word-style `{PAGE}` and `{NUMPAGES}` aliases, with optional whitespace inside the braces, while preserving unknown field tokens.
+- Resolved values continue to use Bangla digits when the document language is Bangla.
+- Added regression cases for uppercase Word field codes, optional whitespace, total-page aliases and Bangla numeral output. These tests have been authored but not executed in this environment.
+- This compatibility improvement does not implement live linked TOC/bibliography fields or close the remaining independent-page editing, floating-image wrapping, native notes, tracked-changes, section-layout or spellcheck gaps.
+
+
+## Writer page-field interchange compatibility — 2026-12-09
+
+- Extended the runtime page-field resolver and DOCX header/footer exporter together: both now recognize case-insensitive `{PAGE}`, `{NUMPAGES}`, existing `{page}`/`{pages}`, and optional whitespace inside field braces.
+- DOCX export emits native Word PAGE/NUMPAGES fields for each alias; the runtime renderer resolves the same aliases and preserves Bangla numeral localization.
+- Expanded DOCX export regression coverage to verify multiple native fields in a single header. Tests remain authored and unexecuted until the requested consolidated validation pass.

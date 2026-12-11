@@ -64,13 +64,26 @@ void main() {
       );
     });
 
-    test('rejects unsupported field types', () {
+    test('rejects answers above the safe per-answer limit', () {
       expect(
         FormsAnswerValidator.validate(
-          type: 'unknown', value: 'anything', required: false,
+          type: 'text',
+          value: List.filled(FormsAnswerValidator.maxAnswerLength + 1, 'x').join(),
+          required: false,
         ),
-        FormsAnswerValidator.typeError,
+        FormsAnswerValidator.lengthError,
       );
+    });
+
+    test('rejects unsupported field types', () {
+      for (final value in ['', 'anything']) {
+        expect(
+          FormsAnswerValidator.validate(
+            type: 'unknown', value: value, required: false,
+          ),
+          FormsAnswerValidator.typeError,
+        );
+      }
     });
 
     test('requires a real calendar date in ISO format', () {

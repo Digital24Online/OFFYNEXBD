@@ -1,12 +1,13 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../writer/writer_screen.dart';
-import 'pdf_to_document_service.dart';
-import 'pdf_reader_screen.dart';
 import '../../theme/offynex_theme.dart';
+import '../writer/writer_screen.dart';
+import 'pdf_reader_screen.dart';
+import 'pdf_to_document_service.dart';
 
 class PdfToDocumentScreen extends StatefulWidget {
   const PdfToDocumentScreen({super.key, required this.isBangla});
@@ -35,6 +36,10 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
       if (length == null || length == 0) throw const FormatException('PDF ফাইলটি খালি।');
       if (length > 50 * 1024 * 1024) throw const FormatException('PDF-এর সর্বোচ্চ সাইজ ৫০ MB।');
       final Uint8List bytes = await file.readAsBytes();
+      if (bytes.length != length) {
+        throw const FileSystemException('The PDF file changed while being read.');
+      }
+      PdfToDocumentService.validatePdfBytes(bytes);
       final converted = await PdfToDocumentService.convert(bytes, sourceName: file.name);
       final record = <String, dynamic>{
         'id': DateTime.now().microsecondsSinceEpoch.toString(),
@@ -60,7 +65,6 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
     }
   }
 
-
   Future<void> _openPdfFile() async {
     if (busy) return;
     try {
@@ -74,6 +78,9 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
         throw const FormatException('PDF must be between 1 byte and 50 MB.');
       }
       final bytes = await file.readAsBytes();
+      if (bytes.length != length) {
+        throw const FileSystemException('The PDF file changed while being read.');
+      }
       PdfToDocumentService.validatePdfBytes(bytes);
       if (!mounted) return;
       await Navigator.push(
@@ -109,6 +116,9 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
       if (length == null || length == 0) throw const FormatException('ছবির ফাইলটি খালি।');
       if (length > 30 * 1024 * 1024) throw const FormatException('ছবির সর্বোচ্চ সাইজ ৩০ MB।');
       final Uint8List bytes = await file.readAsBytes();
+      if (bytes.length != length) {
+        throw const FileSystemException('The image file changed while being read.');
+      }
       final converted = await PdfToDocumentService.convertImage(bytes, sourceName: file.name);
       final record = <String, dynamic>{
         'id': DateTime.now().microsecondsSinceEpoch.toString(),

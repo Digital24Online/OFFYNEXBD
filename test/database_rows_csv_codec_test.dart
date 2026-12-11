@@ -52,6 +52,16 @@ void main() {
     );
   });
 
+  test('CSV import rejects quotes embedded in unquoted fields', () {
+    expect(
+      () => DatabaseRowsCsvCodec.decode(
+        utf8.encode('নাম,Phone,Address\nরহি"ম,01700000000,ঢাকা'),
+        expectedFields: fields,
+      ),
+      throwsFormatException,
+    );
+  });
+
   test('CSV import rejects duplicate or empty schema fields', () {
     expect(
       () => DatabaseRowsCsvCodec.decode(

@@ -1,29 +1,31 @@
-import 'dart:io';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:excel_community/excel_community.dart' as xlsx;
 import 'package:file_picker/file_picker.dart';
-
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
-import 'sheets_pdf_export_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'sheets_formula_engine.dart';
-import 'sheets_reference_guard.dart';
-import 'sheets_workbook_limits.dart';
-import 'sheets_import_safety.dart';
-import 'sheets_workbook_codec.dart';
-import 'sheets_csv_codec.dart';
-import 'sheets_row_view.dart';
-import 'sheets_find_replace.dart';
-import 'sheets_data_validation.dart';
-import 'sheets_xlsx_validation_codec.dart';
-import 'sheets_xlsx_export_guard.dart';
+
+import '../../theme/offynex_theme.dart';
+import '../workspace/zip_archive_guard.dart';
 import 'sheets_analytics.dart';
 import 'sheets_analytics_widgets.dart';
-import '../../theme/offynex_theme.dart';
+import 'sheets_csv_codec.dart';
+import 'sheets_data_validation.dart';
+import 'sheets_find_replace.dart';
+import 'sheets_formula_engine.dart';
+import 'sheets_import_safety.dart';
+import 'sheets_pdf_export_service.dart';
+import 'sheets_reference_guard.dart';
+import 'sheets_row_view.dart';
+import 'sheets_workbook_codec.dart';
+import 'sheets_workbook_limits.dart';
+import 'sheets_xlsx_export_guard.dart';
+import 'sheets_xlsx_validation_codec.dart';
 
 const String _sheetStorageKey = 'offynex_sheets_workbook_v1';
 
@@ -346,7 +348,6 @@ class _SheetsScreenState extends State<SheetsScreen> {
     );
     if (selected != null) await _applyCellStyle('numberFormat', selected);
   }
-
 
   String _defaultAnalysisRange() {
     var lastRow = 2;
@@ -985,8 +986,6 @@ class _SheetsScreenState extends State<SheetsScreen> {
     await _saveWorkbook();
   }
 
-
-
   int? _selectedColumnIndex() =>
       SheetsRowView.columnIndexFromCellKey(_selectedCell);
 
@@ -1193,9 +1192,15 @@ class _SheetsScreenState extends State<SheetsScreen> {
         allowedExtensions: ['csv'],
       );
       if (picked == null || !mounted) return;
+      final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
+      SheetsWorkbookLimits.validateImportBytes(fileSize);
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
-      if (bytes.isEmpty || bytes.length > 20 * 1024 * 1024) {
+      if (bytes.length != fileSize) {
+        throw const FileSystemException('The CSV file changed while being read.');
+      }
+      SheetsWorkbookLimits.validateImportBytes(bytes.length);
+      if (bytes.isEmpty) {
         throw const FormatException('CSV file must be between 1 byte and 20 MB.');
       }
       final rows = SheetsCsvCodec.decode(utf8.decode(bytes, allowMalformed: false));
@@ -1418,6 +1423,12 @@ class _SheetsScreenState extends State<SheetsScreen> {
         throw const FileSystemException('The XLSX file changed while being read.');
       }
       SheetsWorkbookLimits.validateImportBytes(bytes.length);
+      ZipArchiveGuard.validate(
+        bytes,
+        maxEntries: 2000,
+        maxExpandedBytes: 100 * 1024 * 1024,
+        maxEntryBytes: 100 * 1024 * 1024,
+      );
       final sourceWorkbook = xlsx.Excel.decodeBytes(bytes);
       final names = sourceWorkbook.tables.keys.toList(growable: false);
       if (names.isEmpty) throw const FormatException('Workbook has no worksheets.');

@@ -10,6 +10,8 @@ class FormsAnswerValidator {
   static const dateError = 'date';
   static const choiceError = 'choice';
   static const typeError = 'type';
+  static const lengthError = 'length';
+  static const maxAnswerLength = 100000;
 
   static String? validate({
     required String type,
@@ -17,7 +19,11 @@ class FormsAnswerValidator {
     required bool required,
     List<String>? allowedValues,
   }) {
+    if (!const {'text', 'email', 'number', 'date', 'choice'}.contains(type)) {
+      return typeError;
+    }
     final normalized = value.trim();
+    if (normalized.length > maxAnswerLength) return lengthError;
     if (required && normalized.isEmpty) return requiredError;
     if (normalized.isEmpty) return null;
 

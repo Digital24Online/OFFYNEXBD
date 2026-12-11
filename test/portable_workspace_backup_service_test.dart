@@ -7,7 +7,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/workspace/portable_workspace_backup_service.dart';
 import 'package:offynexbd/lib/modules/workspace/workspace_backup_codec.dart';
 
+Future<List<int>> _validPngBytes() => File('assets/branding/offynexbd_app_icon.png').readAsBytes();
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('portable backup exposes bounded per-asset limits', () {
+    expect(PortableWorkspaceBackupService.maxWriterImageBytes, 15 * 1024 * 1024);
+    expect(PortableWorkspaceBackupService.maxScanPdfBytes, 50 * 1024 * 1024);
+  });
+
   test('portable backup includes Writer images, scanned PDFs and all app preferences', () async {
     final root = await Directory.systemTemp.createTemp('offynex-portable-');
     final sourceImages = Directory('${root.path}/source/images');
@@ -19,7 +27,8 @@ void main() {
     try {
       final image = File('${sourceImages.path}/photo.png');
       final scan = File('${sourceScans.path}/scan.pdf');
-      await image.writeAsBytes([137, 80, 78, 71, 13, 10, 26, 10, 1, 2]);
+      final imageBytes = await _validPngBytes();
+      await image.writeAsBytes(imageBytes);
       await scan.writeAsBytes([37, 80, 68, 70, 45, 49, 46, 55, 1, 2]);
       final source = <String, Object?>{
         'offynex_writer_documents': jsonEncode([
@@ -105,6 +114,32 @@ void main() {
       final archive = Archive()
         ..addFile(ArchiveFile('manifest.json', manifest.length, manifest))
         ..addFile(ArchiveFile('writer-images/asset_1.pdf', 3, [1, 2, 3]));
+      await expectLater(
+        PortableWorkspaceBackupService.importArchive(
+          Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+          writerImageDirectory: Directory('${root.path}/images'),
+          scanDirectory: Directory('${root.path}/scans'),
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
+
+  test('portable backup rejects malformed image bytes with a valid image extension', () async {
+    final root = await Directory.systemTemp.createTemp('offynex-portable-image-bytes-');
+    try {
+      final manifest = utf8.encode(WorkspaceBackupCodec.encode({}));
+      final archive = Archive()
+        ..addFile(ArchiveFile('manifest.json', manifest.length, manifest))
+        ..addFile(
+          ArchiveFile(
+            'writer-images/asset_1.png',
+            10,
+            [137, 80, 78, 71, 13, 10, 26, 10, 1, 2],
+          ),
+        );
       await expectLater(
         PortableWorkspaceBackupService.importArchive(
           Uint8List.fromList(ZipEncoder().encodeBytes(archive)),

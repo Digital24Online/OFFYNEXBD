@@ -25,6 +25,8 @@ void main() {
     expect(() => DatabaseFieldCodec.parse('Age:currency'), throwsFormatException);
     expect(() => DatabaseFieldCodec.parse('Team:choice|Sales'), throwsFormatException);
     expect(() => DatabaseFieldCodec.parse('Team:choice|Sales|Sales'), throwsFormatException);
+    expect(() => DatabaseFieldCodec.parse('Team:choice|Sales| sales'), throwsFormatException);
+    expect(() => DatabaseFieldCodec.parse('Team:choice|Sales||Support'), throwsFormatException);
   });
 
   test('validates typed values consistently for rows and CSV import', () {
@@ -35,12 +37,21 @@ void main() {
     expect(DatabaseFieldCodec.isValueValid(fields[0], ''), isFalse);
     expect(DatabaseFieldCodec.isValueValid(fields[1], '18.5'), isTrue);
     expect(DatabaseFieldCodec.isValueValid(fields[1], 'eighteen'), isFalse);
+    expect(DatabaseFieldCodec.isValueValid(fields[1], 'NaN'), isFalse);
+    expect(DatabaseFieldCodec.isValueValid(fields[1], 'Infinity'), isFalse);
     expect(DatabaseFieldCodec.isValueValid(fields[2], 'user@example.com'), isTrue);
     expect(DatabaseFieldCodec.isValueValid(fields[2], 'not-an-email'), isFalse);
     expect(DatabaseFieldCodec.isValueValid(fields[3], '2026-11-20'), isTrue);
     expect(DatabaseFieldCodec.isValueValid(fields[3], 'tomorrow'), isFalse);
+    expect(DatabaseFieldCodec.isValueValid(fields[3], '2026-02-30'), isFalse);
+    expect(DatabaseFieldCodec.isValueValid(fields[3], '2026-2-03'), isFalse);
     expect(DatabaseFieldCodec.isValueValid(fields[4], 'Sales'), isTrue);
     expect(DatabaseFieldCodec.isValueValid(fields[4], 'Finance'), isFalse);
+  });
+
+  test('rejects unsupported field types even when the value is empty', () {
+    const invalid = DatabaseField(name: 'Unknown', type: 'currency', required: false);
+    expect(DatabaseFieldCodec.isValueValid(invalid, ''), isFalse);
   });
 
   test('rejects empty and excessive field definitions', () {

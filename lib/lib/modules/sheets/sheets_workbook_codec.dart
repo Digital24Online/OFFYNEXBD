@@ -128,6 +128,9 @@ class SheetsWorkbookCodec {
     }
     final rows = rowsValue.toInt();
     final columns = columnsValue.toInt();
+    if (rowsValue != rows || columnsValue != columns) {
+      throw const FormatException('Worksheet dimensions must be whole numbers.');
+    }
     SheetsWorkbookLimits.validate(rows, columns);
     if (rows < 1 || columns < 1) {
       throw const FormatException('Worksheet dimensions must be positive.');
@@ -161,19 +164,23 @@ class SheetsWorkbookCodec {
       throw const FormatException('Invalid worksheet cell data.');
     }
     final cells = <String, String>{};
+    final cellKeys = <String>{};
     for (final entry in rawCells.entries) {
       final key = entry.key.toString().toUpperCase();
-      if (!_isCellInsideBounds(key, rows, columns) || entry.value is! String) {
+      if (!_isCellInsideBounds(key, rows, columns) ||
+          !cellKeys.add(key) || entry.value is! String) {
         throw const FormatException('Invalid cell reference or value.');
       }
       if ((entry.value as String).isNotEmpty) cells[key] = entry.value as String;
     }
     final validations = <String, List<String>>{};
+    final validationKeys = <String>{};
     if (rawValidations is Map) {
       for (final entry in rawValidations.entries) {
         final key = entry.key.toString().toUpperCase();
         final options = entry.value;
         if (!_isCellInsideBounds(key, rows, columns) ||
+            !validationKeys.add(key) ||
             options is! List || options.isEmpty || options.length > 100 ||
             options.any((option) => option is! String || option.trim().isEmpty || option.length > 200)) {
           throw const FormatException('Invalid cell dropdown validation rule.');
@@ -186,9 +193,11 @@ class SheetsWorkbookCodec {
       }
     }
     final styles = <String, Map<String, dynamic>>{};
+    final styleKeys = <String>{};
     for (final entry in rawStyles.entries) {
       final key = entry.key.toString().toUpperCase();
-      if (!_isCellInsideBounds(key, rows, columns) || entry.value is! Map) {
+      if (!_isCellInsideBounds(key, rows, columns) ||
+          !styleKeys.add(key) || entry.value is! Map) {
         throw const FormatException('Invalid cell style reference.');
       }
       styles[key] = Map<String, dynamic>.from(entry.value as Map);
@@ -321,6 +330,9 @@ class SheetsWorkbookCodec {
     if (utf8.encode(encoded).length > maxWorkbookBytes) {
       throw const FormatException('Sheets workbook exceeds the 20 MB limit.');
     }
+    // Validate the serialized representation with the same strict decoder used
+    // for imports. This prevents saving a workbook that cannot be reopened.
+    decode(encoded);
     return encoded;
   }
 }

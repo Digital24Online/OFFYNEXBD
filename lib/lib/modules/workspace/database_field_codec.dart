@@ -29,21 +29,34 @@ class DatabaseFieldCodec {
   };
   static const maxFields = 40;
   static const maxChoiceOptions = 20;
+  static const maxValueLength = 100000;
+  static const maxOptionLength = 100;
 
   static bool isValueValid(DatabaseField field, String raw) {
+    if (!supportedTypes.contains(field.type)) return false;
     final value = raw.trim();
     if (value.isEmpty) return !field.required;
+    if (value.length > maxValueLength) return false;
     switch (field.type) {
       case 'number':
-        return num.tryParse(value) != null;
+        final number = num.tryParse(value);
+        return number != null && number.isFinite;
       case 'email':
         return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(value);
       case 'date':
-        return DateTime.tryParse(value) != null;
+        final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(value);
+        if (match == null) return false;
+        final year = int.parse(match.group(1)!);
+        final month = int.parse(match.group(2)!);
+        final day = int.parse(match.group(3)!);
+        final date = DateTime(year, month, day);
+        return date.year == year && date.month == month && date.day == day;
       case 'choice':
         return field.options.contains(value);
-      default:
+      case 'text':
         return true;
+      default:
+        return false;
     }
   }
 
@@ -89,13 +102,18 @@ class DatabaseFieldCodec {
         throw FormatException('Unsupported database field type: $type.');
       }
       final options = type == 'choice'
-          ? parts.skip(1).where((value) => value.isNotEmpty).toList(growable: false)
+          ? parts.skip(1).toList(growable: false)
           : const <String>[];
       if (type == 'choice' &&
           (options.length < 2 ||
               options.length > maxChoiceOptions ||
-              options.toSet().length != options.length)) {
-        throw const FormatException('Choice fields need 2–20 unique options.');
+              options.any((value) =>
+                  value.isEmpty || value.length > maxOptionLength) ||
+              options.map((value) => value.toLowerCase()).toSet().length !=
+                  options.length)) {
+        throw const FormatException(
+          'Choice fields need 2–20 unique options of up to 100 characters.',
+        );
       }
       if (type != 'choice' && parts.length != 1) {
         throw const FormatException(

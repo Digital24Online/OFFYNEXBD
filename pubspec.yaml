@@ -19,6 +19,7 @@ dependencies:
   flutter_svg: ^2.4.0
   shared_preferences: ^2.5.3
   flutter_quill: ^11.6.0
+  dart_quill_delta: ^10.8.3
   characters: ^1.4.1
   cupertino_ui: ^1.1.5
   file_picker: ^13.3.3

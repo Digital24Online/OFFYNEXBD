@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// Backward-compatible parser for Forms questions.
 ///
 /// Legacy lines remain optional short-text questions. New forms may use:
@@ -14,8 +16,12 @@ class FormsQuestionCodec {
   static const maxChoiceOptions = 50;
   static const maxLabelLength = 200;
   static const maxOptionLength = 100;
+  static const maxSourceBytes = 100000;
 
   static List<Map<String, dynamic>> parse(String source) {
+    if (utf8.encode(source).length > maxSourceBytes) {
+      throw const FormatException('Form definition exceeds the 100 KB limit.');
+    }
     final questions = <Map<String, dynamic>>[];
     for (final rawLine in source.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n')) {
       final line = rawLine.trim();
@@ -25,6 +31,9 @@ class FormsQuestionCodec {
         caseSensitive: false,
       ).firstMatch(line);
       if (match == null) {
+        if (line.length > maxLabelLength) {
+          throw const FormatException('A question label must contain 1–200 characters.');
+        }
         questions.add({
           'type': 'text',
           'label': line,

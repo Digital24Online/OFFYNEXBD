@@ -124,6 +124,8 @@ class DatabaseRowsCsvCodec {
       }
       if (char == '"' && cell.isEmpty && !closedQuote) {
         quoted = true;
+      } else if (char == '"') {
+        throw const FormatException('CSV quote must begin at the start of a field.');
       } else if (char == ',') {
         row.add(cell.toString());
         cell.clear();

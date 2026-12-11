@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 
+import '../workspace/zip_archive_guard.dart';
+import '../pdf/pdf_to_document_service.dart';
 import 'writer_document_codec.dart';
 
 /// Portable Writer backup: document records plus every referenced local image.
@@ -12,6 +14,78 @@ class WriterDocumentBackupService {
   static const int maxImageBytes = 15 * 1024 * 1024;
   static const int maxExpandedBytes = 60 * 1024 * 1024;
   static const String _assetPrefix = 'offynexbd-asset://';
+
+  static Future<void> _validateImageAsset(List<int> bytes, String extension) async {
+    final normalized = extension.toLowerCase();
+    final imageBytes = Uint8List.fromList(bytes);
+    final validSignature = normalized == 'gif'
+        ? imageBytes.length >= 6 &&
+            (String.fromCharCodes(imageBytes.sublist(0, 6)) == 'GIF87a' ||
+                String.fromCharCodes(imageBytes.sublist(0, 6)) == 'GIF89a')
+        : PdfToDocumentService.hasValidImageSignature(
+            imageBytes,
+            'writer-backup.$normalized',
+          );
+    if (!validSignature) {
+      throw const FormatException(
+        'Writer backup image bytes do not match the declared image type.',
+      );
+    }
+    await PdfToDocumentService.validateImageBytes(
+      imageBytes,
+      sourceName: 'writer-backup.$normalized',
+    );
+  }
+
+  static Future<void> _writeImageAtomically(File target, List<int> bytes) async {
+    final pending = File('${target.path}.pending');
+    try {
+      await pending.writeAsBytes(bytes, flush: true);
+      if (await pending.length() != bytes.length) {
+        throw const FileSystemException('Writer backup image was not fully written.');
+      }
+      await pending.rename(target.path);
+    } catch (_) {
+      try {
+        if (await pending.exists()) await pending.delete();
+      } catch (_) {}
+      try {
+        if (await target.exists()) await target.delete();
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
+  static void _validateArchiveEntries(Archive archive) {
+    final names = <String>{};
+    var manifestCount = 0;
+    final imageName = RegExp(r'^image_[0-9]+\.(png|jpg|jpeg|webp|gif|bmp)');
+    for (final file in archive.files) {
+      final name = file.name;
+      if (!names.add(name)) {
+        throw const FormatException('Writer backup contains duplicate archive paths.');
+      }
+      if (name == 'manifest.json') {
+        manifestCount++;
+        continue;
+      }
+      if (!name.startsWith('images/')) {
+        throw const FormatException('Writer backup contains an unsafe archive entry.');
+      }
+      final filename = name.substring('images/'.length);
+      if (filename.contains('/') ||
+          filename.contains(String.fromCharCode(92)) ||
+          filename.contains('..') ||
+          imageName.firstMatch(filename)?.group(0) != filename ||
+          file.size <= 0 ||
+          file.size > maxImageBytes) {
+        throw const FormatException('Writer backup contains an invalid image entry.');
+      }
+    }
+    if (manifestCount != 1) {
+      throw const FormatException('Writer backup must contain exactly one manifest.');
+    }
+  }
 
   static Future<Uint8List> exportArchive(
     List<Map<String, dynamic>> documents, {
@@ -44,15 +118,20 @@ class WriterDocumentBackupService {
               if (!resolvedImage.startsWith(allowedPrefix)) {
                 throw StateError('Writer image resolves outside the app image folder; backup was blocked.');
               }
-              final bytes = await image.readAsBytes();
-              if (bytes.isEmpty || bytes.length > maxImageBytes) {
+              final imageLength = await image.length();
+              if (imageLength <= 0 || imageLength > maxImageBytes) {
                 throw const FormatException('Writer image is empty or exceeds the 15 MB limit.');
               }
-              expandedBytes += bytes.length;
+              expandedBytes += imageLength;
               if (expandedBytes > maxExpandedBytes) {
                 throw const FormatException('Writer backup expands beyond the 60 MB safety limit.');
               }
+              final bytes = await image.readAsBytes();
+              if (bytes.length != imageLength) {
+                throw FileSystemException('Writer image changed while being backed up: $path');
+              }
               final extension = _safeExtension(path);
+              await _validateImageAsset(bytes, extension);
               final archivePath = 'images/image_${++assetIndex}.$extension';
               archive.addFile(ArchiveFile(archivePath, bytes.length, bytes));
               seen[path] = archivePath;
@@ -92,6 +171,43 @@ class WriterDocumentBackupService {
     return Uint8List.fromList(output);
   }
 
+  /// Reads and validates the manifest without extracting any image assets.
+  /// Use this before asking the user to confirm an import so cancelling cannot
+  /// leave orphaned image files in the app's private storage.
+  static Future<List<Map<String, dynamic>>> previewArchive(
+    Uint8List bytes,
+  ) async {
+    if (bytes.isEmpty || bytes.length > maxArchiveBytes) {
+      throw const FormatException('Writer backup is empty or exceeds the 25 MB limit.');
+    }
+    ZipArchiveGuard.validate(
+      bytes,
+      maxEntries: 2000,
+      maxExpandedBytes: maxExpandedBytes,
+      maxEntryBytes: maxArchiveBytes,
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    _validateArchiveEntries(archive);
+    if (archive.files.length > 2000) {
+      throw const FormatException('Writer backup contains too many files.');
+    }
+    final expandedBytes = archive.files.fold<int>(0, (total, file) => total + file.size);
+    if (expandedBytes > maxExpandedBytes) {
+      throw const FormatException('Writer backup expands beyond the 60 MB safety limit.');
+    }
+    final manifestFile = archive.findFile('manifest.json');
+    if (manifestFile == null) {
+      throw const FormatException('Writer backup manifest is missing.');
+    }
+    final manifestBytes = manifestFile.readBytes();
+    if (manifestBytes == null || manifestBytes.length > maxArchiveBytes) {
+      throw const FormatException('Writer backup manifest is invalid.');
+    }
+    return WriterDocumentCodec.decode(
+      utf8.decode(manifestBytes, allowMalformed: false),
+    );
+  }
+
   static Future<List<Map<String, dynamic>>> importArchive(
     Uint8List bytes, {
     required Directory imageDirectory,
@@ -99,7 +215,14 @@ class WriterDocumentBackupService {
     if (bytes.isEmpty || bytes.length > maxArchiveBytes) {
       throw const FormatException('Writer backup is empty or exceeds the 25 MB limit.');
     }
+    ZipArchiveGuard.validate(
+      bytes,
+      maxEntries: 2000,
+      maxExpandedBytes: maxExpandedBytes,
+      maxEntryBytes: maxArchiveBytes,
+    );
     final archive = ZipDecoder().decodeBytes(bytes);
+    _validateArchiveEntries(archive);
     if (archive.files.length > 2000) {
       throw const FormatException('Writer backup contains too many files.');
     }
@@ -132,6 +255,7 @@ class WriterDocumentBackupService {
             final archivePath = source.substring(_assetPrefix.length);
             if (archivePath.startsWith('/') ||
                 archivePath.contains('..') ||
+                archivePath.contains(String.fromCharCode(92)) ||
                 !archivePath.startsWith('images/')) {
               throw const FormatException(
                 'Writer backup contains an unsafe image path.',
@@ -139,18 +263,26 @@ class WriterDocumentBackupService {
             }
             if (!extracted.containsKey(archivePath)) {
               final file = archive.findFile(archivePath);
-              final data = file?.readBytes();
-              if (data == null || data.isEmpty || data.length > maxImageBytes) {
+              if (file == null || file.size <= 0 || file.size > maxImageBytes) {
+                throw const FormatException(
+                  'Writer backup image is missing or invalid.',
+                );
+              }
+              final data = file.readBytes();
+              if (data == null || data.length != file.size) {
                 throw const FormatException(
                   'Writer backup image is missing or invalid.',
                 );
               }
               final extension = _safeExtension(archivePath);
+              await _validateImageAsset(data, extension);
               final target = File(
                 '${imageDirectory.path}/backup_${DateTime.now().microsecondsSinceEpoch}_${extracted.length}.$extension',
               );
-              await target.writeAsBytes(data, flush: true);
+              // Register before writing so a partial file from a failed
+              // write is included in the import rollback cleanup.
               createdFiles.add(target);
+              await _writeImageAtomically(target, data);
               extracted[archivePath] = target.path;
             }
             insert['image'] = extracted[archivePath]!;

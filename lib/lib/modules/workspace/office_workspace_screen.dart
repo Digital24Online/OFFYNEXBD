@@ -12,6 +12,7 @@ import 'slides_editor_screen.dart';
 import 'scan_document_service.dart';
 import '../fonts/offynex_font_service.dart';
 import 'database_rows_dialog.dart';
+import 'database_rows_csv_codec.dart';
 import 'database_field_codec.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
@@ -44,6 +45,8 @@ class OfficeWorkspaceScreen extends StatefulWidget {
 }
 
 class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
+  static const int _maxFormsResponseArchiveBytes = 25 * 1024 * 1024;
+  static const int _maxDatabaseRowsArchiveBytes = 25 * 1024 * 1024;
   static const _modules = <String, (String, String, IconData)>{
     'Slides': ('স্লাইডস', 'Presentations', Icons.slideshow_rounded),
     'Fonts': ('ফন্টস', 'Font library', Icons.font_download_rounded),
@@ -142,7 +145,10 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         try {
           final file = File(path);
           if (await file.exists()) {
+            final length = await file.length();
+            if (length <= 0 || length > OffynexFontService.maxFontBytes) continue;
             final bytes = await file.readAsBytes();
+            if (bytes.length != length) continue;
             await OffynexFontService.activate(bytes, family);
           }
         } catch (_) {
@@ -168,7 +174,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         allowedExtensions: const ['ttf', 'otf'],
       );
       if (picked == null) return;
+      final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
+      if (fileSize < 12 || fileSize > OffynexFontService.maxFontBytes) {
+        throw const FormatException('Font must be between 12 bytes and 25 MB.');
+      }
       final bytes = await picked.readAsBytes();
+      if (bytes.length != fileSize) {
+        throw const FileSystemException('The font file changed while being read.');
+      }
       final family = OffynexFontService.validateAndReadFamily(bytes);
       if (_items.any((item) => item['fontFamily'] == family)) {
         if (mounted) {
@@ -305,10 +318,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         allowedExtensions: const ['json'],
       );
       if (picked == null || !mounted) return;
+      final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
+      if (fileSize <= 0 || fileSize > WorkspaceRecordCodec.maxFileBytes) {
+        throw const FormatException('Workspace file must be between 1 byte and 10 MB.');
+      }
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
-      if (bytes.isEmpty || bytes.length > 10 * 1024 * 1024) {
-        throw const FormatException('Workspace file must be between 1 byte and 10 MB.');
+      if (bytes.length != fileSize) {
+        throw const FileSystemException('The workspace file changed while being read.');
       }
       final imported = WorkspaceRecordCodec.decode(
         utf8.decode(bytes, allowMalformed: false),
@@ -593,7 +610,15 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (!await file.exists()) {
         throw const FileSystemException('Saved scan PDF was not found.');
       }
-      final bytes = Uint8List.fromList(await file.readAsBytes());
+      final length = await file.length();
+      if (length <= 0 || length > PdfToDocumentService.maxPdfBytes) {
+        throw const FormatException('Scan PDF is empty or exceeds the 50 MB limit.');
+      }
+      final rawBytes = await file.readAsBytes();
+      if (rawBytes.length != length) {
+        throw const FileSystemException('The scan PDF changed while being read.');
+      }
+      final bytes = Uint8List.fromList(rawBytes);
       PdfToDocumentService.validatePdfBytes(bytes);
       if (!mounted) return;
       await Navigator.push(
@@ -623,8 +648,16 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     try {
       final file = File(path);
       if (!await file.exists()) throw const FileSystemException('Saved scan PDF was not found.');
+      final length = await file.length();
+      if (length <= 0 || length > ScanDocumentService.maxPdfBytes) {
+        throw const FormatException('Scan PDF is empty or exceeds the 50 MB limit.');
+      }
+      final bytes = await file.readAsBytes();
+      if (bytes.length != length) {
+        throw const FileSystemException('The scan PDF changed while being read.');
+      }
       await Printing.sharePdf(
-        bytes: Uint8List.fromList(await file.readAsBytes()),
+        bytes: Uint8List.fromList(bytes),
         filename: '${item['title']?.toString().trim().isNotEmpty == true ? item['title'].toString().trim() : 'OFFYNEXBD-Scan'}.pdf',
       );
     } catch (error) {
@@ -786,9 +819,13 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         allowedExtensions: const ['offynex', 'zip', 'json'],
       );
       if (picked == null || !mounted) return;
-      final bytes = await picked.readAsBytes();
-      if (bytes.isEmpty || bytes.length > WorkspaceBackupCodec.maxBackupBytes) {
+      final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
+      if (fileSize <= 0 || fileSize > WorkspaceBackupCodec.maxBackupBytes) {
         throw const FormatException('Backup file must be between 1 byte and 25 MB.');
+      }
+      final bytes = await picked.readAsBytes();
+      if (bytes.length != fileSize) {
+        throw const FileSystemException('The backup file changed while being read.');
       }
       Map<String, Object?> data;
       if (picked.extension?.toLowerCase() == 'json') {
@@ -947,6 +984,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     final allRows = <String, dynamic>{};
     if (raw != null) {
       try {
+        if (utf8.encode(raw).length > _maxDatabaseRowsArchiveBytes) {
+          throw const FormatException('Database row archive exceeds the 25 MB limit.');
+        }
         final decoded = jsonDecode(raw);
         if (decoded is! Map) {
           throw const FormatException('Database store must be an object.');
@@ -957,6 +997,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             throw const FormatException('Invalid database table row collection.');
           }
           final rowIds = <String>{};
+          if ((entry.value as List).length > DatabaseRowsCsvCodec.maxRows) {
+            throw const FormatException('A Database table exceeds the 100,000-row limit.');
+          }
           final rows = <Map<String, dynamic>>[];
           for (final item in entry.value as List) {
             if (item is! Map) {
@@ -970,7 +1013,11 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             }
             final safeValues = <String, String>{};
             for (final value in values.entries) {
-              if (value.key is! String || value.value is! String) {
+              if (value.key is! String ||
+                  (value.key as String).trim().isEmpty ||
+                  (value.key as String).length > 120 ||
+                  value.value is! String ||
+                  (value.value as String).length > DatabaseFieldCodec.maxValueLength) {
                 throw const FormatException('Database row fields must contain text values.');
               }
               safeValues[value.key as String] = value.value as String;
@@ -983,7 +1030,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       } catch (error) {
         final recoveryKey =
             'offynex_database_rows_recovery_${DateTime.now().microsecondsSinceEpoch}';
-        final preserved = await prefs.setString(recoveryKey, raw);
+        var preserved = false;
+        try {
+          preserved = await prefs.setString(recoveryKey, raw);
+        } catch (_) {
+          preserved = false;
+        }
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(preserved
@@ -1013,8 +1065,25 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       ),
     );
     if (updated == null || !mounted) return;
+    if (updated.length > DatabaseRowsCsvCodec.maxRows) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn
+            ? 'একটি টেবিলে সর্বোচ্চ ১,০০,০০০টি Row রাখা যাবে।'
+            : 'A table can contain at most 100,000 rows.'),
+      ));
+      return;
+    }
     allRows[tableId] = updated;
-    final saved = await prefs.setString(storageKey, jsonEncode(allRows));
+    final encodedRows = jsonEncode(allRows);
+    if (utf8.encode(encodedRows).length > _maxDatabaseRowsArchiveBytes) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn
+            ? 'Database ডেটা ২৫ MB সীমা ছাড়িয়েছে; আগের ডেটা অপরিবর্তিত আছে।'
+            : 'Database data exceeds the 25 MB limit; the previous data remains unchanged.'),
+      ));
+      return;
+    }
+    final saved = await prefs.setString(storageKey, encodedRows);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(saved
@@ -1091,9 +1160,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     if (raw == null) return <Map<String, dynamic>>[];
 
     try {
+      if (utf8.encode(raw).length > _maxFormsResponseArchiveBytes) {
+        throw const FormatException('Forms response archive exceeds the 25 MB limit.');
+      }
       final decoded = jsonDecode(raw);
-      if (decoded is! List) {
-        throw const FormatException('Forms response archive must be a list.');
+      if (decoded is! List || decoded.length > FormsResponseCsvCodec.maxResponses) {
+        throw const FormatException('Forms response archive must contain at most 100,000 responses.');
       }
       final ids = <String>{};
       return decoded.map((item) {
@@ -1114,13 +1186,17 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             formTitle is! String ||
             submittedAt is! String ||
             DateTime.tryParse(submittedAt) == null ||
-            answers is! List) {
+            answers is! List ||
+            answers.length > FormsQuestionCodec.maxQuestions) {
           throw const FormatException('Forms response entry has invalid fields.');
         }
         for (final answer in answers) {
           if (answer is! Map ||
               answer['question'] is! String ||
-              answer['answer'] is! String) {
+              (answer['question'] as String).trim().isEmpty ||
+              (answer['question'] as String).length > FormsQuestionCodec.maxLabelLength ||
+              answer['answer'] is! String ||
+              (answer['answer'] as String).length > 100000) {
             throw const FormatException('Forms response contains an invalid answer.');
           }
         }
@@ -1179,6 +1255,16 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     final prefs = await SharedPreferences.getInstance();
     final responses = await _readFormResponses();
     if (responses == null) return;
+    if (responses.length >= FormsResponseCsvCodec.maxResponses) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_bn
+              ? 'সর্বোচ্চ ১,০০,০০০টি উত্তর সংরক্ষণ করা যাবে।'
+              : 'The local Forms archive has reached its 100,000-response limit.'),
+        ));
+      }
+      return;
+    }
     responses.add({
       'id': DateTime.now().microsecondsSinceEpoch.toString(),
       'formId': form['id']?.toString() ?? '',
@@ -1186,7 +1272,18 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       'submittedAt': DateTime.now().toIso8601String(),
       'answers': answers,
     });
-    final saved = await prefs.setString('offynex_forms_responses_v1', jsonEncode(responses));
+    final encoded = jsonEncode(responses);
+    if (utf8.encode(encoded).length > _maxFormsResponseArchiveBytes) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_bn
+              ? 'উত্তরের আর্কাইভ ২৫ MB সীমা ছাড়িয়ে গেছে; পুরোনো ডেটা অপরিবর্তিত আছে।'
+              : 'The 25 MB Forms archive limit was reached; existing responses remain unchanged.'),
+        ));
+      }
+      return;
+    }
+    final saved = await prefs.setString('offynex_forms_responses_v1', encoded);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(saved
@@ -1729,6 +1826,8 @@ class _FormResponseDialogState extends State<_FormResponseDialog> {
         return widget.isBangla ? 'সীমার মধ্যে সঠিক সংখ্যা দিন' : 'Enter a finite valid number';
       case FormsAnswerValidator.dateError:
         return widget.isBangla ? 'সঠিক তারিখ নির্বাচন করুন' : 'Enter a real date in YYYY-MM-DD format';
+      case FormsAnswerValidator.lengthError:
+        return widget.isBangla ? 'উত্তর ১,০০,০০০ অক্ষরের মধ্যে রাখুন' : 'Keep the answer within 100,000 characters';
       default:
         return widget.isBangla ? 'সঠিক তথ্য দিন' : 'Enter a valid value';
     }

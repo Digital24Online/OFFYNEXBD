@@ -6,11 +6,16 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_quill/flutter_quill.dart';
+import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'writer_table.dart';
 import 'writer_image_edit_dialog.dart';
 import 'writer_shapes.dart';
+import 'writer_custom_embed.dart';
 import 'writer_page_break.dart';
+import 'writer_page_projection.dart';
 import 'writer_note_position.dart';
+import 'writer_text_anchor.dart';
+import 'writer_page_fields.dart';
 import 'writer_pdf_export_service.dart';
 import 'writer_document_codec.dart';
 import 'writer_document_backup_service.dart';
@@ -18,6 +23,7 @@ import 'writer_docx_export_service.dart';
 import 'writer_document_format_service.dart';
 import 'writer_viewport.dart';
 import 'writer_automatic_page_layout.dart';
+import 'writer_resource_lifecycle.dart';
 import 'writer_paragraph_metrics.dart';
 import '../fonts/offynex_font_service.dart';
 import 'dart:io';
@@ -26,6 +32,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
+import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import '../pdf/pdf_to_document_service.dart';
 import '../../theme/offynex_theme.dart';
 
@@ -42,6 +49,9 @@ Future<List<Map<String, dynamic>>> loadDocuments() async {
   if (raw == null) return [];
 
   try {
+    if (utf8.encode(raw).length > WriterDocumentCodec.maxArchiveBytes) {
+      throw const FormatException('Writer library exceeds the 25 MB storage limit.');
+    }
     final decoded = jsonDecode(raw);
     if (decoded is! List) {
       throw const FormatException('Writer library root must be a list.');
@@ -59,7 +69,12 @@ Future<List<Map<String, dynamic>>> loadDocuments() async {
     writerLibraryDataBlocked = true;
     final recoveryKey =
         'offynex_writer_documents_recovery_${DateTime.now().microsecondsSinceEpoch}';
-    final preserved = await prefs.setString(recoveryKey, raw);
+    var preserved = false;
+    try {
+      preserved = await prefs.setString(recoveryKey, raw);
+    } catch (_) {
+      preserved = false;
+    }
     writerDataRecoveryNotice = preserved
         ? 'Writer library could not be read. Original data recovery copy saved: $recoveryKey'
         : 'Writer library could not be read and recovery copy failed: $error';
@@ -73,9 +88,9 @@ Future<void> storeDocuments(
   if (writerLibraryDataBlocked) {
     throw StateError('Writer library is damaged; original data is protected from overwrite.');
   }
-  final validated = WriterDocumentCodec.validateLibraryRecords(documents);
+  final serialized = WriterDocumentCodec.encodeLibraryRecords(documents);
   final prefs = await SharedPreferences.getInstance();
-  final saved = await prefs.setString(documentsKey, jsonEncode(validated));
+  final saved = await prefs.setString(documentsKey, serialized);
   if (!saved) throw StateError('Writer library could not be saved.');
 }
 
@@ -166,29 +181,36 @@ class _WriterScreenState extends State<WriterScreen> {
       );
       if (picked == null) return;
       if (!mounted) return;
+      final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
+      if (fileSize <= 0 || fileSize > WriterDocumentBackupService.maxArchiveBytes) {
+        throw const FormatException('Writer archive must be between 1 byte and 25 MB.');
+      }
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
+      if (bytes.length != fileSize) {
+        throw const FileSystemException('The Writer backup changed while being read.');
+      }
       if (bytes.isEmpty || bytes.length > WriterDocumentBackupService.maxArchiveBytes) {
         throw const FormatException('Writer archive must be between 1 byte and 25 MB.');
       }
-      final appDirectory = await getApplicationSupportDirectory();
-      final imported = (picked.extension?.toLowerCase() == 'json')
+      final isJsonImport = picked.extension?.toLowerCase() == 'json';
+      final preview = isJsonImport
           ? WriterDocumentCodec.decode(utf8.decode(bytes, allowMalformed: false))
-          : await WriterDocumentBackupService.importArchive(
-              bytes,
-              imageDirectory: Directory('${appDirectory.path}/offynexbd_images'),
-            );
+          : await WriterDocumentBackupService.previewArchive(bytes);
       if (!mounted) return;
       final existingIds = documents.map((item) => item['id']?.toString()).toSet();
-      final additions = imported
+      final previewAdditions = preview
           .where((item) => !existingIds.contains(item['id']))
           .toList(growable: false);
+      if (documents.length + previewAdditions.length > WriterDocumentCodec.maxDocuments) {
+        throw const FormatException('Import would exceed the 10,000-document Writer library limit.');
+      }
       final yes = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: Text(_t('Writer ডকুমেন্ট Import করবেন?', 'Import Writer documents?')),
           content: Text(
-            '${imported.length} documents found. ${additions.length} are new. Existing documents with the same ID will be kept unchanged.',
+            '${preview.length} documents found. ${previewAdditions.length} are new. Existing documents with the same ID will be kept unchanged.',
           ),
           actions: [
             TextButton(
@@ -203,18 +225,34 @@ class _WriterScreenState extends State<WriterScreen> {
         ),
       );
       if (yes != true || !mounted) return;
-      if (additions.isEmpty) {
+      if (previewAdditions.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(_t('Import করার মতো নতুন Writer ডকুমেন্ট নেই।', 'No new Writer documents to import.'))),
         );
         return;
       }
-      final updated = [...documents, ...additions];
+      // Extract bundled images only after explicit confirmation. A cancelled
+      // import therefore never writes orphaned image files to app storage.
+      final appDirectory = await getApplicationSupportDirectory();
+      final imported = isJsonImport
+          ? preview
+          : await WriterDocumentBackupService.importArchive(
+              bytes,
+              imageDirectory: Directory('${appDirectory.path}/offynexbd_images'),
+            );
+      if (!mounted) return;
+      final confirmedAdditions = imported
+          .where((item) => !existingIds.contains(item['id']))
+          .toList(growable: false);
+      if (confirmedAdditions.length != previewAdditions.length) {
+        throw const FormatException('Writer backup changed during import preview.');
+      }
+      final updated = [...documents, ...confirmedAdditions];
       await storeDocuments(updated);
       if (!mounted) return;
       setState(() => documents = updated);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_t('${additions.length}টি Writer ডকুমেন্ট Import হয়েছে।', '${additions.length} Writer documents imported.'))),
+        SnackBar(content: Text(_t('${confirmedAdditions.length}টি Writer ডকুমেন্ট Import হয়েছে।', '${confirmedAdditions.length} Writer documents imported.'))),
       );
     } catch (e) {
       if (mounted) {
@@ -226,6 +264,12 @@ class _WriterScreenState extends State<WriterScreen> {
   }
 
   Future<void> addDocument() async {
+    if (documents.length >= WriterDocumentCodec.maxDocuments) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_t('সর্বোচ্চ ১০,০০০টি ডকুমেন্ট রাখা যাবে।', 'The Writer library supports up to 10,000 documents.'))),
+      );
+      return;
+    }
     if (isDataBlocked) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(_t('পুনরুদ্ধার না হওয়া পর্যন্ত নতুন ডকুমেন্ট তৈরি বন্ধ থাকবে।', 'Writer library is damaged. New documents are blocked until recovery.'))),
@@ -256,7 +300,16 @@ class _WriterScreenState extends State<WriterScreen> {
     };
 
     final updated = [...documents, document];
-    await storeDocuments(updated);
+    try {
+      await storeDocuments(updated);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_t('Writer ডেটা সংরক্ষণ করা যায়নি: $error', 'Writer data could not be saved: $error'))),
+        );
+      }
+      return;
+    }
 
     if (!mounted) return;
     setState(() => documents = updated);
@@ -290,6 +343,7 @@ class _WriterScreenState extends State<WriterScreen> {
         title: Text(_t('ডকুমেন্টের নাম পরিবর্তন', 'Rename document')),
         content: TextFormField(
           autofocus: true,
+          maxLength: WriterDocumentCodec.maxDocumentTitleLength,
           initialValue: titleValue,
           onChanged: (value) => titleValue = value,
           decoration: InputDecoration(
@@ -325,7 +379,16 @@ class _WriterScreenState extends State<WriterScreen> {
       return item;
     }).toList();
 
-    await storeDocuments(updated);
+    try {
+      await storeDocuments(updated);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_t('Writer ডেটা সংরক্ষণ করা যায়নি: $error', 'Writer data could not be saved: $error'))),
+        );
+      }
+      return;
+    }
     if (!mounted) return;
     setState(() => documents = updated);
   }
@@ -360,7 +423,16 @@ class _WriterScreenState extends State<WriterScreen> {
         .where((item) => item['id'] != document['id'])
         .toList();
 
-    await storeDocuments(updated);
+    try {
+      await storeDocuments(updated);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_t('Writer ডেটা সংরক্ষণ করা যায়নি: $error', 'Writer data could not be saved: $error'))),
+        );
+      }
+      return;
+    }
     if (!mounted) return;
     setState(() => documents = updated);
   }
@@ -499,6 +571,7 @@ class WriterEditorScreen extends StatefulWidget {
 }
 
 class _WriterEditorScreenState extends State<WriterEditorScreen> {
+  // Writer editor state owns the ribbon, document lifecycle, and page workspace.
   String _t(String bn, String en) => widget.isBangla ? bn : en;
 
   late final TextEditingController titleController;
@@ -513,8 +586,10 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   String selectedFontSize = '16';
   List<String> importedFontFamilies = const [];
   bool isSaved = true;
+  bool _saveFailureNotified = false;
   bool _documentContentBlocked = false;
   Future<void> saveQueue = Future.value();
+  int _saveRequestRevision = 0;
   Timer? saveTimer;
 
   // প্রতি ডকুমেন্টের Page Layout সেটিংস।
@@ -529,7 +604,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
   // Writer-এর অতিরিক্ত নথি, রিভিউ ও ভিউ সেটিংস।
   double zoomLevel = 1.0;
-  String viewFit = 'Width';
+  String viewFit = 'Page';
   final TransformationController _pageTransformController = TransformationController();
   Offset? _pagePointerDownPosition;
   bool _pagePointerMoved = false;
@@ -553,6 +628,109 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   String headerText = '';
   String footerText = '';
 
+  Future<void> importWriterFont() async {
+    File? savedFontFile;
+    try {
+      final picked = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['ttf', 'otf'],
+      );
+      if (picked == null || !mounted) return;
+
+      final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
+      if (!mounted) return;
+      if (fileSize < 12 || fileSize > OffynexFontService.maxFontBytes) {
+        throw const FormatException(
+          'Font file must be between 12 bytes and 25 MB.',
+        );
+      }
+      final bytes = await picked.readAsBytes();
+      if (bytes.length != fileSize) {
+        throw const FileSystemException(
+          'Font file changed or was incomplete while being read.',
+        );
+      }
+
+      final family = OffynexFontService.validateAndReadFamily(bytes);
+      if (const {
+        'sans-serif',
+        'serif',
+        'Noto Sans Bengali',
+        'Noto Serif Bengali',
+      }.contains(family) || importedFontFamilies.contains(family)) {
+        throw const FormatException(
+          'A font with this family name is already available.',
+        );
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      final rawCatalogue = prefs.getString('offynex_workspace_fonts_v1');
+      final decodedCatalogue = rawCatalogue == null
+          ? <dynamic>[]
+          : jsonDecode(rawCatalogue);
+      if (decodedCatalogue is! List) {
+        throw const FormatException(
+          'The saved font catalogue is invalid and was not changed.',
+        );
+      }
+      for (final entry in decodedCatalogue) {
+        if (entry is Map &&
+            entry['fontFamily']?.toString().trim() == family) {
+          throw const FormatException(
+            'A font with this family name is already imported.',
+          );
+        }
+      }
+
+      final saved = await OffynexFontService.importFont(
+        bytes,
+        sourceName: picked.name,
+      );
+      savedFontFile = saved.file;
+      await OffynexFontService.activate(bytes, family);
+
+      final updatedCatalogue = [
+        ...decodedCatalogue.whereType<Map>().map(
+          (entry) => Map<String, dynamic>.from(entry),
+        ),
+        <String, dynamic>{
+          'fontFamily': family,
+          'fontPath': saved.file.path,
+        },
+      ];
+      final persisted = await prefs.setString(
+        'offynex_workspace_fonts_v1',
+        jsonEncode(updatedCatalogue),
+      );
+      if (!persisted) {
+        throw StateError('The imported font catalogue could not be saved.');
+      }
+
+      if (!mounted) return;
+      setState(() {
+        importedFontFamilies = [...importedFontFamilies, family];
+        _measuredPageLayoutCacheKey = null;
+        _measuredPageLayoutCache = null;
+      });
+      _showMessage(_t(
+        'ফন্ট "$family" যোগ হয়েছে।',
+        'Font "$family" was added to Writer.',
+      ));
+    } catch (error) {
+      if (savedFontFile != null) {
+        try {
+          if (await savedFontFile.exists()) await savedFontFile.delete();
+        } catch (_) {}
+      }
+      if (mounted) {
+        _showMessage(_t(
+          'ফন্ট যোগ করা যায়নি: $error',
+          'Could not add font: $error',
+        ));
+      }
+    }
+  }
+
   Future<void> _loadImportedFonts() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -571,7 +749,10 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         try {
           final file = File(path);
           if (!await file.exists()) continue;
+          final length = await file.length();
+          if (length <= 0 || length > OffynexFontService.maxFontBytes) continue;
           final bytes = await file.readAsBytes();
+          if (bytes.length != length) continue;
           await OffynexFontService.activate(bytes, family);
           if (!families.contains(family)) families.add(family);
         } catch (_) {
@@ -777,6 +958,9 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
   void scheduleSave() {
     if (_documentContentBlocked) return;
+    // Invalidate the completion indicator of any older queued snapshot now,
+    // not only when the debounce timer eventually starts the next save.
+    _saveRequestRevision++;
     saveTimer?.cancel();
 
     if (mounted && isSaved) {
@@ -799,6 +983,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       ));
       return Future.value();
     }
+    final requestRevision = ++_saveRequestRevision;
     final title = titleController.text;
     final content = quillController.document.toDelta().toJson();
     final pageLayout = _pageLayoutToJson();
@@ -834,13 +1019,20 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
 
           await storeDocuments(documents);
 
-          if (mounted) {
-            setState(() => isSaved = true);
+          if (mounted && requestRevision == _saveRequestRevision) {
+            setState(() {
+              isSaved = true;
+              _saveFailureNotified = false;
+            });
           }
         })
         .catchError((Object error) {
-          if (mounted) {
+          if (mounted && requestRevision == _saveRequestRevision) {
             setState(() => isSaved = false);
+            if (!rethrowOnError && !_saveFailureNotified) {
+              _saveFailureNotified = true;
+              _showMessage(_t('Writer ডকুমেন্ট সংরক্ষণ করা যায়নি: $error', 'Writer document could not be saved: $error'));
+            }
           }
           if (rethrowOnError) throw error;
         });
@@ -879,6 +1071,8 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       'pageLayout': pageLayout,
       'imageAltTexts': Map<String, String>.from(writerImageAltTexts),
       'bookmarks': writerBookmarks.map((item) => Map<String, dynamic>.from(item)).toList(),
+      'comments': writerComments.map((item) => Map<String, dynamic>.from(item)).toList(),
+      'citations': writerCitations.map((item) => Map<String, dynamic>.from(item)).toList(),
       'headerText': headerText,
       'footerText': footerText,
     };
@@ -962,6 +1156,20 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       final rawBookmarks = revision['bookmarks'];
       if (rawBookmarks is List) {
         writerBookmarks = rawBookmarks
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
+      }
+      final rawComments = revision['comments'];
+      if (rawComments is List) {
+        writerComments = rawComments
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
+      }
+      final rawCitations = revision['citations'];
+      if (rawCitations is List) {
+        writerCitations = rawCitations
             .whereType<Map>()
             .map((item) => Map<String, dynamic>.from(item))
             .toList();
@@ -1054,9 +1262,9 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         title: Text(_ribbonLabel('Insert Citation')),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(onChanged: (value) => authorValue = value, decoration: InputDecoration(labelText: _t('লেখক', 'Author'))),
-            TextField(onChanged: (value) => titleValue = value, decoration: InputDecoration(labelText: _t('শিরোনাম', 'Title'))),
-            TextFormField(initialValue: yearValue, onChanged: (value) => yearValue = value, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _t('সাল', 'Year'))),
+            TextField(maxLength: 500, onChanged: (value) => authorValue = value, decoration: InputDecoration(labelText: _t('লেখক', 'Author'))),
+            TextField(maxLength: 1000, onChanged: (value) => titleValue = value, decoration: InputDecoration(labelText: _t('শিরোনাম', 'Title'))),
+            TextFormField(initialValue: yearValue, maxLength: 4, onChanged: (value) => yearValue = value, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _t('সাল', 'Year'))),
           ]),
         ),
         actions: [
@@ -1068,8 +1276,19 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     final a = result == null ? '' : result[0];
     final t = result == null ? '' : result[1];
     final y = result == null ? '' : result[2];
-    if (result == null || a.isEmpty || t.isEmpty || y.isEmpty || !mounted) return;
-    writerCitations.add({'author': a, 'title': t, 'year': y});
+    const banglaYearDigits = '০১২৩৪৫৬৭৮৯';
+    final asciiYear = y.replaceAllMapped(
+      RegExp('[০-৯]'),
+      (match) => banglaYearDigits.indexOf(match.group(0)!).toString(),
+    );
+    final year = int.tryParse(asciiYear);
+    if (result == null || a.isEmpty || t.isEmpty || year == null || year < 1 || year > 9999 || !mounted) {
+      if (result != null && mounted) {
+        _showMessage(_t('লেখক, শিরোনাম এবং ১–৯৯৯৯ সালের সঠিক মান দিন।', 'Enter an author, title and a year from 1 to 9999.'));
+      }
+      return;
+    }
+    writerCitations.add({'author': a, 'title': t, 'year': year.toString()});
     insertTextAtSelection('($a, $y)');
     scheduleSave();
   }
@@ -1224,6 +1443,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       builder: (dialogContext) => AlertDialog(
         title: Text(endnote ? _ribbonLabel('Insert Endnote') : _ribbonLabel('Insert Footnote')),
         content: TextField(
+          maxLength: 10000,
           onChanged: (value) => noteValue = value,
           minLines: 2,
           maxLines: 5,
@@ -1240,7 +1460,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           ElevatedButton(
             onPressed: () =>
                 Navigator.pop(dialogContext, noteValue.trim()),
-            child: Text(_ribbonLabel('Insert')),
+            child: Text(_t('যোগ করুন', endnote ? 'Insert' : 'Add')),
           ),
         ],
       ),
@@ -1517,6 +1737,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         title: Text(_ribbonLabel('Insert Caption')),
         content: TextField(
           autofocus: true,
+          maxLength: 500,
           onChanged: (value) => captionValue = value,
           decoration: InputDecoration(labelText: _t('ক্যাপশন', 'Caption')),
         ),
@@ -1528,7 +1749,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           ElevatedButton(
             onPressed: () =>
                 Navigator.pop(dialogContext, captionValue.trim()),
-            child: Text(_ribbonLabel('Insert')),
+            child: Text(_ribbonLabel('Add')),
           ),
         ],
       ),
@@ -1554,10 +1775,12 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   Future<void> addReviewComment() async {
     final selection = quillController.selection;
     final plainText = quillController.document.toPlainText();
-    final start = selection.start.clamp(0, plainText.length).toInt();
-    final end = selection.end.clamp(start, plainText.length).toInt();
-    final selectedText =
-        selection.isCollapsed ? '' : plainText.substring(start, end);
+    final anchor = WriterTextAnchor.capture(
+      plainText,
+      start: selection.start,
+      end: selection.end,
+    );
+    final selectedText = anchor['selectedText'] as String;
 
     var commentValue = '';
     final comment = await showDialog<String>(
@@ -1574,6 +1797,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
             TextField(
+              maxLength: 5000,
               onChanged: (value) => commentValue = value,
               minLines: 2,
               maxLines: 5,
@@ -1597,10 +1821,9 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     if (comment == null || comment.isEmpty || !mounted) return;
 
     writerComments.add({
+      ...anchor,
+      'id': DateTime.now().microsecondsSinceEpoch.toString(),
       'text': comment,
-      'selectedText': selectedText,
-      'startOffset': start,
-      'endOffset': end,
       'createdAt': DateTime.now().toIso8601String(),
     });
     scheduleSave();
@@ -1633,49 +1856,56 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                         item['createdAt']?.toString() ?? '';
                     return ListTile(
                       title: Text(item['text']?.toString() ?? ''),
-                      subtitle: Text(
-                        [
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                           if (selectedText.isNotEmpty)
-                            '“$selectedText”',
-                          if (createdAt.isNotEmpty) createdAt,
-                          (item['resolved'] == true)
-                              ? _t('অবস্থা: সমাধান হয়েছে', 'Status: Resolved')
-                              : _t('অবস্থা: খোলা', 'Status: Open'),
-                        ].join('\n'),
-                        maxLines: 4,
-                        overflow: TextOverflow.ellipsis,
+                            Text('“$selectedText”', maxLines: 2, overflow: TextOverflow.ellipsis),
+                          if (createdAt.isNotEmpty)
+                            Text(createdAt, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          Text(
+                            item['resolved'] == true
+                                ? _t('অবস্থা: সমাধান হয়েছে', 'Status: Resolved')
+                                : _t('অবস্থা: খোলা', 'Status: Open'),
+                          ),
+                        ],
                       ),
                       onTap: () {
                         final plainText =
                             quillController.document.toPlainText();
                         final savedStart = item['startOffset'];
                         final savedEnd = item['endOffset'];
-                        var start = savedStart is num
-                            ? savedStart.toInt()
-                            : 0;
-                        var end = savedEnd is num
-                            ? savedEnd.toInt()
-                            : start;
+                        int boundedOffset(dynamic raw, int fallback) =>
+                            raw is num && raw.isFinite
+                                ? raw.clamp(0, plainText.length).toInt()
+                                : fallback.clamp(0, plainText.length).toInt();
+                        var start = boundedOffset(savedStart, 0);
+                        var end = boundedOffset(savedEnd, start);
+                        final rawSelectedLength = item['selectedLength'];
+                        final selectedLength =
+                            rawSelectedLength is num && rawSelectedLength.isFinite
+                                ? rawSelectedLength.clamp(0, plainText.length).toInt()
+                                : selectedText.length;
 
                         // লেখা সম্পাদনার পর পুরোনো offset সরে গেলে
                         // নির্বাচিত বাক্য খুঁজে নতুন অবস্থান নির্ণয় করা হয়।
-                        if (selectedText.isNotEmpty) {
-                          final occurrences = <int>[];
-                          var searchFrom = 0;
-                          while (searchFrom <=
-                              plainText.length - selectedText.length) {
-                            final found =
-                                plainText.indexOf(selectedText, searchFrom);
-                            if (found < 0) break;
-                            occurrences.add(found);
-                            searchFrom = found + selectedText.length;
-                          }
-                          if (occurrences.isNotEmpty) {
-                            occurrences.sort((a, b) =>
-                                (a - start).abs().compareTo((b - start).abs()));
-                            start = occurrences.first;
-                            end = start + selectedText.length;
-                          }
+                        final resolved = WriterTextAnchor.resolve(
+                          plainText,
+                          storedOffset: start,
+                          selectedText: selectedText,
+                          prefix: item['anchorPrefix']?.toString() ?? '',
+                          suffix: item['anchorSuffix']?.toString() ?? '',
+                          selectedLength: selectedLength,
+                        );
+                        if (selectedText.isNotEmpty &&
+                            selectedLength >= selectedText.length &&
+                            resolved <= plainText.length - selectedLength) {
+                          start = resolved;
+                          end = start + selectedLength;
+                        } else {
+                          start = resolved;
+                          end = resolved;
                         }
 
                         final maxOffset = plainText.length;
@@ -2057,6 +2287,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         _ribbonButton(Icons.file_open_outlined, 'Import DOCX / ODT', importWriterDocument),
         _ribbonButton(Icons.picture_as_pdf, 'PDF to Document', importWriterPdf),
         _ribbonButton(Icons.text_fields, 'Image to Text', importWriterImageAsText),
+        _ribbonButton(Icons.document_scanner, 'Scan Document', scanWriterDocument),
         _ribbonButton(Icons.description_outlined, 'Export DOCX', exportDocx),
         _ribbonButton(Icons.file_download_outlined, 'Export ODT', exportOdt),
         _ribbonButton(Icons.delete_outline, 'Clear', clearDocument),
@@ -2126,6 +2357,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
     var currentLine = '';
     var currentLineStart = 0;
     var documentOffset = 0;
+
     for (final operation in quillController.document.toDelta().toJson()) {
       final inserted = operation['insert'];
       final attributes = operation['attributes'];
@@ -2157,10 +2389,35 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         documentOffset++;
       }
     }
+
+    // Also recognize Markdown-style headings in older/plain-text documents.
     if (headings.isEmpty) {
       var offset = 0;
       for (final line in quillController.document.toPlainText().split('\n')) {
-        final match = RegExp(r'^\s*(#{1,6})\s+(.+)
+        final match = RegExp(r'^\s*(#{1,6})\s+(.+)\s*$').firstMatch(line);
+        if (match != null) {
+          headings.add((
+            text: match.group(2)!.trim(),
+            level: match.group(1)!.length,
+            offset: offset,
+          ));
+        }
+        offset += line.length + 1;
+      }
+    }
+
+    // Include saved bookmarks in the same navigation list.
+    for (final bookmark in writerBookmarks) {
+      headings.add((
+        text: bookmark['name']?.toString().trim().isNotEmpty == true
+            ? bookmark['name'].toString()
+            : _t('বুকমার্ক', 'Bookmark'),
+        level: 0,
+        offset: _resolveWriterBookmarkOffset(bookmark),
+      ));
+    }
+
+    final selectedOffset = await showDialog<int>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_ribbonLabel('Navigation Pane')),
@@ -2179,10 +2436,14 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
                   itemBuilder: (context, index) {
                     final heading = headings[index];
                     return Padding(
-                      padding: EdgeInsets.only(left: (heading.level - 1) * 14.0),
+                      padding: EdgeInsets.only(
+                        left: heading.level <= 0 ? 0 : (heading.level - 1) * 14.0,
+                      ),
                       child: ListTile(
                         dense: true,
-                        leading: Text('H${heading.level}'),
+                        leading: heading.level <= 0
+                            ? const Icon(Icons.bookmark_outline, size: 18)
+                            : Text('H${heading.level}'),
                         title: Text(
                           heading.text,
                           maxLines: 2,
@@ -2202,17 +2463,18 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
         ],
       ),
     );
+
     if (selectedOffset == null || !mounted) return;
-    final safeOffset = selectedOffset.clamp(
-      0,
-      math.max(0, quillController.document.length - 1),
-    ).toInt();
+    final safeOffset = selectedOffset
+        .clamp(0, math.max(0, quillController.document.length - 1))
+        .toInt();
     quillController.updateSelection(
       TextSelection.collapsed(offset: safeOffset),
       ChangeSource.local,
     );
     editorFocusNode.requestFocus();
   }
+
   Widget buildViewRibbon() => _ribbonPanel([
         Wrap(spacing: 6, children: [
           ChoiceChip(label: Text(_t('সম্পূর্ণ পৃষ্ঠা', 'Full Page')), selected: viewFit == 'Page', onSelected: (_) => _setViewFit('Page')),
@@ -2253,6 +2515,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           ]),
         ),
         _ribbonButton(Icons.subject, 'Navigation Pane', showDocumentNavigationPane),
+        _ribbonButton(Icons.article_outlined, 'Edit Current Page', editCurrentPage),
         _ribbonButton(Icons.bookmark_add_outlined, 'Add Bookmark', addWriterBookmark),
         _ribbonButton(Icons.bookmark_outline, 'Bookmarks', showWriterBookmarks),
         FilterChip(label: Text(_t('রুলার', 'Ruler')), selected: showRuler, onSelected: (v) { setState(() => showRuler = v); scheduleSave(); }),
@@ -2286,6 +2549,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   String _ribbonLabel(String english) {
     const translations = <String, String>{
       'Navigation Pane': 'নেভিগেশন প্যান',
+      'Edit Current Page': 'বর্তমান পৃষ্ঠা সম্পাদনা',
       'Add Bookmark': 'বুকমার্ক যোগ করুন',
       'Bookmarks': 'বুকমার্ক',
       'Page Color': 'পৃষ্ঠার রং', 'White': 'সাদা', 'Ivory': 'আইভরি',
@@ -2323,6 +2587,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       'Import DOCX / ODT': 'DOCX / ODT Import',
       'PDF to Document': 'PDF থেকে ডকুমেন্ট',
       'Image to Text': 'ছবি থেকে লেখা',
+      'Scan Document': 'ডকুমেন্ট স্ক্যান',
       'Export DOCX': 'DOCX Export',
       'Export ODT': 'ODT Export',
       'Clear': 'খালি করুন',
@@ -2391,6 +2656,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
       'Size in points (8–72)': 'সাইজ (৮–৭২ পয়েন্ট)',
       'Insert Endnote': 'শেষটীকা যোগ করুন',
       'Insert Footnote': 'পাদটীকা যোগ করুন',
+      'Import Font': 'ফন্ট যোগ করুন',
       'Symbols': 'প্রতীক',
     };
     return _t(translations[english] ?? english, english);
@@ -2611,6 +2877,7 @@ Future<void> showCustomFontSizeDialog() async {
   void _applyParagraphSpacing(String key, int points) {
     if (key != 'spaceBefore' && key != 'spaceAfter') return;
     final plainText = quillController.document.toPlainText();
+    final deltaOperations = quillController.document.toDelta().toJson();
     final selection = quillController.selection;
     final start = selection.start.clamp(0, plainText.length);
     final end = selection.end.clamp(start, plainText.length);
@@ -2618,17 +2885,28 @@ Future<void> showCustomFontSizeDialog() async {
     while (lineStart < plainText.length && lineStart <= end) {
       final lineEnd = plainText.indexOf('\n', lineStart);
       if (lineEnd < 0) break;
-      final lineAttributes =
-          quillController.document.collectStyle(lineEnd, 1).attributes;
-      final existingStyle = lineAttributes['style']?.value?.toString() ?? '';
+      var existingStyle = '';
+      var sourceOffset = 0;
+      for (final operation in deltaOperations) {
+        final insert = operation['insert'];
+        final length = insert is String ? insert.length : 1;
+        if (insert is String && lineEnd >= sourceOffset &&
+            lineEnd < sourceOffset + length &&
+            insert.codeUnitAt(lineEnd - sourceOffset) == 10) {
+          final attributes = operation['attributes'];
+          if (attributes is Map) existingStyle = attributes['style']?.toString() ?? '';
+          break;
+        }
+        sourceOffset += length;
+      }
       final encodedStyle = encodeWriterParagraphMetrics(
         {'style': existingStyle},
         {key: points.toDouble()},
       );
-      final attribute = Attribute.fromKeyValue('style', encodedStyle);
-      if (attribute != null) {
-        quillController.formatText(lineEnd, 1, attribute);
-      }
+      final change = Delta()
+        ..retain(lineEnd)
+        ..retain(1, <String, dynamic>{'style': encodedStyle});
+      quillController.document.compose(change, ChangeSource.local);
       if (lineEnd >= end) break;
       lineStart = lineEnd + 1;
     }
@@ -2695,6 +2973,19 @@ Future<void> showCustomFontSizeDialog() async {
               Attribute.fromKeyValue('font', value),
             );
           },
+        ),
+
+        OutlinedButton.icon(
+          key: const ValueKey('writer-home-import-font'),
+          style: OutlinedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            minimumSize: const Size(30, 30),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            textStyle: const TextStyle(fontSize: 10),
+          ),
+          onPressed: importWriterFont,
+          icon: const Icon(Icons.add, size: 16),
+          label: Text(_ribbonLabel('Import Font')),
         ),
 
         // Font Size (Points)
@@ -3121,8 +3412,12 @@ Future<void> showCustomFontSizeDialog() async {
             if (!await file.exists()) {
               continue;
             }
+            final length = await file.length();
+            if (length <= 0 || length > OffynexFontService.maxFontBytes) {
+              continue;
+            }
             final bytes = await file.readAsBytes();
-            if (bytes.isNotEmpty) {
+            if (bytes.length == length && bytes.isNotEmpty) {
               customFontData[family] = ByteData.sublistView(bytes);
             }
           } catch (_) {
@@ -3192,6 +3487,9 @@ Future<void> showCustomFontSizeDialog() async {
       await saveDocument(rethrowOnError: true);
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
+      if (bytes.length != fileSize) {
+        throw const FileSystemException('The DOCX/ODT file changed while being read.');
+      }
       final appDirectory = await getApplicationSupportDirectory();
       final name = picked.name;
       final dot = name.lastIndexOf('.');
@@ -3255,7 +3553,48 @@ Future<void> showCustomFontSizeDialog() async {
       '${imported.format} Import সম্পন্ন। নতুন ডকুমেন্ট তালিকায় যোগ হয়েছে.',
       '${imported.format} import completed. The new document is in your library.',
     ));
-    Navigator.of(context).pop(true);
+    if (imported.warnings.isNotEmpty && mounted) {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(_t('Import সীমাবদ্ধতা', 'Import compatibility report')),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_t(
+                    'ডকুমেন্টটি Import হয়েছে, তবে নিচের উপাদানগুলো সম্পূর্ণভাবে সংরক্ষিত হয়নি:',
+                    'The document was imported, but the following source features were not fully preserved:',
+                  )),
+                  const SizedBox(height: 12),
+                  for (final warning in imported.warnings)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('•  '),
+                          Expanded(child: Text(warning)),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(_t('ঠিক আছে', 'OK')),
+            ),
+          ],
+        ),
+      );
+    }
+    if (mounted) Navigator.of(context).pop(true);
   }
 
   Future<bool> _confirmWriterImport(String format) async {
@@ -3299,6 +3638,10 @@ Future<void> showCustomFontSizeDialog() async {
       await saveDocument(rethrowOnError: true);
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
+      if (bytes.length != fileSize) {
+        throw const FileSystemException('The PDF file changed while being read.');
+      }
+      PdfToDocumentService.validatePdfBytes(bytes);
       final conversion = await PdfToDocumentService.convert(
         bytes,
         sourceName: picked.name,
@@ -3324,52 +3667,283 @@ Future<void> showCustomFontSizeDialog() async {
 
   Future<void> importWriterImageAsText() async {
     try {
-      final picked = await FilePicker.pickFile(type: FileType.image);
-      if (picked == null || !mounted) return;
-      final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
-      if (!mounted) return;
-      if (fileSize <= 0 || fileSize > PdfToDocumentService.maxImageBytes) {
-        _showMessage(_t('ছবির ফাইল খালি অথবা ৩০ MB-এর বেশি।', 'Image is empty or exceeds 30 MB.'));
-        return;
-      }
-      if (!PdfToDocumentService.isSupportedImageName(picked.name)) {
+      final selectedFiles = await FilePicker.pickFiles(
+        type: FileType.image,
+      );
+      if (selectedFiles.isEmpty || !mounted) return;
+      if (selectedFiles.length > 100) {
         _showMessage(_t(
-          'JPG, PNG, WEBP, BMP বা TIFF ছবি নির্বাচন করুন।',
-          'Choose a JPG, PNG, WEBP, BMP or TIFF image.',
+          'একসাথে সর্বোচ্চ ১০০টি পৃষ্ঠা নির্বাচন করা যাবে।',
+          'Choose up to 100 scanned pages at a time.',
         ));
         return;
       }
       if (!await _confirmWriterImport('Image OCR')) return;
       await saveDocument(rethrowOnError: true);
-      final bytes = await picked.readAsBytes();
-      if (!mounted) return;
-      final recognized = await PdfToDocumentService.recognizeImageBytes(
-        bytes,
-        sourceName: picked.name,
-      );
-      if (!mounted) return;
-      if (recognized.trim().isEmpty) {
-        throw const FormatException('No readable text was found in this image.');
+
+      final pageTexts = <String>[];
+      var skippedPages = 0;
+      for (var index = 0; index < selectedFiles.length; index++) {
+        final picked = selectedFiles[index];
+        final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
+        if (fileSize <= 0 ||
+            fileSize > PdfToDocumentService.maxImageBytes ||
+            !PdfToDocumentService.isSupportedImageName(picked.name)) {
+          skippedPages++;
+          continue;
+        }
+        try {
+          final bytes = await picked.readAsBytes();
+          if (bytes.length != fileSize) {
+            throw const FileSystemException('A selected image changed while being read.');
+          }
+          final recognized = await PdfToDocumentService.recognizeImageBytes(
+            bytes,
+            sourceName: picked.name,
+          );
+          if (recognized.trim().isNotEmpty) {
+            pageTexts.add(recognized.trim());
+          } else {
+            skippedPages++;
+          }
+        } catch (_) {
+          skippedPages++;
+        }
+        if (!mounted) return;
       }
-      final title = picked.name.replaceFirst(RegExp(r'\.[^.]+$'), '').trim();
+
+      final recognizedText = pageTexts.join('\n\n').trim();
+      if (recognizedText.isEmpty) {
+        throw const FormatException(
+          'ছবি থেকে কোনো লেখা শনাক্ত হয়নি। পরিষ্কার ও সোজা ছবি ব্যবহার করুন।',
+        );
+      }
+      final title = selectedFiles.first.name
+          .replaceFirst(RegExp(r'\.[^.]+$'), '')
+          .trim();
       await _saveImportedWriterDocument(
         WriterImportedDocument(
-          delta: <Map<String, dynamic>>[
-            {'insert': '${recognized.trimRight()}\n'},
-          ],
+          delta: PdfToDocumentService.plainTextToDelta(recognizedText),
           title: title.isEmpty ? 'Image Import' : title,
-          format: 'Image OCR',
+          format: skippedPages > 0
+              ? 'Image OCR (partial)'
+              : 'Image OCR (${pageTexts.length} pages)',
         ),
       );
     } catch (error) {
       if (mounted) {
         _showMessage(_t(
           'ছবি থেকে লেখা উদ্ধার করা যায়নি: $error',
-          'Could not extract text from image: $error',
+          'Could not extract text from image(s): $error',
         ));
       }
     }
   }
+
+  Future<void> scanWriterDocument() async {
+    if (!Platform.isAndroid) {
+      _showMessage(_t(
+        'এই ডিভাইসে স্বয়ংক্রিয় Document Scanner পাওয়া যাচ্ছে না। Image to Text বা PDF to Document ব্যবহার করুন।',
+        'The native automatic document scanner is currently available on Android only. Use Image to Text or PDF to Document on this device.',
+      ));
+      return;
+    }
+    if (!await _confirmWriterImport('Document Scan')) return;
+    await saveDocument(rethrowOnError: true);
+
+    final scanner = DocumentScanner(
+      options: DocumentScannerOptions(
+        documentFormats: {DocumentFormat.jpeg, DocumentFormat.pdf},
+        mode: ScannerMode.full,
+        pageLimit: 100,
+        isGalleryImport: true,
+      ),
+    );
+    try {
+      final result = await scanner.scanDocument();
+      if (!mounted) return;
+      final imagePaths = result.images ?? const <String>[];
+      if (imagePaths.isEmpty && result.pdf == null) return;
+      final pageTexts = <String>[];
+      var skippedPages = 0;
+      File scannerFile(String uriOrPath) {
+        final uri = Uri.tryParse(uriOrPath);
+        return uri != null && uri.scheme == 'file'
+            ? File.fromUri(uri)
+            : File(uriOrPath);
+      }
+
+      for (var index = 0; index < imagePaths.length; index++) {
+        final imagePath = imagePaths[index];
+        final imageFile = scannerFile(imagePath);
+        if (!await imageFile.exists()) {
+          skippedPages++;
+          continue;
+        }
+        final imageLength = await imageFile.length();
+        if (imageLength <= 0 ||
+            imageLength > PdfToDocumentService.maxImageBytes) {
+          skippedPages++;
+          continue;
+        }
+        try {
+          final imageBytes = await imageFile.readAsBytes();
+          if (imageBytes.length != imageLength) {
+            throw const FileSystemException('A scanned image changed while being read.');
+          }
+          final fileName = imagePath.split(Platform.pathSeparator).last;
+          final sourceName = fileName.contains('.')
+              ? fileName
+              : 'scan_page_${index + 1}.jpg';
+          final pageText = await PdfToDocumentService.recognizeImageBytes(
+            imageBytes,
+            sourceName: sourceName,
+          );
+          if (pageText.trim().isNotEmpty) {
+            pageTexts.add(pageText.trim());
+          } else {
+            skippedPages++;
+          }
+        } catch (_) {
+          skippedPages++;
+        }
+      }
+
+      var recognizedText = pageTexts.join('\n\n').trim();
+      var importedDelta = recognizedText.isEmpty
+          ? <Map<String, dynamic>>[]
+          : PdfToDocumentService.plainTextToDelta(recognizedText);
+
+      final scannedPdf = result.pdf;
+      final scannedPdfFile = scannedPdf == null
+          ? null
+          : scannerFile(scannedPdf.uri);
+      // If any page-level image OCR failed, retry the complete scanned PDF.
+      // This can recover missed pages while retaining the per-image OCR result
+      // if the PDF-level fallback itself is unavailable.
+      if (scannedPdfFile != null &&
+          (importedDelta.isEmpty || pageTexts.length < imagePaths.length)) {
+        try {
+          if (await scannedPdfFile.exists()) {
+            final pdfLength = await scannedPdfFile.length();
+            if (pdfLength > 0 &&
+                pdfLength <= PdfToDocumentService.maxPdfBytes) {
+              final scannedBytes = await scannedPdfFile.readAsBytes();
+              if (scannedBytes.length != pdfLength) {
+                throw const FileSystemException('The scanned PDF changed while being read.');
+              }
+              PdfToDocumentService.validatePdfBytes(scannedBytes);
+              final conversion = await PdfToDocumentService.convert(
+                scannedBytes,
+                sourceName: 'Scanned Document.pdf',
+                runOcr: true,
+                includeDocx: false,
+              );
+              final pdfRecognizedText = conversion.writerDelta
+                  .where((operation) => operation['insert'] is String)
+                  .map((operation) => operation['insert'] as String)
+                  .join()
+                  .trim();
+              if (pdfRecognizedText.isNotEmpty &&
+                  (recognizedText.isEmpty ||
+                      pdfRecognizedText.length > recognizedText.length)) {
+                importedDelta = conversion.writerDelta;
+                recognizedText = pdfRecognizedText;
+              }
+            }
+          }
+        } catch (_) {
+          if (importedDelta.isEmpty) rethrow;
+          // Keep successfully recognized image pages when the PDF retry fails.
+        }
+      }
+
+      if (!mounted) return;
+      if (importedDelta.isEmpty ||
+          recognizedText.trim().isEmpty) {
+        throw const FormatException(
+          'স্ক্যান করা পৃষ্ঠা থেকে কোনো লেখা উদ্ধার করা যায়নি।',
+        );
+      }
+
+      final reportedPageCount = scannedPdf?.pageCount ?? 0;
+      final pageCount = reportedPageCount > 0 ? reportedPageCount : imagePaths.length;
+      if (scannedPdfFile != null &&
+          await scannedPdfFile.exists() &&
+          await scannedPdfFile.length() <= PdfToDocumentService.maxPdfBytes) {
+        if (!mounted) return;
+        final sharePdf = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(_t('স্ক্যান PDF', 'Scanned PDF')),
+            content: Text(_t(
+              'সম্পাদনাযোগ্য Writer ডকুমেন্ট তৈরির পাশাপাশি মূল স্ক্যান PDF-টিও Share করবেন?',
+              'Would you also like to share the original scanned PDF alongside the editable Writer document?',
+            )),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(_t('শুধু Writer', 'Writer only')),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(_t('PDF Share', 'Share PDF')),
+              ),
+            ],
+          ),
+        );
+        if (sharePdf == true && mounted) {
+          try {
+            final shareBytes = await scannedPdfFile.readAsBytes();
+            if (shareBytes.length != await scannedPdfFile.length()) {
+              throw const FileSystemException('The scanned PDF changed while being shared.');
+            }
+            await Printing.sharePdf(
+              bytes: shareBytes,
+              filename: 'OFFYNEXBD-Scanned-Document.pdf',
+            );
+          } catch (error) {
+            if (mounted) {
+              _showMessage(_t(
+                'মূল PDF Share করা যায়নি: $error',
+                'Could not share the original scan PDF: $error',
+              ));
+            }
+          }
+        }
+      }
+      if (!mounted) return;
+      await _saveImportedWriterDocument(
+        WriterImportedDocument(
+          delta: importedDelta,
+          title: 'Scanned Document',
+          format: skippedPages > 0
+              ? 'Document Scan + OCR (partial, $pageCount pages)'
+              : 'Document Scan + OCR ($pageCount pages)',
+        ),
+      );
+      if (skippedPages > 0 && mounted) {
+        _showMessage(_t(
+          '$skippedPagesটি পৃষ্ঠা থেকে লেখা উদ্ধার করা যায়নি।',
+          'Text could not be extracted from $skippedPages scanned page(s).',
+        ));
+      }
+    } catch (error) {
+      if (mounted) {
+        _showMessage(_t(
+          'Document Scan সম্পন্ন হয়নি: $error',
+          'Document scan could not be completed: $error',
+        ));
+      }
+    } finally {
+      try {
+        await scanner.close();
+      } catch (_) {
+        // Preserve the scan/import result if native scanner cleanup fails.
+      }
+    }
+  }
+
   Future<void> exportOdt() async {
     try {
       await saveDocument();
@@ -3533,6 +4107,138 @@ Future<void> showCustomFontSizeDialog() async {
       if (!mounted) return;
       _writerEditorKey.currentState?.requestKeyboard();
     });
+  }
+
+  Future<void> editCurrentPage() async {
+    if (_documentContentBlocked || !mounted) return;
+    try {
+      final page = _pageDimensions;
+      final contentWidth = math.max(1, page.width - (marginLeft + marginRight) * 96).toDouble();
+      final contentHeight = math.max(1, page.height - (marginTop + marginBottom) * 96).toDouble();
+      final source = _documentDeltaCache
+          .map((operation) => Map<String, dynamic>.from(operation))
+          .toList(growable: false);
+      final layout = _measuredPageLayoutFor(
+        maxWidth: contentWidth,
+        pageContentHeight: contentHeight,
+        textDirection: Directionality.of(context),
+      );
+      final projection = WriterPageProjection.fromMeasuredLayout(
+        delta: source,
+        layout: layout,
+      );
+      final caret = quillController.selection.extentOffset
+          .clamp(0, projection.documentLength).toInt();
+      final pageIndex = projection.pageIndexForOffset(caret);
+      final pageProjection = projection.pages[pageIndex];
+      final pageLength = pageProjection.endOffset - pageProjection.startOffset;
+      final editableLength = math.max(
+        0,
+        pageLength - (pageProjection.endsWithExplicitBreak ? 1 : 0),
+      ).toInt();
+      if (editableLength == 0) {
+        _showMessage(_t(
+          'এই পৃষ্ঠাটি ফাঁকা। মূল সম্পাদকে লেখা যোগ করুন।',
+          'This page is empty. Add content in the main editor.',
+        ));
+        return;
+      }
+      final pageDelta = pageProjection.operations
+          .where((operation) => !operation.isPageBreak)
+          .map((operation) => Map<String, dynamic>.from(operation.operation))
+          .toList();
+      var editorSentinelAdded = false;
+      if (pageDelta.isEmpty) {
+        pageDelta.add(<String, dynamic>{'insert': '\n'});
+        editorSentinelAdded = true;
+      } else {
+        final lastInsert = pageDelta.last['insert'];
+        if (lastInsert is! String || !lastInsert.endsWith('\n')) {
+          pageDelta.add(<String, dynamic>{'insert': '\n'});
+          editorSentinelAdded = true;
+        }
+      }
+      final replacement = await showDialog<List<Map<String, dynamic>>>(
+        context: context,
+        builder: (_) => _WriterPageEditDialog(
+          pageNumber: pageIndex + 1,
+          pageDelta: pageDelta,
+          isBangla: widget.isBangla,
+        ),
+      );
+      if (!mounted || replacement == null) return;
+      final latest = quillController.document.toDelta().toJson()
+          .map((operation) => Map<String, dynamic>.from(operation))
+          .toList(growable: false);
+      final pageReplacement = replacement
+          .map((operation) => Map<String, dynamic>.from(operation))
+          .toList();
+      // Quill requires a terminal newline. Remove only an editor-added
+      // sentinel when the visual page ends inside a source paragraph.
+      if (editorSentinelAdded && pageReplacement.isNotEmpty) {
+        final last = pageReplacement.last;
+        final insert = last['insert'];
+        if (insert is String && insert.endsWith('\n')) {
+          final shortened = insert.substring(0, insert.length - 1);
+          if (shortened.isEmpty) {
+            pageReplacement.removeLast();
+          } else {
+            pageReplacement[pageReplacement.length - 1] = <String, dynamic>{
+              'insert': shortened,
+              if (last['attributes'] is Map)
+                'attributes': Map<String, dynamic>.from(last['attributes'] as Map),
+            };
+          }
+        }
+      }
+      projection.replacePageRange(
+        pageIndex: pageIndex,
+        startPageOffset: 0,
+        endPageOffset: editableLength,
+        replacement: pageReplacement,
+        canonicalDelta: latest,
+      );
+      final change = Delta()
+        ..retain(pageProjection.startOffset)
+        ..delete(editableLength);
+      for (final operation in pageReplacement) {
+        change.insert(
+          operation['insert'],
+          operation['attributes'] is Map
+              ? Map<String, dynamic>.from(operation['attributes'] as Map)
+              : null,
+        );
+      }
+      final replacementLength = pageReplacement.fold<int>(0, (length, operation) {
+        final insert = operation['insert'];
+        return length + (insert is String ? insert.length : 1);
+      });
+      final nextCaret = (pageProjection.startOffset + replacementLength - 1)
+          .clamp(0, quillController.document.length - editableLength + replacementLength - 1)
+          .toInt();
+      // Compose through Quill's normal document change pipeline so undo/redo,
+      // autosave, revision capture and selection transforms remain connected.
+      quillController.compose(
+        change,
+        TextSelection.collapsed(offset: nextCaret),
+        ChangeSource.local,
+      );
+      quillController.updateSelection(
+        TextSelection.collapsed(
+          offset: nextCaret.clamp(0, quillController.document.length - 1).toInt(),
+        ),
+        ChangeSource.local,
+      );
+      scheduleSave();
+      _showMessage(_t(
+        'পৃষ্ঠা ${pageIndex + 1} সংশোধন সংরক্ষিত হয়েছে।',
+        'Page ${pageIndex + 1} changes have been applied.',
+      ));
+    } catch (error) {
+      if (mounted) {
+        _showMessage(_t('পৃষ্ঠা সম্পাদনা করা যায়নি: $error', 'Could not edit this page: $error'));
+      }
+    }
   }
 
   WriterAutomaticPageLayout _measuredPageLayoutFor({
@@ -3902,6 +4608,7 @@ Future<void> showCustomFontSizeDialog() async {
         title: Text(_t('বুকমার্ক যোগ করুন', 'Add Bookmark')),
         content: TextField(
           controller: nameController,
+          maxLength: 120,
           autofocus: true,
           textCapitalization: TextCapitalization.sentences,
           decoration: InputDecoration(
@@ -3923,7 +4630,7 @@ Future<void> showCustomFontSizeDialog() async {
         ],
       ),
     );
-    nameController.dispose();
+    disposeWriterResourcesAfterTransition(nameController.dispose);
     if (name == null || name.trim().isEmpty || !mounted) return;
 
     final plainText = quillController.document.toPlainText();
@@ -3931,6 +4638,12 @@ Future<void> showCustomFontSizeDialog() async {
     final offset = quillController.selection.isValid
         ? quillController.selection.start.clamp(0, maximumOffset).toInt()
         : 0;
+    final textAnchor = WriterTextAnchor.capture(
+      plainText,
+      start: offset,
+      end: offset,
+      contextLength: 24,
+    );
     final anchorStart = math.max(0, offset - 24).toInt();
     final anchorEnd = math.min(plainText.length, offset + 24).toInt();
     final anchorText = plainText.substring(anchorStart, anchorEnd);
@@ -3948,6 +4661,8 @@ Future<void> showCustomFontSizeDialog() async {
       'offset': offset,
       'anchorText': anchorText,
       'anchorOffset': offset - anchorStart,
+      'anchorPrefix': textAnchor['anchorPrefix'],
+      'anchorSuffix': textAnchor['anchorSuffix'],
     };
 
     setState(() {
@@ -3965,11 +4680,24 @@ Future<void> showCustomFontSizeDialog() async {
     final plainText = quillController.document.toPlainText();
     final maximumOffset = math.max(0, plainText.length - 1).toInt();
     final rawOffset = bookmark['offset'];
-    final storedOffset = rawOffset is num ? rawOffset.toInt() : 0;
+    final storedOffset = rawOffset is num && rawOffset.isFinite
+        ? rawOffset.clamp(0, maximumOffset).toInt()
+        : 0;
     final anchorText = bookmark['anchorText']?.toString() ?? '';
     final rawAnchorOffset = bookmark['anchorOffset'];
-    final anchorOffset =
-        rawAnchorOffset is num ? rawAnchorOffset.toInt() : 0;
+    final anchorOffset = rawAnchorOffset is num && rawAnchorOffset.isFinite
+        ? rawAnchorOffset.clamp(0, anchorText.length).toInt()
+        : 0;
+    final anchorPrefix = bookmark['anchorPrefix']?.toString() ?? '';
+    final anchorSuffix = bookmark['anchorSuffix']?.toString() ?? '';
+    if (anchorPrefix.isNotEmpty || anchorSuffix.isNotEmpty) {
+      return WriterTextAnchor.resolve(
+        plainText,
+        storedOffset: storedOffset,
+        prefix: anchorPrefix,
+        suffix: anchorSuffix,
+      ).clamp(0, maximumOffset).toInt();
+    }
 
     if (anchorText.isNotEmpty) {
       var searchFrom = 0;
@@ -4209,6 +4937,7 @@ Future<void> showCustomFontSizeDialog() async {
             label: Text(_t('Shape', 'Shape')),
           ),
           ElevatedButton.icon(
+            key: const ValueKey('writer-insert-page-break'),
             onPressed: insertWriterPageBreak,
             icon: const Icon(Icons.insert_page_break),
             label: Text(_t('পৃষ্ঠা বিরতি', 'Page Break')),
@@ -4281,7 +5010,7 @@ Future<void> showCustomFontSizeDialog() async {
         ],
       ),
     );
-    controller.dispose();
+    disposeWriterResourcesAfterTransition(controller.dispose);
     if (result == null || !mounted) return;
     setState(() {
       if (result.isEmpty) {
@@ -4301,7 +5030,7 @@ Future<void> showCustomFontSizeDialog() async {
     quillController.replaceText(
       start,
       length,
-      BlockEmbed.custom(const WriterPageBreakEmbed()),
+      const WriterPageBreakEmbed(),
       TextSelection.collapsed(offset: start + 1),
     );
     scheduleSave();
@@ -4390,6 +5119,16 @@ Future<void> showCustomFontSizeDialog() async {
         BlockEmbed.image(replacementPath),
         TextSelection.collapsed(offset: matchingOffset + 1),
       );
+      final oldPathStillUsed = quillController.document
+          .toDelta()
+          .toJson()
+          .any((operation) {
+        final insert = operation['insert'];
+        return insert is Map && insert['image'] == imagePath;
+      });
+      if (!oldPathStillUsed) {
+        writerImageAltTexts.remove(imagePath);
+      }
       scheduleSave();
       _showMessage(_t(
         'ছবির Crop ও Resize প্রয়োগ হয়েছে।',
@@ -4443,7 +5182,7 @@ Future<void> showCustomFontSizeDialog() async {
     quillController.replaceText(
       start,
       selection.end - selection.start,
-      BlockEmbed.custom(WriterShapeEmbed.fromData(data)),
+      WriterShapeEmbed.fromData(data),
       TextSelection.collapsed(offset: start + 1),
     );
     scheduleSave();
@@ -4462,7 +5201,7 @@ Future<void> showCustomFontSizeDialog() async {
     var nearestDistance = 0x7fffffff;
     for (final operation in quillController.document.toDelta().toJson()) {
       final insert = operation['insert'];
-      if (insert is Map && insert[WriterShapeEmbed.embedType] == raw) {
+      if (insert is Map && writerCustomEmbedValue(insert, WriterShapeEmbed.embedType) == raw) {
         final distance = (offset - originalOffset).abs();
         if (distance < nearestDistance) {
           nearestDistance = distance;
@@ -4475,7 +5214,7 @@ Future<void> showCustomFontSizeDialog() async {
     quillController.replaceText(
       matchingOffset,
       1,
-      BlockEmbed.custom(WriterShapeEmbed.fromData(data)),
+      WriterShapeEmbed.fromData(data),
       TextSelection.collapsed(offset: matchingOffset + 1),
     );
     scheduleSave();
@@ -4493,9 +5232,7 @@ Future<void> showCustomFontSizeDialog() async {
     quillController.replaceText(
       start,
       length,
-      BlockEmbed.custom(
-        WriterTableBlockEmbed.fromData(data),
-      ),
+      WriterTableBlockEmbed.fromData(data),
       TextSelection.collapsed(offset: start + 1),
     );
   }
@@ -4516,6 +5253,15 @@ Future<void> insertWriterImage() async {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(_t('ছবির ফাইলের সাইজ পড়া যায়নি।', 'Could not read the image file size.')),
+        ),
+      );
+      return;
+    }
+
+    if (fileSize <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_t('ছবির ফাইলটি খালি।', 'The selected image file is empty.')),
         ),
       );
       return;
@@ -4547,6 +5293,9 @@ Future<void> insertWriterImage() async {
     }
 
     var bytes = await pickedFile.readAsBytes();
+    if (bytes.length != fileSize) {
+      throw const FileSystemException('The selected image changed while being read.');
+    }
     final isPng = bytes.length >= 8 &&
         bytes[0] == 0x89 &&
         bytes[1] == 0x50 &&
@@ -4561,6 +5310,22 @@ Future<void> insertWriterImage() async {
         bytes[1] == 0xD8 &&
         bytes[2] == 0xFF;
     var storedExtension = isPng ? 'png' : isJpeg ? 'jpg' : 'png';
+    // Compressed file size alone does not bound decoded bitmap memory. Check
+    // the source dimensions before retaining or converting any image format.
+    final dimensionCodec = await ui.instantiateImageCodec(bytes);
+    try {
+      final dimensionFrame = await dimensionCodec.getNextFrame();
+      try {
+        WriterImageEditDialog.validateSourceDimensions(
+          dimensionFrame.image.width,
+          dimensionFrame.image.height,
+        );
+      } finally {
+        dimensionFrame.image.dispose();
+      }
+    } finally {
+      dimensionCodec.dispose();
+    }
     if (!isPng && !isJpeg) {
       final codec = await ui.instantiateImageCodec(bytes);
       try {
@@ -4606,7 +5371,22 @@ Future<void> insertWriterImage() async {
       '$storedExtension',
     );
 
-    await savedImage.writeAsBytes(bytes, flush: true);
+    final pendingImage = File('${savedImage.path}.pending');
+    try {
+      await pendingImage.writeAsBytes(bytes, flush: true);
+      if (await pendingImage.length() != bytes.length) {
+        throw const FileSystemException('Writer image was not fully written.');
+      }
+      await pendingImage.rename(savedImage.path);
+    } catch (_) {
+      try {
+        if (await pendingImage.exists()) await pendingImage.delete();
+      } catch (_) {}
+      try {
+        if (await savedImage.exists()) await savedImage.delete();
+      } catch (_) {}
+      rethrow;
+    }
     if (!mounted) {
       try {
         await savedImage.delete();
@@ -4666,13 +5446,29 @@ Future<void> insertWriterImage() async {
     quillController.replaceText(
       offset,
       1,
-      BlockEmbed.custom(
-        WriterTableBlockEmbed.fromData(updatedData),
-      ),
+      WriterTableBlockEmbed.fromData(updatedData),
       TextSelection.collapsed(offset: offset + 1),
     );
   }
   
+  void _disposeWriterResourcesAfterFrame() {
+    final editorNode = editorFocusNode;
+    final titleNode = titleFocusNode;
+    final title = titleController;
+    final quill = quillController;
+    final transform = _pageTransformController;
+    // Detach focus nodes immediately so their listeners are cleared before
+    // FocusManager processes the removal. Quill/TextField controllers remain
+    // alive through outgoing route transitions.
+    editorNode.dispose();
+    titleNode.dispose();
+    disposeWriterResourcesAfterTransition(() {
+      transform.dispose();
+      title.dispose();
+      quill.dispose();
+    });
+  }
+
   @override
   void dispose() {
     saveTimer?.cancel();
@@ -4680,11 +5476,7 @@ Future<void> insertWriterImage() async {
     // The recovery-only view must never persist its temporary empty editor,
     // including through the final save normally performed during disposal.
     if (_documentContentBlocked) {
-      _pageTransformController.dispose();
-      editorFocusNode.dispose();
-      titleFocusNode.dispose();
-      titleController.dispose();
-      quillController.dispose();
+      _disposeWriterResourcesAfterFrame();
       super.dispose();
       return;
     }
@@ -4727,11 +5519,7 @@ Future<void> insertWriterImage() async {
         })
         .catchError((Object error) {});
 
-    _pageTransformController.dispose();
-    editorFocusNode.dispose();
-    titleFocusNode.dispose();
-    titleController.dispose();
-    quillController.dispose();
+    _disposeWriterResourcesAfterFrame();
 
     super.dispose();
   }
@@ -4790,6 +5578,7 @@ Future<void> insertWriterImage() async {
           enabled: !_documentContentBlocked,
           onChanged: (_) => scheduleSave(),
           maxLines: 1,
+          maxLength: WriterDocumentCodec.maxDocumentTitleLength,
           textInputAction: TextInputAction.done,
           style: const TextStyle(
             color: Colors.white,
@@ -4799,6 +5588,7 @@ Future<void> insertWriterImage() async {
           decoration: InputDecoration(
             isDense: true,
             border: InputBorder.none,
+            counterText: '',
             hintText: _t('ডকুমেন্টের নাম', 'Document name'),
             hintStyle: const TextStyle(color: Colors.white70, fontSize: 14),
             contentPadding: const EdgeInsets.symmetric(vertical: 5),
@@ -4837,6 +5627,7 @@ Future<void> insertWriterImage() async {
                     focusNode: titleFocusNode,
                     onChanged: (_) => scheduleSave(),
                     maxLines: 1,
+                    maxLength: WriterDocumentCodec.maxDocumentTitleLength,
                     textInputAction: TextInputAction.done,
                     style: const TextStyle(
                       color: Colors.white,
@@ -4846,6 +5637,7 @@ Future<void> insertWriterImage() async {
                     decoration: InputDecoration(
                       isDense: true,
                       border: InputBorder.none,
+                      counterText: '',
                       hintText: _t('ডকুমেন্টের নাম', 'Document name'),
                       hintStyle: const TextStyle(
                         color: Colors.white70,
@@ -4971,8 +5763,9 @@ Future<void> insertWriterImage() async {
                     displayHeight * estimatedPageCount;
 
                 return SingleChildScrollView(
+                  key: const ValueKey('writer-document-scrollview'),
                   physics: const ClampingScrollPhysics(),
-                  padding: const EdgeInsets.only(bottom: 24),
+                  padding: const EdgeInsets.only(bottom: 120),
                   child: SizedBox(
                     height: documentCanvasHeight + 24,
                     child: InteractiveViewer(
@@ -5008,6 +5801,15 @@ Future<void> insertWriterImage() async {
                                       pageCount: estimatedPageCount,
                                       pageColor: Color(pageBackgroundColorValue),
                                       showBorder: showPageBorder,
+                                      scale: scale,
+                                      marginTop: marginTop,
+                                      marginBottom: marginBottom,
+                                      marginLeft: marginLeft,
+                                      marginRight: marginRight,
+                                      headerText: headerText,
+                                      footerText: footerText,
+                                      textDirection: Directionality.of(context),
+                                      isBangla: widget.isBangla,
                                     ),
                                   ),
                                 ),
@@ -5130,6 +5932,141 @@ Future<void> insertWriterImage() async {
 }
 
     
+class _WriterPageEditDialog extends StatefulWidget {
+  const _WriterPageEditDialog({
+    required this.pageNumber,
+    required this.pageDelta,
+    required this.isBangla,
+  });
+
+  final int pageNumber;
+  final List<Map<String, dynamic>> pageDelta;
+  final bool isBangla;
+
+  @override
+  State<_WriterPageEditDialog> createState() => _WriterPageEditDialogState();
+}
+
+class _WriterPageEditDialogState extends State<_WriterPageEditDialog> {
+  late final QuillController _controller;
+  late final FocusNode _focusNode;
+
+  String _t(String bn, String en) => widget.isBangla ? bn : en;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode = FocusNode();
+    _controller = QuillController(
+      document: Document.fromJson(normalizeWriterDelta(widget.pageDelta)),
+      selection: const TextSelection.collapsed(offset: 0),
+    );
+  }
+
+  Future<void> _editTable(BuildContext editorContext, Map<String, dynamic> data, int offset) async {
+    final updated = await showWriterTableEditor(
+      editorContext,
+      initialData: data,
+      isBangla: widget.isBangla,
+    );
+    if (updated == null || !mounted) return;
+    _controller.replaceText(
+      offset, 1, WriterTableBlockEmbed.fromData(updated),
+      TextSelection.collapsed(offset: offset + 1),
+    );
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    disposeWriterResourcesAfterTransition(_controller.dispose);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog.fullscreen(
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(_t('পৃষ্ঠা ${widget.pageNumber} সম্পাদনা', 'Edit page ${widget.pageNumber}')),
+          actions: [
+            TextButton.icon(
+              onPressed: () => Navigator.pop(
+                context,
+                _controller.document.toDelta().toJson()
+                    .map((operation) => Map<String, dynamic>.from(operation))
+                    .toList(growable: false),
+              ),
+              icon: const Icon(Icons.check),
+              label: Text(_t('প্রয়োগ করুন', 'Apply')),
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            Material(
+              color: Colors.white,
+              child: QuillSimpleToolbar(
+                controller: _controller,
+                config: const QuillSimpleToolbarConfig(
+                  multiRowsDisplay: false,
+                  showFontFamily: false,
+                  showFontSize: false,
+                  showBoldButton: true,
+                  showItalicButton: true,
+                  showUnderLineButton: true,
+                  showAlignmentButtons: false,
+                  showListNumbers: false,
+                  showListBullets: false,
+                  showIndent: false,
+                  showUndo: true,
+                  showRedo: true,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Container(
+                color: const Color(0xFFE9EDF2),
+                alignment: Alignment.topCenter,
+                padding: const EdgeInsets.all(12),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 900),
+                  child: Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      border: Border.all(color: const Color(0xFFD9E0EA)),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x18000000), blurRadius: 8, offset: Offset(0, 2)),
+                      ],
+                    ),
+                    padding: const EdgeInsets.all(28),
+                    child: QuillEditor.basic(
+                      controller: _controller,
+                      focusNode: _focusNode,
+                      config: QuillEditorConfig(
+                        expands: true,
+                        padding: EdgeInsets.zero,
+                        placeholder: _t('এই পৃষ্ঠায় লিখুন...', 'Edit this page...'),
+                        embedBuilders: [
+                          WriterTableEmbedBuilder(onEdit: _editTable, isBangla: widget.isBangla),
+                          WriterImageEmbedBuilder(isBangla: widget.isBangla),
+                          WriterShapeEmbedBuilder(isBangla: widget.isBangla),
+                          WriterPageBreakEmbedBuilder(isBangla: widget.isBangla),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _WriterHeaderFooterDialog extends StatefulWidget {
   final String initialHeader;
   final String initialFooter;
@@ -5162,8 +6099,10 @@ class _WriterHeaderFooterDialogState
 
   @override
   void dispose() {
-    _headerController.dispose();
-    _footerController.dispose();
+    disposeWriterResourcesAfterTransition(() {
+      _headerController.dispose();
+      _footerController.dispose();
+    });
     super.dispose();
   }
 
@@ -5222,6 +6161,15 @@ class _WriterPagesPainter extends CustomPainter {
   final int pageCount;
   final Color pageColor;
   final bool showBorder;
+  final double scale;
+  final double marginTop;
+  final double marginBottom;
+  final double marginLeft;
+  final double marginRight;
+  final String headerText;
+  final String footerText;
+  final TextDirection textDirection;
+  final bool isBangla;
 
   const _WriterPagesPainter({
     required this.pageWidth,
@@ -5229,7 +6177,46 @@ class _WriterPagesPainter extends CustomPainter {
     required this.pageCount,
     required this.pageColor,
     required this.showBorder,
+    required this.scale,
+    required this.marginTop,
+    required this.marginBottom,
+    required this.marginLeft,
+    required this.marginRight,
+    required this.headerText,
+    required this.footerText,
+    required this.textDirection,
+    required this.isBangla,
   });
+
+  void _paintPageText(
+    Canvas canvas, {
+    required String value,
+    required double x,
+    required double y,
+    required double maxWidth,
+    required Color color,
+  }) {
+    if (value.trim().isEmpty || maxWidth <= 0) return;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: value,
+        style: TextStyle(
+          color: color,
+          fontSize: 9.0 * scale,
+          fontWeight: FontWeight.w400,
+        ),
+      ),
+      textDirection: textDirection,
+      maxLines: 1,
+      ellipsis: '…',
+    );
+    try {
+      painter.layout(maxWidth: maxWidth);
+      painter.paint(canvas, Offset(x, y));
+    } finally {
+      painter.dispose();
+    }
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -5240,20 +6227,57 @@ class _WriterPagesPainter extends CustomPainter {
       ..color = const Color(0xFFD9E0EA)
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke;
+    final horizontalInset = (marginLeft * 96.0 * scale).toDouble();
+    final contentWidth = math.max(
+      1.0,
+      pageWidth - (marginLeft + marginRight) * 96 * scale,
+    ).toDouble();
 
     for (var index = 0; index < pageCount; index++) {
-      final rect = Rect.fromLTWH(
-        0,
-        index * pageHeight,
-        pageWidth,
-        pageHeight,
-      );
+      final pageTop = (index * pageHeight).toDouble();
+      final rect = Rect.fromLTWH(0, pageTop, pageWidth, pageHeight);
       final path = Path()..addRect(rect);
       canvas.drawShadow(path, const Color(0x33000000), 3, true);
       canvas.drawRect(rect, fill);
-      if (showBorder) {
-        canvas.drawRect(rect, border);
-      }
+      if (showBorder) canvas.drawRect(rect, border);
+
+      final header = WriterPageFields.resolve(
+        headerText,
+        page: index + 1,
+        pages: pageCount,
+        isBangla: isBangla,
+      );
+      final footer = WriterPageFields.resolve(
+        footerText,
+        page: index + 1,
+        pages: pageCount,
+        isBangla: isBangla,
+      );
+      final fontHeight = 11.0 * scale;
+      final headerY = (pageTop +
+          math.max(2.0, marginTop * 96 * scale - fontHeight - 3 * scale))
+          .toDouble();
+      final footerY = (pageTop +
+          pageHeight -
+          math.max(2.0, marginBottom * 96 * scale) +
+          3 * scale)
+          .toDouble();
+      _paintPageText(
+        canvas,
+        value: header,
+        x: horizontalInset,
+        y: headerY,
+        maxWidth: contentWidth,
+        color: const Color(0xFF526174),
+      );
+      _paintPageText(
+        canvas,
+        value: footer,
+        x: horizontalInset,
+        y: footerY,
+        maxWidth: contentWidth,
+        color: const Color(0xFF526174),
+      );
     }
   }
 
@@ -5263,7 +6287,16 @@ class _WriterPagesPainter extends CustomPainter {
         pageHeight != oldDelegate.pageHeight ||
         pageCount != oldDelegate.pageCount ||
         pageColor != oldDelegate.pageColor ||
-        showBorder != oldDelegate.showBorder;
+        showBorder != oldDelegate.showBorder ||
+        scale != oldDelegate.scale ||
+        marginTop != oldDelegate.marginTop ||
+        marginBottom != oldDelegate.marginBottom ||
+        marginLeft != oldDelegate.marginLeft ||
+        marginRight != oldDelegate.marginRight ||
+        headerText != oldDelegate.headerText ||
+        footerText != oldDelegate.footerText ||
+        textDirection != oldDelegate.textDirection ||
+        isBangla != oldDelegate.isBangla;
   }
 }
 
@@ -5496,9 +6529,17 @@ class WriterImageEmbedBuilder extends EmbedBuilder {
         final maxWidth = constraints.hasBoundedWidth
             ? constraints.maxWidth
             : double.infinity;
+        final decodeWidth = maxWidth.isFinite && maxWidth > 0
+            ? (maxWidth * MediaQuery.devicePixelRatioOf(context))
+                .ceil()
+                .clamp(1, 4096)
+                .toInt()
+            : null;
 
         Widget image({required bool preview}) => Image.file(
               File(imagePath),
+              cacheWidth: preview ? null : decodeWidth,
+              filterQuality: FilterQuality.medium,
               fit: BoxFit.contain,
               errorBuilder: (context, error, stackTrace) {
                 return preview

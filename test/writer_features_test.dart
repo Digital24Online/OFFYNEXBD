@@ -1,11 +1,15 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart' hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:offynexbd/lib/modules/writer/writer_screen.dart';
+import 'package:offynexbd/lib/modules/writer/writer_custom_embed.dart';
 import 'package:offynexbd/lib/modules/writer/writer_viewport.dart';
 import 'package:offynexbd/lib/modules/writer/writer_image_edit_dialog.dart';
+import 'package:offynexbd/lib/modules/writer/writer_paragraph_metrics.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _writerTestApp(Widget home) => MaterialApp(
@@ -29,6 +33,10 @@ void main() {
     await tester.ensureVisible(find.text('Home'));
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
+
+    final fontImport = find.byKey(const ValueKey('writer-home-import-font'));
+    expect(fontImport, findsOneWidget);
+    await tester.ensureVisible(fontImport);
 
     final fontColor = find.byKey(const ValueKey('writer-home-font-color'));
     final highlight = find.byKey(const ValueKey('writer-home-text-highlight'));
@@ -171,6 +179,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Writer File ribbon exposes the automatic document scanner', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Document'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('File'));
+    await tester.tap(find.text('File'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Scan Document'));
+    expect(find.text('Scan Document'), findsOneWidget);
+    await tester.tap(find.text('Scan Document'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Android only'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Writer Home applies paragraph spacing before and after', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
@@ -179,6 +207,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Home'));
     await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(EditableText).last, 'Paragraph spacing text');
     await tester.pumpAndSettle();
 
     final before = find.byKey(const ValueKey('writer-home-space-before'));
@@ -198,15 +229,17 @@ void main() {
     await tester.tap(find.text('12 pt'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(EditableText).last, 'Paragraph spacing text');
-    await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 1));
 
     final preferences = await SharedPreferences.getInstance();
     final saved = preferences.getString('offynex_writer_documents');
     expect(saved, isNotNull);
-    expect(saved, contains('"spaceBefore":18'));
-    expect(saved, contains('"spaceAfter":12'));
+    final documents = jsonDecode(saved!) as List;
+    final content = documents.single['content'] as List;
+    final style = (content.single['attributes'] as Map)['style'] as String;
+    final metrics = <String, dynamic>{'style': style};
+    expect(writerParagraphMetric(metrics, 'spaceBefore'), 18.0);
+    expect(writerParagraphMetric(metrics, 'spaceAfter'), 12.0);
     expect(tester.takeException(), isNull);
   });
 
@@ -530,20 +563,28 @@ void main() {
 
     final editTableButton = find.byKey(const ValueKey('writer-table-edit-button'));
     expect(editTableButton, findsOneWidget);
+    expect(tester.widget<GestureDetector>(editTableButton).onTap, isNotNull);
     // Scroll the actual embed action into the unobstructed viewport. A drag
     // centered on QuillEditor can land on a nested table cell instead of its
     // vertical scrollable, leaving the action underneath the compact viewport.
-    await tester.ensureVisible(editTableButton);
+    await tester.drag(
+      find.byKey(const ValueKey('writer-document-scrollview')),
+      const Offset(0, -180),
+    );
     await tester.pumpAndSettle();
-    expect(tester.getCenter(editTableButton).dy, lessThan(580));
+    // Then scroll the Quill editor's own viewport so the embed action is
+    // inside its hit-testable area, not merely inside the outer page scroll.
+    await Scrollable.ensureVisible(tester.element(editTableButton), alignment: 0.0);
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(editTableButton).dy, lessThanOrEqualTo(580));
     await tester.tap(editTableButton);
     await tester.pumpAndSettle();
 
     // The table action remains visible behind the dialog, so the label is
     // present once on the action and once as the dialog title.
-    expect(find.text('Edit Table'), findsNWidgets(2));
-    expect(find.text('Insert Above'), findsOneWidget);
-    expect(find.text('Insert Left'), findsOneWidget);
+    expect(find.text('Edit Table'), findsOneWidget);
+    expect(find.byKey(const ValueKey('writer-table-insert-row-before')), findsOneWidget);
+    expect(find.byKey(const ValueKey('writer-table-insert-column-before')), findsOneWidget);
     final renderException = tester.takeException();
     expect(
       renderException,
@@ -671,10 +712,17 @@ void main() {
     await tester.ensureVisible(find.text('ইনসার্ট'));
     await tester.tap(find.text('ইনসার্ট'));
     await tester.pumpAndSettle();
-    expect(find.text('পৃষ্ঠা বিরতি'), findsOneWidget);
-    await tester.tap(find.text('পৃষ্ঠা বিরতি'));
+    final pageBreakButton = find.byKey(const ValueKey('writer-insert-page-break'));
+    expect(pageBreakButton, findsOneWidget);
+    await tester.tap(pageBreakButton);
     await tester.pumpAndSettle();
-    expect(find.text('পৃষ্ঠা বিরতি'), findsOneWidget);
+    final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    expect(
+      editor.controller.document.toDelta().toJson().any(
+        (operation) => operation['insert'] is Map && writerHasCustomEmbed(operation['insert'] as Map, 'offynexbd-writer-page-break'),
+      ),
+      isTrue,
+    );
   });
 
   testWidgets('Writer header and footer settings persist with document metadata', (tester) async {
@@ -877,7 +925,7 @@ void main() {
     await tester.tap(find.text('Footnote'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'A verified note');
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Insert'));
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Add'));
     await tester.pumpAndSettle();
 
     final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));

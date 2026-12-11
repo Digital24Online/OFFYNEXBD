@@ -7,6 +7,7 @@ on:
     branches:
       - main
       - work/writer-sheets-pdf-scan-completion-20261120
+      - writer/completion-hardening-20261207
     paths:
       - 'lib/**'
       - 'modules/**'
@@ -193,7 +194,29 @@ jobs:
       - name: Build Android APK
         env:
           BUILD_NUMBER: ${{ github.run_number }}
-        run: flutter build apk --release --build-number="$BUILD_NUMBER"
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOG_FILE="$RUNNER_TEMP/offynexbd-android-build.log"
+          for attempt in 1 2 3 4; do
+            echo "Android release build attempt $attempt/4"
+            set +e
+            flutter build apk --release --build-number="$BUILD_NUMBER" 2>&1 | tee "$LOG_FILE"
+            BUILD_STATUS=${PIPESTATUS[0]}
+            set -e
+            if [ "$BUILD_STATUS" -eq 0 ]; then
+              exit 0
+            fi
+            if ! grep -Eqi 'HTTP 429|status code 429|Too Many Requests|HTTP 5[0-9][0-9]|status code 5[0-9][0-9]|Connection reset|Temporary failure in name resolution|timed out' "$LOG_FILE"; then
+              echo "Android release build failed for a non-transient error."
+              exit "$BUILD_STATUS"
+            fi
+            if [ "$attempt" -eq 4 ]; then
+              echo "Android release build exhausted four attempts after transient dependency/network failures."
+              exit "$BUILD_STATUS"
+            fi
+            sleep $((attempt * 20))
+          done
 
       - name: Verify Release APK Signature and Install Metadata
         env:

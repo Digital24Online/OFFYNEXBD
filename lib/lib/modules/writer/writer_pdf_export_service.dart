@@ -10,32 +10,56 @@ import 'writer_page_break.dart';
 import 'writer_table.dart';
 import 'writer_paragraph_metrics.dart';
 import 'writer_shapes.dart';
+import 'writer_custom_embed.dart';
 
 /// Builds Writer print/PDF output with HarfBuzz-compatible OpenType Bengali shaping.
 class WriterPdfExportService {
+  static const int _maxImagePixels = 40 * 1000 * 1000;
+
+  static void validateImageDimensions(int width, int height) {
+    if (width <= 0 || height <= 0 || width > _maxImagePixels ~/ height) {
+      throw const FormatException(
+        'Writer images must not exceed 40 megapixels for PDF export.',
+      );
+    }
+  }
+
   static Future<Uint8List> _pdfSafeImageBytes(Uint8List bytes) async {
     final isPng = bytes.length >= 8 &&
         bytes[0] == 0x89 &&
         bytes[1] == 0x50 &&
         bytes[2] == 0x4E &&
-        bytes[3] == 0x47;
+        bytes[3] == 0x47 &&
+        bytes[4] == 0x0D &&
+        bytes[5] == 0x0A &&
+        bytes[6] == 0x1A &&
+        bytes[7] == 0x0A;
     final isJpeg = bytes.length >= 3 &&
         bytes[0] == 0xFF &&
         bytes[1] == 0xD8 &&
         bytes[2] == 0xFF;
-    if (isPng || isJpeg) return bytes;
 
+    // Imported or legacy documents can bypass the image-insertion guard.
+    // Validate decoded dimensions at the export boundary as well.
     final codec = await ui.instantiateImageCodec(bytes);
     try {
+      // Keep one decoded frame alive through validation and PNG conversion.
+      // Animated codecs may invalidate subsequent frames after disposal.
       final frame = await codec.getNextFrame();
       try {
+        validateImageDimensions(frame.image.width, frame.image.height);
+        if (isPng || isJpeg) return bytes;
         final pngData = await frame.image.toByteData(
           format: ui.ImageByteFormat.png,
         );
         if (pngData == null) {
           throw const FormatException('Image could not be converted for PDF export.');
         }
-        return pngData.buffer.asUint8List();
+        final result = pngData.buffer.asUint8List();
+        if (result.length > 15 * 1024 * 1024) {
+          throw const FormatException('Converted PDF image exceeds 15 MB.');
+        }
+        return result;
       } finally {
         frame.image.dispose();
       }
@@ -94,7 +118,15 @@ class WriterPdfExportService {
       // Previously English-only runs always fell back to Noto Sans, silently
       // losing the chosen font in PDF/print output.
       if (custom != null) return custom;
-      if (family == 'serif') return serifFont;
+      final normalizedFamily = family?.toLowerCase() ?? '';
+      if (normalizedFamily == 'serif' ||
+          normalizedFamily.contains('noto serif')) {
+        return serifFont;
+      }
+      if (normalizedFamily == 'sans-serif' ||
+          normalizedFamily.contains('noto sans')) {
+        return sansFont;
+      }
       if (!_containsBangla(text)) return latinFont;
       return sansFont;
     }
@@ -285,15 +317,20 @@ class WriterPdfExportService {
         }
       } else if (insert is Map) {
         flushParagraph();
-        if (insert.containsKey('image')) {
-          final path = insert['image']?.toString() ?? '';
+        final payload = decodeWriterCustomEmbed(insert) ?? insert;
+        if (payload.containsKey('image')) {
+          final path = payload['image']?.toString() ?? '';
           final file = File(path);
           if (!await file.exists()) {
             throw StateError('Writer image file is missing: $path');
           }
-          final imageBytes = await file.readAsBytes();
-          if (imageBytes.isEmpty || imageBytes.length > 15 * 1024 * 1024) {
+          final imageLength = await file.length();
+          if (imageLength <= 0 || imageLength > 15 * 1024 * 1024) {
             throw const FormatException('Writer image is empty or exceeds 15 MB.');
+          }
+          final imageBytes = await file.readAsBytes();
+          if (imageBytes.length != imageLength) {
+            throw const FileSystemException('Writer image changed while being exported.');
           }
           if (imageBytes.isNotEmpty) {
             final pdfImageBytes = await _pdfSafeImageBytes(imageBytes);
@@ -315,11 +352,11 @@ class WriterPdfExportService {
               ),
             );
           }
-        } else if (insert.containsKey(WriterPageBreakEmbed.embedType)) {
+        } else if (payload.containsKey(WriterPageBreakEmbed.embedType)) {
           widgets.add(pw.NewPage());
-        } else if (insert.containsKey('offynexbd-writer-table')) {
+        } else if (payload.containsKey('offynexbd-writer-table')) {
           widgets.add(_tableWidget(
-            insert['offynexbd-writer-table']?.toString() ?? '{}',
+            payload['offynexbd-writer-table']?.toString() ?? '{}',
             sansFont,
             latinFont,
             imageContentWidth(
@@ -328,9 +365,9 @@ class WriterPdfExportService {
               marginRight: marginRight,
             ),
           ));
-        } else if (insert.containsKey(WriterShapeEmbed.embedType)) {
+        } else if (payload.containsKey(WriterShapeEmbed.embedType)) {
           final shape = WriterShapeEmbed.decode(
-            insert[WriterShapeEmbed.embedType]?.toString() ?? '{}',
+            payload[WriterShapeEmbed.embedType]?.toString() ?? '{}',
           );
           final type = shape['type'];
           final width = (shape['width'] as num).toDouble() * 0.75;
