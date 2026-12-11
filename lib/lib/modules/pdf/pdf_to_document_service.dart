@@ -342,7 +342,7 @@ class PdfToDocumentService {
       final text = entry.value.text.trim();
       if (text.isEmpty) continue;
       appendix
-        ..write('\\nPage ${entry.key + 1}\\n')
+        ..write(entry.key < 0 ? '\\nEmbedded images\\n' : '\\nPage ${entry.key + 1}\\n')
         ..write(text)
         ..write('\\n');
     }
@@ -364,13 +364,15 @@ class PdfToDocumentService {
     }
     final original = await dc.DocxReader.loadFromBytes(originalBytes);
     final elements = List<dc.DocxNode>.from(original.elements);
-    elements.add(dc.DocxParagraph.heading2('OCR text from scanned PDF pages'));
+    elements.add(dc.DocxParagraph.heading2('OCR text extracted from PDF'));
     final ordered = pages.entries.toList()
       ..sort((a, b) => a.key.compareTo(b.key));
     for (final entry in ordered) {
       final text = entry.value.text.trim();
       if (text.isEmpty) continue;
-      elements.add(dc.DocxParagraph.heading3('Page ${entry.key + 1}'));
+      elements.add(dc.DocxParagraph.heading3(
+        entry.key < 0 ? 'Embedded images' : 'Page ${entry.key + 1}',
+      ));
       for (final line in text.split('\\n')) {
         elements.add(dc.DocxParagraph.text(line));
       }
