@@ -1,35 +1,39 @@
 # OFFYNEX PDF — implementation and completion specification
 
-## Current implemented foundation
-- Validated PDF selection and read-only PDF preview with print/share.
-- PDF-to-Writer and image-to-Document conversion foundations; Bengali/English OCR attempt where supported.
-- Scan history can hand saved PDFs to the Reader. Original source bytes are retained during conversion.
-- Current Reader is read-only: preview, print and share are not PDF editing.
+## Implemented PDF workflow
+- Validate imported PDF signatures and size limits before parsing.
+- Open the original PDF in a print/share preview; the source bytes remain unchanged.
+- Compare two PDFs in synchronized side-by-side or overlay mode with word-level difference navigation.
+- Open the full PDF editing workspace from the Reader.
+- Edit page content and annotations; select, move, resize and rotate editable objects.
+- Page thumbnails and page navigation; duplicate, insert, delete, reorder, rotate and crop pages.
+- Insert/merge another PDF, export selected page ranges and split a document into separate PDFs.
+- Search and select PDF text; add highlights, underlines, strike-through, freehand ink, shapes, free text, notes, stamps, hyperlinks and images.
+- Crop/reposition placed images; undo and redo edits.
+- Fill and administer supported interactive form fields; add and manage signatures.
+- Create self-signed PDF identities and store private signing material and password-field secrets in the platform Keychain/Keystore; apply PAdES B-B digital signatures through the editor.
+- Apply actual content redaction through the editor engine rather than drawing a black rectangle over text.
+- Save edited documents, page exports and split outputs as separate user-selected copies. Opening or editing never silently overwrites the imported source.
+- Validate imported PDF, image and font bytes before passing them to the editor. The font picker includes bundled Noto Sans Bengali, Noto Serif Bengali and Noto Sans, plus external TTF/OTF fonts.
+- Convert PDF text, recognized tables and embedded images into Writer Delta/DOCX; prefer Bangla-aware extraction for Bijoy/ANSI-encoded PDFs.
+- Convert image files to editable Writer documents; preserve the original PDF when conversion is used.
+- Print and share through the existing native PDF preview.
+- OCR foundations support Bengali/English on platforms with a configured OCR engine; the Scan module contains the newer desktop Flusseract integration.
 
-## Remaining implementation — full document lifecycle
-### Page and content editing
-- Add page thumbnails, reorder, rotate, insert blank page, extract, duplicate, delete, merge and split.
-- Add text/object editing where technically possible, replace/add images, crop and reposition objects.
-- Add annotations: highlight, underline, strike-through, freehand drawing, shapes, sticky notes and comments.
-- Add secure redaction that removes underlying content rather than drawing over it.
+## Remaining implementation
+- Integrate desktop Flusseract OCR into the PDF conversion branch and make mixed text/scanned pages run OCR page-by-page without duplicating selectable text.
+- Add OCR confidence review/correction, page-level OCR selection, progress and cancellation in PDF-to-Writer.
+- Improve preservation of complex multi-column reading order, mixed text/image layouts, and tables across DOCX and Writer Delta.
+- Add PDF metadata and bookmark/outline editing, batch processing and PDF/A validation.
+- Add compression presets with before/after size and quality comparison.
+- Add a dedicated password-protected PDF open/save flow and encrypted import/export UI.
+- Add external PKCS#12/PEM certificate import and configurable trusted-root/revocation policy for signature verification.
+- Add fixtures and acceptance coverage for malformed, encrypted, mixed-content, multi-column, large and Bangla/English PDFs.
+- Verify real-device editing, file-picker save behavior, printer output and source-file immutability on Android, iOS, Windows and macOS.
 
-### Forms, signatures and security
-- Support interactive form fields, fill/validate/save/export filled forms.
-- Add digital signature creation, certificate chain validation and signature verification UI.
-- Add password-protected open/save, encryption, permissions and encrypted import/export; never log passwords.
-- Add metadata/bookmark/outline editor, full-text search and batch operations.
+## Source and acceptance areas
+- `pdf_reader_screen.dart`, `pdf_editor_screen.dart`, `pdf_to_document_screen.dart`, `pdf_to_document_service.dart`
+- `writer_pdf_export_service.dart`, `scan_document_service.dart`, and PDF/Writer import-export tests.
 
-### Conversion, OCR and performance
-- Add OCR review/correction, searchable text layer, page selection and conversion progress/cancel.
-- Handle multi-column layouts, tables, mixed scanned/text pages, malformed/encrypted/large PDFs and renderer fallback.
-- Add compression/optimization presets with measurable output size and quality comparison.
-- Keep original files immutable unless the user explicitly saves a new edited copy.
-
-## Required source/test areas
-- `pdf_reader_screen.dart`, `pdf_to_document_screen.dart`, `pdf_to_document_service.dart`
-- `scan_document_service.dart`, Writer import/export integration and PDF tests.
-
-## Acceptance gates
-- PDF fixtures for text, image, tables, scanned Bangla/English, encrypted, malformed and large files.
-- Verify page ordering, text layer, annotations, redaction, forms and signature behavior.
-- Analyze, full tests and signed Android build pass; physical device, PDF viewer and printer checks recorded.
+## Validation gates
+Run Analyze, the PDF and full test suites, signing-key verification, CI, Android Release Build, APK signature verification and APK package verification only after the remaining non-validation implementation work is complete.
