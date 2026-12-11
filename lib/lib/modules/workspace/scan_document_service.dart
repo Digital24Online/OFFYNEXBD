@@ -238,7 +238,16 @@ class ScanDocumentService {
     final recognizedText = extractedText.isNotEmpty
         ? extractedText
         : pageOcrText;
-    final savedFile = await _savePdf(bytes, preferredName: sourceName);
+    late final File savedFile;
+    try {
+      savedFile = await _savePdf(bytes, preferredName: sourceName);
+    } catch (_) {
+      // Page-image copies are derived data. If the canonical source PDF
+      // cannot be committed, roll back those copies rather than leaving
+      // orphaned page files that look like a successfully imported scan.
+      await deletePageImageCopies(pageImagePaths);
+      rethrow;
+    }
     return ScanCaptureResult(
       pdfBytes: bytes,
       pdfPath: savedFile.path,
