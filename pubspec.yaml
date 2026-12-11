@@ -36,7 +36,7 @@ dependencies:
   pdf: ^3.13.1
   bangla_pdf: ^1.9.2
   printing: ^5.14.2
-  docx_creator: ^1.2.3
+  docx_creator: ^1.4.0
   archive: ^4.0.7
   xml: ^7.0.1
   tesseract_ocr: ^0.6.0
