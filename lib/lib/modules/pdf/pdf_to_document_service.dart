@@ -336,7 +336,8 @@ class PdfToDocumentService {
               'স্ক্যান পৃষ্ঠা শনাক্ত করেছে; বাকি পৃষ্ঠাগুলোতে ফল পাওয়া যায়নি'
               '${omittedCount > 0 ? ' (প্রতি রানে সর্বোচ্চ $maxScanPdfOcrPages পৃষ্ঠা)' : ''}.';
         }
-      } else if (text.isEmpty && banglaText.isEmpty && images.isNotEmpty) {
+      } else if (ocrPageIndices == null &&
+          text.isEmpty && banglaText.isEmpty && images.isNotEmpty) {
         // Fallback for PDFs whose parser does not expose a page-sized scan
         // image (for example, a page built from many small image XObjects).
         try {
