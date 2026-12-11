@@ -4198,18 +4198,37 @@ Future<void> showCustomFontSizeDialog() async {
         replacement: pageReplacement,
         canonicalDelta: latest,
       );
-      quillController.document = Document.fromJson(_normalizeWriterDelta(updated));
+      final change = Delta()
+        ..retain(pageProjection.startOffset)
+        ..delete(editableLength);
+      for (final operation in pageReplacement) {
+        change.insert(
+          operation['insert'],
+          operation['attributes'] is Map
+              ? Map<String, dynamic>.from(operation['attributes'] as Map)
+              : null,
+        );
+      }
       final replacementLength = pageReplacement.fold<int>(0, (length, operation) {
         final insert = operation['insert'];
         return length + (insert is String ? insert.length : 1);
       });
       final nextCaret = (pageProjection.startOffset + replacementLength - 1)
-          .clamp(0, quillController.document.length - 1).toInt();
-      quillController.updateSelection(
+          .clamp(0, quillController.document.length - editableLength + replacementLength - 1)
+          .toInt();
+      // Compose through Quill's normal document change pipeline so undo/redo,
+      // autosave, revision capture and selection transforms remain connected.
+      quillController.compose(
+        change,
         TextSelection.collapsed(offset: nextCaret),
         ChangeSource.local,
       );
-      _bindDocumentChangeStream();
+      quillController.updateSelection(
+        TextSelection.collapsed(
+          offset: nextCaret.clamp(0, quillController.document.length - 1).toInt(),
+        ),
+        ChangeSource.local,
+      );
       scheduleSave();
       _showMessage(_t(
         'পৃষ্ঠা ${pageIndex + 1} সংশোধন সংরক্ষিত হয়েছে।',
