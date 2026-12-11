@@ -200,6 +200,7 @@ class PdfToDocumentService {
     bool allowEmptyText = false,
     PdfOcrCancellationToken? ocrCancelToken,
     void Function(int completed, int total)? onOcrProgress,
+    List<int>? ocrPageIndices,
   }) async {
     validatePdfBytes(bytes);
     ocrCancelToken?.throwIfCancelled();
@@ -282,6 +283,10 @@ class PdfToDocumentService {
       }
 
       ocrCancelToken?.throwIfCancelled();
+      if (ocrPageIndices != null) {
+        final selected = ocrPageIndices.toSet();
+        scannedPages.removeWhere((index) => !selected.contains(index));
+      }
       if (scannedPages.isNotEmpty) {
         final recognizedPages = await recognizePdfPagesWithConfidence(
           bytes,
@@ -350,6 +355,7 @@ class PdfToDocumentService {
             warning = 'OCR কোনো লেখা শনাক্ত করতে পারেনি।';
           }
         } catch (error) {
+          if (error is PdfOcrCancelledException) rethrow;
           warning = 'OCR সম্পন্ন হয়নি: $error';
         }
       } else if (text.isEmpty && banglaText.isEmpty) {
@@ -460,6 +466,385 @@ class PdfToDocumentService {
       .replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;')
       .replaceAll("'", '&#39;');
+
+  /// Parses user-selected 1-based page numbers/ranges such as "1-3,5".
+  /// Empty input selects all pages. Invalid, reversed or out-of-range values
+  /// are rejected instead of silently selecting a different page.
+  static List<int>? parseOcrPageSelection(String input, int pageCount) {
+    validatePageCount(pageCount);
+    final value = input.trim();
+    if (value.isEmpty) return null;
+    final selected = <int>{};
+    for (final token in value.split(',')) {
+      final part = token.trim();
+      if (part.isEmpty) {
+        throw const FormatException('পৃষ্ঠা নির্বাচন সঠিক নয়।');
+      }
+      final match = RegExp(r'^(\\d+)(?:\\s*-\\s*(\\d+))?
+      RegExp(r'\.(png|jpe?g|webp|bmp|tif?f)$', caseSensitive: false)
+          .hasMatch(name);
+
+  /// Validates image container bytes independently of the file extension.
+  static bool hasValidImageSignature(Uint8List bytes, String sourceName) {
+    if (bytes.isEmpty) return false;
+    switch (sourceName.split('.').last.toLowerCase()) {
+      case 'jpg':
+      case 'jpeg':
+        return bytes.length >= 3 && bytes[0] == 0xFF &&
+            bytes[1] == 0xD8 && bytes[2] == 0xFF;
+      case 'png':
+        return bytes.length >= 8 && bytes[0] == 0x89 && bytes[1] == 0x50 &&
+            bytes[2] == 0x4E && bytes[3] == 0x47 && bytes[4] == 0x0D &&
+            bytes[5] == 0x0A && bytes[6] == 0x1A && bytes[7] == 0x0A;
+      case 'webp':
+        return bytes.length >= 12 &&
+            String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' &&
+            String.fromCharCodes(bytes.sublist(8, 12)) == 'WEBP';
+      case 'bmp':
+        return bytes.length >= 2 && bytes[0] == 0x42 && bytes[1] == 0x4D;
+      case 'tif':
+      case 'tiff':
+        return bytes.length >= 4 &&
+            ((bytes[0] == 0x49 && bytes[1] == 0x49 && bytes[2] == 0x2A && bytes[3] == 0) ||
+             (bytes[0] == 0x4D && bytes[1] == 0x4D && bytes[2] == 0 && bytes[3] == 0x2A));
+      default:
+        return false;
+    }
+  }
+
+  static Future<PdfConversionResult> convertImage(
+    Uint8List imageBytes, {
+    required String sourceName,
+  }) async {
+    if (imageBytes.isEmpty || imageBytes.length > maxImageBytes ||
+        !isSupportedImageName(sourceName) ||
+        !hasValidImageSignature(imageBytes, sourceName)) {
+      throw const FormatException(
+        'সমর্থিত ছবি নির্বাচন করুন: JPG, JPEG, PNG, WEBP, BMP বা TIFF।',
+      );
+    }
+    final recognized = await recognizeImageBytes(
+      imageBytes,
+      sourceName: sourceName,
+    );
+    final fontData = await rootBundle.load('assets/fonts/NotoSansBengali.ttf');
+    final font = pw.Font.ttf(fontData);
+    final intermediatePdf = pw.Document();
+    intermediatePdf.addPage(
+      pw.MultiPage(
+        theme: pw.ThemeData.withFont(base: font),
+        build: (_) => [
+          pw.Text(recognized.trim(), style: pw.TextStyle(font: font, fontSize: 11)),
+        ],
+      ),
+    );
+    final pdfBytes = Uint8List.fromList(await intermediatePdf.save());
+    final title = sourceName.replaceFirst(RegExp(r'\.[^.]+$'), '');
+    final converted = await convert(
+      pdfBytes,
+      sourceName: '${title.isEmpty ? 'Image Document' : title}.pdf',
+      runOcr: false,
+    );
+    return PdfConversionResult(
+      title: title.isEmpty ? 'Image Document' : title,
+      pageCount: converted.pageCount,
+      imageCount: 1,
+      writerDelta: plainTextToDelta(recognized.trim()),
+      docxBytes: converted.docxBytes,
+      ocrUsed: true,
+    );
+  }
+
+  /// Returns the arithmetic mean of Tesseract's per-word hOCR confidence
+  /// values (x_wconf, 0–100). Returns null when the engine supplied none.
+  static double? confidenceFromHocr(String hocr) {
+    final scores = RegExp(r'x_wconf\s+(\d+)')
+        .allMatches(hocr)
+        .map((match) => double.tryParse(match.group(1) ?? ''))
+        .whereType<double>()
+        .where((score) => score >= 0 && score <= 100)
+        .toList(growable: false);
+    if (scores.isEmpty) return null;
+    return scores.reduce((a, b) => a + b) / scores.length;
+  }
+
+  static Future<String> recognizeImageBytes(
+    Uint8List imageBytes, {
+    required String sourceName,
+    String language = 'ben+eng',
+  }) async =>
+      (await recognizeImageWithConfidence(
+        imageBytes,
+        sourceName: sourceName,
+        language: language,
+      )).text;
+
+  static Future<OcrRecognitionResult> recognizeImageWithConfidence(
+    Uint8List imageBytes, {
+    required String sourceName,
+    String language = 'ben+eng',
+  }) async {
+    if (imageBytes.isEmpty ||
+        !isSupportedImageName(sourceName) ||
+        !hasValidImageSignature(imageBytes, sourceName)) {
+      throw const FormatException(
+        'ছবির ফাইলের ধরন ও প্রকৃত ডেটা মিলছে না অথবা ছবি বৈধ নয়।',
+      );
+    }
+    if (imageBytes.length > maxImageBytes) {
+      throw const FormatException('ছবির সর্বোচ্চ সাইজ ৩০ MB।');
+    }
+
+    if (Platform.isWindows || Platform.isMacOS || Platform.isIOS || Platform.isLinux) {
+      try {
+        final tessDataPath = await _initializeSandboxTesseract();
+      final image = PixImage.fromBytes(imageBytes);
+      flusseract.Tesseract? engine;
+      try {
+        engine = flusseract.Tesseract(
+          languages: language.split('+').where((part) => part.isNotEmpty).toList(),
+          tessDataPath: tessDataPath,
+        );
+        final text = (await engine.utf8Text(image)).trim();
+        if (text.isEmpty) {
+          throw const FormatException(
+            'ছবি থেকে কোনো লেখা শনাক্ত হয়নি। পরিষ্কার ও সোজা ছবি ব্যবহার করুন।',
+          );
+        }
+        double? confidence;
+        try {
+          final hocr = await engine.hocrText(image);
+          confidence = confidenceFromHocr(hocr);
+        } catch (_) {
+          // Text remains usable; confidence is omitted if hOCR is unavailable.
+        }
+        return OcrRecognitionResult(text: text, confidence: confidence);
+      } finally {
+        engine?.dispose();
+        image.dispose();
+      }
+      } catch (_) {
+        if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) rethrow;
+        // iOS retains its existing OCR engine as a fallback if native FFI
+        // initialization fails. Android intentionally uses its existing OCR
+        // engine so the app can continue supporting minSdk 24.
+      }
+    }
+
+    final temp = await getTemporaryDirectory();
+    final extension = sourceName.split('.').last.toLowerCase();
+    final imageFile = File(
+      '${temp.path}/offynex_image_ocr_${DateTime.now().microsecondsSinceEpoch}.$extension',
+    );
+    try {
+      await imageFile.writeAsBytes(imageBytes, flush: true);
+      final recognized = await TesseractOcr.extractText(
+        imageFile.path,
+        config: OCRConfig(
+          language: language,
+          engine: OCREngine.tesseract,
+          options: const {'preserve_interword_spaces': '1'},
+        ),
+      );
+      if (recognized.trim().isEmpty) {
+        throw const FormatException(
+          'ছবি থেকে কোনো লেখা শনাক্ত হয়নি। পরিষ্কার ও সোজা ছবি ব্যবহার করুন।',
+        );
+      }
+      return OcrRecognitionResult(text: recognized.trim());
+    } finally {
+      if (await imageFile.exists()) await imageFile.delete();
+    }
+  }
+
+  static Future<String>? _sandboxTesseractInitialization;
+
+  /// Copies bundled Bengali and English models into the app-owned documents
+  /// container. Tesseract is loaded through in-process FFI; no shell process,
+  /// external executable or App Sandbox exception is required.
+  static Future<String> _initializeSandboxTesseract() =>
+      _sandboxTesseractInitialization ??= _copySandboxTessData();
+
+  static Future<String> _copySandboxTessData() async {
+    final documents = await getApplicationDocumentsDirectory();
+    final directory = Directory('${documents.path}/OFFYNEXBD/tessdata');
+    await directory.create(recursive: true);
+    for (final language in const ['ben', 'eng']) {
+      final asset = await rootBundle.load('assets/tessdata/$language.traineddata');
+      final target = File('${directory.path}/$language.traineddata');
+      final expectedLength = asset.lengthInBytes;
+      final needsCopy = !await target.exists() ||
+          await target.length() != expectedLength;
+      if (!needsCopy) continue;
+      final pending = File('${target.path}.pending');
+      try {
+        await pending.writeAsBytes(
+          asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes),
+          flush: true,
+        );
+        if (await pending.length() != expectedLength) {
+          throw const FileSystemException('Tesseract language data copy was incomplete.');
+        }
+        if (await target.exists()) await target.delete();
+        await pending.rename(target.path);
+      } catch (_) {
+        if (await pending.exists()) await pending.delete();
+        rethrow;
+      }
+    }
+    return directory.path;
+  }
+
+  /// Detects the actual image container before passing embedded PDF images
+  /// to OCR. PDF parsers may return JPEG, PNG, WEBP, BMP or TIFF bytes.
+  static String? _imageExtensionFromSignature(Uint8List bytes) {
+    for (final extension in const ['jpg', 'png', 'webp', 'bmp', 'tif', 'tiff']) {
+      if (hasValidImageSignature(bytes, 'image.$extension')) return extension;
+    }
+    return null;
+  }
+
+  static bool _isEmpty(List<Map<String, dynamic>> delta) =>
+      delta.every((op) =>
+          op['insert'] is String && (op['insert'] as String).trim().isEmpty);
+
+  static Future<String> _ocrImages(
+    List<dynamic> images, {
+    String language = 'ben+eng',
+    PdfOcrCancellationToken? cancelToken,
+    void Function(int completed, int total)? onProgress,
+  }) async {
+    final results = <String>[];
+    for (var i = 0; i < images.length; i++) {
+      cancelToken?.throwIfCancelled();
+      final bytes = Uint8List.fromList(List<int>.from(images[i].bytes as List));
+      if (bytes.isNotEmpty && bytes.length <= maxImageBytes) {
+        final extension = _imageExtensionFromSignature(bytes);
+        if (extension != null) {
+          try {
+            final text = await recognizeImageBytes(
+              bytes,
+              sourceName: 'embedded_pdf_image_$i.$extension',
+              language: language,
+            );
+            if (text.trim().isNotEmpty) results.add(text.trim());
+          } catch (error) {
+            if (error is PdfOcrCancelledException) rethrow;
+            // One unsupported or unreadable embedded image must not block others.
+          }
+        }
+      }
+      onProgress?.call(i + 1, images.length);
+    }
+    return results.join('\n\n');
+  }
+
+  static Future<List<Map<String, dynamic>>> _toWriterDelta(
+    dynamic elements,
+  ) async {
+    final delta = <Map<String, dynamic>>[];
+    void addText(String value, [Map<String, dynamic>? attrs]) {
+      if (value.isEmpty) return;
+      delta.add(<String, dynamic>{
+        'insert': value,
+        if (attrs != null && attrs.isNotEmpty) 'attributes': attrs,
+      });
+    }
+    String paragraph(dynamic paragraph) {
+      final buffer = StringBuffer();
+      for (final dynamic child in (paragraph.children as Iterable?) ?? const []) {
+        if (!child.runtimeType.toString().contains('DocxText')) continue;
+        final value = child.content?.toString() ?? '';
+        final attrs = <String, dynamic>{};
+        try {
+          if (child.fontWeight?.toString().toLowerCase().contains('bold') == true) attrs['bold'] = true;
+          if (child.fontStyle?.toString().toLowerCase().contains('italic') == true) attrs['italic'] = true;
+          if (child.decoration?.toString().toLowerCase().contains('underline') == true) attrs['underline'] = true;
+          if (child.fontSize is num && child.fontSize > 0) attrs['size'] = child.fontSize.toString();
+          final color = child.color?.hex?.toString();
+          if (color != null && color.isNotEmpty) attrs['color'] = color.startsWith('#') ? color : '#$color';
+        } catch (_) {}
+        addText(value, attrs);
+        buffer.write(value);
+      }
+      return buffer.toString();
+    }
+    for (final dynamic element in (elements as Iterable?) ?? const []) {
+      final type = element.runtimeType.toString();
+      if (type.contains('DocxParagraph')) {
+        paragraph(element);
+        addText('\n');
+      } else if (type.contains('DocxImage')) {
+        final imageBytes = Uint8List.fromList(List<int>.from(element.bytes as List));
+        final extension = _imageExtensionFromSignature(imageBytes);
+        if (imageBytes.isNotEmpty &&
+            imageBytes.length <= maxWriterImageBytes &&
+            (extension == 'png' ||
+                extension == 'jpg' ||
+                extension == 'jpeg')) {
+          final support = await getApplicationSupportDirectory();
+          final imageDir = Directory('${support.path}/offynexbd_images');
+          await imageDir.create(recursive: true);
+          final path = '${imageDir.path}/offynex_pdf_${DateTime.now().microsecondsSinceEpoch}.$extension';
+          await File(path).writeAsBytes(imageBytes, flush: true);
+          delta.add(<String, dynamic>{'insert': <String, dynamic>{'image': path}});
+          addText('\n');
+        }
+      } else if (type.contains('DocxTable')) {
+        final rows = <List<String>>[];
+        for (final dynamic row in (element.rows as Iterable?) ?? const []) {
+          final cells = <String>[];
+          for (final dynamic cell in (row.cells as Iterable?) ?? const []) {
+            final cellBuffer = StringBuffer();
+            for (final dynamic node in (cell.children as Iterable?) ?? const []) {
+              if (node.runtimeType.toString().contains('DocxParagraph')) {
+                cellBuffer.write(paragraph(node));
+              } else if (node.runtimeType.toString().contains('DocxText')) {
+                cellBuffer.write(node.content?.toString() ?? '');
+              }
+            }
+            cells.add(cellBuffer.toString().trim());
+          }
+          if (cells.isNotEmpty) rows.add(cells);
+        }
+        if (rows.isNotEmpty) {
+          final data = <String, dynamic>{
+            'rows': rows, 'headerRow': true, 'version': 1,
+            'borderColor': 0xFF333333, 'backgroundColor': 0xFFFFFFFF,
+          };
+          delta.add(<String, dynamic>{
+            'insert': <String, dynamic>{WriterTableBlockEmbed.embedType: jsonEncode(data)},
+          });
+          addText('\n');
+        }
+      }
+    }
+    if (delta.isNotEmpty &&
+        (delta.last['insert'] is! String ||
+            !(delta.last['insert'] as String).endsWith('\n'))) {
+      addText('\n');
+    }
+    return delta;
+  }
+}
+).firstMatch(part);
+      if (match == null) {
+        throw const FormatException('পৃষ্ঠা লিখুন: 1-3,5');
+      }
+      final first = int.parse(match.group(1)!);
+      final last = int.parse(match.group(2) ?? match.group(1)!);
+      if (first < 1 || last < first || last > pageCount) {
+        throw FormatException('পৃষ্ঠা নম্বর 1 থেকে $pageCount-এর মধ্যে হতে হবে।');
+      }
+      for (var page = first; page <= last; page++) {
+        selected.add(page - 1);
+        if (selected.length > maxScanPdfOcrPages) {
+          throw FormatException('একবারে সর্বোচ্চ $maxScanPdfOcrPages পৃষ্ঠা OCR করা যাবে।');
+        }
+      }
+    }
+    return selected.toList()..sort();
+  }
 
   static bool isSupportedImageName(String name) =>
       RegExp(r'\.(png|jpe?g|webp|bmp|tif?f)$', caseSensitive: false)
