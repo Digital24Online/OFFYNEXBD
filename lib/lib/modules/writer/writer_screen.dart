@@ -2515,6 +2515,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
           ]),
         ),
         _ribbonButton(Icons.subject, 'Navigation Pane', showDocumentNavigationPane),
+        _ribbonButton(Icons.article_outlined, 'Edit Current Page', editCurrentPage),
         _ribbonButton(Icons.bookmark_add_outlined, 'Add Bookmark', addWriterBookmark),
         _ribbonButton(Icons.bookmark_outline, 'Bookmarks', showWriterBookmarks),
         FilterChip(label: Text(_t('রুলার', 'Ruler')), selected: showRuler, onSelected: (v) { setState(() => showRuler = v); scheduleSave(); }),
@@ -2548,6 +2549,7 @@ class _WriterEditorScreenState extends State<WriterEditorScreen> {
   String _ribbonLabel(String english) {
     const translations = <String, String>{
       'Navigation Pane': 'নেভিগেশন প্যান',
+      'Edit Current Page': 'বর্তমান পৃষ্ঠা সম্পাদনা',
       'Add Bookmark': 'বুকমার্ক যোগ করুন',
       'Bookmarks': 'বুকমার্ক',
       'Page Color': 'পৃষ্ঠার রং', 'White': 'সাদা', 'Ivory': 'আইভরি',
@@ -4105,6 +4107,88 @@ Future<void> showCustomFontSizeDialog() async {
       if (!mounted) return;
       _writerEditorKey.currentState?.requestKeyboard();
     });
+  }
+
+  Future<void> editCurrentPage() async {
+    if (_documentContentBlocked || !mounted) return;
+    try {
+      final page = _pageDimensions;
+      final contentWidth = math.max(1, page.width - (marginLeft + marginRight) * 96).toDouble();
+      final contentHeight = math.max(1, page.height - (marginTop + marginBottom) * 96).toDouble();
+      final source = _documentDeltaCache
+          .map((operation) => Map<String, dynamic>.from(operation))
+          .toList(growable: false);
+      final layout = _measuredPageLayoutFor(
+        maxWidth: contentWidth,
+        pageContentHeight: contentHeight,
+        textDirection: Directionality.of(context),
+      );
+      final projection = WriterPageProjection.fromMeasuredLayout(
+        delta: source,
+        layout: layout,
+      );
+      final caret = quillController.selection.extentOffset
+          .clamp(0, projection.documentLength).toInt();
+      final pageIndex = projection.pageIndexForOffset(caret);
+      final pageProjection = projection.pages[pageIndex];
+      final pageLength = pageProjection.endOffset - pageProjection.startOffset;
+      final editableLength = math.max(
+        0,
+        pageLength - (pageProjection.endsWithExplicitBreak ? 1 : 0),
+      ).toInt();
+      final pageDelta = pageProjection.operations
+          .where((operation) => !operation.isPageBreak)
+          .map((operation) => Map<String, dynamic>.from(operation.operation))
+          .toList();
+      if (pageDelta.isEmpty) {
+        pageDelta.add(<String, dynamic>{'insert': '\n'});
+      } else {
+        final lastInsert = pageDelta.last['insert'];
+        if (lastInsert is! String || !lastInsert.endsWith('\n')) {
+          pageDelta.add(<String, dynamic>{'insert': '\n'});
+        }
+      }
+      final replacement = await showDialog<List<Map<String, dynamic>>>(
+        context: context,
+        builder: (_) => _WriterPageEditDialog(
+          pageNumber: pageIndex + 1,
+          pageDelta: pageDelta,
+          isBangla: widget.isBangla,
+        ),
+      );
+      if (!mounted || replacement == null) return;
+      final latest = quillController.document.toDelta().toJson()
+          .map((operation) => Map<String, dynamic>.from(operation))
+          .toList(growable: false);
+      final updated = projection.replacePageRange(
+        pageIndex: pageIndex,
+        startPageOffset: 0,
+        endPageOffset: editableLength,
+        replacement: replacement,
+        canonicalDelta: latest,
+      );
+      quillController.document = Document.fromJson(_normalizeWriterDelta(updated));
+      final replacementLength = replacement.fold<int>(0, (length, operation) {
+        final insert = operation['insert'];
+        return length + (insert is String ? insert.length : 1);
+      });
+      final nextCaret = (pageProjection.startOffset + replacementLength - 1)
+          .clamp(0, quillController.document.length - 1).toInt();
+      quillController.updateSelection(
+        TextSelection.collapsed(offset: nextCaret),
+        ChangeSource.local,
+      );
+      _bindDocumentChangeStream();
+      scheduleSave();
+      _showMessage(_t(
+        'পৃষ্ঠা ${pageIndex + 1} সংশোধন সংরক্ষিত হয়েছে।',
+        'Page ${pageIndex + 1} changes have been applied.',
+      ));
+    } catch (error) {
+      if (mounted) {
+        _showMessage(_t('পৃষ্ঠা সম্পাদনা করা যায়নি: $error', 'Could not edit this page: $error'));
+      }
+    }
   }
 
   WriterAutomaticPageLayout _measuredPageLayoutFor({
@@ -5798,6 +5882,141 @@ Future<void> insertWriterImage() async {
 }
 
     
+class _WriterPageEditDialog extends StatefulWidget {
+  const _WriterPageEditDialog({
+    required this.pageNumber,
+    required this.pageDelta,
+    required this.isBangla,
+  });
+
+  final int pageNumber;
+  final List<Map<String, dynamic>> pageDelta;
+  final bool isBangla;
+
+  @override
+  State<_WriterPageEditDialog> createState() => _WriterPageEditDialogState();
+}
+
+class _WriterPageEditDialogState extends State<_WriterPageEditDialog> {
+  late final QuillController _controller;
+  late final FocusNode _focusNode;
+
+  String _t(String bn, String en) => widget.isBangla ? bn : en;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode = FocusNode();
+    _controller = QuillController(
+      document: Document.fromJson(normalizeWriterDelta(widget.pageDelta)),
+      selection: const TextSelection.collapsed(offset: 0),
+    );
+  }
+
+  Future<void> _editTable(BuildContext editorContext, Map<String, dynamic> data, int offset) async {
+    final updated = await showWriterTableEditor(
+      editorContext,
+      initialData: data,
+      isBangla: widget.isBangla,
+    );
+    if (updated == null || !mounted) return;
+    _controller.replaceText(
+      offset, 1, WriterTableBlockEmbed.fromData(updated),
+      TextSelection.collapsed(offset: offset + 1),
+    );
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    disposeWriterResourcesAfterTransition(_controller.dispose);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog.fullscreen(
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(_t('পৃষ্ঠা ${widget.pageNumber} সম্পাদনা', 'Edit page ${widget.pageNumber}')),
+          actions: [
+            TextButton.icon(
+              onPressed: () => Navigator.pop(
+                context,
+                _controller.document.toDelta().toJson()
+                    .map((operation) => Map<String, dynamic>.from(operation))
+                    .toList(growable: false),
+              ),
+              icon: const Icon(Icons.check),
+              label: Text(_t('প্রয়োগ করুন', 'Apply')),
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            Material(
+              color: Colors.white,
+              child: QuillSimpleToolbar(
+                controller: _controller,
+                config: const QuillSimpleToolbarConfig(
+                  multiRowsDisplay: false,
+                  showFontFamily: false,
+                  showFontSize: false,
+                  showBoldButton: true,
+                  showItalicButton: true,
+                  showUnderLineButton: true,
+                  showAlignmentButtons: true,
+                  showListNumbers: true,
+                  showListBullets: true,
+                  showIndent: true,
+                  showUndo: true,
+                  showRedo: true,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Container(
+                color: const Color(0xFFE9EDF2),
+                alignment: Alignment.topCenter,
+                padding: const EdgeInsets.all(12),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 900),
+                  child: Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      border: Border.all(color: const Color(0xFFD9E0EA)),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x18000000), blurRadius: 8, offset: Offset(0, 2)),
+                      ],
+                    ),
+                    padding: const EdgeInsets.all(28),
+                    child: QuillEditor.basic(
+                      controller: _controller,
+                      focusNode: _focusNode,
+                      config: QuillEditorConfig(
+                        expands: true,
+                        padding: EdgeInsets.zero,
+                        placeholder: _t('এই পৃষ্ঠায় লিখুন...', 'Edit this page...'),
+                        embedBuilders: [
+                          WriterTableEmbedBuilder(onEdit: _editTable, isBangla: widget.isBangla),
+                          WriterImageEmbedBuilder(isBangla: widget.isBangla),
+                          WriterShapeEmbedBuilder(isBangla: widget.isBangla),
+                          WriterPageBreakEmbedBuilder(isBangla: widget.isBangla),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _WriterHeaderFooterDialog extends StatefulWidget {
   final String initialHeader;
   final String initialFooter;
