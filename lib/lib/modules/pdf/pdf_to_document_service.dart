@@ -25,6 +25,25 @@ class OcrRecognitionResult {
   final double? confidence;
 }
 
+class PdfOcrCancellationToken {
+  bool _cancelled = false;
+
+  bool get isCancelled => _cancelled;
+
+  void cancel() => _cancelled = true;
+
+  void throwIfCancelled() {
+    if (_cancelled) throw const PdfOcrCancelledException();
+  }
+}
+
+class PdfOcrCancelledException implements Exception {
+  const PdfOcrCancelledException();
+
+  @override
+  String toString() => 'PDF OCR was cancelled.';
+}
+
 class PdfConversionResult {
   const PdfConversionResult({
     required this.title,
@@ -112,6 +131,8 @@ class PdfToDocumentService {
     String language = 'ben+eng',
     List<int>? pageIndices,
     int dpi = 110,
+    PdfOcrCancellationToken? cancelToken,
+    void Function(int completed, int total)? onProgress,
     Future<void> Function(int pageIndex, Uint8List pngBytes)? onPageImage,
   }) async {
     validatePdfBytes(bytes);
@@ -132,6 +153,7 @@ class PdfToDocumentService {
         .toList(growable: false);
     if (requested.isEmpty) return List.unmodifiable(pages);
 
+    cancelToken?.throwIfCancelled();
     var cursor = 0;
     try {
       await for (final raster in Printing.raster(
@@ -139,6 +161,7 @@ class PdfToDocumentService {
         pages: requested,
         dpi: dpi,
       )) {
+        cancelToken?.throwIfCancelled();
         if (cursor >= requested.length) break;
         final pageIndex = requested[cursor++];
         try {
@@ -155,11 +178,14 @@ class PdfToDocumentService {
             sourceName: 'pdf_page_${pageIndex + 1}.png',
             language: language,
           );
-        } catch (_) {
+        } catch (error) {
+          if (error is PdfOcrCancelledException) rethrow;
           // Keep this page's slot empty; later pages retain their true index.
         }
+        onProgress?.call(cursor, requested.length);
       }
-    } catch (_) {
+    } catch (error) {
+      if (error is PdfOcrCancelledException) rethrow;
       // A rasterization failure must not prevent preservation/import of the PDF.
     }
     return List.unmodifiable(pages);
@@ -172,8 +198,11 @@ class PdfToDocumentService {
     bool includeDocx = true,
     String ocrLanguage = 'ben+eng',
     bool allowEmptyText = false,
+    PdfOcrCancellationToken? ocrCancelToken,
+    void Function(int completed, int total)? onOcrProgress,
   }) async {
     validatePdfBytes(bytes);
+    ocrCancelToken?.throwIfCancelled();
     final dynamic pdf = await dc.PdfReader.loadFromBytes(bytes);
     final text = (pdf.text as String? ?? '').trim();
     // Prefer the Bangla-aware extractor for Bijoy/ANSI PDFs, where generic
@@ -251,6 +280,7 @@ class PdfToDocumentService {
         // page classifier cannot parse a PDF accepted by docx_creator.
       }
 
+      ocrCancelToken?.throwIfCancelled();
       if (scannedPages.isNotEmpty) {
         final recognizedPages = await recognizePdfPagesWithConfidence(
           bytes,
@@ -258,6 +288,8 @@ class PdfToDocumentService {
           pageIndices: scannedPages,
           dpi: 150,
           language: ocrLanguage,
+          cancelToken: ocrCancelToken,
+          onProgress: onOcrProgress,
         );
         final successfulPages = <int, OcrRecognitionResult>{};
         for (final pageIndex in scannedPages.take(maxScanPdfOcrPages)) {
