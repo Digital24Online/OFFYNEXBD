@@ -7,6 +7,7 @@
 - Read, create, rename, retarget and delete hierarchical PDF bookmarks/outlines.
 - Edit standard document metadata (title, author, subject, keywords, creator and producer) from the editor.
 - Open the full PDF editing workspace from the Reader.
+- Open encrypted PDFs from the Reader using a password prompt; edit and save encrypted revisions through the password-aware editor controller.
 - Edit page content and annotations; select, move, resize and rotate editable objects.
 - Page thumbnails and page navigation; duplicate, insert, delete, reorder, rotate and crop pages.
 - Insert/merge another PDF, export selected page ranges and split a document into separate PDFs.
@@ -30,7 +31,7 @@
 - Improve preservation of complex multi-column reading order, mixed text/image layouts, and tables across DOCX and Writer Delta.
 - Add batch processing and PDF/A validation/reporting UI.
 - Add rendered before/after page-quality preview; current lossless, screen, eBook and print presets show original/compressed file sizes and savings before saving a separate compressed copy.
-- Add a dedicated password-protected PDF open/save flow and encrypted import/export UI.
+- Extend password-aware opening to PDF-to-Writer conversion and add an explicit encrypted export/password-change workflow.
 - Add PKCS#12 and encrypted-private-key import, plus configurable trusted-root/revocation policy for signature verification.
 - Add fixtures and acceptance coverage for malformed, encrypted, mixed-content, multi-column, large and Bangla/English PDFs.
 - Verify real-device editing, file-picker save behavior, printer output and source-file immutability on Android, iOS, Windows and macOS.
