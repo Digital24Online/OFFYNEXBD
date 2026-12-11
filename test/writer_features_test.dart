@@ -23,7 +23,7 @@ void _writerTestWidgets(
   String description,
   Future<void> Function(WidgetTester tester) body,
 ) {
-  _writerTestWidgets(description, (tester) async {
+  testWidgets(description, (tester) async {
     try {
       await body(tester);
     } finally {
