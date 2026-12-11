@@ -79,6 +79,37 @@ void main() {
       );
     });
 
+    test('splits multiple PDFs into the selected one-based page ranges', () async {
+      final first = await _pdf('First source');
+      final second = await _pdf('Second source');
+      final firstTwo = PdfMerger.merge([first, first]);
+      final secondTwo = PdfMerger.merge([second, second]);
+      final results = PdfBatchProcessingService.splitBatch(
+        [firstTwo, secondTwo],
+        pageRanges: '1,2',
+      );
+      expect(results, hasLength(2));
+      expect(results[0].sourceIndex, 0);
+      expect(results[1].sourceIndex, 1);
+      expect(results[0].parts, hasLength(2));
+      expect(results[1].parts, hasLength(2));
+      for (final source in results) {
+        for (final part in source.parts) {
+          expect(PdfDocument.open(part).pageCount, 1);
+        }
+      }
+      expect(PdfDocument.open(firstTwo).pageCount, 2);
+      expect(PdfDocument.open(secondTwo).pageCount, 2);
+    });
+
+    test('rejects out-of-range batch split expressions', () async {
+      final onePage = await _pdf('One page only');
+      expect(
+        () => PdfBatchProcessingService.splitBatch([onePage], pageRanges: '1-2'),
+        throwsFormatException,
+      );
+    });
+
     test('rejects a one-file batch', () async {
       final only = await _pdf('Only input');
       expect(
