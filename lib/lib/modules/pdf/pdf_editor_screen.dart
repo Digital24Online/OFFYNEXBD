@@ -82,10 +82,10 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
   Future<({String title, int page})?> _bookmarkPrompt(
     BuildContext context, {
     String title = '',
-    int page = 1,
+    int? page = 1,
   }) async {
     final titleController = TextEditingController(text: title);
-    final pageController = TextEditingController(text: page.toString());
+    final pageController = TextEditingController(text: page?.toString() ?? '');
     try {
       return await showDialog<({String title, int page})>(
         context: context,
@@ -121,16 +121,18 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
             FilledButton(
               onPressed: () {
                 final nextTitle = titleController.text.trim();
-                final nextPage = int.tryParse(pageController.text.trim());
+                final pageText = pageController.text.trim();
+                final nextPage = pageText.isEmpty ? null : int.tryParse(pageText);
                 if (nextTitle.isEmpty ||
-                    nextPage == null ||
-                    nextPage < 1 ||
-                    nextPage > _editing.document.pageCount) {
+                    (pageText.isNotEmpty &&
+                        (nextPage == null ||
+                            nextPage < 1 ||
+                            nextPage > _editing.document.pageCount))) {
                   return;
                 }
                 Navigator.pop(
                   dialogContext,
-                  (title: nextTitle, page: nextPage),
+                  (title: nextTitle, page: nextPage ?? 0),
                 );
               },
               child: Text(widget.isBangla ? 'সংরক্ষণ' : 'Save'),
@@ -184,12 +186,13 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
                                           final updated = await _bookmarkPrompt(
                                             context,
                                             title: entry.title,
+                                            page: null,
                                           );
                                           if (updated == null) return;
                                           final changed = _editing.editBookmark(
                                             entry.path,
                                             title: updated.title,
-                                            pageIndex: updated.page - 1,
+                                            pageIndex: updated.page > 0 ? updated.page - 1 : null,
                                           );
                                           if (changed) setDialogState(() {});
                                         },
