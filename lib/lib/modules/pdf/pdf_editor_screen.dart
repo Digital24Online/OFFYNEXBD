@@ -5,7 +5,8 @@ import 'package:dart_pdf_editor_secure_storage/dart_pdf_editor_secure_storage.da
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
-import 'package:pdf_document/pdf_document.dart' show PdfMetadata;
+import 'package:pdf_document/pdf_document.dart'
+    show PdfCompressor, PdfCompressionPreset, PdfDocument, PdfMetadata;
 
 import '../../theme/offynex_theme.dart';
 import 'pdf_to_document_service.dart';
@@ -261,6 +262,92 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
         },
       ),
     );
+  }
+
+  Future<void> _compressCopy(BuildContext dialogContext) async {
+    if (_saving || !mounted) return;
+    final preset = await showDialog<PdfCompressionPreset>(
+      context: dialogContext,
+      builder: (context) => AlertDialog(
+        title: Text(widget.isBangla ? 'PDF সাইজ কমান' : 'Reduce PDF size'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.lock_outline),
+              title: Text(widget.isBangla ? 'Lossless — গুণমান অপরিবর্তিত' : 'Lossless — preserve quality'),
+              onTap: () => Navigator.pop(context, PdfCompressionPreset.lossless),
+            ),
+            ListTile(
+              leading: const Icon(Icons.phone_android),
+              title: Text(widget.isBangla ? 'Screen — ছোট ফাইল' : 'Screen — smallest file'),
+              onTap: () => Navigator.pop(context, PdfCompressionPreset.screen),
+            ),
+            ListTile(
+              leading: const Icon(Icons.menu_book_outlined),
+              title: Text(widget.isBangla ? 'eBook — মাঝারি মান' : 'eBook — balanced'),
+              onTap: () => Navigator.pop(context, PdfCompressionPreset.ebook),
+            ),
+            ListTile(
+              leading: const Icon(Icons.print_outlined),
+              title: Text(widget.isBangla ? 'Print — উচ্চ মান' : 'Print — high quality'),
+              onTap: () => Navigator.pop(context, PdfCompressionPreset.print),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (preset == null || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      final originalBytes = _editing.bytes;
+      final optimized = PdfCompressor.optimize(
+        PdfDocument.open(originalBytes),
+        options: preset.options,
+      );
+      final reducedBytes = optimized.bytes;
+      if (reducedBytes.length >= originalBytes.length) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(widget.isBangla
+                  ? 'এই PDF আর ছোট করা যায়নি।'
+                  : 'This PDF is already optimised.'),
+            ),
+          );
+        }
+        return;
+      }
+      final savedBytes = optimized.bytesSaved;
+      final percent = (optimized.savingsFraction * 100).toStringAsFixed(1);
+      if (mounted) setState(() => _saving = false);
+      await _saveBytes(
+        reducedBytes,
+        suggestedName: '${_baseName}-compressed.pdf',
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(widget.isBangla
+                ? '${(savedBytes / 1024).toStringAsFixed(1)} KB কমেছে ($percent%)'
+                : '${(savedBytes / 1024).toStringAsFixed(1)} KB saved ($percent%)'),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              (widget.isBangla ? 'PDF কমপ্রেস ব্যর্থ: ' : 'PDF compression failed: ') +
+                  error.toString(),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _editMetadata(BuildContext dialogContext) async {
@@ -579,6 +666,11 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
       ),
       body: PdfEditorView(
         toolbarTrailing: [
+          (context, editing, viewer) => IconButton(
+            tooltip: widget.isBangla ? 'PDF সাইজ কমান' : 'Compress PDF',
+            icon: const Icon(Icons.compress),
+            onPressed: () => _compressCopy(context),
+          ),
           (context, editing, viewer) => IconButton(
             tooltip: widget.isBangla ? 'বুকমার্ক পরিচালনা' : 'Manage bookmarks',
             icon: const Icon(Icons.bookmarks_outlined),
