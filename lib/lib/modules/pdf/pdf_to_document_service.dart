@@ -717,7 +717,7 @@ class PdfToDocumentService {
       }
       onProgress?.call(i + 1, images.length);
     }
-    return results.join('\\n\\n');
+    return results.join('\n\n');
   }
 
   static Future<List<Map<String, dynamic>>> _toWriterDelta(
