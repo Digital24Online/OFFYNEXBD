@@ -27,14 +27,14 @@ void main() {
     });
 
     test('batch merge bounds inputs and preserves source PDFs', () async {
-      Uint8List makePdf(String text) {
+      Future<Uint8List> makePdf(String text) async {
         final document = pw.Document();
         document.addPage(pw.Page(build: (_) => pw.Text(text)));
-        return Uint8List.fromList(document.save());
+        return Uint8List.fromList(await document.save());
       }
 
-      final first = makePdf('First source');
-      final second = makePdf('Second source');
+      final first = await makePdf('First source');
+      final second = await makePdf('Second source');
       final originalFirst = Uint8List.fromList(first);
       final merged = PdfBatchProcessingService.merge([first, second]);
 
