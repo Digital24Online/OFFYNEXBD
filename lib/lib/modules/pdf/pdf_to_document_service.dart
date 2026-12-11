@@ -200,11 +200,13 @@ class PdfToDocumentService {
               // Keep OCR and original PDF import available if image archival fails.
             }
           }
-          pages[pageIndex] = await recognizeImageWithConfidence(
+          final recognized = await recognizeImageWithConfidence(
             png,
             sourceName: 'pdf_page_${pageIndex + 1}.png',
             language: language,
           );
+          cancelToken?.throwIfCancelled();
+          pages[pageIndex] = recognized;
         } catch (error) {
           if (error is PdfOcrCancelledException) rethrow;
           // Keep this page's slot empty; later pages retain their true index.
@@ -842,6 +844,7 @@ class PdfToDocumentService {
               sourceName: 'embedded_pdf_image_$i.$extension',
               language: language,
             );
+            cancelToken?.throwIfCancelled();
             if (text.trim().isNotEmpty) results.add(text.trim());
           } catch (error) {
             if (error is PdfOcrCancelledException) rethrow;
