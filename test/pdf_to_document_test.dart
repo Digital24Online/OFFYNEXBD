@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf/pdf.dart';
 import 'package:offynexbd/lib/modules/writer/writer_pdf_export_service.dart';
 import 'package:offynexbd/lib/modules/pdf/pdf_to_document_service.dart';
+import 'package:offynexbd/lib/modules/pdf/pdf_batch_processing_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -20,6 +21,35 @@ void main() {
       expect(
         () => PdfToDocumentService.validatePdfBytes(
           Uint8List.fromList('%PDX-1.7'.codeUnits),
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test('batch merge bounds inputs and preserves source PDFs', () async {
+      Uint8List makePdf(String text) {
+        final document = pw.Document();
+        document.addPage(pw.Page(build: (_) => pw.Text(text)));
+        return Uint8List.fromList(document.save());
+      }
+
+      final first = makePdf('First source');
+      final second = makePdf('Second source');
+      final originalFirst = Uint8List.fromList(first);
+      final merged = PdfBatchProcessingService.merge([first, second]);
+
+      expect(await PdfToDocumentService.readPageCount(merged), 2);
+      expect(first, originalFirst);
+      expect(
+        () => PdfBatchProcessingService.merge([first]),
+        throwsFormatException,
+      );
+      expect(
+        () => PdfBatchProcessingService.merge(
+          List<Uint8List>.filled(
+            PdfBatchProcessingService.maxFiles + 1,
+            first,
+          ),
         ),
         throwsFormatException,
       );
