@@ -12,6 +12,7 @@ import 'writer_image_edit_dialog.dart';
 import 'writer_shapes.dart';
 import 'writer_custom_embed.dart';
 import 'writer_page_break.dart';
+import 'writer_page_projection.dart';
 import 'writer_note_position.dart';
 import 'writer_text_anchor.dart';
 import 'writer_page_fields.dart';
