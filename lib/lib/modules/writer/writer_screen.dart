@@ -4136,16 +4136,26 @@ Future<void> showCustomFontSizeDialog() async {
         0,
         pageLength - (pageProjection.endsWithExplicitBreak ? 1 : 0),
       ).toInt();
+      if (editableLength == 0) {
+        _showMessage(_t(
+          'এই পৃষ্ঠাটি ফাঁকা। মূল সম্পাদকে লেখা যোগ করুন।',
+          'This page is empty. Add content in the main editor.',
+        ));
+        return;
+      }
       final pageDelta = pageProjection.operations
           .where((operation) => !operation.isPageBreak)
           .map((operation) => Map<String, dynamic>.from(operation.operation))
           .toList();
+      var editorSentinelAdded = false;
       if (pageDelta.isEmpty) {
         pageDelta.add(<String, dynamic>{'insert': '\n'});
+        editorSentinelAdded = true;
       } else {
         final lastInsert = pageDelta.last['insert'];
         if (lastInsert is! String || !lastInsert.endsWith('\n')) {
           pageDelta.add(<String, dynamic>{'insert': '\n'});
+          editorSentinelAdded = true;
         }
       }
       final replacement = await showDialog<List<Map<String, dynamic>>>(
@@ -4160,11 +4170,32 @@ Future<void> showCustomFontSizeDialog() async {
       final latest = quillController.document.toDelta().toJson()
           .map((operation) => Map<String, dynamic>.from(operation))
           .toList(growable: false);
+      final pageReplacement = replacement
+          .map((operation) => Map<String, dynamic>.from(operation))
+          .toList();
+      // Quill requires a terminal newline. Remove only an editor-added
+      // sentinel when the visual page ends inside a source paragraph.
+      if (editorSentinelAdded && pageReplacement.isNotEmpty) {
+        final last = pageReplacement.last;
+        final insert = last['insert'];
+        if (insert is String && insert.endsWith('\n')) {
+          final shortened = insert.substring(0, insert.length - 1);
+          if (shortened.isEmpty) {
+            pageReplacement.removeLast();
+          } else {
+            pageReplacement[pageReplacement.length - 1] = <String, dynamic>{
+              'insert': shortened,
+              if (last['attributes'] is Map)
+                'attributes': Map<String, dynamic>.from(last['attributes'] as Map),
+            };
+          }
+        }
+      }
       final updated = projection.replacePageRange(
         pageIndex: pageIndex,
         startPageOffset: 0,
         endPageOffset: editableLength,
-        replacement: replacement,
+        replacement: pageReplacement,
         canonicalDelta: latest,
       );
       quillController.document = Document.fromJson(_normalizeWriterDelta(updated));
