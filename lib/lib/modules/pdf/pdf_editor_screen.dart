@@ -9,6 +9,7 @@ import 'package:pdf_document/pdf_document.dart'
     show PdfCompressor, PdfCompressionPreset, PdfDocument, PdfFormField, PdfMerger, PdfOutlineItem, PdfRect, PdfSignatureAppearance, PdfSigningIdentity, validatePdfA;
 
 import '../../theme/offynex_theme.dart';
+import 'pdf_batch_processing_service.dart';
 import 'pdf_to_document_service.dart';
 
 /// Full PDF editing workspace. Edits remain in an in-memory revision until
@@ -789,14 +790,12 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
 
   Future<void> _batchMerge(BuildContext dialogContext) async {
     try {
-      final selection = await FilePicker.platform.pickFiles(
+      final selection = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: const ['pdf'],
-        allowMultiple: true,
-        withData: true,
       );
-      if (!mounted || !dialogContext.mounted || selection == null) return;
-      if (selection.files.length < 2) {
+      if (!mounted || !dialogContext.mounted || selection.isEmpty) return;
+      if (selection.length < 2) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(widget.isBangla
               ? 'একসাথে মার্জ করতে অন্তত ২টি PDF নির্বাচন করুন।'
@@ -806,9 +805,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
       }
       setState(() => _saving = true);
       final documents = <Uint8List>[];
-      for (final file in selection.files) {
-        final bytes = file.bytes;
-        if (bytes == null || bytes.isEmpty) {
+      for (final file in selection) {
+        final bytes = await file.readAsBytes();
+        if (bytes.isEmpty) {
           throw FormatException(
             'Could not read selected PDF: ${file.name}',
           );
