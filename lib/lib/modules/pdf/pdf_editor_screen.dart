@@ -61,6 +61,205 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
     );
   }
 
+  List<_PdfBookmarkEntry> _bookmarkEntries() {
+    final entries = <_PdfBookmarkEntry>[];
+    void walk(List<PdfOutlineItem> items, List<int> parentPath, int level) {
+      for (var index = 0; index < items.length; index++) {
+        final item = items[index];
+        final path = <int>[...parentPath, index];
+        entries.add(_PdfBookmarkEntry(
+          title: item.title,
+          path: path,
+          level: level,
+        ));
+        walk(item.children, path, level + 1);
+      }
+    }
+    walk(_editing.outline.items, const [], 0);
+    return entries;
+  }
+
+  Future<({String title, int page})?> _bookmarkPrompt(
+    BuildContext context, {
+    String title = '',
+    int page = 1,
+  }) async {
+    final titleController = TextEditingController(text: title);
+    final pageController = TextEditingController(text: page.toString());
+    try {
+      return await showDialog<({String title, int page})>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(widget.isBangla ? 'বুকমার্ক সম্পাদনা' : 'Bookmark'),
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: titleController,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    labelText: widget.isBangla ? 'বুকমার্কের নাম' : 'Bookmark title',
+                  ),
+                ),
+                TextField(
+                  controller: pageController,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: widget.isBangla ? 'পৃষ্ঠা নম্বর' : 'Page number',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(widget.isBangla ? 'বাতিল' : 'Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final nextTitle = titleController.text.trim();
+                final nextPage = int.tryParse(pageController.text.trim());
+                if (nextTitle.isEmpty ||
+                    nextPage == null ||
+                    nextPage < 1 ||
+                    nextPage > _editing.document.pageCount) {
+                  return;
+                }
+                Navigator.pop(
+                  dialogContext,
+                  (title: nextTitle, page: nextPage),
+                );
+              },
+              child: Text(widget.isBangla ? 'সংরক্ষণ' : 'Save'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      titleController.dispose();
+      pageController.dispose();
+    }
+  }
+
+  Future<void> _manageBookmarks(BuildContext dialogContext) async {
+    await showDialog<void>(
+      context: dialogContext,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final entries = _bookmarkEntries();
+          return AlertDialog(
+            title: Text(widget.isBangla ? 'PDF বুকমার্ক' : 'PDF bookmarks'),
+            content: SizedBox(
+              width: 520,
+              height: 420,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: entries.isEmpty
+                        ? Center(
+                            child: Text(widget.isBangla
+                                ? 'এখনো কোনো বুকমার্ক নেই।'
+                                : 'No bookmarks yet.'),
+                          )
+                        : ListView.builder(
+                            itemCount: entries.length,
+                            itemBuilder: (context, index) {
+                              final entry = entries[index];
+                              return Padding(
+                                padding: EdgeInsets.only(left: entry.level * 14.0),
+                                child: ListTile(
+                                  dense: true,
+                                  leading: const Icon(Icons.bookmark_outline),
+                                  title: Text(entry.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                                  trailing: Wrap(
+                                    spacing: 0,
+                                    children: [
+                                      IconButton(
+                                        tooltip: widget.isBangla ? 'সম্পাদনা' : 'Edit',
+                                        icon: const Icon(Icons.edit_outlined),
+                                        onPressed: () async {
+                                          final updated = await _bookmarkPrompt(
+                                            context,
+                                            title: entry.title,
+                                          );
+                                          if (updated == null) return;
+                                          final changed = _editing.editBookmark(
+                                            entry.path,
+                                            title: updated.title,
+                                            pageIndex: updated.page - 1,
+                                          );
+                                          if (changed) setDialogState(() {});
+                                        },
+                                      ),
+                                      IconButton(
+                                        tooltip: widget.isBangla ? 'মুছুন' : 'Delete',
+                                        icon: const Icon(Icons.delete_outline),
+                                        onPressed: () async {
+                                          final confirmed = await showDialog<bool>(
+                                            context: context,
+                                            builder: (confirmContext) => AlertDialog(
+                                              title: Text(widget.isBangla ? 'বুকমার্ক মুছবেন?' : 'Delete bookmark?'),
+                                              actions: [
+                                                TextButton(
+                                                  onPressed: () => Navigator.pop(confirmContext, false),
+                                                  child: Text(widget.isBangla ? 'না' : 'Cancel'),
+                                                ),
+                                                FilledButton(
+                                                  onPressed: () => Navigator.pop(confirmContext, true),
+                                                  child: Text(widget.isBangla ? 'মুছুন' : 'Delete'),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                          if (confirmed == true &&
+                                              _editing.deleteBookmark(entry.path)) {
+                                            setDialogState(() {});
+                                          }
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.icon(
+                      onPressed: () async {
+                        final created = await _bookmarkPrompt(context);
+                        if (created == null) return;
+                        if (_editing.addBookmark(
+                          created.title,
+                          pageIndex: created.page - 1,
+                        )) {
+                          setDialogState(() {});
+                        }
+                      },
+                      icon: const Icon(Icons.add),
+                      label: Text(widget.isBangla ? 'বুকমার্ক যোগ' : 'Add bookmark'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(widget.isBangla ? 'বন্ধ' : 'Close'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _editMetadata(BuildContext dialogContext) async {
     final current = _editing.document.metadata;
     final title = TextEditingController(text: current.title ?? '');
@@ -378,6 +577,11 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
       body: PdfEditorView(
         toolbarTrailing: [
           (context, editing, viewer) => IconButton(
+            tooltip: widget.isBangla ? 'বুকমার্ক পরিচালনা' : 'Manage bookmarks',
+            icon: const Icon(Icons.bookmarks_outlined),
+            onPressed: () => _manageBookmarks(context),
+          ),
+          (context, editing, viewer) => IconButton(
             tooltip: widget.isBangla ? 'PDF তথ্য' : 'Document metadata',
             icon: const Icon(Icons.description_outlined),
             onPressed: () => _editMetadata(context),
@@ -408,4 +612,17 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
       ),
     );
   }
+}
+
+
+class _PdfBookmarkEntry {
+  const _PdfBookmarkEntry({
+    required this.title,
+    required this.path,
+    required this.level,
+  });
+
+  final String title;
+  final List<int> path;
+  final int level;
 }
