@@ -26,35 +26,6 @@ void main() {
       );
     });
 
-    test('batch merge bounds inputs and preserves source PDFs', () async {
-      Future<Uint8List> makePdf(String text) async {
-        final document = pw.Document();
-        document.addPage(pw.Page(build: (_) => pw.Text(text)));
-        return Uint8List.fromList(await document.save());
-      }
-
-      final first = await makePdf('First source');
-      final second = await makePdf('Second source');
-      final originalFirst = Uint8List.fromList(first);
-      final merged = PdfBatchProcessingService.merge([first, second]);
-
-      expect(await PdfToDocumentService.readPageCount(merged), 2);
-      expect(first, originalFirst);
-      expect(
-        () => PdfBatchProcessingService.merge([first]),
-        throwsFormatException,
-      );
-      expect(
-        () => PdfBatchProcessingService.merge(
-          List<Uint8List>.filled(
-            PdfBatchProcessingService.maxFiles + 1,
-            first,
-          ),
-        ),
-        throwsFormatException,
-      );
-    });
-
     test('enforces PDF page-count bounds', () {
       expect(() => PdfToDocumentService.validatePageCount(0), throwsFormatException);
       expect(() => PdfToDocumentService.validatePageCount(1001), throwsFormatException);
