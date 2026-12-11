@@ -19,11 +19,13 @@ class PdfEditorScreen extends StatefulWidget {
     required this.bytes,
     required this.fileName,
     required this.isBangla,
+    this.password = '',
   });
 
   final Uint8List bytes;
   final String fileName;
   final bool isBangla;
+  final String password;
 
   @override
   State<PdfEditorScreen> createState() => _PdfEditorScreenState();
@@ -39,6 +41,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
   );
   late final PdfEditingController _editing = PdfEditingController(
     widget.bytes,
+    password: widget.password,
     formSecretStore: _formSecrets,
   );
 
