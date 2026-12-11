@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'writer_automatic_page_layout.dart';
 import 'writer_custom_embed.dart';
@@ -77,12 +78,28 @@ class WriterPageProjectionLocation {
 }
 
 class WriterPageProjection {
-  const WriterPageProjection._(this.pages, this.documentLength);
+  const WriterPageProjection._(
+    this.pages,
+    this.documentLength,
+    this.sourceFingerprint,
+  );
 
   final List<WriterProjectedPage> pages;
   final int documentLength;
+  final String sourceFingerprint;
 
   int get pageCount => pages.length;
+
+  static String _fingerprintDelta(List<Map<String, dynamic>> delta) {
+    final encoded = jsonEncode(delta);
+    var first = 0x811c9dc5;
+    var second = 0x9e3779b9;
+    for (final unit in encoded.codeUnits) {
+      first = ((first ^ unit) * 0x01000193) & 0xffffffff;
+      second = ((second + unit) * 0x1b873593) & 0xffffffff;
+    }
+    return '$first:$second:${delta.length}';
+  }
 
   /// Applies a page-local UTF-16 edit to the canonical document Delta.
   ///
@@ -99,6 +116,11 @@ class WriterPageProjection {
   }) {
     if (pageIndex < 0 || pageIndex >= pages.length) {
       throw RangeError.index(pageIndex, pages, 'pageIndex');
+    }
+    if (_fingerprintDelta(canonicalDelta) != sourceFingerprint) {
+      throw ArgumentError(
+        'Cannot apply a page edit to a changed canonical Delta snapshot.',
+      );
     }
     final page = pages[pageIndex];
     final pageLength = page.endOffset - page.startOffset;
@@ -178,6 +200,7 @@ class WriterPageProjection {
     return WriterPageProjection._(
       List.unmodifiable(pages),
       offset,
+      _fingerprintDelta(delta),
     );
   }
 
@@ -319,6 +342,7 @@ class WriterPageProjection {
     return WriterPageProjection._(
       List.unmodifiable(projectedPages),
       layout.documentLength,
+      layout.sourceFingerprint,
     );
   }
 
