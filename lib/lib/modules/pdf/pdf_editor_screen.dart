@@ -365,7 +365,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
       setState(() => _saving = false);
       await _saveBytes(
         reducedBytes,
-        suggestedName: '${_baseName}-compressed.pdf',
+        suggestedName: '$_baseName-compressed.pdf',
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -523,7 +523,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
         );
       } else {
         final identity = await _signingIdentity(dialogContext);
-        if (identity == null || !mounted) return;
+        if (identity == null || !mounted || !dialogContext.mounted) return;
         signed = await _editing.addSelfSignedSignature(
           identity,
           appearance: appearance,
@@ -738,9 +738,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
             width: 620,
             child: SingleChildScrollView(
               child: SelectableText(
-                report.summary() + '\n' + (widget.isBangla
-                    ? 'এটি কাঠামোগত প্রাক-যাচাই; আনুষ্ঠানিক PDF/A সার্টিফিকেশন নয়।'
-                    : 'This is a structural preflight, not formal PDF/A certification.'),
+                '${report.summary()}\n${widget.isBangla ? 'এটি কাঠামোগত প্রাক-যাচাই; আনুষ্ঠানিক PDF/A সার্টিফিকেশন নয়।' : 'This is a structural preflight, not formal PDF/A certification.'}',
               ),
             ),
           ),
@@ -760,21 +758,21 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
     );
     if (!mounted || selection.isEmpty) return null;
     if (selection.length > PdfBatchProcessingService.maxFiles) {
-      throw FormatException('Select no more than ' + PdfBatchProcessingService.maxFiles.toString() + ' PDFs per batch.');
+      throw FormatException('Select no more than ${PdfBatchProcessingService.maxFiles} PDFs per batch.');
     }
     final documents = <Uint8List>[];
     var totalBytes = 0;
     for (final file in selection) {
       final length = file.lengthSync() ?? await file.length();
       if (length == null || length < 8 || length > PdfToDocumentService.maxPdfBytes) {
-        throw FormatException('Invalid or oversized PDF: ' + file.name);
+        throw FormatException('Invalid or oversized PDF: ${file.name}');
       }
       totalBytes += length;
       if (totalBytes > PdfBatchProcessingService.maxTotalBytes) {
         throw const FormatException('Combined PDFs exceed the 200 MB batch limit.');
       }
       final bytes = await file.readAsBytes();
-      if (bytes.length != length) throw FormatException('Could not read complete PDF: ' + file.name);
+      if (bytes.length != length) throw FormatException('Could not read complete PDF: ${file.name}');
       PdfToDocumentService.validatePdfBytes(bytes);
       documents.add(bytes);
     }
@@ -791,9 +789,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
       final merged = PdfBatchProcessingService.merge(documents);
       if (!mounted) return;
       setState(() => _saving = false);
-      await _saveBytes(merged, suggestedName: _baseName + '-batch-merged.pdf');
+      await _saveBytes(merged, suggestedName: '$_baseName-batch-merged.pdf');
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Batch merge failed: ' + error.toString())));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Batch merge failed: $error')));
     } finally {
       if (mounted && _saving) setState(() => _saving = false);
     }
@@ -825,10 +823,10 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
         if (!mounted) return;
         final result = results[index];
         if (!result.reduced) continue;
-        await _saveBytes(result.compressedBytes, suggestedName: _baseName + '-batch-' + (index + 1).toString() + '-compressed.pdf');
+        await _saveBytes(result.compressedBytes, suggestedName: '$_baseName-batch-${index + 1}-compressed.pdf');
       }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Batch compression failed: ' + error.toString())));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Batch compression failed: $error')));
     } finally {
       if (mounted && _saving) setState(() => _saving = false);
     }
@@ -861,11 +859,11 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
         for (var partIndex = 0; partIndex < source.parts.length; partIndex++) {
           if (!mounted) return;
           outputIndex++;
-          await _saveBytes(source.parts[partIndex], suggestedName: _baseName + '-batch-part-' + outputIndex.toString() + '.pdf');
+          await _saveBytes(source.parts[partIndex], suggestedName: '$_baseName-batch-part-$outputIndex.pdf');
         }
       }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Batch split failed: ' + error.toString())));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Batch split failed: $error')));
     } finally {
       controller.dispose();
       if (mounted && _saving) setState(() => _saving = false);
@@ -873,7 +871,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
   }
 
   Future<void> _saveExport(Uint8List bytes, String suffix) =>
-      _saveBytes(bytes, suggestedName: '${_baseName}-${suffix}.pdf');
+      _saveBytes(bytes, suggestedName: '$_baseName-$suffix.pdf');
 
   Future<void> _saveSplitParts(List<Uint8List> parts) async {
     for (var index = 0; index < parts.length; index++) {
@@ -946,11 +944,11 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
         documentId: widget.fileName,
         onSave: (bytes) => _saveBytes(
           bytes,
-          suggestedName: '${_baseName}-edited.pdf',
+          suggestedName: '$_baseName-edited.pdf',
         ),
         onSaveAs: (bytes) => _saveBytes(
           bytes,
-          suggestedName: '${_baseName}-copy.pdf',
+          suggestedName: '$_baseName-copy.pdf',
         ),
         alwaysAllowSave: true,
         onPlaceSignature: _placeDigitalSignature,
