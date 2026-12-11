@@ -355,9 +355,9 @@ class PdfToDocumentService {
         scannedPages.removeWhere((index) => !selected.contains(index));
       }
       if (scannedPages.isNotEmpty) {
-        var recognizedPages = <int, OcrRecognitionResult>{};
+        final successfulPages = <int, OcrRecognitionResult>{};
         try {
-          recognizedPages = await recognizePdfPagesWithConfidence(
+          final recognizedPages = await recognizePdfPagesWithConfidence(
             bytes,
             pageCount: pageCount,
             pageIndices: scannedPages,
@@ -366,16 +366,16 @@ class PdfToDocumentService {
             cancelToken: ocrCancelToken,
             onProgress: onOcrProgress,
           );
+          for (final pageIndex in scannedPages.take(maxScanPdfOcrPages)) {
+            if (pageIndex < 0 || pageIndex >= recognizedPages.length) continue;
+            final recognized = recognizedPages[pageIndex];
+            if (recognized.text.trim().isEmpty) continue;
+            successfulPages[pageIndex] = recognized;
+            ocrPageConfidence[pageIndex] = recognized.confidence;
+          }
         } catch (error) {
           if (error is PdfOcrCancelledException) rethrow;
           warning = 'PDF page OCR was unavailable: $error';
-        }
-        final successfulPages = <int, OcrRecognitionResult>{};
-        for (final pageIndex in scannedPages.take(maxScanPdfOcrPages)) {
-          final recognized = recognizedPages[pageIndex];
-          if (recognized.text.trim().isEmpty) continue;
-          successfulPages[pageIndex] = recognized;
-          ocrPageConfidence[pageIndex] = recognized.confidence;
         }
         if (successfulPages.isNotEmpty) {
           ocrPages.addAll(successfulPages);
