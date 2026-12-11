@@ -629,7 +629,7 @@ class PdfToDocumentService {
         'সমর্থিত ছবি নির্বাচন করুন: JPG, JPEG, PNG, WEBP, BMP বা TIFF।',
       );
     }
-    final recognized = await recognizeImageBytes(
+    final recognized = await recognizeImageWithConfidence(
       imageBytes,
       sourceName: sourceName,
     );
