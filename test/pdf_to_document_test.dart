@@ -195,6 +195,48 @@ void main() {
       expect(extracted, contains('বাংলা OCR appendix'));
     });
 
+    test('applies manual OCR corrections to Writer and DOCX without losing base text', () async {
+      final baseDocx = await PdfToDocumentService.buildDocxFromPlainText(
+        'Original selectable PDF text',
+      );
+      final baseDelta = PdfToDocumentService.plainTextToDelta(
+        'Original selectable PDF text',
+      );
+      const recognized = <int, OcrRecognitionResult>{
+        0: OcrRecognitionResult(text: 'Wrong OCR text', confidence: 72),
+      };
+      final withOcr = await PdfToDocumentService.appendOcrPagesToDocx(
+        baseDocx,
+        recognized,
+      );
+      final current = PdfConversionResult(
+        title: 'Correction test',
+        pageCount: 1,
+        imageCount: 0,
+        writerDelta: PdfToDocumentService.appendOcrPagesToDelta(
+          baseDelta,
+          recognized,
+        ),
+        docxBytes: withOcr,
+        ocrUsed: true,
+        baseDocxBytes: baseDocx,
+        baseWriterDelta: baseDelta,
+        ocrPages: recognized,
+      );
+      final corrected = await PdfToDocumentService.applyOcrCorrections(
+        current,
+        const {0: 'Corrected Bangla OCR text'},
+      );
+      final text = corrected.writerDelta
+          .where((operation) => operation['insert'] is String)
+          .map((operation) => operation['insert'] as String)
+          .join();
+      expect(text, contains('Original selectable PDF text'));
+      expect(text, contains('Corrected Bangla OCR text'));
+      expect(text, isNot(contains('Wrong OCR text')));
+      expect(PdfToDocumentService.isValidDocxBytes(corrected.docxBytes), isTrue);
+    });
+
     test('cancels PDF OCR before rasterizing pages when requested', () async {
       final source = pw.Document();
       source.addPage(pw.Page(build: (_) => pw.Center(child: pw.Text('Cancel OCR'))));
