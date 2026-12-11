@@ -268,13 +268,17 @@ class PdfToDocumentService {
         }
         if (successfulPages.isNotEmpty) {
           delta = appendOcrPagesToDelta(delta, successfulPages);
-          if (includeDocx) {
-            docxBytes = await appendOcrPagesToDocx(
-              docxBytes,
-              successfulPages,
-            );
-          }
           ocrUsed = true;
+          if (includeDocx) {
+            try {
+              docxBytes = await appendOcrPagesToDocx(
+                docxBytes,
+                successfulPages,
+              );
+            } catch (error) {
+              warning = 'OCR Writer-এ যোগ হয়েছে, কিন্তু DOCX-এ যোগ করা যায়নি: $error';
+            }
+          }
         }
         final failedCount = scannedPages.take(maxScanPdfOcrPages).length -
             successfulPages.length;
@@ -296,10 +300,14 @@ class PdfToDocumentService {
               -1: OcrRecognitionResult(text: recognized.trim()),
             };
             delta = appendOcrPagesToDelta(delta, appendix);
-            if (includeDocx) {
-              docxBytes = await appendOcrPagesToDocx(docxBytes, appendix);
-            }
             ocrUsed = true;
+            if (includeDocx) {
+              try {
+                docxBytes = await appendOcrPagesToDocx(docxBytes, appendix);
+              } catch (error) {
+                warning = 'OCR Writer-এ যোগ হয়েছে, কিন্তু DOCX-এ যোগ করা যায়নি: $error';
+              }
+            }
           } else {
             warning = 'OCR কোনো লেখা শনাক্ত করতে পারেনি।';
           }
