@@ -210,6 +210,32 @@ void main() {
       );
     });
 
+    test('parses inclusive OCR page ranges and removes duplicates', () {
+      expect(
+        PdfToDocumentService.parseOcrPageSelection('1-3, 3,5', 6),
+        [0, 1, 2, 4],
+      );
+      expect(
+        PdfToDocumentService.parseOcrPageSelection('', 6),
+        isNull,
+      );
+    });
+
+    test('rejects malformed and out-of-range OCR page selections', () {
+      expect(
+        () => PdfToDocumentService.parseOcrPageSelection('3-1', 6),
+        throwsFormatException,
+      );
+      expect(
+        () => PdfToDocumentService.parseOcrPageSelection('1,7', 6),
+        throwsFormatException,
+      );
+      expect(
+        () => PdfToDocumentService.parseOcrPageSelection('1,,2', 6),
+        throwsFormatException,
+      );
+    });
+
     test('creates an empty editable paragraph for empty input', () {
       expect(PdfToDocumentService.plainTextToDelta('').single['insert'], '\n');
     });
