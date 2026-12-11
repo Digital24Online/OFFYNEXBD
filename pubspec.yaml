@@ -27,6 +27,7 @@ dependencies:
   pdf: ^3.13.1
   bangla_pdf: ^1.9.2
   printing: ^5.14.2
+  dart_pdf_editor: ^16.4.0
   docx_creator: ^1.2.3
   archive: ^4.0.7
   xml: ^7.0.1
