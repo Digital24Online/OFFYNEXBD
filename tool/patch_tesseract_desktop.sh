@@ -210,22 +210,23 @@ old_caret = """    SchedulerBinding.instance.addPostFrameCallback((_) {
         final editorOffset = renderEditor.localToGlobal(
 """
 new_caret = """    SchedulerBinding.instance.addPostFrameCallback((_) {
-      _showCaretOnScreenScheduled = false;
-      if (!mounted || !_scrollController.hasClients) {
-        return;
-      }
+      if (widget.config.scrollable || _scrollController.hasClients) {
+        _showCaretOnScreenScheduled = false;
+        if (!mounted) {
+          return;
+        }
 
-      final editorContext = _editorKey.currentContext;
-      final editorObject = editorContext?.findRenderObject();
-      if (editorObject is! RenderEditor || !editorObject.attached) {
-        return;
-      }
-      final editor = editorObject;
-      final viewport = RenderAbstractViewport.maybeOf(editor);
-      if (viewport == null) {
-        return;
-      }
-      final editorOffset = editor.localToGlobal(
+        final editorContext = _editorKey.currentContext;
+        final editorObject = editorContext?.findRenderObject();
+        if (editorObject is! RenderEditor || !editorObject.attached) {
+          return;
+        }
+        final editor = editorObject;
+        final viewport = RenderAbstractViewport.maybeOf(editor);
+        if (viewport == null) {
+          return;
+        }
+        final editorOffset = editor.localToGlobal(
 """
 if old_caret in quill_source:
     quill_source = quill_source.replace(old_caret, new_caret, 1)
