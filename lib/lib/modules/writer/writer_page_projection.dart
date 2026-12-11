@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'writer_automatic_page_layout.dart';
 import 'writer_custom_embed.dart';
+import 'writer_page_delta_editor.dart';
 
 // Deep-copy helpers keep the page projection isolated from mutable source Delta data.
 
@@ -82,6 +83,37 @@ class WriterPageProjection {
   final int documentLength;
 
   int get pageCount => pages.length;
+
+  /// Applies a page-local UTF-16 edit to the canonical document Delta.
+  ///
+  /// The range must stay within one projected page. This is the synchronization
+  /// boundary required by independent page editors: page-local selections are
+  /// translated to canonical offsets and only the edited range is replaced.
+  /// Untouched text formatting, embeds and page-break nodes remain intact.
+  List<Map<String, dynamic>> replacePageRange({
+    required int pageIndex,
+    required int startPageOffset,
+    required int endPageOffset,
+    required List<Map<String, dynamic>> replacement,
+    required List<Map<String, dynamic>> canonicalDelta,
+  }) {
+    if (pageIndex < 0 || pageIndex >= pages.length) {
+      throw RangeError.index(pageIndex, pages, 'pageIndex');
+    }
+    final page = pages[pageIndex];
+    final pageLength = page.endOffset - page.startOffset;
+    if (startPageOffset < 0 ||
+        endPageOffset < startPageOffset ||
+        endPageOffset > pageLength) {
+      throw RangeError('Writer page edit cannot cross its page boundary.');
+    }
+    return WriterPageDeltaEditor.replaceRange(
+      source: canonicalDelta,
+      startOffset: page.startOffset + startPageOffset,
+      endOffset: page.startOffset + endPageOffset,
+      replacement: replacement,
+    );
+  }
 
   /// Projects explicit page-break embeds only. Automatic visual page
   /// boundaries must be supplied by measured render layout, not guessed from
