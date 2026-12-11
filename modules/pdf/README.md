@@ -19,7 +19,7 @@
 - Apply actual content redaction through the editor engine rather than drawing a black rectangle over text.
 - Save edited documents, page exports and split outputs as separate user-selected copies. Opening or editing never silently overwrites the imported source.
 - Validate imported PDF, image and font bytes before passing them to the editor. The font picker includes bundled Noto Sans Bengali, Noto Serif Bengali and Noto Sans, plus external TTF/OTF fonts.
-- Convert PDF text, recognized tables and embedded images into Writer Delta/DOCX; prefer Bangla-aware extraction for Bijoy/ANSI-encoded PDFs.
+- Convert password-protected and unencrypted PDF text, recognized tables and embedded images into Writer Delta/DOCX; prefer Bangla-aware extraction for Bijoy/ANSI-encoded unencrypted PDFs.
 - Convert image files to editable Writer documents; preserve the original PDF when conversion is used.
 - Print and share through the existing native PDF preview.
 - Detect scanned pages individually in mixed text/image PDFs; Bengali/English OCR uses the configured mobile engine or desktop Flusseract, and page text/confidence is appended to Writer and DOCX without discarding original PDF text, tables or image embeds.
@@ -31,7 +31,7 @@
 - Improve preservation of complex multi-column reading order, mixed text/image layouts, and tables across DOCX and Writer Delta.
 - Batch merge of multiple validated PDFs is available, and PDF/A-2b structural preflight reports errors/warnings. Expand batch compression/splitting and PDF/A profile coverage; the structural preflight is not formal certification.
 - Add rendered before/after page-quality preview; current lossless, screen, eBook and print presets show original/compressed file sizes and savings before saving a separate compressed copy.
-- Extend password-aware opening to PDF-to-Writer conversion and add an explicit encrypted export/password-change workflow.
+- Extend encrypted PDF-to-Writer OCR and add an explicit encrypted export/password-change workflow.
 - Add PKCS#12 and encrypted-private-key import, plus configurable trusted-root/revocation policy for signature verification.
 - Add fixtures and acceptance coverage for malformed, encrypted, mixed-content, multi-column, large and Bangla/English PDFs.
 - Verify real-device editing, file-picker save behavior, printer output and source-file immutability on Android, iOS, Windows and macOS.

@@ -33,8 +33,27 @@ void main() {
       final only = await _pdf('Only input');
       expect(
         () => PdfBatchProcessingService.merge([only]),
-        throwsArgumentError,
+        throwsFormatException,
       );
+    });
+
+    test('enforces the selected-file batch limit before parsing inputs', () async {
+      final only = await _pdf('Only input');
+      expect(
+        () => PdfBatchProcessingService.merge(List<Uint8List>.filled(
+          PdfBatchProcessingService.maxFiles + 1,
+          only,
+        )),
+        throwsFormatException,
+      );
+    });
+
+    test('reports PDF/A structural violations for an ordinary PDF', () async {
+      final ordinary = await _pdf('Not a PDF/A document');
+      final report = validatePdfA(PdfDocument.open(ordinary), part: 2, level: 'B');
+      expect(report.isCompliant, isFalse);
+      expect(report.errors, isNotEmpty);
+      expect(report.summary(), contains('PDF/A-2b'));
     });
 
     test('rejects an invalid member before merging', () {

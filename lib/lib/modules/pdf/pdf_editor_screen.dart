@@ -803,14 +803,28 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
         );
         return;
       }
+      if (selection.length > PdfBatchProcessingService.maxFiles) {
+        throw FormatException(
+          'Select no more than ${PdfBatchProcessingService.maxFiles} PDFs per batch.',
+        );
+      }
       setState(() => _saving = true);
       final documents = <Uint8List>[];
+      var totalBytes = 0;
       for (final file in selection) {
+        final fileLength = file.lengthSync() ?? await file.length();
+        if (fileLength == null ||
+            fileLength < 8 ||
+            fileLength > PdfToDocumentService.maxPdfBytes) {
+          throw FormatException('Invalid or oversized PDF: ${file.name}');
+        }
+        totalBytes += fileLength;
+        if (totalBytes > PdfBatchProcessingService.maxTotalBytes) {
+          throw const FormatException('Combined PDFs exceed the 200 MB batch limit.');
+        }
         final bytes = await file.readAsBytes();
-        if (bytes.isEmpty) {
-          throw FormatException(
-            'Could not read selected PDF: ${file.name}',
-          );
+        if (bytes.length != fileLength) {
+          throw FormatException('Could not read the complete PDF: ${file.name}');
         }
         PdfToDocumentService.validatePdfBytes(bytes);
         documents.add(bytes);
