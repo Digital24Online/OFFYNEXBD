@@ -3,14 +3,25 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:docx_creator/docx_creator.dart' as dc;
+import 'package:flusseract/tesseract.dart' as flusseract;
+import 'package:flusseract/pix_image.dart' show PixImage;
 import 'package:bangla_pdf/extract.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
 
 import '../writer/writer_table.dart';
+
+class OcrRecognitionResult {
+  const OcrRecognitionResult({required this.text, this.confidence});
+
+  final String text;
+  /// Mean Tesseract word confidence from hOCR, 0–100; null when unavailable.
+  final double? confidence;
+}
 
 class PdfConversionResult {
   const PdfConversionResult({
@@ -70,11 +81,79 @@ class PdfToDocumentService {
     return <Map<String, dynamic>>[<String, dynamic>{'insert': value}];
   }
 
+  /// Rasterizes PDF pages in document order and performs OCR page by page.
+  /// This covers mixed PDFs where some pages contain selectable text and
+  /// others are scans. OCR is deliberately capped to the Scan module's
+  /// 50-page session limit; remaining page slots stay empty and page indexes
+  /// are never shifted when a page fails.
+  static const int maxScanPdfOcrPages = 50;
+
+  static Future<List<String>> recognizePdfPages(
+    Uint8List bytes, {
+    required int pageCount,
+    String language = 'ben+eng',
+  }) async {
+    final results = await recognizePdfPagesWithConfidence(
+      bytes,
+      pageCount: pageCount,
+      language: language,
+    );
+    return List.unmodifiable(results.map((result) => result.text));
+  }
+
+  static Future<List<OcrRecognitionResult>> recognizePdfPagesWithConfidence(
+    Uint8List bytes, {
+    required int pageCount,
+    String language = 'ben+eng',
+    Future<void> Function(int pageIndex, Uint8List pngBytes)? onPageImage,
+  }) async {
+    validatePdfBytes(bytes);
+    validatePageCount(pageCount);
+    final empty = const OcrRecognitionResult(text: '');
+    final pages = List<OcrRecognitionResult>.filled(pageCount, empty);
+    final pageLimit = pageCount < maxScanPdfOcrPages
+        ? pageCount
+        : maxScanPdfOcrPages;
+    var pageIndex = 0;
+    try {
+      await for (final raster in Printing.raster(
+        bytes,
+        pages: List<int>.generate(pageLimit, (index) => index),
+        dpi: 110,
+      )) {
+        if (pageIndex >= pageLimit) break;
+        try {
+          final png = await raster.toPng();
+          if (onPageImage != null) {
+            try {
+              await onPageImage(pageIndex, png);
+            } catch (_) {
+              // Keep OCR and original PDF import available if image archival fails.
+            }
+          }
+          pages[pageIndex] = await recognizeImageWithConfidence(
+            png,
+            sourceName: 'pdf_page_${pageIndex + 1}.png',
+            language: language,
+          );
+        } catch (_) {
+          // Keep this page's slot empty; later pages retain their true index.
+        }
+        pageIndex++;
+      }
+    } catch (_) {
+      // A rasterization failure must not prevent preservation/import of the PDF.
+    }
+    return List.unmodifiable(pages);
+  }
+
   static Future<PdfConversionResult> convert(
     Uint8List bytes, {
     required String sourceName,
     bool runOcr = true,
     bool includeDocx = true,
+    String ocrLanguage = 'ben+eng',
+    bool allowEmptyText = false,
   }) async {
     validatePdfBytes(bytes);
     final dynamic pdf = await dc.PdfReader.loadFromBytes(bytes);
@@ -125,13 +204,11 @@ class PdfToDocumentService {
     var ocrUsed = false;
     String? warning;
     if (text.isEmpty && banglaText.isEmpty && runOcr) {
-      if (Platform.isWindows) {
-        warning = 'এই Windows সংস্করণে OCR ইঞ্জিন এখনো যুক্ত হয়নি।';
-      } else if (images.isEmpty) {
+      if (images.isEmpty) {
         warning = 'স্ক্যান পৃষ্ঠা-ছবি পাওয়া যায়নি; OCR করা সম্ভব হয়নি।';
       } else {
         try {
-          final recognized = await _ocrImages(images);
+          final recognized = await _ocrImages(images, language: ocrLanguage);
           if (recognized.trim().isNotEmpty) {
             delta = plainTextToDelta(recognized.trim());
             // The PDF parser's initial DOCX contains no selectable text for
@@ -150,7 +227,7 @@ class PdfToDocumentService {
       }
     }
     if (_isEmpty(delta) && text.isNotEmpty) delta = plainTextToDelta(text);
-    if (_isEmpty(delta)) {
+    if (_isEmpty(delta) && !allowEmptyText) {
       throw const FormatException('PDF থেকে সম্পাদনাযোগ্য লেখা পাওয়া যায়নি।');
     }
     final title = sourceName.replaceFirst(
@@ -267,9 +344,34 @@ class PdfToDocumentService {
     );
   }
 
+  /// Returns the arithmetic mean of Tesseract's per-word hOCR confidence
+  /// values (x_wconf, 0–100). Returns null when the engine supplied none.
+  static double? confidenceFromHocr(String hocr) {
+    final scores = RegExp(r'x_wconf\s+(\d+)')
+        .allMatches(hocr)
+        .map((match) => double.tryParse(match.group(1) ?? ''))
+        .whereType<double>()
+        .where((score) => score >= 0 && score <= 100)
+        .toList(growable: false);
+    if (scores.isEmpty) return null;
+    return scores.reduce((a, b) => a + b) / scores.length;
+  }
+
   static Future<String> recognizeImageBytes(
     Uint8List imageBytes, {
     required String sourceName,
+    String language = 'ben+eng',
+  }) async =>
+      (await recognizeImageWithConfidence(
+        imageBytes,
+        sourceName: sourceName,
+        language: language,
+      )).text;
+
+  static Future<OcrRecognitionResult> recognizeImageWithConfidence(
+    Uint8List imageBytes, {
+    required String sourceName,
+    String language = 'ben+eng',
   }) async {
     if (imageBytes.isEmpty ||
         !isSupportedImageName(sourceName) ||
@@ -281,11 +383,43 @@ class PdfToDocumentService {
     if (imageBytes.length > maxImageBytes) {
       throw const FormatException('ছবির সর্বোচ্চ সাইজ ৩০ MB।');
     }
-    if (Platform.isWindows) {
-      throw UnsupportedError(
-        'এই Windows সংস্করণে OCR ইঞ্জিন এখনো যুক্ত হয়নি।',
-      );
+
+    if (Platform.isWindows || Platform.isMacOS || Platform.isIOS || Platform.isLinux) {
+      try {
+        final tessDataPath = await _initializeSandboxTesseract();
+      final image = PixImage.fromBytes(imageBytes);
+      flusseract.Tesseract? engine;
+      try {
+        engine = flusseract.Tesseract(
+          languages: language.split('+').where((part) => part.isNotEmpty).toList(),
+          tessDataPath: tessDataPath,
+        );
+        final text = (await engine.utf8Text(image)).trim();
+        if (text.isEmpty) {
+          throw const FormatException(
+            'ছবি থেকে কোনো লেখা শনাক্ত হয়নি। পরিষ্কার ও সোজা ছবি ব্যবহার করুন।',
+          );
+        }
+        double? confidence;
+        try {
+          final hocr = await engine.hocrText(image);
+          confidence = confidenceFromHocr(hocr);
+        } catch (_) {
+          // Text remains usable; confidence is omitted if hOCR is unavailable.
+        }
+        return OcrRecognitionResult(text: text, confidence: confidence);
+      } finally {
+        engine?.dispose();
+        image.dispose();
+      }
+      } catch (_) {
+        if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) rethrow;
+        // iOS retains its existing OCR engine as a fallback if native FFI
+        // initialization fails. Android intentionally uses its existing OCR
+        // engine so the app can continue supporting minSdk 24.
+      }
     }
+
     final temp = await getTemporaryDirectory();
     final extension = sourceName.split('.').last.toLowerCase();
     final imageFile = File(
@@ -296,7 +430,7 @@ class PdfToDocumentService {
       final recognized = await TesseractOcr.extractText(
         imageFile.path,
         config: OCRConfig(
-          language: 'ben+eng',
+          language: language,
           engine: OCREngine.tesseract,
           options: const {'preserve_interword_spaces': '1'},
         ),
@@ -306,10 +440,48 @@ class PdfToDocumentService {
           'ছবি থেকে কোনো লেখা শনাক্ত হয়নি। পরিষ্কার ও সোজা ছবি ব্যবহার করুন।',
         );
       }
-      return recognized.trim();
+      return OcrRecognitionResult(text: recognized.trim());
     } finally {
       if (await imageFile.exists()) await imageFile.delete();
     }
+  }
+
+  static Future<String>? _sandboxTesseractInitialization;
+
+  /// Copies bundled Bengali and English models into the app-owned documents
+  /// container. Tesseract is loaded through in-process FFI; no shell process,
+  /// external executable or App Sandbox exception is required.
+  static Future<String> _initializeSandboxTesseract() =>
+      _sandboxTesseractInitialization ??= _copySandboxTessData();
+
+  static Future<String> _copySandboxTessData() async {
+    final documents = await getApplicationDocumentsDirectory();
+    final directory = Directory('${documents.path}/OFFYNEXBD/tessdata');
+    await directory.create(recursive: true);
+    for (final language in const ['ben', 'eng']) {
+      final asset = await rootBundle.load('assets/tessdata/$language.traineddata');
+      final target = File('${directory.path}/$language.traineddata');
+      final expectedLength = asset.lengthInBytes;
+      final needsCopy = !await target.exists() ||
+          await target.length() != expectedLength;
+      if (!needsCopy) continue;
+      final pending = File('${target.path}.pending');
+      try {
+        await pending.writeAsBytes(
+          asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes),
+          flush: true,
+        );
+        if (await pending.length() != expectedLength) {
+          throw const FileSystemException('Tesseract language data copy was incomplete.');
+        }
+        if (await target.exists()) await target.delete();
+        await pending.rename(target.path);
+      } catch (_) {
+        if (await pending.exists()) await pending.delete();
+        rethrow;
+      }
+    }
+    return directory.path;
   }
 
   /// Detects the actual image container before passing embedded PDF images
@@ -325,30 +497,25 @@ class PdfToDocumentService {
       delta.every((op) =>
           op['insert'] is String && (op['insert'] as String).trim().isEmpty);
 
-  static Future<String> _ocrImages(List<dynamic> images) async {
-    final temp = await getTemporaryDirectory();
+  static Future<String> _ocrImages(
+    List<dynamic> images, {
+    String language = 'ben+eng',
+  }) async {
     final results = <String>[];
     for (var i = 0; i < images.length; i++) {
       final bytes = Uint8List.fromList(List<int>.from(images[i].bytes as List));
       if (bytes.isEmpty || bytes.length > maxImageBytes) continue;
       final extension = _imageExtensionFromSignature(bytes);
       if (extension == null) continue;
-      final file = File(
-        '${temp.path}/offynex_ocr_${DateTime.now().microsecondsSinceEpoch}_$i.$extension',
-      );
       try {
-        await file.writeAsBytes(bytes, flush: true);
-        final text = await TesseractOcr.extractText(
-          file.path,
-          config: OCRConfig(
-            language: 'ben+eng',
-            engine: OCREngine.tesseract,
-            options: const {'preserve_interword_spaces': '1'},
-          ),
+        final text = await recognizeImageBytes(
+          bytes,
+          sourceName: 'embedded_pdf_image_$i.$extension',
+          language: language,
         );
         if (text.trim().isNotEmpty) results.add(text.trim());
-      } finally {
-        if (await file.exists()) await file.delete();
+      } catch (_) {
+        // One unsupported or unreadable embedded image must not block others.
       }
     }
     return results.join('\n\n');

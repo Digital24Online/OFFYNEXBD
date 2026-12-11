@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
+import 'package:image/image.dart' as img;
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -16,6 +17,9 @@ class ScanCaptureResult {
     required this.fileName,
     required this.pageCount,
     required this.recognizedText,
+    this.recognizedPages = const [],
+    this.recognizedPageConfidence = const [],
+    this.pageImagePaths = const [],
   });
 
   final Uint8List pdfBytes;
@@ -23,6 +27,9 @@ class ScanCaptureResult {
   final String fileName;
   final int pageCount;
   final String recognizedText;
+  final List<String> recognizedPages;
+  final List<double?> recognizedPageConfidence;
+  final List<String?> pageImagePaths;
 }
 
 /// Android's native ML Kit document scanner: auto capture, edge detection,
@@ -126,8 +133,9 @@ class ScanDocumentService {
   /// the native ML Kit scanner is unavailable. JPEG/PNG originals are embedded
   /// in the PDF; OCR failures never discard the saved scan.
   static Future<ScanCaptureResult> captureImportedImages(
-    List<({String name, Uint8List bytes})> images,
-  ) async {
+    List<({String name, Uint8List bytes})> images, {
+    String ocrLanguage = 'ben+eng',
+  }) async {
     validateImportedImages(images);
 
     final document = pw.Document();
@@ -146,15 +154,20 @@ class ScanDocumentService {
 
     final savedFile = await _savePdf(pdfBytes);
     final recognizedPages = <String>[];
+    final recognizedPageConfidence = <double?>[];
     for (var index = 0; index < images.length; index++) {
       try {
-        final text = await PdfToDocumentService.recognizeImageBytes(
+        final result = await PdfToDocumentService.recognizeImageWithConfidence(
           images[index].bytes,
           sourceName: images[index].name,
+          language: ocrLanguage,
         );
-        if (text.trim().isNotEmpty) recognizedPages.add(text.trim());
+        recognizedPages.add(result.text.trim());
+        recognizedPageConfidence.add(result.confidence);
       } catch (_) {
-        // Keep the complete PDF even if OCR fails on one or more pages.
+        // Keep page indexes stable even when OCR fails for an individual image.
+        recognizedPages.add('');
+        recognizedPageConfidence.add(null);
       }
     }
 
@@ -164,15 +177,214 @@ class ScanDocumentService {
       fileName: savedFile.uri.pathSegments.last,
       pageCount: images.length,
       recognizedText: combineRecognizedPages(recognizedPages),
+      recognizedPages: List.unmodifiable(recognizedPages),
+      recognizedPageConfidence: List.unmodifiable(recognizedPageConfidence),
     );
   }
 
-  static Future<File> _savePdf(Uint8List bytes) async {
+  static String recognizedTextFromDelta(Iterable<Map<String, dynamic>> delta) =>
+      delta
+          .map((operation) => operation['insert'])
+          .whereType<String>()
+          .join()
+          .replaceAll('\r\n', '\n')
+          .replaceAll('\r', '\n')
+          .trim();
+
+  /// Imports an existing PDF as a first-class scan record without rasterizing
+  /// or rewriting its source pages. OCR is best-effort; the original PDF is
+  /// saved even when no selectable text can be extracted.
+  static Future<ScanCaptureResult> captureImportedPdf(
+    Uint8List bytes, {
+    required String sourceName,
+    String ocrLanguage = 'ben+eng',
+  }) async {
+    PdfToDocumentService.validatePdfBytes(bytes);
+    final conversion = await PdfToDocumentService.convert(
+      bytes,
+      sourceName: sourceName,
+      // Page-aligned OCR below is the single OCR pass for scan imports.
+      // Avoid a second full-document OCR pass that duplicates CPU and I/O.
+      runOcr: false,
+      includeDocx: false,
+      ocrLanguage: ocrLanguage,
+      allowEmptyText: true,
+    );
+    final pageImagePaths = List<String?>.filled(conversion.pageCount, null);
+    final pageOcrResults =
+        await PdfToDocumentService.recognizePdfPagesWithConfidence(
+      bytes,
+      pageCount: conversion.pageCount,
+      language: ocrLanguage,
+      onPageImage: (pageIndex, pngBytes) async {
+        try {
+          pageImagePaths[pageIndex] = await savePageImageCopy(
+            pngBytes,
+            pageNumber: pageIndex + 1,
+          );
+        } catch (_) {
+          // Original PDF and OCR remain available if a page-image copy fails.
+        }
+      },
+    );
+    final recognizedPages =
+        pageOcrResults.map((result) => result.text).toList(growable: false);
+    final recognizedPageConfidence =
+        pageOcrResults.map((result) => result.confidence).toList(growable: false);
+    final pageOcrText = combineRecognizedPages(recognizedPages);
+    final extractedText = recognizedTextFromDelta(conversion.writerDelta);
+    // Preserve selectable/Bangla-aware PDF text when present. Page-aligned
+    // OCR remains available for mixed PDFs and manual page-level correction.
+    final recognizedText = extractedText.isNotEmpty
+        ? extractedText
+        : pageOcrText;
+    late final File savedFile;
+    try {
+      savedFile = await _savePdf(bytes, preferredName: sourceName);
+    } catch (_) {
+      // Page-image copies are derived data. If the canonical source PDF
+      // cannot be committed, roll back those copies rather than leaving
+      // orphaned page files that look like a successfully imported scan.
+      await deletePageImageCopies(pageImagePaths);
+      rethrow;
+    }
+    return ScanCaptureResult(
+      pdfBytes: bytes,
+      pdfPath: savedFile.path,
+      fileName: savedFile.uri.pathSegments.last,
+      pageCount: conversion.pageCount,
+      recognizedText: recognizedText,
+      recognizedPages: recognizedPages,
+      recognizedPageConfidence: recognizedPageConfidence,
+      pageImagePaths: List.unmodifiable(pageImagePaths),
+    );
+  }
+
+  /// Deletes only page-image copies inside OFFYNEXBD's managed Scan folder.
+  /// Paths outside that folder (including symlinks escaping it) are never removed.
+  static Future<void> deletePageImageCopies(Iterable<Object?> rawPaths) async {
+    final documents = await getApplicationDocumentsDirectory();
+    final managedDirectory = Directory(
+      '${documents.path}/OFFYNEXBD/Scans/PageImages',
+    );
+    if (!await managedDirectory.exists()) return;
+    final root = await managedDirectory.resolveSymbolicLinks();
+    for (final rawPath in rawPaths) {
+      if (rawPath is! String || rawPath.trim().isEmpty) continue;
+      try {
+        final file = File(rawPath);
+        if (!await file.exists()) continue;
+        final canonical = await file.resolveSymbolicLinks();
+        if (!canonical.startsWith('$root${Platform.pathSeparator}')) continue;
+        await File(canonical).delete();
+      } catch (_) {
+        // Cleanup is best-effort; never compromise the original PDF or record.
+      }
+    }
+  }
+
+  /// Saves an independent page-image copy without modifying the imported PDF.
+  static Future<String> savePageImageCopy(
+    Uint8List pngBytes, {
+    required int pageNumber,
+  }) async {
+    if (pageNumber < 1 ||
+        pngBytes.isEmpty ||
+        pngBytes.length > maxOcrImageBytes ||
+        !PdfToDocumentService.hasValidImageSignature(pngBytes, 'page.png')) {
+      throw const FormatException('Invalid or oversized Scan page image.');
+    }
+    final documents = await getApplicationDocumentsDirectory();
+    final directory = Directory(
+      '${documents.path}/OFFYNEXBD/Scans/PageImages',
+    );
+    await directory.create(recursive: true);
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final target = File(
+      '${directory.path}/page_${pageNumber}_$stamp.png',
+    );
+    final pending = File('${target.path}.pending');
+    try {
+      await pending.writeAsBytes(pngBytes, flush: true);
+      if (await pending.length() != pngBytes.length) {
+        throw const FileSystemException('Scan page image could not be fully written.');
+      }
+      return (await pending.rename(target.path)).path;
+    } catch (_) {
+      if (await pending.exists()) await pending.delete();
+      rethrow;
+    }
+  }
+
+  /// Applies independent rotation and normalized crop margins to one page.
+  static Uint8List transformPageImage(
+    Uint8List sourceBytes, {
+    int rotationDegrees = 0,
+    double cropLeft = 0,
+    double cropTop = 0,
+    double cropRight = 0,
+    double cropBottom = 0,
+  }) {
+    if (sourceBytes.isEmpty || sourceBytes.length > maxOcrImageBytes) {
+      throw const FormatException('Scan page image is empty or oversized.');
+    }
+    if (rotationDegrees % 90 != 0 ||
+        [cropLeft, cropTop, cropRight, cropBottom]
+            .any((value) => !value.isFinite || value < 0 || value > 0.45) ||
+        cropLeft + cropRight >= 0.9 ||
+        cropTop + cropBottom >= 0.9) {
+      throw const FormatException('Invalid Scan page crop or rotation settings.');
+    }
+    final decoded = img.decodeImage(sourceBytes);
+    if (decoded == null) {
+      throw const FormatException('Scan page image could not be decoded.');
+    }
+    final normalizedRotation = rotationDegrees % 360;
+    final rotated = normalizedRotation == 0
+        ? decoded
+        : img.copyRotate(decoded, angle: normalizedRotation);
+    final left = (rotated.width * cropLeft).round();
+    final top = (rotated.height * cropTop).round();
+    final right = (rotated.width * cropRight).round();
+    final bottom = (rotated.height * cropBottom).round();
+    final width = rotated.width - left - right;
+    final height = rotated.height - top - bottom;
+    if (width < 1 || height < 1) {
+      throw const FormatException('Crop margins remove the entire Scan page.');
+    }
+    final cropped = left == 0 && top == 0 &&
+            right == 0 && bottom == 0
+        ? rotated
+        : img.copyCrop(
+            rotated,
+            x: left,
+            y: top,
+            width: width,
+            height: height,
+          );
+    final output = Uint8List.fromList(img.encodePng(cropped));
+    if (output.isEmpty || output.length > maxOcrImageBytes) {
+      throw const FormatException('Edited Scan page image exceeds 30 MB.');
+    }
+    return output;
+  }
+
+  static Future<File> _savePdf(
+    Uint8List bytes, {
+    String? preferredName,
+  }) async {
     final documents = await getApplicationDocumentsDirectory();
     final scansDirectory = Directory('${documents.path}/OFFYNEXBD/Scans');
     await scansDirectory.create(recursive: true);
     final stamp = DateTime.now().microsecondsSinceEpoch;
-    final savedFile = File('${scansDirectory.path}/OFFYNEXBD_Scan_$stamp.pdf');
+    final requested = preferredName?.trim() ?? '';
+    final baseName = requested
+        .replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), '')
+        .replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '_')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    final safeName = baseName.isEmpty ? 'OFFYNEXBD_Scan' : baseName;
+    final savedFile = File('${scansDirectory.path}/${safeName}_$stamp.pdf');
     final pendingFile = File('${savedFile.path}.pending');
     try {
       await pendingFile.writeAsBytes(bytes, flush: true);
@@ -186,7 +398,9 @@ class ScanDocumentService {
     }
   }
 
-  static Future<ScanCaptureResult?> captureAndroid() async {
+  static Future<ScanCaptureResult?> captureAndroid({
+    String ocrLanguage = 'ben+eng',
+  }) async {
     if (!Platform.isAndroid) {
       throw UnsupportedError(
         'Native document scanning is currently available on Android only.',
@@ -236,24 +450,41 @@ class ScanDocumentService {
     final fileName = savedFile.uri.pathSegments.last;
 
     final recognizedPages = <String>[];
+    final recognizedPageConfidence = <double?>[];
     final imagePaths = result.images ?? const <String>[];
     for (var index = 0; index < imagePaths.length; index++) {
       try {
         final imageFile = File(imagePaths[index]);
-        if (!await imageFile.exists()) continue;
-        final imageSize = await imageFile.length();
-        if (imageSize <= 0 || imageSize > maxOcrImageBytes) continue;
-        final imageBytes = await imageFile.readAsBytes();
-        if (imageBytes.isEmpty || imageBytes.length > maxOcrImageBytes) {
+        if (!await imageFile.exists()) {
+          recognizedPages.add('');
+          recognizedPageConfidence.add(null);
           continue;
         }
-        final text = await PdfToDocumentService.recognizeImageBytes(
+        final imageSize = await imageFile.length();
+        if (imageSize <= 0 || imageSize > maxOcrImageBytes) {
+          recognizedPages.add('');
+          recognizedPageConfidence.add(null);
+          continue;
+        }
+        final imageBytes = await imageFile.readAsBytes();
+        if (imageBytes.isEmpty || imageBytes.length > maxOcrImageBytes) {
+          recognizedPages.add('');
+          recognizedPageConfidence.add(null);
+          continue;
+        }
+        final recognition = await PdfToDocumentService.recognizeImageWithConfidence(
           imageBytes,
           sourceName: 'scan_page_${index + 1}.jpg',
+          language: ocrLanguage,
         );
-        if (text.trim().isNotEmpty) recognizedPages.add(text.trim());
+        recognizedPages.add(recognition.text.trim());
+        recognizedPageConfidence.add(recognition.confidence);
       } catch (_) {
-        // Keep the captured PDF even if a page is missing, unreadable or OCR fails.
+        // Preserve page alignment; unavailable confidence is explicitly null.
+        if (recognizedPages.length <= index) recognizedPages.add('');
+        if (recognizedPageConfidence.length <= index) {
+          recognizedPageConfidence.add(null);
+        }
       }
     }
 
@@ -263,7 +494,45 @@ class ScanDocumentService {
       fileName: fileName,
       pageCount: pdf.pageCount,
       recognizedText: combineRecognizedPages(recognizedPages),
+      recognizedPages: alignRecognizedPages(recognizedPages, pdf.pageCount),
+      recognizedPageConfidence: alignRecognizedPageConfidence(
+        recognizedPageConfidence,
+        pdf.pageCount,
+      ),
     );
+  }
+
+  static List<String> alignRecognizedPages(
+    Iterable<String> pages,
+    int pageCount,
+  ) {
+    if (pageCount < 0 || pageCount > maxPages) {
+      throw RangeError.range(pageCount, 0, maxPages, 'pageCount');
+    }
+    final aligned = pages.take(pageCount).toList(growable: true);
+    while (aligned.length < pageCount) {
+      aligned.add('');
+    }
+    return List.unmodifiable(aligned);
+  }
+
+  static List<double?> alignRecognizedPageConfidence(
+    Iterable<double?> confidence,
+    int pageCount,
+  ) {
+    if (pageCount < 0 || pageCount > maxPages) {
+      throw RangeError.range(pageCount, 0, maxPages, 'pageCount');
+    }
+    final aligned = confidence.take(pageCount).map((score) {
+      if (score == null || !score.isFinite || score < 0 || score > 100) {
+        return null;
+      }
+      return score;
+    }).toList(growable: true);
+    while (aligned.length < pageCount) {
+      aligned.add(null);
+    }
+    return List.unmodifiable(aligned);
   }
 
   static String combineRecognizedPages(Iterable<String> pages) => pages

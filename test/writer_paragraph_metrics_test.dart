@@ -48,9 +48,14 @@ void main() {
       expect(attribute, isNotNull);
       document.format('Paragraph'.length, 1, attribute!);
       final operations = document.toDelta().toJson();
-      final paragraph = operations.firstWhere(
-        (operation) => operation['insert'] == 'Paragraph\n',
-      );
+      final paragraph = operations.firstWhere((operation) {
+        final insert = operation['insert'];
+        final attributes = operation['attributes'];
+        return insert is String &&
+            insert.endsWith('\n') &&
+            attributes is Map &&
+            attributes.containsKey('style');
+      });
       final attributes = paragraph['attributes'] as Map<String, dynamic>;
       expect(writerParagraphMetric(attributes, 'spaceBefore'), 18.0);
     });

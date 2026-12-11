@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:offynexbd/lib/modules/workspace/scan_document_service.dart';
 
 void main() {
@@ -67,6 +68,68 @@ void main() {
       expect(ScanDocumentService.displayTitleFromPdfFileName('my.scan.pdf'), 'my.scan');
       expect(ScanDocumentService.displayTitleFromPdfFileName('scan.jpg'), 'scan.jpg');
       expect(ScanDocumentService.displayTitleFromPdfFileName('  scan.pdf  '), 'scan');
+    });
+
+    test('extracts plain OCR text from Writer Delta without losing line breaks', () {
+      expect(
+        ScanDocumentService.recognizedTextFromDelta([
+          {'insert': 'বাংলা প্রথম লাইন\n'},
+          {'insert': 'English second line\n'},
+          {'insert': {'image': '/tmp/ignored.png'}},
+          {'insert': '  '},
+        ]),
+        'বাংলা প্রথম লাইন\nEnglish second line',
+      );
+    });
+
+    test('returns empty OCR text for image-only or empty Writer Delta', () {
+      expect(
+        ScanDocumentService.recognizedTextFromDelta([
+          {'insert': {'image': '/tmp/scan.png'}},
+        ]),
+        isEmpty,
+      );
+      expect(ScanDocumentService.recognizedTextFromDelta(const []), isEmpty);
+    });
+
+    test('aligns page OCR results with the PDF page count', () {
+      expect(
+        ScanDocumentService.alignRecognizedPages(['Page one', ''], 3),
+        ['Page one', '', ''],
+      );
+      expect(
+        ScanDocumentService.alignRecognizedPages(
+          ['Page one', 'Page two', 'extra'],
+          2,
+        ),
+        ['Page one', 'Page two'],
+      );
+      expect(
+        () => ScanDocumentService.alignRecognizedPages([], 51),
+        throwsA(isA<RangeError>()),
+      );
+    });
+
+    test('aligns per-page OCR confidence without inventing unavailable scores', () {
+      expect(
+        ScanDocumentService.alignRecognizedPageConfidence([91.5, null], 3),
+        [91.5, null, null],
+      );
+      expect(
+        ScanDocumentService.alignRecognizedPageConfidence(
+          [105, -1, double.nan, 72],
+          4,
+        ),
+        [null, null, null, 72],
+      );
+      expect(
+        ScanDocumentService.alignRecognizedPageConfidence([1, 2, 3], 2),
+        [1, 2],
+      );
+      expect(
+        () => ScanDocumentService.alignRecognizedPageConfidence([], 51),
+        throwsA(isA<RangeError>()),
+      );
     });
 
     test('combines recognized pages in order and separates page text', () {
@@ -145,6 +208,48 @@ void main() {
         () => ScanDocumentService.validateImportedImages([
           (name: 'mislabelled.png', bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF])),
         ]),
+        throwsFormatException,
+      );
+    });
+
+    test('rotates and crops imported PDF page images independently', () {
+      final source = img.Image(width: 4, height: 2);
+      final bytes = Uint8List.fromList(img.encodePng(source));
+
+      final rotated = ScanDocumentService.transformPageImage(
+        bytes,
+        rotationDegrees: 90,
+      );
+      final rotatedImage = img.decodeImage(rotated)!;
+      expect(rotatedImage.width, 2);
+      expect(rotatedImage.height, 4);
+
+      final cropped = ScanDocumentService.transformPageImage(
+        bytes,
+        cropLeft: 0.25,
+        cropRight: 0.25,
+      );
+      final croppedImage = img.decodeImage(cropped)!;
+      expect(croppedImage.width, 2);
+      expect(croppedImage.height, 2);
+    });
+
+    test('rejects unsafe imported PDF page crop and rotation settings', () {
+      final source = img.Image(width: 4, height: 2);
+      final bytes = Uint8List.fromList(img.encodePng(source));
+      expect(
+        () => ScanDocumentService.transformPageImage(
+          bytes,
+          rotationDegrees: 45,
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => ScanDocumentService.transformPageImage(
+          bytes,
+          cropLeft: 0.45,
+          cropRight: 0.45,
+        ),
         throwsFormatException,
       );
     });

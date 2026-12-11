@@ -1,0 +1,116 @@
+name: OFFYNEXBD Desktop Scan Build
+
+on:
+  pull_request:
+    branches:
+      - work/writer-sheets-pdf-scan-completion-20261120
+    paths:
+      - 'lib/**'
+      - 'modules/**'
+      - 'test/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'windows/**'
+      - 'macos/**'
+      - 'tool/**'
+      - '.github/workflows/desktop-scan-build.yml'
+  push:
+    branches:
+      - scan/completion-hardening-20261209
+      - work/writer-sheets-pdf-scan-completion-20261120
+    paths:
+      - 'lib/**'
+      - 'modules/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'windows/**'
+      - 'macos/**'
+      - 'tool/**'
+      - '.github/workflows/desktop-scan-build.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: offynexbd-desktop-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop-build:
+    name: Build ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows
+            runner: windows-latest
+            target: windows
+          - platform: macOS
+            runner: macos-latest
+            target: macos
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install unzip for Flutter SDK setup on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install unzip -y --no-progress
+          $unzip = Get-Command unzip.exe -ErrorAction Stop
+          Add-Content -Path $env:GITHUB_PATH -Value (Split-Path $unzip.Source)
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Install Windows Tesseract and Leptonica libraries
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $root = $env:VCPKG_INSTALLATION_ROOT
+          if (-not $root -or -not (Test-Path (Join-Path $root 'vcpkg.exe'))) {
+            $root = Join-Path $env:RUNNER_TEMP 'vcpkg'
+            git clone --depth 1 https://github.com/microsoft/vcpkg.git $root
+            & (Join-Path $root 'bootstrap-vcpkg.bat') -disableMetrics
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "VCPKG_ROOT=$root"
+          & (Join-Path $root 'vcpkg.exe') install tesseract:x64-windows
+
+      - name: Prepare Bengali and English OCR models
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets/fonts assets/tessdata
+          curl --fail --location --retry 3 --output assets/fonts/NotoSansBengali.ttf 'https://raw.githubusercontent.com/google/fonts/main/ofl/notosansbengali/NotoSansBengali%5Bwdth,wght%5D.ttf'
+          curl --fail --location --retry 3 --output assets/fonts/NotoSerifBengali.ttf 'https://raw.githubusercontent.com/google/fonts/main/ofl/notoserifbengali/NotoSerifBengali%5Bwdth%2Cwght%5D.ttf'
+          curl --fail --location --retry 3 --output assets/fonts/NotoSans.ttf 'https://raw.githubusercontent.com/google/fonts/main/ofl/notosans/NotoSans%5Bwdth,wght%5D.ttf'
+          curl --fail --location --retry 3 --output assets/fonts/OFL.txt 'https://raw.githubusercontent.com/google/fonts/main/ofl/notosansbengali/OFL.txt'
+          curl --fail --location --retry 3 --output assets/tessdata/ben.traineddata 'https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/ben.traineddata'
+          curl --fail --location --retry 3 --output assets/tessdata/eng.traineddata 'https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata'
+          for file in assets/fonts/NotoSansBengali.ttf assets/fonts/NotoSerifBengali.ttf assets/fonts/NotoSans.ttf assets/fonts/OFL.txt assets/tessdata/ben.traineddata assets/tessdata/eng.traineddata; do
+            test -s "$file"
+          done
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Keep desktop OCR on Flusseract
+        if: runner.os == 'Windows' || runner.os == 'macOS'
+        shell: bash
+        run: bash tool/patch_tesseract_desktop.sh
+
+      - name: Analyze desktop target
+        run: flutter analyze
+
+      - name: Build native desktop application
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.target }}" = "windows" ]; then
+            flutter build windows --release
+          else
+            flutter build macos --release
+          fi

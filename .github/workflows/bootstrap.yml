@@ -19,6 +19,7 @@ on:
       - 'macos/**'
       - '.github/workflows/bootstrap.yml'
       - '.github/scripts/**'
+      - 'tool/**'
       - 'integration_test/**'
   pull_request:
     branches:
@@ -36,6 +37,7 @@ on:
       - 'macos/**'
       - '.github/workflows/bootstrap.yml'
       - '.github/scripts/**'
+      - 'tool/**'
       - 'integration_test/**'
 
 permissions:
@@ -108,14 +110,29 @@ jobs:
       - name: Get Dependencies
         run: flutter pub get
 
+      - name: Prepare sandbox OCR native bindings for host tests
+        run: bash tool/patch_flusseract.sh
+
       - name: Generate Platform Launcher Icons
         run: dart run flutter_launcher_icons
 
       - name: Analyze Project
         run: flutter analyze
 
+      - name: Run Scan unit tests
+        id: scan_unit_tests
+        continue-on-error: true
+        run: flutter test test/scan_document_service_test.dart test/pdf_to_document_test.dart
+
+      - name: Run Scan workspace tests
+        id: scan_workspace_tests
+        continue-on-error: true
+        run: flutter test test/office_workspace_test.dart --plain-name "Scan"
+
       - name: Run Tests
-        run: flutter test
+        id: full_tests
+        continue-on-error: true
+        run: flutter test --concurrency=1
 
       - name: Decode Android Signing Key
         env:
@@ -262,6 +279,29 @@ jobs:
           grep -q 'com.offynexbd.offynexbd' "$OUTPUT/APK_INSTALL_INFO.txt"
           grep -Eq '(Signer #1|V[0-9]+ Signer): certificate SHA-256 digest' "$OUTPUT/APK_SIGNATURE.txt"
           ls -lh "$OUTPUT"
+
+      - name: Enforce test and release verification gate
+        if: always()
+        env:
+          SCAN_UNIT_OUTCOME: ${{ steps.scan_unit_tests.outcome }}
+          SCAN_WORKSPACE_OUTCOME: ${{ steps.scan_workspace_tests.outcome }}
+          FULL_TEST_OUTCOME: ${{ steps.full_tests.outcome }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          failed=0
+          for check in SCAN_UNIT_OUTCOME SCAN_WORKSPACE_OUTCOME FULL_TEST_OUTCOME; do
+            value="${!check}"
+            if [ "$value" != "success" ]; then
+              echo "ERROR: $check outcome was $value"
+              failed=1
+            fi
+          done
+          if [ "$failed" -ne 0 ]; then
+            echo "Tests failed or were skipped. APK is not approved for distribution."
+            exit 1
+          fi
+          echo "All Scan and regression test gates passed."
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
