@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
+import 'package:pdf_document/pdf_document.dart';
 
 import 'pdf_to_document_service.dart';
 import 'pdf_editor_screen.dart';
@@ -96,6 +97,21 @@ class PdfReaderScreen extends StatelessWidget {
         ),
       );
       if (password == null || !context.mounted) return;
+      try {
+        PdfDocument.open(bytes, password: password);
+      } catch (error) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                (isBangla ? 'পাসওয়ার্ড সঠিক নয় বা PDF সমর্থিত নয়: ' : 'Incorrect password or unsupported PDF: ') +
+                    error.toString(),
+              ),
+            ),
+          );
+        }
+        return;
+      }
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => PdfEditorScreen(
