@@ -191,6 +191,14 @@ class PdfToDocumentService {
     return List.unmodifiable(pages);
   }
 
+  static Future<int> readPageCount(Uint8List bytes) async {
+    validatePdfBytes(bytes);
+    final dynamic pdf = await dc.PdfReader.loadFromBytes(bytes);
+    final count = (pdf.pageCount as int?) ?? 0;
+    validatePageCount(count);
+    return count;
+  }
+
   static Future<PdfConversionResult> convert(
     Uint8List bytes, {
     required String sourceName,
