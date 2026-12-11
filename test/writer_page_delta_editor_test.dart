@@ -67,8 +67,10 @@ void main() {
         ],
       );
 
+      // Adjacent plain-text inserts are deliberately coalesced; the deleted
+      // one-unit embed must not survive the replacement range.
       expect(result.map((operation) => operation['insert']).toList(),
-          ['A', 'replacement', 'B']);
+          ['AreplacementB']);
     });
 
     test('coalesces adjacent text with identical attributes only', () {
