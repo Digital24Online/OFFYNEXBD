@@ -290,6 +290,9 @@ class PdfToDocumentService {
         ...preservedEmbeds,
       ];
     }
+    if (_isEmpty(delta) && text.isNotEmpty) {
+      delta = plainTextToDelta(text);
+    }
     final baseDocxBytes = Uint8List.fromList(docxBytes);
     final baseWriterDelta = delta
         .map((operation) => Map<String, dynamic>.from(operation))
