@@ -18,11 +18,11 @@
 - Convert PDF text, recognized tables and embedded images into Writer Delta/DOCX; prefer Bangla-aware extraction for Bijoy/ANSI-encoded PDFs.
 - Convert image files to editable Writer documents; preserve the original PDF when conversion is used.
 - Print and share through the existing native PDF preview.
-- OCR foundations support Bengali/English on platforms with a configured OCR engine; the Scan module contains the newer desktop Flusseract integration.
+- Detect scanned pages individually in mixed text/image PDFs; Bengali/English OCR uses the configured mobile engine or desktop Flusseract, and page text/confidence is appended to Writer and DOCX without discarding original PDF text, tables or image embeds.
+- Show per-page OCR confidence and live progress; allow cancellation during page or embedded-image OCR.
 
 ## Remaining implementation
-- Integrate desktop Flusseract OCR into the PDF conversion branch and make mixed text/scanned pages run OCR page-by-page without duplicating selectable text.
-- Add OCR confidence review/correction, page-level OCR selection, progress and cancellation in PDF-to-Writer.
+- Add manual OCR text correction before exporting DOCX, plus user-selected page ranges for OCR. OCR text remains editable after opening the converted Writer document.
 - Improve preservation of complex multi-column reading order, mixed text/image layouts, and tables across DOCX and Writer Delta.
 - Add PDF metadata and bookmark/outline editing, batch processing and PDF/A validation.
 - Add compression presets with before/after size and quality comparison.
