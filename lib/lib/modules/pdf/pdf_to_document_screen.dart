@@ -251,6 +251,122 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
     }
   }
 
+  Future<void> _correctOcrText() async {
+    final current = result;
+    if (current == null || current.ocrPages.isEmpty || busy) return;
+    final controllers = <int, TextEditingController>{
+      for (final entry in current.ocrPages.entries)
+        entry.key: TextEditingController(text: entry.value.text),
+    };
+    try {
+      final corrected = await showDialog<Map<int, String>>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(widget.isBangla ? 'OCR লেখা সংশোধন' : 'Correct OCR text'),
+          content: SizedBox(
+            width: 560,
+            height: 440,
+            child: ListView(
+              children: current.ocrPages.entries.map((entry) {
+                final label = entry.key < 0
+                    ? (widget.isBangla ? 'PDF-এর এমবেডেড ছবি' : 'Embedded PDF images')
+                    : (widget.isBangla
+                        ? 'পৃষ্ঠা ${entry.key + 1}'
+                        : 'Page ${entry.key + 1}');
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: controllers[entry.key],
+                        minLines: 3,
+                        maxLines: 8,
+                        keyboardType: TextInputType.multiline,
+                        decoration: InputDecoration(
+                          border: const OutlineInputBorder(),
+                          hintText: widget.isBangla
+                              ? 'OCR লেখা এখানে সংশোধন করুন'
+                              : 'Edit recognized text here',
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(growable: false),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(widget.isBangla ? 'বাতিল' : 'Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                dialogContext,
+                controllers.map((key, controller) => MapEntry(key, controller.text)),
+              ),
+              child: Text(widget.isBangla ? 'সংশোধন সংরক্ষণ' : 'Apply corrections'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || corrected == null) return;
+      setState(() => busy = true);
+      final updated = await PdfToDocumentService.applyOcrCorrections(
+        current,
+        corrected,
+      );
+      final updatedRecord = savedDocument == null
+          ? null
+          : Map<String, dynamic>.from(savedDocument!);
+      if (updatedRecord != null) {
+        updatedRecord['content'] = updated.writerDelta;
+        final conversion = updatedRecord['conversion'];
+        if (conversion is Map) {
+          updatedRecord['conversion'] = <String, dynamic>{
+            ...Map<String, dynamic>.from(conversion),
+            'ocrWarning': updated.ocrWarning,
+          };
+        }
+        final documents = await loadDocuments();
+        final index = documents.indexWhere(
+          (item) => item['id'] == updatedRecord['id'],
+        );
+        if (index >= 0) {
+          documents[index] = updatedRecord;
+          await storeDocuments(documents);
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        result = updated;
+        if (updatedRecord != null) savedDocument = updatedRecord;
+        busy = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(widget.isBangla
+              ? 'সংশোধিত OCR লেখা Writer ও DOCX-এ প্রয়োগ হয়েছে।'
+              : 'Corrected OCR text applied to Writer and DOCX.'),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        setState(() => busy = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('OCR correction failed: $error')),
+        );
+      }
+    } finally {
+      for (final controller in controllers.values) {
+        controller.dispose();
+      }
+    }
+  }
+
   Future<void> _saveDocx() async {
     final value = result;
     if (value == null || busy) return;
@@ -432,6 +548,13 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
                   icon: const Icon(Icons.edit_document),
                   label: Text(bn ? 'Writer-এ খুলুন' : 'Open in Writer'),
                 ),
+                if (result!.ocrPages.isNotEmpty)
+                  OutlinedButton.icon(
+                    key: const ValueKey('pdf-correct-ocr-text'),
+                    onPressed: busy ? null : _correctOcrText,
+                    icon: const Icon(Icons.spellcheck),
+                    label: Text(bn ? 'OCR লেখা সংশোধন' : 'Correct OCR text'),
+                  ),
                 OutlinedButton.icon(
                   onPressed: busy ? null : _saveDocx,
                   icon: const Icon(Icons.download),
