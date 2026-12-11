@@ -358,6 +358,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
         ),
       );
       if (confirmed != true || !mounted) return;
+      setState(() => _saving = false);
       await _saveBytes(
         reducedBytes,
         suggestedName: '${_baseName}-compressed.pdf',
