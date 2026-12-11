@@ -102,9 +102,14 @@ class WriterPageProjection {
     }
     final page = pages[pageIndex];
     final pageLength = page.endOffset - page.startOffset;
+    // An explicit page-break embed belongs to the preceding page's source
+    // range but is a layout boundary, not editable page content.
+    final hasTrailingPageBreak =
+        page.operations.isNotEmpty && page.operations.last.isPageBreak;
+    final editablePageLength = pageLength - (hasTrailingPageBreak ? 1 : 0);
     if (startPageOffset < 0 ||
         endPageOffset < startPageOffset ||
-        endPageOffset > pageLength) {
+        endPageOffset > editablePageLength) {
       throw RangeError('Writer page edit cannot cross its page boundary.');
     }
     return WriterPageDeltaEditor.replaceRange(
