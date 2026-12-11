@@ -489,7 +489,7 @@ class PdfToDocumentService {
       if (part.isEmpty) {
         throw const FormatException('পৃষ্ঠা নির্বাচন সঠিক নয়।');
       }
-      final match = RegExp(r'^(\\d+)(?:\\s*-\\s*(\\d+))?
+      final match = RegExp(r'^(\d+)(?:\s*-\s*(\d+))?$').firstMatch(part);
       RegExp(r'\.(png|jpe?g|webp|bmp|tif?f)$', caseSensitive: false)
           .hasMatch(name);
 
