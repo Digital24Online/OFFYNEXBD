@@ -640,7 +640,7 @@ class PdfToDocumentService {
       pw.MultiPage(
         theme: pw.ThemeData.withFont(base: font),
         build: (_) => [
-          pw.Text(recognized.trim(), style: pw.TextStyle(font: font, fontSize: 11)),
+          pw.Text(recognized.text.trim(), style: pw.TextStyle(font: font, fontSize: 11)),
         ],
       ),
     );
