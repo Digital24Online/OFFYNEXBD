@@ -68,7 +68,7 @@ void main() {
       ];
       final projection = WriterPageProjection.fromDelta(original);
       final changed = <Map<String, dynamic>>[
-        {'insert': 'Other!\n'},
+        {'insert': 'Other\n'},
         {'insert': {'offynexbd-writer-page-break': 'page'}},
         {'insert': 'Second\n'},
       ];
