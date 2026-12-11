@@ -952,6 +952,11 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
             onPressed: () => _batchCompress(context),
           ),
           (context, editing, viewer) => IconButton(
+            tooltip: widget.isBangla ? 'একাধিক PDF ভাগ' : 'Batch split PDFs',
+            icon: const Icon(Icons.call_split),
+            onPressed: () => _batchSplit(context),
+          ),
+          (context, editing, viewer) => IconButton(
             tooltip: widget.isBangla ? 'একাধিক PDF মার্জ' : 'Batch merge PDFs',
             icon: const Icon(Icons.library_add),
             onPressed: () => _batchMerge(context),
@@ -1027,6 +1032,181 @@ class _PdfBookmarkEntry {
         ));
       }
     } finally {
+      if (mounted && _saving) setState(() => _saving = false);
+    }
+  }
+  Future<void> _batchSplit(BuildContext dialogContext) async {
+    if (_saving) return;
+    final rangeController = TextEditingController();
+    String? ranges;
+    try {
+      ranges = await showDialog<String>(
+        context: dialogContext,
+        builder: (context) => AlertDialog(
+          title: Text(widget.isBangla ? 'একাধিক PDF পৃষ্ঠা ভাগ' : 'Batch split PDFs'),
+          content: TextField(
+            controller: rangeController,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: widget.isBangla ? 'পৃষ্ঠা নির্বাচন' : 'Page ranges',
+              hintText: '1-3,5,7-9',
+              helperText: widget.isBangla ? 'সব নির্বাচিত PDF-এ একই রেঞ্জ প্রয়োগ হবে' : 'The same ranges apply to every selected PDF.',
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: Text(widget.isBangla ? 'বাতিল' : 'Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(context, rangeController.text.trim()), child: Text(widget.isBangla ? 'চালু করুন' : 'Split')),
+          ],
+        ),
+      );
+      if (ranges == null || ranges!.isEmpty || !mounted || !dialogContext.mounted) return;
+      final selection = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['pdf']);
+      if (!mounted || !dialogContext.mounted || selection.isEmpty) return;
+      if (selection.length > PdfBatchProcessingService.maxFiles) {
+        throw FormatException('Select no more than ${PdfBatchProcessingService.maxFiles} PDFs per batch.');
+      }
+      setState(() => _saving = true);
+      final documents = <Uint8List>[];
+      final names = <String>[];
+      var totalBytes = 0;
+      for (final file in selection) {
+        final length = file.lengthSync() ?? await file.length();
+        if (length == null || length < 8 || length > PdfToDocumentService.maxPdfBytes) {
+          throw FormatException('Invalid or oversized PDF: ${file.name}');
+        }
+        totalBytes += length;
+        if (totalBytes > PdfBatchProcessingService.maxTotalBytes) {
+          throw const FormatException('Combined PDFs exceed the 200 MB batch limit.');
+        }
+        final bytes = await file.readAsBytes();
+        if (bytes.length != length) throw FormatException('Could not read complete PDF: ${file.name}');
+        PdfToDocumentService.validatePdfBytes(bytes);
+        documents.add(bytes);
+        names.add(file.name.replaceFirst(RegExp(r'\.pdf
+    for (var index = 0; index < parts.length; index++) {
+      if (!mounted) return;
+      await _saveExport(parts[index], 'part-${index + 1}');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: OFFYNEXTheme.canvas,
+      appBar: AppBar(
+        title: Text(widget.isBangla ? 'PDF সম্পাদনা' : 'PDF Editor'),
+        backgroundColor: OFFYNEXTheme.canvas,
+        surfaceTintColor: Colors.transparent,
+        actions: [
+          if (_saving)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            ),
+        ],
+      ),
+      body: PdfEditorView(
+        toolbarTrailing: [
+          (context, editing, viewer) => IconButton(
+            tooltip: widget.isBangla ? 'PDF সাইজ কমান' : 'Compress PDF',
+            icon: const Icon(Icons.compress),
+            onPressed: () => _compressCopy(context),
+          ),
+          (context, editing, viewer) => IconButton(
+            tooltip: widget.isBangla ? 'বুকমার্ক পরিচালনা' : 'Manage bookmarks',
+            icon: const Icon(Icons.bookmarks_outlined),
+            onPressed: () => _manageBookmarks(context),
+          ),
+          (context, editing, viewer) => IconButton(
+            tooltip: widget.isBangla ? 'PDF তথ্য' : 'Document metadata',
+            icon: const Icon(Icons.description_outlined),
+            onPressed: () => _editMetadata(context),
+          ),
+          (context, editing, viewer) => IconButton(
+            tooltip: widget.isBangla ? 'PDF/A যাচাই' : 'Validate PDF/A-2b',
+            icon: const Icon(Icons.verified_outlined),
+            onPressed: () => _validatePdfA(context),
+          ),
+          (context, editing, viewer) => IconButton(
+            tooltip: widget.isBangla ? 'একাধিক PDF মার্জ' : 'Batch merge PDFs',
+            icon: const Icon(Icons.library_add),
+            onPressed: () => _batchMerge(context),
+          ),
+        ],
+        controller: _editing,
+        documentId: widget.fileName,
+        onSave: (bytes) => _saveBytes(
+          bytes,
+          suggestedName: '$_baseName-edited.pdf',
+        ),
+        onSaveAs: (bytes) => _saveBytes(
+          bytes,
+          suggestedName: '$_baseName-copy.pdf',
+        ),
+        alwaysAllowSave: true,
+        onPlaceSignature: _placeDigitalSignature,
+        onPickPdfToInsert: _pickPdfToInsert,
+        onExportPages: (bytes) => _saveExport(bytes, 'pages'),
+        onSplitPages: _saveSplitParts,
+        imagePicker: _pickImage,
+        formImagePicker: _pickFormImage,
+        fontPicker: _pickFont,
+        theme: const PdfEditorThemeData(
+          compactWidth: 640,
+          primary: Color(0xFF164A91),
+        ),
+      ),
+    );
+  }
+}
+
+
+class _PdfBookmarkEntry {
+  const _PdfBookmarkEntry({
+    required this.title,
+    required this.path,
+    required this.level,
+  });
+
+  final String title;
+  final List<int> path;
+  final int level;
+}
+, caseSensitive: false), ''));
+      }
+      final results = PdfBatchProcessingService.splitBatch(documents, pageRanges: ranges!);
+      if (!mounted) return;
+      setState(() => _saving = false);
+      var outputIndex = 0;
+      for (final source in results) {
+        for (var partIndex = 0; partIndex < source.parts.length; partIndex++) {
+          if (!mounted) return;
+          outputIndex++;
+          await _saveBytes(
+            source.parts[partIndex],
+            suggestedName: '${names[source.sourceIndex]}-part-${partIndex + 1}.pdf',
+          );
+        }
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(widget.isBangla ? 'Batch split সম্পন্ন: $outputIndexটি PDF অংশ তৈরি হয়েছে।' : 'Batch split complete: $outputIndex PDF parts created.'),
+        ));
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text((widget.isBangla ? 'Batch split ব্যর্থ: ' : 'Batch split failed: ') + error.toString()),
+        ));
+      }
+    } finally {
+      rangeController.dispose();
       if (mounted && _saving) setState(() => _saving = false);
     }
   }
