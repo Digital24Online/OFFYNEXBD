@@ -14,6 +14,7 @@
 - Crop/reposition placed images; undo and redo edits.
 - Fill and administer supported interactive form fields; add and manage signatures.
 - Create self-signed PDF identities and store private signing material and password-field secrets in the platform Keychain/Keystore; apply PAdES B-B digital signatures through the editor.
+- Import unencrypted RSA PEM/DER private keys with PEM/DER X.509 certificate files (including a PEM certificate chain) for certificate-backed PAdES B-B signatures; imported key bytes are held in memory only.
 - Apply actual content redaction through the editor engine rather than drawing a black rectangle over text.
 - Save edited documents, page exports and split outputs as separate user-selected copies. Opening or editing never silently overwrites the imported source.
 - Validate imported PDF, image and font bytes before passing them to the editor. The font picker includes bundled Noto Sans Bengali, Noto Serif Bengali and Noto Sans, plus external TTF/OTF fonts.
@@ -30,7 +31,7 @@
 - Add batch processing and PDF/A validation/reporting UI.
 - Add rendered before/after page-quality preview; current lossless, screen, eBook and print presets show original/compressed file sizes and savings before saving a separate compressed copy.
 - Add a dedicated password-protected PDF open/save flow and encrypted import/export UI.
-- Add external PKCS#12/PEM certificate import and configurable trusted-root/revocation policy for signature verification.
+- Add PKCS#12 and encrypted-private-key import, plus configurable trusted-root/revocation policy for signature verification.
 - Add fixtures and acceptance coverage for malformed, encrypted, mixed-content, multi-column, large and Bangla/English PDFs.
 - Verify real-device editing, file-picker save behavior, printer output and source-file immutability on Android, iOS, Windows and macOS.
 
