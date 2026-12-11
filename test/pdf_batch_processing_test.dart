@@ -29,6 +29,27 @@ void main() {
       expect(second, secondSnapshot);
     });
 
+    test('converts a merged PDF through the semantic parser fallback', () async {
+      final first = await _pdf('First merged page');
+      final second = await _pdf('Second merged page');
+      final merged = PdfBatchProcessingService.merge([first, second]);
+
+      expect(await PdfToDocumentService.readPageCount(merged), 2);
+      final result = await PdfToDocumentService.convert(
+        merged,
+        sourceName: 'merged.pdf',
+        runOcr: false,
+      );
+      final text = result.writerDelta
+          .map((operation) => operation['insert'])
+          .whereType<String>()
+          .join();
+      expect(text, contains('First merged page'));
+      expect(text, contains('Second merged page'));
+      expect(PdfToDocumentService.isValidDocxBytes(result.docxBytes), isTrue);
+      expect(result.ocrWarning, contains('বিকল্প পাঠ-পদ্ধতি'));
+    });
+
     test('rejects a one-file batch', () async {
       final only = await _pdf('Only input');
       expect(

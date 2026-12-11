@@ -4,7 +4,8 @@ import 'dart:typed_data';
 
 import 'package:docx_creator/docx_creator.dart' as dc;
 import 'package:pdf_document/pdf_document.dart' as pdfdoc;
-import 'package:pdf_graphics/pdf_graphics.dart' show pdfPageLooksScanned;
+import 'package:pdf_graphics/pdf_graphics.dart'
+    show PdfTextExtractor, pdfPageLooksScanned;
 import 'package:flusseract/tesseract.dart' as flusseract;
 import 'package:flusseract/pix_image.dart' show PixImage;
 import 'package:bangla_pdf/extract.dart';
@@ -225,11 +226,19 @@ class PdfToDocumentService {
     String password = '',
   }) async {
     validatePdfBytes(bytes);
-    final dynamic pdf = await dc.PdfReader.loadFromBytes(
-      bytes,
-      password: password.isEmpty ? null : password,
-    );
-    final count = (pdf.pageCount as int?) ?? 0;
+    var count = 0;
+    try {
+      final dynamic pdf = await dc.PdfReader.loadFromBytes(
+        bytes,
+        password: password.isEmpty ? null : password,
+      );
+      count = (pdf.pageCount as int?) ?? 0;
+    } catch (_) {
+      // The semantic parser below also handles valid PDFs emitted by PdfMerger.
+    }
+    if (count < 1) {
+      count = pdfdoc.PdfDocument.open(bytes, password: password).pageCount;
+    }
     validatePageCount(count);
     return count;
   }
@@ -248,11 +257,38 @@ class PdfToDocumentService {
   }) async {
     validatePdfBytes(bytes);
     ocrCancelToken?.throwIfCancelled();
-    final dynamic pdf = await dc.PdfReader.loadFromBytes(
-      bytes,
-      password: password.isEmpty ? null : password,
-    );
-    final text = (pdf.text as String? ?? '').trim();
+    dynamic pdf;
+    try {
+      pdf = await dc.PdfReader.loadFromBytes(
+        bytes,
+        password: password.isEmpty ? null : password,
+      );
+    } catch (_) {
+      pdf = null;
+    }
+    final parserPageCount = (pdf?.pageCount as int?) ?? 0;
+    final useSemanticFallback = parserPageCount < 1;
+    pdfdoc.PdfDocument? semanticFallbackDocument;
+    var pageCount = parserPageCount;
+    var fallbackPageTexts = <String>[];
+    if (useSemanticFallback) {
+      semanticFallbackDocument = pdfdoc.PdfDocument.open(
+        bytes,
+        password: password,
+      );
+      pageCount = semanticFallbackDocument.pageCount;
+      validatePageCount(pageCount);
+      fallbackPageTexts = List<String>.generate(
+        pageCount,
+        (pageIndex) => PdfTextExtractor.extract(
+          semanticFallbackDocument!,
+          pageIndex,
+        ).text,
+      );
+    }
+    final text = useSemanticFallback
+        ? fallbackPageTexts.join('\\n\\n').trim()
+        : (pdf.text as String? ?? '').trim();
     // The Bangla-aware raw-byte extractor cannot unlock encrypted PDFs.
     // Keep password-protected conversion on the password-aware generic parser;
     // for unencrypted files, use the legacy Bijoy/ANSI recovery path.
@@ -269,12 +305,25 @@ class PdfToDocumentService {
         // A secondary legacy extractor must never block normal PDF conversion.
       }
     }
-    final pageCount = (pdf.pageCount as int?) ?? 0;
     validatePageCount(pageCount);
-    final images = ((pdf.images as Iterable?) ?? const []).toList();
+    final images = useSemanticFallback
+        ? const <dynamic>[]
+        : ((pdf.images as Iterable?) ?? const []).toList();
     var docxBytes = Uint8List(0);
     if (includeDocx) {
-      final dynamic docx = pdf.toDocx();
+      dynamic docx;
+      if (useSemanticFallback) {
+        final builder = dc.docx();
+        for (var pageIndex = 0; pageIndex < fallbackPageTexts.length; pageIndex++) {
+          for (final paragraph in fallbackPageTexts[pageIndex].split('\\n')) {
+            if (paragraph.trim().isNotEmpty) builder.p(paragraph);
+          }
+          if (pageIndex < fallbackPageTexts.length - 1) builder.pageBreak();
+        }
+        docx = builder.build();
+      } else {
+        docx = pdf.toDocx();
+      }
       final dynamic exported = await dc.DocxExporter().exportToBytes(docx);
       docxBytes = exported is Uint8List
           ? exported
@@ -284,7 +333,9 @@ class PdfToDocumentService {
       }
     }
 
-    var delta = await _toWriterDelta(pdf.elements);
+    var delta = useSemanticFallback
+        ? plainTextToDelta(text)
+        : await _toWriterDelta(pdf.elements);
     final banglaExtractorHasBangla =
         RegExp(r'[\u0980-\u09FF]').hasMatch(banglaText);
     final genericTextHasBangla =
@@ -320,7 +371,9 @@ class PdfToDocumentService {
         .map((operation) => Map<String, dynamic>.from(operation))
         .toList(growable: false);
     var ocrUsed = false;
-    String? warning;
+    String? warning = useSemanticFallback
+        ? 'PDF-এর বিকল্প পাঠ-পদ্ধতি ব্যবহার হয়েছে; জটিল বিন্যাস সাধারণ অনুচ্ছেদে রূপান্তরিত হতে পারে।'
+        : null;
     final ocrPageConfidence = <int, double?>{};
     final ocrPages = <int, OcrRecognitionResult>{};
     if (runOcr) {
