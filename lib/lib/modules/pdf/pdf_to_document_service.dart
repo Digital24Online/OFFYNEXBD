@@ -432,6 +432,11 @@ class PdfToDocumentService {
     List<Map<String, dynamic>> original,
     Map<int, OcrRecognitionResult> pages,
   ) {
+    if (pages.values.every((page) => page.text.trim().isEmpty)) {
+      return original
+          .map((operation) => Map<String, dynamic>.from(operation))
+          .toList(growable: false);
+    }
     final ordered = pages.entries.toList()
       ..sort((a, b) => a.key.compareTo(b.key));
     final appendix = StringBuffer('\n\nOCR — scanned PDF pages\n');
