@@ -1,0 +1,115 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:offynexbd/modules/writer/writer_page_delta_editor.dart';
+
+void main() {
+  group('WriterPageDeltaEditor.replaceRange', () {
+    test('replaces a page range while preserving formatting outside it', () {
+      final source = <Map<String, dynamic>>[
+        {'insert': 'Before ', 'attributes': {'bold': true}},
+        {'insert': 'old page'},
+        {'insert': '\nAfter\n'},
+      ];
+
+      final result = WriterPageDeltaEditor.replaceRange(
+        source: source,
+        startOffset: 7,
+        endOffset: 15,
+        replacement: [
+          {'insert': 'new page', 'attributes': {'italic': true}},
+        ],
+      );
+
+      expect(result, [
+        {'insert': 'Before ', 'attributes': {'bold': true}},
+        {'insert': 'new page', 'attributes': {'italic': true}},
+        {'insert': '\nAfter\n'},
+      ]);
+      expect(source[1]['insert'], 'old page');
+    });
+
+    test('preserves untouched embeds and their attributes', () {
+      final embed = {'custom': '{"offynexbd-writer-shape":"{}"}'};
+      final source = <Map<String, dynamic>>[
+        {'insert': 'A'},
+        {'insert': embed, 'attributes': {'align': 'center'}},
+        {'insert': 'B\n'},
+      ];
+
+      final result = WriterPageDeltaEditor.replaceRange(
+        source: source,
+        startOffset: 0,
+        endOffset: 1,
+        replacement: [
+          {'insert': 'X'},
+        ],
+      );
+
+      expect(result[1]['insert'], embed);
+      expect(result[1]['attributes'], {'align': 'center'});
+      expect(result.map((operation) => operation['insert']).toList(),
+          ['X', embed, 'B\n']);
+    });
+
+    test('retains an embed only when its one-unit range is not deleted', () {
+      final embed = {'image': '/local/image.png'};
+      final source = <Map<String, dynamic>>[
+        {'insert': 'A'},
+        {'insert': embed},
+        {'insert': 'B'},
+      ];
+
+      final result = WriterPageDeltaEditor.replaceRange(
+        source: source,
+        startOffset: 1,
+        endOffset: 2,
+        replacement: [
+          {'insert': 'replacement'},
+        ],
+      );
+
+      expect(result.map((operation) => operation['insert']).toList(),
+          ['A', 'replacement', 'B']);
+    });
+
+    test('coalesces adjacent text with identical attributes only', () {
+      final result = WriterPageDeltaEditor.replaceRange(
+        source: [
+          {'insert': 'ab', 'attributes': {'bold': true}},
+          {'insert': 'cd', 'attributes': {'bold': true}},
+          {'insert': '\n'},
+        ],
+        startOffset: 2,
+        endOffset: 2,
+        replacement: [
+          {'insert': 'X', 'attributes': {'bold': true}},
+        ],
+      );
+
+      expect(result, [
+        {'insert': 'abXcd', 'attributes': {'bold': true}},
+        {'insert': '\n'},
+      ]);
+    });
+
+    test('rejects out-of-range offsets and malformed operations', () {
+      expect(
+        () => WriterPageDeltaEditor.replaceRange(
+          source: [{'insert': 'abc'}],
+          startOffset: 0,
+          endOffset: 4,
+          replacement: const [],
+        ),
+        throwsRangeError,
+      );
+      expect(
+        () => WriterPageDeltaEditor.replaceRange(
+          source: [{'insert': 'abc'}],
+          startOffset: 0,
+          endOffset: 1,
+          replacement: [{'insert': {'image': 'a', 'shape': 'b'}}],
+        ),
+        throwsFormatException,
+      );
+    });
+  });
+}
