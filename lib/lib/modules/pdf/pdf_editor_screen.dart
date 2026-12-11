@@ -1,0 +1,333 @@
+import 'dart:typed_data';
+
+import 'package:dart_pdf_editor/dart_pdf_editor.dart';
+import 'package:dart_pdf_editor_secure_storage/dart_pdf_editor_secure_storage.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:material_ui/material_ui.dart';
+
+import '../../theme/offynex_theme.dart';
+import 'pdf_to_document_service.dart';
+
+/// Full PDF editing workspace. Edits remain in an in-memory revision until
+/// the user chooses Save; the imported source file is never overwritten.
+class PdfEditorScreen extends StatefulWidget {
+  const PdfEditorScreen({
+    super.key,
+    required this.bytes,
+    required this.fileName,
+    required this.isBangla,
+  });
+
+  final Uint8List bytes;
+  final String fileName;
+  final bool isBangla;
+
+  @override
+  State<PdfEditorScreen> createState() => _PdfEditorScreenState();
+}
+
+class _PdfEditorScreenState extends State<PdfEditorScreen> {
+  bool _saving = false;
+  late final SecureIdentityStore _identities = SecureIdentityStore(
+    keyPrefix: 'com.offynexbd.pdf.signing_identity.',
+  );
+  late final SecureFormSecretStore _formSecrets = SecureFormSecretStore(
+    keyPrefix: 'com.offynexbd.pdf.form_secret.',
+  );
+  late final PdfEditingController _editing = PdfEditingController(
+    widget.bytes,
+    formSecretStore: _formSecrets,
+  );
+
+  @override
+  void dispose() {
+    _editing.dispose();
+    super.dispose();
+  }
+
+  Future<PdfSigningIdentity?> _signingIdentity(
+    BuildContext dialogContext,
+  ) async {
+    for (final id in await _identities.ids()) {
+      final identity = await _identities.load(id);
+      if (identity != null) return identity;
+    }
+    if (!mounted || !dialogContext.mounted) return null;
+    return showCreateSigningIdentityDialog(
+      dialogContext,
+      store: _identities,
+    );
+  }
+
+  Future<void> _placeDigitalSignature(
+    BuildContext dialogContext, {
+    required int pageIndex,
+    required PdfRect pageRect,
+  }) async {
+    try {
+      final identity = await _signingIdentity(dialogContext);
+      if (identity == null || !mounted) return;
+      final signed = await _editing.addSelfSignedSignature(
+        identity,
+        appearance: PdfSignatureAppearance(
+          page: pageIndex,
+          rect: pageRect,
+        ),
+      );
+      if (signed && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(widget.isBangla
+                ? 'ডিজিটাল স্বাক্ষর যোগ হয়েছে।'
+                : 'Digital signature added.'),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              (widget.isBangla
+                      ? 'ডিজিটাল স্বাক্ষর ব্যর্থ: '
+                      : 'Digital signature failed: ') +
+                  error.toString(),
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  String get _baseName {
+    final name = widget.fileName.trim().isEmpty
+        ? 'OFFYNEXBD'
+        : widget.fileName.trim();
+    return name.toLowerCase().endsWith('.pdf')
+        ? name.substring(0, name.length - 4)
+        : name;
+  }
+
+  String _safePdfName(String value) {
+    var cleaned = value.trim();
+    for (final code in const [47, 92, 58, 42, 63, 34, 60, 62, 124]) {
+      cleaned = cleaned.replaceAll(String.fromCharCode(code), '_');
+    }
+    final name = cleaned.isEmpty ? 'OFFYNEXBD' : cleaned;
+    return name.toLowerCase().endsWith('.pdf') ? name : '$name.pdf';
+  }
+
+  Future<void> _saveBytes(
+    Uint8List bytes, {
+    required String suggestedName,
+  }) async {
+    if (_saving || !mounted) return;
+    PdfToDocumentService.validatePdfBytes(bytes);
+    setState(() => _saving = true);
+    try {
+      final saved = await FilePicker.saveFile(
+        dialogTitle: widget.isBangla ? 'PDF সংরক্ষণ করুন' : 'Save PDF copy',
+        fileName: _safePdfName(suggestedName),
+        bytes: bytes,
+        mimeType: 'application/pdf',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(saved == null
+              ? (widget.isBangla ? 'সংরক্ষণ বাতিল হয়েছে।' : 'Save cancelled.')
+              : (widget.isBangla ? 'PDF কপি সংরক্ষণ হয়েছে।' : 'PDF copy saved.')),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              (widget.isBangla ? 'PDF সংরক্ষণ ব্যর্থ: ' : 'PDF save failed: ') +
+                  error.toString(),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<Uint8List?> _pickPdfToInsert() async {
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf'],
+    );
+    if (file == null) return null;
+    final length = file.lengthSync() ?? await file.length();
+    if (length == null ||
+        length < 8 ||
+        length > PdfToDocumentService.maxPdfBytes) {
+      throw const FormatException(
+        'Inserted PDF must be between 8 bytes and 50 MB.',
+      );
+    }
+    final bytes = await file.readAsBytes();
+    PdfToDocumentService.validatePdfBytes(bytes);
+    return bytes;
+  }
+
+  Future<Uint8List?> _pickImage(BuildContext context) async {
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['png', 'jpg', 'jpeg'],
+    );
+    if (file == null) return null;
+    final length = file.lengthSync() ?? await file.length();
+    if (length == null ||
+        length < 1 ||
+        length > PdfToDocumentService.maxWriterImageBytes) {
+      throw const FormatException('Image must be between 1 byte and 15 MB.');
+    }
+    final bytes = await file.readAsBytes();
+    if (!PdfToDocumentService.hasValidImageSignature(bytes, file.name)) {
+      throw const FormatException('Image content does not match its file type.');
+    }
+    return bytes;
+  }
+
+  Future<Uint8List?> _pickFormImage(
+    BuildContext context,
+    PdfFormField field,
+  ) =>
+      _pickImage(context);
+
+  Future<Uint8List?> _pickFont(BuildContext context) async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(widget.isBangla ? 'ফন্ট নির্বাচন' : 'Choose font'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.font_download_outlined),
+              title: const Text('Noto Sans Bengali'),
+              onTap: () => Navigator.pop(dialogContext, 'bengali-sans'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.font_download_outlined),
+              title: const Text('Noto Serif Bengali'),
+              onTap: () => Navigator.pop(dialogContext, 'bengali-serif'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.font_download_outlined),
+              title: const Text('Noto Sans'),
+              onTap: () => Navigator.pop(dialogContext, 'latin'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.folder_open_outlined),
+              title: Text(widget.isBangla ? 'নিজস্ব TTF/OTF ফন্ট' : 'Browse TTF/OTF font'),
+              onTap: () => Navigator.pop(dialogContext, 'file'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null) return null;
+    if (choice != 'file') {
+      final asset = switch (choice) {
+        'bengali-serif' => 'assets/fonts/NotoSerifBengali.ttf',
+        'latin' => 'assets/fonts/NotoSans.ttf',
+        _ => 'assets/fonts/NotoSansBengali.ttf',
+      };
+      final data = await rootBundle.load(asset);
+      return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    }
+
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['ttf', 'otf'],
+    );
+    if (file == null) return null;
+    final length = file.lengthSync() ?? await file.length();
+    if (length == null || length < 12 || length > 20 * 1024 * 1024) {
+      throw const FormatException(
+        'Font file must be between 12 bytes and 20 MB.',
+      );
+    }
+    final bytes = await file.readAsBytes();
+    final signature = String.fromCharCodes(bytes.take(4));
+    final isSfnt = bytes.length >= 4 &&
+        ((bytes[0] == 0x00 &&
+                bytes[1] == 0x01 &&
+                bytes[2] == 0x00 &&
+                bytes[3] == 0x00) ||
+            signature == 'OTTO' ||
+            signature == 'true' ||
+            signature == 'typ1');
+    if (!isSfnt) {
+      throw const FormatException(
+        'Selected file is not a valid OpenType/TrueType font.',
+      );
+    }
+    return bytes;
+  }
+
+  Future<void> _saveExport(Uint8List bytes, String suffix) =>
+      _saveBytes(bytes, suggestedName: '${_baseName}-${suffix}.pdf');
+
+  Future<void> _saveSplitParts(List<Uint8List> parts) async {
+    for (var index = 0; index < parts.length; index++) {
+      if (!mounted) return;
+      await _saveExport(parts[index], 'part-${index + 1}');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: OFFYNEXTheme.canvas,
+      appBar: AppBar(
+        title: Text(widget.isBangla ? 'PDF সম্পাদনা' : 'PDF Editor'),
+        backgroundColor: OFFYNEXTheme.canvas,
+        surfaceTintColor: Colors.transparent,
+        actions: [
+          if (_saving)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            ),
+        ],
+      ),
+      body: PdfEditorView(
+        controller: _editing,
+        documentId: widget.fileName,
+        onSave: (bytes) => _saveBytes(
+          bytes,
+          suggestedName: '${_baseName}-edited.pdf',
+        ),
+        onSaveAs: (bytes) => _saveBytes(
+          bytes,
+          suggestedName: '${_baseName}-copy.pdf',
+        ),
+        alwaysAllowSave: true,
+        onPlaceSignature: _placeDigitalSignature,
+        onPickPdfToInsert: _pickPdfToInsert,
+        onExportPages: (bytes) => _saveExport(bytes, 'pages'),
+        onSplitPages: _saveSplitParts,
+        imagePicker: _pickImage,
+        formImagePicker: _pickFormImage,
+        fontPicker: _pickFont,
+        theme: const PdfEditorThemeData(
+          compactWidth: 640,
+          primary: Color(0xFF164A91),
+        ),
+      ),
+    );
+  }
+}
