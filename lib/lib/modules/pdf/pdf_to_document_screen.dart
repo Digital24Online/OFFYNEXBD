@@ -26,6 +26,54 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
   PdfOcrCancellationToken? _ocrCancelToken;
   ({int completed, int total})? _ocrProgress;
 
+  Future<String?> _askOcrPageSelection(int pageCount) async {
+    final controller = TextEditingController();
+    final selection = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(widget.isBangla ? 'OCR পৃষ্ঠা নির্বাচন' : 'Select OCR pages'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.isBangla
+                ? 'ফাঁকা রাখলে সব স্ক্যান পৃষ্ঠা OCR হবে। উদাহরণ: 1-3,5'
+                : 'Leave blank to OCR all scanned pages. Example: 1-3,5'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: widget.isBangla ? 'পৃষ্ঠা নম্বর/রেঞ্জ' : 'Page numbers/ranges',
+                hintText: '1-3,5',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              widget.isBangla
+                  ? 'মোট $pageCount পৃষ্ঠা • একবারে সর্বোচ্চ ${PdfToDocumentService.maxScanPdfOcrPages} পৃষ্ঠা'
+                  : '$pageCount pages • up to ${PdfToDocumentService.maxScanPdfOcrPages} pages per run',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(widget.isBangla ? 'বাতিল' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: Text(widget.isBangla ? 'চালিয়ে যান' : 'Continue'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return selection;
+  }
+
   Future<void> _convert() async {
     if (busy) return;
     final cancelToken = PdfOcrCancellationToken();
@@ -58,10 +106,25 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
         throw const FormatException('PDF-এর সর্বোচ্চ সাইজ ৫০ MB।');
       }
       final Uint8List bytes = await file.readAsBytes();
+      final pageCount = await PdfToDocumentService.readPageCount(bytes);
+      if (!mounted) return;
+      final pageInput = await _askOcrPageSelection(pageCount);
+      if (!mounted) return;
+      if (pageInput == null) {
+        setState(() {
+          busy = false;
+          _ocrCancelToken = null;
+          _ocrProgress = null;
+        });
+        return;
+      }
+      final selectedOcrPages =
+          PdfToDocumentService.parseOcrPageSelection(pageInput, pageCount);
       final converted = await PdfToDocumentService.convert(
         bytes,
         sourceName: file.name,
         ocrCancelToken: cancelToken,
+        ocrPageIndices: selectedOcrPages,
         onOcrProgress: (completed, total) {
           if (!mounted) return;
           setState(() => _ocrProgress = (
