@@ -97,22 +97,23 @@ old_caret = """    SchedulerBinding.instance.addPostFrameCallback((_) {
         final editorOffset = renderEditor.localToGlobal(
 """
 new_caret = """    SchedulerBinding.instance.addPostFrameCallback((_) {
-      _showCaretOnScreenScheduled = false;
-      if (!mounted || !_scrollController.hasClients) {
-        return;
-      }
+      if (widget.config.scrollable || _scrollController.hasClients) {
+        _showCaretOnScreenScheduled = false;
+        if (!mounted) {
+          return;
+        }
 
-      final editorContext = _editorKey.currentContext;
-      final editorObject = editorContext?.findRenderObject();
-      if (editorObject is! RenderEditor || !editorObject.attached) {
-        return;
-      }
-      final editor = editorObject;
-      final viewport = RenderAbstractViewport.maybeOf(editor);
-      if (viewport == null) {
-        return;
-      }
-      final editorOffset = editor.localToGlobal(
+        final editorContext = _editorKey.currentContext;
+        final editorObject = editorContext?.findRenderObject();
+        if (editorObject is! RenderEditor || !editorObject.attached) {
+          return;
+        }
+        final editor = editorObject;
+        final viewport = RenderAbstractViewport.maybeOf(editor);
+        if (viewport == null) {
+          return;
+        }
+        final editorOffset = editor.localToGlobal(
 """
 if old_caret in quill_source:
     quill_source = quill_source.replace(old_caret, new_caret, 1)
@@ -122,9 +123,7 @@ if old_caret in quill_source:
     quill_source = quill_source.replace(
         reveal_call, "final offset = editor.getOffsetToRevealCursor(", 1
     )
-elif "final editorObject = editorContext?.findRenderObject();" in quill_source:
-    print("flutter_quill detached-render caret guard is already installed.")
-else:
+elif "final editorObject = editorContext?.findRenderObject();" not in quill_source:
     raise SystemExit(
         "Unexpected flutter_quill _showCaretOnScreen layout; refusing an unsafe patch."
     )
