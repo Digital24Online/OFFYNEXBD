@@ -6,7 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_document/pdf_document.dart'
-    show PdfCompressor, PdfCompressionPreset, PdfDocument, PdfMerger, PdfSplitter, PdfSigningIdentity, PdfOutlineItem, PdfRect, PdfFormField, validatePdfA;
+    show PdfCompressor, PdfCompressionPreset, PdfDocument, PdfSigningIdentity, PdfOutlineItem, PdfRect, PdfFormField, PdfSignatureAppearance, validatePdfA;
 
 import '../../theme/offynex_theme.dart';
 import 'pdf_batch_processing_service.dart';
