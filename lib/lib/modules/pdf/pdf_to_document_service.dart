@@ -490,6 +490,25 @@ class PdfToDocumentService {
         throw const FormatException('পৃষ্ঠা নির্বাচন সঠিক নয়।');
       }
       final match = RegExp(r'^(\d+)(?:\s*-\s*(\d+))?$').firstMatch(part);
+      if (match == null) {
+        throw const FormatException('পৃষ্ঠা লিখুন: 1-3,5');
+      }
+      final first = int.parse(match.group(1)!);
+      final last = int.parse(match.group(2) ?? match.group(1)!);
+      if (first < 1 || last < first || last > pageCount) {
+        throw FormatException('পৃষ্ঠা নম্বর 1 থেকে $pageCount-এর মধ্যে হতে হবে।');
+      }
+      for (var page = first; page <= last; page++) {
+        selected.add(page - 1);
+        if (selected.length > maxScanPdfOcrPages) {
+          throw FormatException('একবারে সর্বোচ্চ $maxScanPdfOcrPages পৃষ্ঠা OCR করা যাবে।');
+        }
+      }
+    }
+    return selected.toList()..sort();
+  }
+
+  static bool isSupportedImageName(String name) =>
       RegExp(r'\.(png|jpe?g|webp|bmp|tif?f)$', caseSensitive: false)
           .hasMatch(name);
 
