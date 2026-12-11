@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
+import 'package:dart_pdf_editor_secure_storage/dart_pdf_editor_secure_storage.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +29,76 @@ class PdfEditorScreen extends StatefulWidget {
 
 class _PdfEditorScreenState extends State<PdfEditorScreen> {
   bool _saving = false;
+  late final SecureIdentityStore _identities = SecureIdentityStore(
+    keyPrefix: 'com.offynexbd.pdf.signing_identity.',
+  );
+  late final SecureFormSecretStore _formSecrets = SecureFormSecretStore(
+    keyPrefix: 'com.offynexbd.pdf.form_secret.',
+  );
+  late final PdfEditingController _editing = PdfEditingController(
+    widget.bytes,
+    formSecretStore: _formSecrets,
+  );
+
+  @override
+  void dispose() {
+    _editing.dispose();
+    super.dispose();
+  }
+
+  Future<PdfSigningIdentity?> _signingIdentity(
+    BuildContext dialogContext,
+  ) async {
+    for (final id in await _identities.ids()) {
+      final identity = await _identities.load(id);
+      if (identity != null) return identity;
+    }
+    if (!mounted || !dialogContext.mounted) return null;
+    return showCreateSigningIdentityDialog(
+      dialogContext,
+      store: _identities,
+    );
+  }
+
+  Future<void> _placeDigitalSignature(
+    BuildContext dialogContext, {
+    required int pageIndex,
+    required PdfRect pageRect,
+  }) async {
+    try {
+      final identity = await _signingIdentity(dialogContext);
+      if (identity == null || !mounted) return;
+      final signed = await _editing.addSelfSignedSignature(
+        identity,
+        appearance: PdfSignatureAppearance(
+          page: pageIndex,
+          rect: pageRect,
+        ),
+      );
+      if (signed && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(widget.isBangla
+                ? 'ডিজিটাল স্বাক্ষর যোগ হয়েছে।'
+                : 'Digital signature added.'),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              (widget.isBangla
+                      ? 'ডিজিটাল স্বাক্ষর ব্যর্থ: '
+                      : 'Digital signature failed: ') +
+                  error.toString(),
+            ),
+          ),
+        );
+      }
+    }
+  }
 
   String get _baseName {
     final name = widget.fileName.trim().isEmpty
@@ -234,11 +305,18 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
         ],
       ),
       body: PdfEditorView(
-        bytes: widget.bytes,
+        controller: _editing,
+        documentId: widget.fileName,
         onSave: (bytes) => _saveBytes(
           bytes,
           suggestedName: '${_baseName}-edited.pdf',
         ),
+        onSaveAs: (bytes) => _saveBytes(
+          bytes,
+          suggestedName: '${_baseName}-copy.pdf',
+        ),
+        alwaysAllowSave: true,
+        onPlaceSignature: _placeDigitalSignature,
         onPickPdfToInsert: _pickPdfToInsert,
         onExportPages: (bytes) => _saveExport(bytes, 'pages'),
         onSplitPages: _saveSplitParts,
