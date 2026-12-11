@@ -6,7 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_document/pdf_document.dart'
-    show PdfCompressor, PdfCompressionPreset, PdfDocument, PdfMetadata;
+    show PdfCompressor, PdfCompressionPreset, PdfDocument, PdfFormField, PdfOutlineItem, PdfRect, PdfSignatureAppearance, PdfSigningIdentity;
 
 import '../../theme/offynex_theme.dart';
 import 'pdf_to_document_service.dart';
@@ -294,7 +294,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
             ListTile(
               leading: const Icon(Icons.print_outlined),
               title: Text(widget.isBangla ? 'Print — উচ্চ মান' : 'Print — high quality'),
-              onTap: () => Navigator.pop(context, PdfCompressionPreset.print),
+              onTap: () => Navigator.pop(context, PdfCompressionPreset.printer),
             ),
           ],
         ),
@@ -392,15 +392,15 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
   }
 
   Future<void> _editMetadata(BuildContext dialogContext) async {
-    final current = _editing.document.metadata;
-    final title = TextEditingController(text: current.title ?? '');
-    final author = TextEditingController(text: current.author ?? '');
-    final subject = TextEditingController(text: current.subject ?? '');
-    final keywords = TextEditingController(text: current.keywords ?? '');
-    final creator = TextEditingController(text: current.creator ?? '');
-    final producer = TextEditingController(text: current.producer ?? '');
+    final current = _editing.document.info;
+    final title = TextEditingController(text: current['Title'] ?? '');
+    final author = TextEditingController(text: current['Author'] ?? '');
+    final subject = TextEditingController(text: current['Subject'] ?? '');
+    final keywords = TextEditingController(text: current['Keywords'] ?? '');
+    final creator = TextEditingController(text: current['Creator'] ?? '');
+    final producer = TextEditingController(text: current['Producer'] ?? '');
     try {
-      final updated = await showDialog<PdfMetadata>(
+      final updated = await showDialog<Map<String, String>>(
         context: dialogContext,
         builder: (context) => AlertDialog(
           title: Text(widget.isBangla ? 'PDF তথ্য সম্পাদনা' : 'Edit PDF metadata'),
@@ -428,16 +428,14 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
             FilledButton(
               onPressed: () => Navigator.pop(
                 context,
-                PdfMetadata(
-                  title: title.text.trim().isEmpty ? null : title.text.trim(),
-                  author: author.text.trim().isEmpty ? null : author.text.trim(),
-                  subject: subject.text.trim().isEmpty ? null : subject.text.trim(),
-                  keywords: keywords.text.trim().isEmpty ? null : keywords.text.trim(),
-                  creator: creator.text.trim().isEmpty ? null : creator.text.trim(),
-                  producer: producer.text.trim().isEmpty ? null : producer.text.trim(),
-                  creationDate: current.creationDate,
-                  modificationDate: DateTime.now(),
-                ),
+                <String, String>{
+                  'title': title.text.trim(),
+                  'author': author.text.trim(),
+                  'subject': subject.text.trim(),
+                  'keywords': keywords.text.trim(),
+                  'creator': creator.text.trim(),
+                  'producer': producer.text.trim(),
+                },
               ),
               child: Text(widget.isBangla ? 'সংরক্ষণ' : 'Apply'),
             ),
@@ -445,7 +443,14 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
         ),
       );
       if (updated == null || !mounted) return;
-      final changed = _editing.apply((editor) => editor.setMetadata(updated));
+      final changed = _editing.apply((editor) => editor.setInfo(
+        title: updated['title'],
+        author: updated['author'],
+        subject: updated['subject'],
+        keywords: updated['keywords'],
+        creator: updated['creator'],
+        producer: updated['producer'],
+      ));
       if (changed && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(widget.isBangla ? 'PDF তথ্য হালনাগাদ হয়েছে।' : 'PDF metadata updated.')),
