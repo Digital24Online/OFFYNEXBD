@@ -26,6 +26,39 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
   PdfOcrCancellationToken? _ocrCancelToken;
   ({int completed, int total})? _ocrProgress;
 
+  Future<String?> _askPdfPassword() async {
+    final controller = TextEditingController();
+    try {
+      return await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(widget.isBangla ? 'PDF পাসওয়ার্ড' : 'PDF password'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            obscureText: true,
+            onSubmitted: (value) => Navigator.pop(dialogContext, value),
+            decoration: InputDecoration(
+              labelText: widget.isBangla ? 'পাসওয়ার্ড লিখুন' : 'Enter password',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(widget.isBangla ? 'বাতিল' : 'Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, controller.text),
+              child: Text(widget.isBangla ? 'খুলুন' : 'Open'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      controller.dispose();
+    }
+  }
+
   Future<String?> _askOcrPageSelection(int pageCount) async {
     final controller = TextEditingController();
     final selection = await showDialog<String>(
@@ -106,7 +139,27 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
         throw const FormatException('PDF-এর সর্বোচ্চ সাইজ ৫০ MB।');
       }
       final Uint8List bytes = await file.readAsBytes();
-      final pageCount = await PdfToDocumentService.readPageCount(bytes);
+      var password = '';
+      late int pageCount;
+      try {
+        pageCount = await PdfToDocumentService.readPageCount(bytes);
+      } catch (_) {
+        if (!mounted) return;
+        final entered = await _askPdfPassword();
+        if (entered == null || !mounted) {
+          setState(() {
+            busy = false;
+            _ocrCancelToken = null;
+            _ocrProgress = null;
+          });
+          return;
+        }
+        password = entered;
+        pageCount = await PdfToDocumentService.readPageCount(
+          bytes,
+          password: password,
+        );
+      }
       if (!mounted) return;
       final pageInput = await _askOcrPageSelection(pageCount);
       if (!mounted) return;
@@ -125,6 +178,7 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
         sourceName: file.name,
         ocrCancelToken: cancelToken,
         ocrPageIndices: selectedOcrPages,
+        password: password,
         onOcrProgress: (completed, total) {
           if (!mounted) return;
           setState(() => _ocrProgress = (

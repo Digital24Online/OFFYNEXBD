@@ -220,9 +220,15 @@ class PdfToDocumentService {
     return List.unmodifiable(pages);
   }
 
-  static Future<int> readPageCount(Uint8List bytes) async {
+  static Future<int> readPageCount(
+    Uint8List bytes, {
+    String password = '',
+  }) async {
     validatePdfBytes(bytes);
-    final dynamic pdf = await dc.PdfReader.loadFromBytes(bytes);
+    final dynamic pdf = await dc.PdfReader.loadFromBytes(
+      bytes,
+      password: password.isEmpty ? null : password,
+    );
     final count = (pdf.pageCount as int?) ?? 0;
     validatePageCount(count);
     return count;
@@ -238,10 +244,14 @@ class PdfToDocumentService {
     PdfOcrCancellationToken? ocrCancelToken,
     void Function(int completed, int total)? onOcrProgress,
     List<int>? ocrPageIndices,
+    String password = '',
   }) async {
     validatePdfBytes(bytes);
     ocrCancelToken?.throwIfCancelled();
-    final dynamic pdf = await dc.PdfReader.loadFromBytes(bytes);
+    final dynamic pdf = await dc.PdfReader.loadFromBytes(
+      bytes,
+      password: password.isEmpty ? null : password,
+    );
     final text = (pdf.text as String? ?? '').trim();
     // Prefer the Bangla-aware extractor for Bijoy/ANSI PDFs, where generic
     // PDF readers often return legacy font glyph codes instead of Unicode.
@@ -307,7 +317,10 @@ class PdfToDocumentService {
     if (runOcr) {
       final scannedPages = <int>[];
       try {
-        final semanticDocument = pdfdoc.PdfDocument.open(bytes);
+        final semanticDocument = pdfdoc.PdfDocument.open(
+          bytes,
+          password: password,
+        );
         final semanticPageCount = semanticDocument.pageCount;
         final commonPageCount = pageCount < semanticPageCount
             ? pageCount
