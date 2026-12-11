@@ -91,6 +91,19 @@ void main() {
       ]);
     });
 
+    test('uses UTF-16 offsets without splitting adjacent supplementary characters', () {
+      const original = 'বাংলা 😀 লেখা';
+      final emojiOffset = 'বাংলা '.length;
+      final result = WriterPageDeltaEditor.replaceRange(
+        source: [{'insert': original}],
+        startOffset: emojiOffset,
+        endOffset: emojiOffset + '😀'.length,
+        replacement: [{'insert': '🌍'}],
+      );
+
+      expect(result, [{'insert': 'বাংলা 🌍 লেখা'}]);
+    });
+
     test('rejects malformed source operations before applying an edit', () {
       expect(
         () => WriterPageDeltaEditor.replaceRange(
