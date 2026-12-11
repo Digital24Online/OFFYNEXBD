@@ -186,6 +186,50 @@ void main() {
       expect(end.operationIndex, projection.pages.last.operations.length - 1);
     });
 
+    test('replaces a measured visual page without inserting a false paragraph break', () {
+      const sourceText =
+          'A long continuous paragraph that wraps across several visual pages '
+          'without creating real paragraph boundaries until its final newline.\\n';
+      final delta = <Map<String, dynamic>>[
+        {'insert': sourceText, 'attributes': {'bold': true}},
+      ];
+      final layout = WriterAutomaticPageLayout.fromDelta(
+        delta: delta,
+        maxWidth: 58,
+        pageContentHeight: 22,
+      );
+      final projection = WriterPageProjection.fromMeasuredLayout(
+        delta: delta,
+        layout: layout,
+      );
+      expect(projection.pageCount, greaterThan(1));
+      final firstPage = projection.pages.first;
+      final firstPageText = firstPage.operations
+          .map((operation) => operation.operation['insert'])
+          .whereType<String>()
+          .join();
+      expect(firstPageText.endsWith('\\n'), isFalse);
+
+      final updated = projection.replacePageRange(
+        pageIndex: 0,
+        startPageOffset: 0,
+        endPageOffset: firstPage.endOffset - firstPage.startOffset,
+        replacement: const [
+          {'insert': 'Revised first visual fragment'},
+        ],
+        canonicalDelta: delta,
+      );
+      final updatedText = updated
+          .map((operation) => operation['insert'])
+          .whereType<String>()
+          .join();
+      expect(
+        updatedText,
+        'Revised first visual fragment${sourceText.substring(firstPage.endOffset)}',
+      );
+      expect(updatedText, isNot(contains('Revised first visual fragment\\n')));
+    });
+
     test('rejects a measured layout created from a different Delta length', () {
       final layout = WriterAutomaticPageLayout.fromDelta(
         delta: [{'insert': 'original\n'}],
