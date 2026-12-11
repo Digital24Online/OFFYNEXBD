@@ -36,41 +36,41 @@ void main() {
 
     test('applies a page-local edit to the canonical Delta without changing other pages', () {
       final delta = <Map<String, dynamic>>[
-        {'insert': 'First page\\n', 'attributes': {'bold': true}},
+        {'insert': 'First page\n', 'attributes': {'bold': true}},
         {'insert': {'offynexbd-writer-page-break': 'page'}},
-        {'insert': 'Second page\\n', 'attributes': {'italic': true}},
+        {'insert': 'Second page\n', 'attributes': {'italic': true}},
       ];
       final projection = WriterPageProjection.fromDelta(delta);
 
       final updated = projection.replacePageRange(
         pageIndex: 1,
         startPageOffset: 0,
-        endPageOffset: 'Second page\\n'.length,
+        endPageOffset: 'Second page\n'.length,
         replacement: [
-          {'insert': 'Updated page\\n', 'attributes': {'underline': true}},
+          {'insert': 'Updated page\n', 'attributes': {'underline': true}},
         ],
         canonicalDelta: delta,
       );
 
       expect(updated, [
-        {'insert': 'First page\\n', 'attributes': {'bold': true}},
+        {'insert': 'First page\n', 'attributes': {'bold': true}},
         {'insert': {'offynexbd-writer-page-break': 'page'}},
-        {'insert': 'Updated page\\n', 'attributes': {'underline': true}},
+        {'insert': 'Updated page\n', 'attributes': {'underline': true}},
       ]);
-      expect(delta.last['insert'], 'Second page\\n');
+      expect(delta.last['insert'], 'Second page\n');
     });
 
     test('rejects page edits against a stale canonical Delta snapshot', () {
       final original = <Map<String, dynamic>>[
-        {'insert': 'First\\n'},
+        {'insert': 'First\n'},
         {'insert': {'offynexbd-writer-page-break': 'page'}},
-        {'insert': 'Second\\n'},
+        {'insert': 'Second\n'},
       ];
       final projection = WriterPageProjection.fromDelta(original);
       final changed = <Map<String, dynamic>>[
-        {'insert': 'Other!\\n'},
+        {'insert': 'Other!\n'},
         {'insert': {'offynexbd-writer-page-break': 'page'}},
-        {'insert': 'Second\\n'},
+        {'insert': 'Second\n'},
       ];
 
       expect(
