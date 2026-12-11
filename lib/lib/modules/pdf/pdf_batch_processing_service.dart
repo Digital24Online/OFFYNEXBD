@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:pdf_document/pdf_document.dart'
-    show PdfCompressor, PdfCompressionPreset, PdfDocument, PdfMerger;
+    show PdfCompressor, PdfCompressionPreset, PdfDocument, PdfMerger, PdfSplitter;
 
 import 'pdf_to_document_service.dart';
 
@@ -17,6 +17,16 @@ class PdfBatchCompressionResult {
 
   int get bytesSaved => originalBytes.length - compressedBytes.length;
   bool get reduced => bytesSaved > 0;
+}
+
+class PdfBatchSplitResult {
+  const PdfBatchSplitResult({
+    required this.sourceIndex,
+    required this.parts,
+  });
+
+  final int sourceIndex;
+  final List<Uint8List> parts;
 }
 
 /// Bounded, source-preserving operations for a selected batch of PDFs.
@@ -65,6 +75,52 @@ class PdfBatchProcessingService {
       results.add(PdfBatchCompressionResult(
         originalBytes: Uint8List.fromList(bytes),
         compressedBytes: output,
+      ));
+    }
+    return List.unmodifiable(results);
+  }
+
+  /// Splits several source PDFs using the same one-based range expression.
+  /// Each comma-separated range becomes a separate output PDF.
+  static List<PdfBatchSplitResult> splitBatch(
+    List<Uint8List> documents, {
+    required String pageRanges,
+  }) {
+    if (documents.isEmpty || documents.length > maxFiles) {
+      throw FormatException('Select 1 to $maxFiles PDF files to split.');
+    }
+    if (pageRanges.trim().isEmpty) {
+      throw const FormatException('Enter one or more page ranges, e.g. 1-3,5.');
+    }
+    var totalBytes = 0;
+    var totalPages = 0;
+    final results = <PdfBatchSplitResult>[];
+    for (var index = 0; index < documents.length; index++) {
+      final bytes = documents[index];
+      try {
+        PdfToDocumentService.validatePdfBytes(bytes);
+      } on FormatException catch (error) {
+        throw FormatException('PDF ${index + 1}: ${error.message}');
+      }
+      totalBytes += bytes.length;
+      if (totalBytes > maxTotalBytes) {
+        throw const FormatException('Combined PDFs exceed the 200 MB batch limit.');
+      }
+      final document = PdfDocument.open(bytes);
+      totalPages += document.pageCount;
+      if (totalPages > maxTotalPages) {
+        throw FormatException('Batch exceeds $maxTotalPages total pages.');
+      }
+      final parts = PdfSplitter.splitExpression(bytes, pageRanges.trim());
+      if (parts.isEmpty) {
+        throw FormatException('PDF ${index + 1}: no page ranges were selected.');
+      }
+      for (final part in parts) {
+        PdfToDocumentService.validatePdfBytes(part);
+      }
+      results.add(PdfBatchSplitResult(
+        sourceIndex: index,
+        parts: List.unmodifiable(parts.map(Uint8List.fromList)),
       ));
     }
     return List.unmodifiable(results);
