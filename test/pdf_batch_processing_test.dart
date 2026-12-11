@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf_document/pdf_document.dart';
 
 import 'package:offynexbd/lib/modules/pdf/pdf_batch_processing_service.dart';
+import 'package:offynexbd/lib/modules/pdf/pdf_to_document_service.dart';
 
 Future<Uint8List> _pdf(String text) async {
   final document = pw.Document();
