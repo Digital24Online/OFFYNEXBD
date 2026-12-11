@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/offynex_theme.dart';
@@ -129,6 +130,48 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
       _pickImage(context);
 
   Future<Uint8List?> _pickFont(BuildContext context) async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(widget.isBangla ? 'ফন্ট নির্বাচন' : 'Choose font'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.font_download_outlined),
+              title: const Text('Noto Sans Bengali'),
+              onTap: () => Navigator.pop(dialogContext, 'bengali-sans'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.font_download_outlined),
+              title: const Text('Noto Serif Bengali'),
+              onTap: () => Navigator.pop(dialogContext, 'bengali-serif'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.font_download_outlined),
+              title: const Text('Noto Sans'),
+              onTap: () => Navigator.pop(dialogContext, 'latin'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.folder_open_outlined),
+              title: Text(widget.isBangla ? 'নিজস্ব TTF/OTF ফন্ট' : 'Browse TTF/OTF font'),
+              onTap: () => Navigator.pop(dialogContext, 'file'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null) return null;
+    if (choice != 'file') {
+      final asset = switch (choice) {
+        'bengali-serif' => 'assets/fonts/NotoSerifBengali.ttf',
+        'latin' => 'assets/fonts/NotoSans.ttf',
+        _ => 'assets/fonts/NotoSansBengali.ttf',
+      };
+      final data = await rootBundle.load(asset);
+      return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    }
+
     final file = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: const ['ttf', 'otf'],
