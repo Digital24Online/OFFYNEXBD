@@ -4,6 +4,8 @@
 - Validate imported PDF signatures and size limits before parsing.
 - Open the original PDF in a print/share preview; the source bytes remain unchanged.
 - Compare two PDFs in synchronized side-by-side or overlay mode with word-level difference navigation.
+- Read, create, rename, retarget and delete hierarchical PDF bookmarks/outlines.
+- Edit standard document metadata (title, author, subject, keywords, creator and producer) from the editor.
 - Open the full PDF editing workspace from the Reader.
 - Edit page content and annotations; select, move, resize and rotate editable objects.
 - Page thumbnails and page navigation; duplicate, insert, delete, reorder, rotate and crop pages.
@@ -24,7 +26,7 @@
 ## Remaining implementation
 - Add manual OCR text correction before exporting DOCX, plus user-selected page ranges for OCR. OCR text remains editable after opening the converted Writer document.
 - Improve preservation of complex multi-column reading order, mixed text/image layouts, and tables across DOCX and Writer Delta.
-- Add PDF metadata and bookmark/outline editing, batch processing and PDF/A validation.
+- Add batch processing and PDF/A validation/reporting UI.
 - Add compression presets with before/after size and quality comparison.
 - Add a dedicated password-protected PDF open/save flow and encrypted import/export UI.
 - Add external PKCS#12/PEM certificate import and configurable trusted-root/revocation policy for signature verification.
