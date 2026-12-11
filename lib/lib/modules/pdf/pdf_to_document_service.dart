@@ -267,6 +267,7 @@ class PdfToDocumentService {
             ? pageCount
             : semanticPageCount;
         for (var pageIndex = 0; pageIndex < commonPageCount; pageIndex++) {
+          ocrCancelToken?.throwIfCancelled();
           try {
             if (pdfPageLooksScanned(semanticDocument, pageIndex)) {
               scannedPages.add(pageIndex);
@@ -326,7 +327,12 @@ class PdfToDocumentService {
         // Fallback for PDFs whose parser does not expose a page-sized scan
         // image (for example, a page built from many small image XObjects).
         try {
-          final recognized = await _ocrImages(images, language: ocrLanguage);
+          final recognized = await _ocrImages(
+            images,
+            language: ocrLanguage,
+            cancelToken: ocrCancelToken,
+            onProgress: onOcrProgress,
+          );
           if (recognized.trim().isNotEmpty) {
             final appendix = <int, OcrRecognitionResult>{
               -1: OcrRecognitionResult(text: recognized.trim()),
@@ -686,25 +692,32 @@ class PdfToDocumentService {
   static Future<String> _ocrImages(
     List<dynamic> images, {
     String language = 'ben+eng',
+    PdfOcrCancellationToken? cancelToken,
+    void Function(int completed, int total)? onProgress,
   }) async {
     final results = <String>[];
     for (var i = 0; i < images.length; i++) {
+      cancelToken?.throwIfCancelled();
       final bytes = Uint8List.fromList(List<int>.from(images[i].bytes as List));
-      if (bytes.isEmpty || bytes.length > maxImageBytes) continue;
-      final extension = _imageExtensionFromSignature(bytes);
-      if (extension == null) continue;
-      try {
-        final text = await recognizeImageBytes(
-          bytes,
-          sourceName: 'embedded_pdf_image_$i.$extension',
-          language: language,
-        );
-        if (text.trim().isNotEmpty) results.add(text.trim());
-      } catch (_) {
-        // One unsupported or unreadable embedded image must not block others.
+      if (bytes.isNotEmpty && bytes.length <= maxImageBytes) {
+        final extension = _imageExtensionFromSignature(bytes);
+        if (extension != null) {
+          try {
+            final text = await recognizeImageBytes(
+              bytes,
+              sourceName: 'embedded_pdf_image_$i.$extension',
+              language: language,
+            );
+            if (text.trim().isNotEmpty) results.add(text.trim());
+          } catch (error) {
+            if (error is PdfOcrCancelledException) rethrow;
+            // One unsupported or unreadable embedded image must not block others.
+          }
+        }
       }
+      onProgress?.call(i + 1, images.length);
     }
-    return results.join('\n\n');
+    return results.join('\\n\\n');
   }
 
   static Future<List<Map<String, dynamic>>> _toWriterDelta(
