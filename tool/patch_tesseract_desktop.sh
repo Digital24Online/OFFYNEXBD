@@ -100,6 +100,8 @@ rm -f ${SRCROOT}/flusseract/include"""
             raise SystemExit("Unexpected Flusseract zstd Darwin CMake command layout.")
         zstd_darwin_script.write_text(zstd_darwin.replace(cmake_command, cmake_patched, 1))
 
+    flusseract_src = cache / "hosted/pub.dev/flusseract-0.1.3/src"
+
     # Leptonica is configured from a generated build-tree CMakeLists.txt,
     # so patch its configure script rather than only source CMakeLists files.
     leptonica_darwin_script = flusseract_src / "libleptonica" / "cmake-darwin.sh"
