@@ -4191,7 +4191,7 @@ Future<void> showCustomFontSizeDialog() async {
           }
         }
       }
-      final updated = projection.replacePageRange(
+      projection.replacePageRange(
         pageIndex: pageIndex,
         startPageOffset: 0,
         endPageOffset: editableLength,
