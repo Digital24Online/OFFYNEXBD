@@ -100,6 +100,22 @@ rm -f ${SRCROOT}/flusseract/include"""
             raise SystemExit("Unexpected Flusseract zstd Darwin CMake command layout.")
         zstd_darwin_script.write_text(zstd_darwin.replace(cmake_command, cmake_patched, 1))
 
+    # Leptonica is configured from a generated build-tree CMakeLists.txt,
+    # so patch its configure script rather than only source CMakeLists files.
+    leptonica_darwin_script = flusseract_src / "libleptonica" / "cmake-darwin.sh"
+    if not leptonica_darwin_script.is_file():
+        raise SystemExit(f"Flusseract Leptonica Darwin configure script not found: {leptonica_darwin_script}")
+    leptonica_darwin = leptonica_darwin_script.read_text()
+    policy_flag = "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+    if policy_flag not in leptonica_darwin:
+        lines = leptonica_darwin.splitlines(keepends=True)
+        cmake_lines = [i for i, line in enumerate(lines) if re.search(r"(?<![\\w-])cmake\\s", line) and not line.lstrip().startswith("#")]
+        if len(cmake_lines) != 1:
+            raise SystemExit(f"Unexpected Leptonica Darwin CMake invocation count: {len(cmake_lines)}.")
+        i = cmake_lines[0]
+        lines[i] = re.sub(r"(?<![\\w-])cmake(?=\\s)", "cmake " + policy_flag, lines[i], count=1)
+        leptonica_darwin_script.write_text("".join(lines))
+
     # CMake 4.x removed compatibility with projects declaring a policy
     # baseline older than 3.5. Flusseract vendors zstd with nested CMake
     # projects; patch every vendored CMakeLists that declares an older
