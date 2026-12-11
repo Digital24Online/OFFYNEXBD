@@ -881,8 +881,20 @@ class PdfToDocumentService {
   /// Copies bundled Bengali and English models into the app-owned documents
   /// container. Tesseract is loaded through in-process FFI; no shell process,
   /// external executable or App Sandbox exception is required.
-  static Future<String> _initializeSandboxTesseract() =>
-      _sandboxTesseractInitialization ??= _copySandboxTessData();
+  static Future<String> _initializeSandboxTesseract() async {
+    final pending =
+        _sandboxTesseractInitialization ??= _copySandboxTessData();
+    try {
+      return await pending;
+    } catch (_) {
+      // A transient first-run asset or storage failure must not poison the
+      // cached Future forever; later OCR attempts should be able to retry.
+      if (identical(_sandboxTesseractInitialization, pending)) {
+        _sandboxTesseractInitialization = null;
+      }
+      rethrow;
+    }
+  }
 
   static Future<String> _copySandboxTessData() async {
     final documents = await getApplicationDocumentsDirectory();
