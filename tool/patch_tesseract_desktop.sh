@@ -174,7 +174,7 @@ if len(build_functions_files) != 1:
 build_functions_path = build_functions_files[0]
 build_functions = build_functions_path.read_text()
 external_project_call = 'externalproject_add("ext_${TARGET}"'
-replacement = external_project_call + "\\n    EXCLUDE_FROM_ALL TRUE"
+replacement = external_project_call + "\n    EXCLUDE_FROM_ALL TRUE"
 if "EXCLUDE_FROM_ALL TRUE" not in build_functions:
     count = build_functions.count(external_project_call)
     if count != 2:
