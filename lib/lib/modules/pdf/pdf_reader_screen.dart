@@ -141,8 +141,13 @@ class _PdfComparisonScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: OFFYNEXTheme.canvas,
         appBar: AppBar(
-          title: Text(isBangla ? 'PDF তুলনা' : 'PDF Comparison'),
-          subtitle: null,
+          title: Text(
+            isBangla
+                ? 'তুলনা: $beforeName / $afterName'
+                : 'Compare: $beforeName / $afterName',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
           backgroundColor: OFFYNEXTheme.canvas,
           surfaceTintColor: Colors.transparent,
         ),
