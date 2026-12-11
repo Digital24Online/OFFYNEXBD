@@ -60,6 +60,31 @@ void main() {
       expect(delta.last['insert'], 'Second page\\n');
     });
 
+    test('rejects page edits against a stale canonical Delta snapshot', () {
+      final original = <Map<String, dynamic>>[
+        {'insert': 'First\\n'},
+        {'insert': {'offynexbd-writer-page-break': 'page'}},
+        {'insert': 'Second\\n'},
+      ];
+      final projection = WriterPageProjection.fromDelta(original);
+      final changed = <Map<String, dynamic>>[
+        {'insert': 'Other!\\n'},
+        {'insert': {'offynexbd-writer-page-break': 'page'}},
+        {'insert': 'Second\\n'},
+      ];
+
+      expect(
+        () => projection.replacePageRange(
+          pageIndex: 1,
+          startPageOffset: 0,
+          endPageOffset: 0,
+          replacement: const [],
+          canonicalDelta: changed,
+        ),
+        throwsArgumentError,
+      );
+    });
+
     test('rejects page-local edits that cross a page boundary', () {
       final delta = <Map<String, dynamic>>[
         {'insert': 'First'},
