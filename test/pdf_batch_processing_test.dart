@@ -51,6 +51,34 @@ void main() {
       expect(result.ocrWarning, contains('বিকল্প পাঠ-পদ্ধতি'));
     });
 
+    test('batch compression returns valid page-preserving copies without mutating sources', () async {
+      final first = await _pdf('Batch compression first');
+      final second = await _pdf('Batch compression second');
+      final firstSnapshot = Uint8List.fromList(first);
+      final secondSnapshot = Uint8List.fromList(second);
+      final results = PdfBatchProcessingService.compress(
+        [first, second],
+        preset: PdfCompressionPreset.lossless,
+      );
+      expect(results, hasLength(2));
+      expect(results[0].originalBytes, firstSnapshot);
+      expect(results[1].originalBytes, secondSnapshot);
+      expect(PdfDocument.open(results[0].compressedBytes).pageCount, 1);
+      expect(PdfDocument.open(results[1].compressedBytes).pageCount, 1);
+      expect(first, firstSnapshot);
+      expect(second, secondSnapshot);
+    });
+
+    test('rejects an empty compression batch', () {
+      expect(
+        () => PdfBatchProcessingService.compress(
+          const <Uint8List>[],
+          preset: PdfCompressionPreset.lossless,
+        ),
+        throwsFormatException,
+      );
+    });
+
     test('rejects a one-file batch', () async {
       final only = await _pdf('Only input');
       expect(
