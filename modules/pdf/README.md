@@ -23,9 +23,9 @@
 - Detect scanned pages individually in mixed text/image PDFs; Bengali/English OCR uses the configured mobile engine or desktop Flusseract, and page text/confidence is appended to Writer and DOCX without discarding original PDF text, tables or image embeds.
 - Show per-page OCR confidence and live progress; allow cancellation during page or embedded-image OCR.
 - Let users select OCR page ranges (for example, 1-3,5); reject malformed, reversed, out-of-range and over-limit selections.
+- Review and manually correct OCR text before DOCX export; corrections update the Writer Delta and rebuild the DOCX OCR appendix from the untouched original conversion, preserving original tables and embedded images.
 
 ## Remaining implementation
-- Add manual OCR text correction before exporting DOCX, plus user-selected page ranges for OCR. OCR text remains editable after opening the converted Writer document.
 - Improve preservation of complex multi-column reading order, mixed text/image layouts, and tables across DOCX and Writer Delta.
 - Add batch processing and PDF/A validation/reporting UI.
 - Add compression quality preview and a before/after visual comparison; current lossless, screen, eBook and print presets save a separate compressed copy.
