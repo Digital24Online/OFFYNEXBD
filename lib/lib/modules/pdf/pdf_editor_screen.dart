@@ -320,7 +320,44 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
       }
       final savedBytes = optimized.bytesSaved;
       final percent = (optimized.savingsFraction * 100).toStringAsFixed(1);
-      if (mounted) setState(() => _saving = false);
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(widget.isBangla
+              ? 'কমপ্রেশন ফলাফল'
+              : 'Compression comparison'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(widget.isBangla
+                  ? 'মূল ফাইল: ${(originalBytes.length / 1024).toStringAsFixed(1)} KB'
+                  : 'Original: ${(originalBytes.length / 1024).toStringAsFixed(1)} KB'),
+              Text(widget.isBangla
+                  ? 'নতুন ফাইল: ${(reducedBytes.length / 1024).toStringAsFixed(1)} KB'
+                  : 'Compressed: ${(reducedBytes.length / 1024).toStringAsFixed(1)} KB'),
+              Text(widget.isBangla
+                  ? 'সাশ্রয়: ${(savedBytes / 1024).toStringAsFixed(1)} KB ($percent%)'
+                  : 'Saved: ${(savedBytes / 1024).toStringAsFixed(1)} KB ($percent%)'),
+              const SizedBox(height: 10),
+              Text(widget.isBangla
+                  ? 'নির্বাচিত প্রিসেট: ${preset.name}. কমপ্রেশনের ধরন অনুযায়ী ছবি/রেজোলিউশনের মান পরিবর্তিত হতে পারে।'
+                  : 'Preset: ${preset.name}. Image resolution or quality may change according to the selected preset.'),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(widget.isBangla ? 'বাতিল' : 'Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(widget.isBangla ? 'কপি সংরক্ষণ' : 'Save compressed copy'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
       await _saveBytes(
         reducedBytes,
         suggestedName: '${_baseName}-compressed.pdf',
