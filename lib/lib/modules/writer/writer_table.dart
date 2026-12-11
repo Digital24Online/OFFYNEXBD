@@ -1147,8 +1147,46 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
                 ),
                 OutlinedButton(
                   onPressed: () => chooseColor(chooseBorder: false),
-                  child: Text(_t('ঘরের রং', 'Cell Fill')),
-                  ),
+                  child: Text(_t('টেবিলের রং', 'Table Fill')),
+                ),
+                OutlinedButton.icon(
+                  key: const ValueKey('writer-table-cell-bold'),
+                  onPressed: () => _toggleSelectedCellStyle('bold'),
+                  icon: const Icon(Icons.format_bold),
+                  label: Text(_t('ঘর Bold', 'Cell Bold')),
+                ),
+                OutlinedButton.icon(
+                  key: const ValueKey('writer-table-cell-italic'),
+                  onPressed: () => _toggleSelectedCellStyle('italic'),
+                  icon: const Icon(Icons.format_italic),
+                  label: Text(_t('ঘর Italic', 'Cell Italic')),
+                ),
+                OutlinedButton.icon(
+                  key: const ValueKey('writer-table-cell-underline'),
+                  onPressed: () => _toggleSelectedCellStyle('underline'),
+                  icon: const Icon(Icons.format_underline),
+                  label: Text(_t('ঘর Underline', 'Cell Underline')),
+                ),
+                OutlinedButton.icon(
+                  key: const ValueKey('writer-table-cell-align'),
+                  onPressed: () {
+                    final current = _selectedCellStyle()['align']?.toString();
+                    final next = current == 'left'
+                        ? 'center'
+                        : current == 'center'
+                            ? 'right'
+                            : 'left';
+                    _updateSelectedCellStyle('align', next);
+                  },
+                  icon: const Icon(Icons.format_align_center),
+                  label: Text(_t('ঘরের Alignment', 'Cell Alignment')),
+                ),
+                OutlinedButton.icon(
+                  key: const ValueKey('writer-table-cell-fill'),
+                  onPressed: chooseCellFill,
+                  icon: const Icon(Icons.format_color_fill),
+                  label: Text(_t('নির্বাচিত ঘরের রং', 'Selected Cell Fill')),
+                ),
                 ],
               ),
             ),
@@ -1420,27 +1458,62 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
                 child: Column(
                   children: List.generate(rows.length, (rowIndex) {
                     final rowHeight = heights[rowIndex];
-                    Widget cellWidget(String value, double width, double height, {int? contentRowIndex}) {
+                    Widget cellWidget(
+                      String value,
+                      double width,
+                      double height, {
+                      int? contentRowIndex,
+                      int? contentColumnIndex,
+                    }) {
                       final styleRow = contentRowIndex ?? rowIndex;
+                      final styleColumn = contentColumnIndex ?? columnIndex;
+                      final cellStyle = styleRow < cellStyles.length &&
+                              styleColumn < cellStyles[styleRow].length
+                          ? cellStyles[styleRow][styleColumn]
+                          : const <String, dynamic>{};
+                      final rawAlignment = cellStyle['align']?.toString();
+                      final alignment = switch (rawAlignment) {
+                        'center' => Alignment.center,
+                        'right' => Alignment.centerRight,
+                        _ => Alignment.centerLeft,
+                      };
+                      final textAlign = switch (rawAlignment) {
+                        'center' => TextAlign.center,
+                        'right' => TextAlign.right,
+                        _ => TextAlign.left,
+                      };
+                      final cellBackground = cellStyle['backgroundColor'] is int
+                          ? cellStyle['backgroundColor'] as int
+                          : background;
                       return SizedBox(
                         width: width,
                         height: height,
                         child: Container(
                           decoration: BoxDecoration(
-                            color: Color(background),
+                            color: Color(cellBackground),
                             border: Border.all(color: Color(border)),
                           ),
                           padding: const EdgeInsets.all(8),
-                          alignment: Alignment.centerLeft,
+                          alignment: alignment,
                           child: Text(
                             value,
+                            textAlign: textAlign,
                             maxLines: data['wrapText'] == false ? 1 : null,
-                            overflow: data['wrapText'] == false ? TextOverflow.clip : TextOverflow.visible,
+                            overflow: data['wrapText'] == false
+                                ? TextOverflow.clip
+                                : TextOverflow.visible,
                             softWrap: data['wrapText'] != false,
                             style: TextStyle(
-                              fontWeight: styleRow == 0 && hasHeaderRow
+                              fontWeight: cellStyle['bold'] == true ||
+                                      (styleRow == 0 && hasHeaderRow)
                                   ? FontWeight.w600
                                   : FontWeight.normal,
+                              fontStyle: cellStyle['italic'] == true
+                                  ? FontStyle.italic
+                                  : FontStyle.normal,
+                              decoration: cellStyle['underline'] == true
+                                  ? TextDecoration.underline
+                                  : TextDecoration.none,
                             ),
                           ),
                         ),
@@ -1453,7 +1526,7 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
                       final merge = mergeAtCell['$rowIndex:$columnIndex'];
                       if (merge == null) {
                         rowCells.add(cellWidget(
-                          rows[rowIndex][columnIndex], widths[columnIndex], rowHeight));
+                          rows[rowIndex][columnIndex], widths[columnIndex], rowHeight,\n                          contentColumnIndex: columnIndex));
                         columnIndex++;
                         continue;
                       }
@@ -1472,7 +1545,7 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
                           rowCells.add(SizedBox(width: mergedWidth));
                         } else {
                           rowCells.add(cellWidget(
-                            rows[rowIndex][columnIndex], mergedWidth, rowHeight));
+                            rows[rowIndex][columnIndex], mergedWidth, rowHeight,\n                            contentColumnIndex: columnIndex));
                         }
                         columnIndex += span;
                         continue;
@@ -1509,7 +1582,7 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
                                     .fold<double>(0, (sum, width) => sum + width),
                                 heights.skip(merge['row']!).take(merge['rowSpan']!)
                                     .fold<double>(0, (sum, height) => sum + height),
-                                contentRowIndex: merge['row'],
+                                contentRowIndex: merge['row'],\n                                contentColumnIndex: merge['column'],
                               ),
                             ),
                         ],
