@@ -189,7 +189,7 @@ void main() {
     test('replaces a measured visual page without inserting a false paragraph break', () {
       const sourceText =
           'A long continuous paragraph that wraps across several visual pages '
-          'without creating real paragraph boundaries until its final newline.\\n';
+          'without creating real paragraph boundaries until its final newline.\n';
       final delta = <Map<String, dynamic>>[
         {'insert': sourceText, 'attributes': {'bold': true}},
       ];
@@ -208,7 +208,7 @@ void main() {
           .map((operation) => operation.operation['insert'])
           .whereType<String>()
           .join();
-      expect(firstPageText.endsWith('\\n'), isFalse);
+      expect(firstPageText.endsWith('\n'), isFalse);
 
       final updated = projection.replacePageRange(
         pageIndex: 0,
@@ -227,7 +227,7 @@ void main() {
         updatedText,
         'Revised first visual fragment${sourceText.substring(firstPage.endOffset)}',
       );
-      expect(updatedText, isNot(contains('Revised first visual fragment\\n')));
+      expect(updatedText, isNot(contains('Revised first visual fragment\n')));
     });
 
     test('rejects a measured layout created from a different Delta length', () {

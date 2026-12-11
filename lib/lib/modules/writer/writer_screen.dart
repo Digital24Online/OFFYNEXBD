@@ -4199,7 +4199,7 @@ Future<void> showCustomFontSizeDialog() async {
         canonicalDelta: latest,
       );
       quillController.document = Document.fromJson(_normalizeWriterDelta(updated));
-      final replacementLength = replacement.fold<int>(0, (length, operation) {
+      final replacementLength = pageReplacement.fold<int>(0, (length, operation) {
         final insert = operation['insert'];
         return length + (insert is String ? insert.length : 1);
       });
@@ -5996,10 +5996,10 @@ class _WriterPageEditDialogState extends State<_WriterPageEditDialog> {
                   showBoldButton: true,
                   showItalicButton: true,
                   showUnderLineButton: true,
-                  showAlignmentButtons: true,
-                  showListNumbers: true,
-                  showListBullets: true,
-                  showIndent: true,
+                  showAlignmentButtons: false,
+                  showListNumbers: false,
+                  showListBullets: false,
+                  showIndent: false,
                   showUndo: true,
                   showRedo: true,
                 ),
