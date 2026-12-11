@@ -253,10 +253,22 @@ class PdfToDocumentService {
       password: password.isEmpty ? null : password,
     );
     final text = (pdf.text as String? ?? '').trim();
-    // Prefer the Bangla-aware extractor for Bijoy/ANSI PDFs, where generic
-    // PDF readers often return legacy font glyph codes instead of Unicode.
-    final banglaExtraction = BanglaPdfExtractor.extract(bytes);
-    final banglaText = banglaExtraction.text.trim();
+    // The Bangla-aware raw-byte extractor cannot unlock encrypted PDFs.
+    // Keep password-protected conversion on the password-aware generic parser;
+    // for unencrypted files, use the legacy Bijoy/ANSI recovery path.
+    var banglaText = '';
+    var hasLegacyBanglaEncoding = false;
+    if (password.isEmpty) {
+      try {
+        final banglaExtraction = BanglaPdfExtractor.extract(bytes);
+        banglaText = banglaExtraction.text.trim();
+        hasLegacyBanglaEncoding =
+            banglaExtraction.encodingDetected == BanglaTextEncoding.bijoy ||
+            banglaExtraction.encodingDetected == BanglaTextEncoding.mixed;
+      } catch (_) {
+        // A secondary legacy extractor must never block normal PDF conversion.
+      }
+    }
     final pageCount = (pdf.pageCount as int?) ?? 0;
     validatePageCount(pageCount);
     final images = ((pdf.images as Iterable?) ?? const []).toList();
@@ -273,9 +285,6 @@ class PdfToDocumentService {
     }
 
     var delta = await _toWriterDelta(pdf.elements);
-    final hasLegacyBanglaEncoding =
-        banglaExtraction.encodingDetected == BanglaTextEncoding.bijoy ||
-        banglaExtraction.encodingDetected == BanglaTextEncoding.mixed;
     final banglaExtractorHasBangla =
         RegExp(r'[\u0980-\u09FF]').hasMatch(banglaText);
     final genericTextHasBangla =
@@ -346,15 +355,21 @@ class PdfToDocumentService {
         scannedPages.removeWhere((index) => !selected.contains(index));
       }
       if (scannedPages.isNotEmpty) {
-        final recognizedPages = await recognizePdfPagesWithConfidence(
-          bytes,
-          pageCount: pageCount,
-          pageIndices: scannedPages,
-          dpi: 150,
-          language: ocrLanguage,
-          cancelToken: ocrCancelToken,
-          onProgress: onOcrProgress,
-        );
+        var recognizedPages = <int, OcrRecognitionResult>{};
+        try {
+          recognizedPages = await recognizePdfPagesWithConfidence(
+            bytes,
+            pageCount: pageCount,
+            pageIndices: scannedPages,
+            dpi: 150,
+            language: ocrLanguage,
+            cancelToken: ocrCancelToken,
+            onProgress: onOcrProgress,
+          );
+        } catch (error) {
+          if (error is PdfOcrCancelledException) rethrow;
+          warning = 'PDF page OCR was unavailable: $error';
+        }
         final successfulPages = <int, OcrRecognitionResult>{};
         for (final pageIndex in scannedPages.take(maxScanPdfOcrPages)) {
           final recognized = recognizedPages[pageIndex];
@@ -383,9 +398,10 @@ class PdfToDocumentService {
             ? scannedPages.length - maxScanPdfOcrPages
             : 0;
         if (failedCount > 0 || omittedCount > 0) {
-          warning = 'OCR ${successfulPages.length}/${scannedPages.length} '
+          final pageWarning = 'OCR ${successfulPages.length}/${scannedPages.length} '
               'স্ক্যান পৃষ্ঠা শনাক্ত করেছে; বাকি পৃষ্ঠাগুলোতে ফল পাওয়া যায়নি'
               '${omittedCount > 0 ? ' (প্রতি রানে সর্বোচ্চ $maxScanPdfOcrPages পৃষ্ঠা)' : ''}.';
+          warning = warning == null ? pageWarning : '$warning\\n$pageWarning';
         }
       } else if (ocrPageIndices == null &&
           text.isEmpty && banglaText.isEmpty && images.isNotEmpty) {
