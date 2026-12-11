@@ -793,6 +793,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
       final selection = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: const ['pdf'],
+        allowMultiple: true,
       );
       if (!mounted || !dialogContext.mounted || selection.isEmpty) return;
       if (selection.length < 2) {
@@ -873,6 +874,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
       final selection = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: const ['pdf'],
+        allowMultiple: true,
       );
       if (!mounted || !dialogContext.mounted || selection.isEmpty) return;
       if (selection.length > PdfBatchProcessingService.maxFiles) {
@@ -1060,7 +1062,7 @@ class _PdfBookmarkEntry {
         ),
       );
       if (ranges == null || ranges!.isEmpty || !mounted || !dialogContext.mounted) return;
-      final selection = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['pdf']);
+      final selection = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['pdf'], allowMultiple: true);
       if (!mounted || !dialogContext.mounted || selection.isEmpty) return;
       if (selection.length > PdfBatchProcessingService.maxFiles) {
         throw FormatException('Select no more than ${PdfBatchProcessingService.maxFiles} PDFs per batch.');
