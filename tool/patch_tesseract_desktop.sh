@@ -177,7 +177,7 @@ if os.name == "nt":
     # expose that variable globally; Windows must use its vcpkg host-library path,
     # never the Apple cross-architecture aggregate target.
     apple_branch = "elseif(DEFINED ENV{PLATFORM_NAME})"
-    windows_safe_branch = 'elseif(DEFINED ENV{PLATFORM_NAME} AND NOT CMAKE_SYSTEM_NAME STREQUAL "Windows")'
+    windows_safe_branch = 'elseif(DEFINED ENV{PLATFORM_NAME} AND NOT WIN32)'
     if windows_safe_branch not in cmake:
         if cmake.count(apple_branch) != 1:
             raise SystemExit("Unexpected Flusseract platform-selection CMake layout.")
