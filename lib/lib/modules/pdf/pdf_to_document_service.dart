@@ -337,14 +337,14 @@ class PdfToDocumentService {
   ) {
     final ordered = pages.entries.toList()
       ..sort((a, b) => a.key.compareTo(b.key));
-    final appendix = StringBuffer('\\n\\nOCR — scanned PDF pages\\n');
+    final appendix = StringBuffer('\n\nOCR — scanned PDF pages\n');
     for (final entry in ordered) {
       final text = entry.value.text.trim();
       if (text.isEmpty) continue;
       appendix
-        ..write(entry.key < 0 ? '\\nEmbedded images\\n' : '\\nPage ${entry.key + 1}\\n')
+        ..write(entry.key < 0 ? '\nEmbedded images\n' : '\nPage ${entry.key + 1}\n')
         ..write(text)
-        ..write('\\n');
+        ..write('\n');
     }
     if (appendix.toString().trim().isEmpty) return original;
     return <Map<String, dynamic>>[
@@ -373,7 +373,7 @@ class PdfToDocumentService {
       elements.add(dc.DocxParagraph.heading3(
         entry.key < 0 ? 'Embedded images' : 'Page ${entry.key + 1}',
       ));
-      for (final line in text.split('\\n')) {
+      for (final line in text.split('\n')) {
         elements.add(dc.DocxParagraph.text(line));
       }
     }
