@@ -441,33 +441,41 @@ class ScanDocumentService {
     final fileName = savedFile.uri.pathSegments.last;
 
     final recognizedPages = <String>[];
+    final recognizedPageConfidence = <double?>[];
     final imagePaths = result.images ?? const <String>[];
     for (var index = 0; index < imagePaths.length; index++) {
       try {
         final imageFile = File(imagePaths[index]);
         if (!await imageFile.exists()) {
           recognizedPages.add('');
+          recognizedPageConfidence.add(null);
           continue;
         }
         final imageSize = await imageFile.length();
         if (imageSize <= 0 || imageSize > maxOcrImageBytes) {
           recognizedPages.add('');
+          recognizedPageConfidence.add(null);
           continue;
         }
         final imageBytes = await imageFile.readAsBytes();
         if (imageBytes.isEmpty || imageBytes.length > maxOcrImageBytes) {
           recognizedPages.add('');
+          recognizedPageConfidence.add(null);
           continue;
         }
-        final text = await PdfToDocumentService.recognizeImageBytes(
+        final recognition = await PdfToDocumentService.recognizeImageWithConfidence(
           imageBytes,
           sourceName: 'scan_page_${index + 1}.jpg',
           language: ocrLanguage,
         );
-        recognizedPages.add(text.trim());
+        recognizedPages.add(recognition.text.trim());
+        recognizedPageConfidence.add(recognition.confidence);
       } catch (_) {
-        // Preserve the page index even if a page is missing, unreadable or OCR fails.
+        // Preserve page alignment; unavailable confidence is explicitly null.
         if (recognizedPages.length <= index) recognizedPages.add('');
+        if (recognizedPageConfidence.length <= index) {
+          recognizedPageConfidence.add(null);
+        }
       }
     }
 
@@ -478,7 +486,10 @@ class ScanDocumentService {
       pageCount: pdf.pageCount,
       recognizedText: combineRecognizedPages(recognizedPages),
       recognizedPages: alignRecognizedPages(recognizedPages, pdf.pageCount),
-      recognizedPageConfidence: List<double?>.filled(pdf.pageCount, null),
+      recognizedPageConfidence: alignRecognizedPageConfidence(
+        recognizedPageConfidence,
+        pdf.pageCount,
+      ),
     );
   }
 
@@ -492,6 +503,25 @@ class ScanDocumentService {
     final aligned = pages.take(pageCount).toList(growable: true);
     while (aligned.length < pageCount) {
       aligned.add('');
+    }
+    return List.unmodifiable(aligned);
+  }
+
+  static List<double?> alignRecognizedPageConfidence(
+    Iterable<double?> confidence,
+    int pageCount,
+  ) {
+    if (pageCount < 0 || pageCount > maxPages) {
+      throw RangeError.range(pageCount, 0, maxPages, 'pageCount');
+    }
+    final aligned = confidence.take(pageCount).map((score) {
+      if (score == null || !score.isFinite || score < 0 || score > 100) {
+        return null;
+      }
+      return score;
+    }).toList(growable: true);
+    while (aligned.length < pageCount) {
+      aligned.add(null);
     }
     return List.unmodifiable(aligned);
   }
