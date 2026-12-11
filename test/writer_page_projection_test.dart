@@ -34,6 +34,52 @@ void main() {
       expect(projection.pages.last.operations.last.operation['insert'], 'Next page');
     });
 
+    test('applies a page-local edit to the canonical Delta without changing other pages', () {
+      final delta = <Map<String, dynamic>>[
+        {'insert': 'First page\\n', 'attributes': {'bold': true}},
+        {'insert': {'offynexbd-writer-page-break': 'page'}},
+        {'insert': 'Second page\\n', 'attributes': {'italic': true}},
+      ];
+      final projection = WriterPageProjection.fromDelta(delta);
+
+      final updated = projection.replacePageRange(
+        pageIndex: 1,
+        startPageOffset: 0,
+        endPageOffset: 'Second page\\n'.length,
+        replacement: [
+          {'insert': 'Updated page\\n', 'attributes': {'underline': true}},
+        ],
+        canonicalDelta: delta,
+      );
+
+      expect(updated, [
+        {'insert': 'First page\\n', 'attributes': {'bold': true}},
+        {'insert': {'offynexbd-writer-page-break': 'page'}},
+        {'insert': 'Updated page\\n', 'attributes': {'underline': true}},
+      ]);
+      expect(delta.last['insert'], 'Second page\\n');
+    });
+
+    test('rejects page-local edits that cross a page boundary', () {
+      final delta = <Map<String, dynamic>>[
+        {'insert': 'First'},
+        {'insert': {'offynexbd-writer-page-break': 'page'}},
+        {'insert': 'Second'},
+      ];
+      final projection = WriterPageProjection.fromDelta(delta);
+
+      expect(
+        () => projection.replacePageRange(
+          pageIndex: 0,
+          startPageOffset: 0,
+          endPageOffset: 6,
+          replacement: const [],
+          canonicalDelta: delta,
+        ),
+        throwsRangeError,
+      );
+    });
+
     test('recognizes Quill custom page-break envelopes', () {
       final delta = [
         {'insert': 'First page\n'},
