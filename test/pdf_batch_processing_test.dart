@@ -1,0 +1,50 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:pdf_document/pdf_document.dart';
+
+import 'package:offynexbd/lib/modules/pdf/pdf_batch_processing_service.dart';
+
+Future<Uint8List> _pdf(String text) async {
+  final document = pw.Document();
+  document.addPage(pw.Page(
+    build: (_) => pw.Center(child: pw.Text(text)),
+  ));
+  return document.save();
+}
+
+void main() {
+  group('PdfBatchProcessingService', () {
+    test('merges selected PDF files in order without mutating the inputs', () async {
+      final first = await _pdf('First input');
+      final second = await _pdf('Second input');
+      final firstSnapshot = Uint8List.fromList(first);
+      final secondSnapshot = Uint8List.fromList(second);
+
+      final merged = PdfBatchProcessingService.merge([first, second]);
+
+      expect(PdfDocument.open(merged).pageCount, 2);
+      expect(first, firstSnapshot);
+      expect(second, secondSnapshot);
+    });
+
+    test('rejects a one-file batch', () async {
+      final only = await _pdf('Only input');
+      expect(
+        () => PdfBatchProcessingService.merge([only]),
+        throwsArgumentError,
+      );
+    });
+
+    test('rejects an invalid member before merging', () {
+      expect(
+        () => PdfBatchProcessingService.merge([
+          Uint8List.fromList([1, 2, 3]),
+          Uint8List.fromList([4, 5, 6]),
+        ]),
+        throwsFormatException,
+      );
+    });
+  });
+}

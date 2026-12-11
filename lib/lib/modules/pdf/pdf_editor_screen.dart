@@ -6,7 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_document/pdf_document.dart'
-    show PdfCompressor, PdfCompressionPreset, PdfDocument, PdfFormField, PdfOutlineItem, PdfRect, PdfSignatureAppearance, PdfSigningIdentity;
+    show PdfCompressor, PdfCompressionPreset, PdfDocument, PdfFormField, PdfMerger, PdfOutlineItem, PdfRect, PdfSignatureAppearance, PdfSigningIdentity, validatePdfA;
 
 import '../../theme/offynex_theme.dart';
 import 'pdf_to_document_service.dart';
@@ -747,6 +747,97 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
   Future<void> _saveExport(Uint8List bytes, String suffix) =>
       _saveBytes(bytes, suggestedName: '$_baseName-$suffix.pdf');
 
+  Future<void> _validatePdfA(BuildContext dialogContext) async {
+    try {
+      final report = validatePdfA(_editing.document, part: 2, level: 'B');
+      if (!mounted || !dialogContext.mounted) return;
+      await showDialog<void>(
+        context: dialogContext,
+        builder: (context) => AlertDialog(
+          title: Text(widget.isBangla
+              ? 'PDF/A-2b কাঠামোগত যাচাই'
+              : 'PDF/A-2b structural check'),
+          content: SizedBox(
+            width: 620,
+            child: SingleChildScrollView(
+              child: SelectableText(
+                '${report.summary()}\\n'
+                '${widget.isBangla
+                    ? 'এটি স্বয়ংক্রিয় কাঠামোগত প্রাক-যাচাই; আনুষ্ঠানিক PDF/A সার্টিফিকেশন নয়।'
+                    : 'This is an automated structural preflight, not formal PDF/A certification.'}',
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(widget.isBangla ? 'বন্ধ করুন' : 'Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(
+          (widget.isBangla ? 'PDF/A যাচাই ব্যর্থ: ' : 'PDF/A check failed: ') +
+              error.toString(),
+        )),
+      );
+    }
+  }
+
+  Future<void> _batchMerge(BuildContext dialogContext) async {
+    try {
+      final selection = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+        allowMultiple: true,
+        withData: true,
+      );
+      if (!mounted || !dialogContext.mounted || selection == null) return;
+      if (selection.files.length < 2) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(widget.isBangla
+              ? 'একসাথে মার্জ করতে অন্তত ২টি PDF নির্বাচন করুন।'
+              : 'Select at least two PDFs to batch merge.')),
+        );
+        return;
+      }
+      setState(() => _saving = true);
+      final documents = <Uint8List>[];
+      for (final file in selection.files) {
+        final bytes = file.bytes;
+        if (bytes == null || bytes.isEmpty) {
+          throw FormatException(
+            'Could not read selected PDF: ${file.name}',
+          );
+        }
+        PdfToDocumentService.validatePdfBytes(bytes);
+        documents.add(bytes);
+      }
+      final merged = PdfBatchProcessingService.merge(documents);
+      if (!mounted) return;
+      // _saveBytes owns the saving flag; release the batch-work lock first.
+      setState(() => _saving = false);
+      await _saveBytes(
+        merged,
+        suggestedName: '$_baseName-batch-merged.pdf',
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(
+            (widget.isBangla ? 'Batch PDF merge ব্যর্থ: ' : 'Batch PDF merge failed: ') +
+                error.toString(),
+          )),
+        );
+      }
+    } finally {
+      if (mounted && _saving) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _saveSplitParts(List<Uint8List> parts) async {
     for (var index = 0; index < parts.length; index++) {
       if (!mounted) return;
@@ -792,6 +883,16 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
             tooltip: widget.isBangla ? 'PDF তথ্য' : 'Document metadata',
             icon: const Icon(Icons.description_outlined),
             onPressed: () => _editMetadata(context),
+          ),
+          (context, editing, viewer) => IconButton(
+            tooltip: widget.isBangla ? 'PDF/A যাচাই' : 'Validate PDF/A-2b',
+            icon: const Icon(Icons.verified_outlined),
+            onPressed: () => _validatePdfA(context),
+          ),
+          (context, editing, viewer) => IconButton(
+            tooltip: widget.isBangla ? 'একাধিক PDF মার্জ' : 'Batch merge PDFs',
+            icon: const Icon(Icons.library_add),
+            onPressed: () => _batchMerge(context),
           ),
         ],
         controller: _editing,

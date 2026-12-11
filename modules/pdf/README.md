@@ -29,7 +29,7 @@
 
 ## Remaining implementation
 - Improve preservation of complex multi-column reading order, mixed text/image layouts, and tables across DOCX and Writer Delta.
-- Add batch processing and PDF/A validation/reporting UI.
+- Batch merge of multiple validated PDFs is available, and PDF/A-2b structural preflight reports errors/warnings. Expand batch compression/splitting and PDF/A profile coverage; the structural preflight is not formal certification.
 - Add rendered before/after page-quality preview; current lossless, screen, eBook and print presets show original/compressed file sizes and savings before saving a separate compressed copy.
 - Extend password-aware opening to PDF-to-Writer conversion and add an explicit encrypted export/password-change workflow.
 - Add PKCS#12 and encrypted-private-key import, plus configurable trusted-root/revocation policy for signature verification.
