@@ -10,6 +10,27 @@ import 'package:offynexbd/lib/modules/pdf/pdf_to_document_service.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   group('PDF to Writer helpers', () {
+    test('rejects malformed PDF signatures and unsupported versions', () {
+      expect(
+        () => PdfToDocumentService.validatePdfBytes(
+          Uint8List.fromList('%PDF-9.9'.codeUnits),
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => PdfToDocumentService.validatePdfBytes(
+          Uint8List.fromList('%PDX-1.7'.codeUnits),
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test('enforces PDF page-count bounds', () {
+      expect(() => PdfToDocumentService.validatePageCount(0), throwsFormatException);
+      expect(() => PdfToDocumentService.validatePageCount(1001), throwsFormatException);
+      expect(() => PdfToDocumentService.validatePageCount(1000), returnsNormally);
+    });
+
     test('converts Bangla and English text to a Quill delta', () {
       final delta = PdfToDocumentService.plainTextToDelta('বাংলা লেখা\nEnglish text');
       expect(delta.single['insert'], 'বাংলা লেখা\nEnglish text\n');
