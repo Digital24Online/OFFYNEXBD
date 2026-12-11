@@ -232,7 +232,15 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
         'updated': DateTime.now().toIso8601String(),
         'source': 'image_import',
         'sourceImageName': file.name,
-        'conversion': {'pageCount': converted.pageCount, 'imageCount': 1, 'ocrUsed': true},
+        'conversion': {
+          'pageCount': converted.pageCount,
+          'imageCount': 1,
+          'ocrUsed': true,
+          'ocrPageConfidence': converted.ocrPageConfidence.map(
+            (index, score) => MapEntry(index.toString(), score),
+          ),
+          'ocrWarning': converted.ocrWarning,
+        },
       };
       final documents = await loadDocuments();
       documents.add(record);
@@ -519,11 +527,12 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
                     runSpacing: 6,
                     children: result!.ocrPageConfidence.entries.map((entry) {
                       final confidence = entry.value;
+                      final pageLabel = entry.key < 0
+                          ? (bn ? 'এমবেডেড ছবি' : 'Embedded image')
+                          : (bn ? 'পৃষ্ঠা ${entry.key + 1}' : 'Page ${entry.key + 1}');
                       final label = confidence == null
-                          ? (bn ? 'পৃষ্ঠা ${entry.key + 1}: N/A' : 'Page ${entry.key + 1}: N/A')
-                          : (bn
-                              ? 'পৃষ্ঠা ${entry.key + 1}: ${confidence.toStringAsFixed(0)}%'
-                              : 'Page ${entry.key + 1}: ${confidence.toStringAsFixed(0)}%');
+                          ? '$pageLabel: N/A'
+                          : '$pageLabel: ${confidence.toStringAsFixed(0)}%';
                       return Chip(
                         visualDensity: VisualDensity.compact,
                         label: Text(label),
