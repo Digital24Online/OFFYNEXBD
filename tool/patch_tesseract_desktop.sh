@@ -111,11 +111,20 @@ rm -f ${SRCROOT}/flusseract/include"""
     policy_flag = "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
     if policy_flag not in leptonica_darwin:
         lines = leptonica_darwin.splitlines(keepends=True)
-        cmake_lines = [i for i, line in enumerate(lines) if re.search(r"(?<![\w-])cmake\s", line) and not line.lstrip().startswith("#")]
-        if len(cmake_lines) != 1:
-            raise SystemExit(f"Unexpected Leptonica Darwin CMake invocation count: {len(cmake_lines)}.")
-        i = cmake_lines[0]
-        lines[i] = re.sub(r"(?<![\w-])cmake(?=\s)", "cmake " + policy_flag, lines[i], count=1)
+        cmake_lines = [
+            i for i, line in enumerate(lines)
+            if re.search(r"(?<![\\w-])cmake\\s", line)
+            and not line.lstrip().startswith("#")
+        ]
+        if not cmake_lines:
+            raise SystemExit("No active Leptonica Darwin CMake invocation found.")
+        for i in cmake_lines:
+            lines[i] = re.sub(
+                r"(?<![\\w-])cmake(?=\\s)",
+                "cmake " + policy_flag,
+                lines[i],
+                count=1,
+            )
         leptonica_darwin_script.write_text("".join(lines))
 
     # CMake 4.x removed compatibility with projects declaring a policy
