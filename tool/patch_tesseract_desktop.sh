@@ -113,14 +113,14 @@ rm -f ${SRCROOT}/flusseract/include"""
         lines = leptonica_darwin.splitlines(keepends=True)
         cmake_lines = [
             i for i, line in enumerate(lines)
-            if re.search(r"(?<![\\w-])cmake\\s", line)
+            if re.search(r"(?<![\w-])cmake\s", line)
             and not line.lstrip().startswith("#")
         ]
         if not cmake_lines:
             raise SystemExit("No active Leptonica Darwin CMake invocation found.")
         for i in cmake_lines:
             lines[i] = re.sub(
-                r"(?<![\\w-])cmake(?=\\s)",
+                r"(?<![\w-])cmake(?=\s)",
                 "cmake " + policy_flag,
                 lines[i],
                 count=1,
