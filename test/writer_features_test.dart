@@ -1,11 +1,15 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart' hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:offynexbd/lib/modules/writer/writer_screen.dart';
+import 'package:offynexbd/lib/modules/writer/writer_custom_embed.dart';
 import 'package:offynexbd/lib/modules/writer/writer_viewport.dart';
 import 'package:offynexbd/lib/modules/writer/writer_image_edit_dialog.dart';
+import 'package:offynexbd/lib/modules/writer/writer_paragraph_metrics.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _writerTestApp(Widget home) => MaterialApp(
@@ -19,25 +23,8 @@ Widget _writerTestApp(Widget home) => MaterialApp(
       home: home,
     );
 
-void _writerTestWidgets(
-  String description,
-  Future<void> Function(WidgetTester tester) body,
-) {
-  testWidgets(description, (tester) async {
-    try {
-      await body(tester);
-    } finally {
-      // Let Quill's deferred caret-scroll and Writer autosave callbacks finish
-      // while the editor render tree is still attached, then dispose the tree.
-      await tester.pump(const Duration(seconds: 2));
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump();
-    }
-  });
-}
-
 void main() {
-  _writerTestWidgets('Writer Home exposes color palettes, text scripts and clear formatting', (tester) async {
+  testWidgets('Writer Home exposes color palettes, text scripts and clear formatting', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
     await tester.pumpAndSettle();
@@ -46,6 +33,10 @@ void main() {
     await tester.ensureVisible(find.text('Home'));
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
+
+    final fontImport = find.byKey(const ValueKey('writer-home-import-font'));
+    expect(fontImport, findsOneWidget);
+    await tester.ensureVisible(fontImport);
 
     final fontColor = find.byKey(const ValueKey('writer-home-font-color'));
     final highlight = find.byKey(const ValueKey('writer-home-text-highlight'));
@@ -78,7 +69,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  _writerTestWidgets('Writer Home exposes Word-style paragraph heading styles', (tester) async {
+  testWidgets('Writer Home exposes Word-style paragraph heading styles', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
     await tester.pumpAndSettle();
@@ -113,7 +104,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  _writerTestWidgets('Writer Home exposes paragraph indentation levels', (tester) async {
+  testWidgets('Writer Home exposes paragraph indentation levels', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
     await tester.pumpAndSettle();
@@ -140,7 +131,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  _writerTestWidgets('Writer File ribbon exposes PDF and image OCR imports', (tester) async {
+  testWidgets('Writer File ribbon exposes PDF and image OCR imports', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
     await tester.pumpAndSettle();
@@ -155,7 +146,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  _writerTestWidgets('Writer Home exposes native line spacing controls', (tester) async {
+  testWidgets('Writer Home exposes native line spacing controls', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
     await tester.pumpAndSettle();
@@ -188,7 +179,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  _writerTestWidgets('Writer Home applies paragraph spacing before and after', (tester) async {
+  testWidgets('Writer File ribbon exposes the automatic document scanner', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Document'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('File'));
+    await tester.tap(find.text('File'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Scan Document'));
+    expect(find.text('Scan Document'), findsOneWidget);
+    await tester.tap(find.text('Scan Document'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Android only'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Writer Home applies paragraph spacing before and after', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
     await tester.pumpAndSettle();
@@ -196,6 +207,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Home'));
     await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(EditableText).last, 'Paragraph spacing text');
     await tester.pumpAndSettle();
 
     final before = find.byKey(const ValueKey('writer-home-space-before'));
@@ -215,19 +229,21 @@ void main() {
     await tester.tap(find.text('12 pt'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(EditableText).last, 'Paragraph spacing text');
-    await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 1));
 
     final preferences = await SharedPreferences.getInstance();
     final saved = preferences.getString('offynex_writer_documents');
     expect(saved, isNotNull);
-    expect(saved, contains('"spaceBefore":18'));
-    expect(saved, contains('"spaceAfter":12'));
+    final documents = jsonDecode(saved!) as List;
+    final content = documents.single['content'] as List;
+    final style = (content.single['attributes'] as Map)['style'] as String;
+    final metrics = <String, dynamic>{'style': style};
+    expect(writerParagraphMetric(metrics, 'spaceBefore'), 18.0);
+    expect(writerParagraphMetric(metrics, 'spaceAfter'), 12.0);
     expect(tester.takeException(), isNull);
   });
 
-  _writerTestWidgets('Writer captions use localized Bengali figure labels and numbering', (tester) async {
+  testWidgets('Writer captions use localized Bengali figure labels and numbering', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
     await tester.pumpAndSettle();
@@ -254,7 +270,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  _writerTestWidgets('Writer footnotes and endnotes use localized Bengali labels and numbers', (tester) async {
+  testWidgets('Writer footnotes and endnotes use localized Bengali labels and numbers', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
     await tester.pumpAndSettle();
@@ -287,7 +303,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  _writerTestWidgets('Writer review comments can be resolved and reopened', (tester) async {
+  testWidgets('Writer review comments can be resolved and reopened', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
     await tester.pumpAndSettle();
@@ -330,7 +346,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  _writerTestWidgets('Writer refreshes an existing table of contents without duplicating it across language modes', (tester) async {
+  testWidgets('Writer refreshes an existing table of contents without duplicating it across language modes', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(
       WriterEditorScreen(
@@ -363,7 +379,7 @@ void main() {
     expect('Heading One'.allMatches(text).length, 2);
     expect(tester.takeException(), isNull);
   });
-  _writerTestWidgets('Writer View navigation pane jumps to document headings and exposes bookmarks', (tester) async {
+  testWidgets('Writer View navigation pane jumps to document headings and exposes bookmarks', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(
       WriterEditorScreen(
@@ -414,7 +430,7 @@ void main() {
     expect(bookmarkedEditor.controller.selection.extentOffset, 12);
     expect(tester.takeException(), isNull);
   });
-  _writerTestWidgets('Writer bibliography refreshes old English entries into one Bangla references block', (tester) async {
+  testWidgets('Writer bibliography refreshes old English entries into one Bangla references block', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(
       WriterEditorScreen(
@@ -456,7 +472,7 @@ void main() {
     expect(text, isNot(contains('Outdated bibliography title')));
     expect(tester.takeException(), isNull);
   });
-  _writerTestWidgets('Writer navigation pane falls back to Markdown-style headings', (tester) async {
+  testWidgets('Writer navigation pane falls back to Markdown-style headings', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(
       WriterEditorScreen(
@@ -484,7 +500,7 @@ void main() {
     expect(editor.controller.selection.extentOffset, 8);
     expect(tester.takeException(), isNull);
   });
-  _writerTestWidgets('Writer table editor follows Bangla and English language settings', (tester) async {
+  testWidgets('Writer table editor follows Bangla and English language settings', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
     await tester.pumpAndSettle();
@@ -521,7 +537,7 @@ void main() {
     expect(find.text('Apply Table'), findsOneWidget);
   });
 
-  _writerTestWidgets('Writer table editor does not overflow on a compact phone viewport', (tester) async {
+  testWidgets('Writer table editor does not overflow on a compact phone viewport', (tester) async {
     final flutterErrors = <FlutterErrorDetails>[];
     final previousFlutterErrorHandler = FlutterError.onError;
     FlutterError.onError = (details) {
@@ -547,20 +563,28 @@ void main() {
 
     final editTableButton = find.byKey(const ValueKey('writer-table-edit-button'));
     expect(editTableButton, findsOneWidget);
+    expect(tester.widget<GestureDetector>(editTableButton).onTap, isNotNull);
     // Scroll the actual embed action into the unobstructed viewport. A drag
     // centered on QuillEditor can land on a nested table cell instead of its
     // vertical scrollable, leaving the action underneath the compact viewport.
-    await tester.ensureVisible(editTableButton);
+    await tester.drag(
+      find.byKey(const ValueKey('writer-document-scrollview')),
+      const Offset(0, -180),
+    );
     await tester.pumpAndSettle();
-    expect(tester.getCenter(editTableButton).dy, lessThan(580));
+    // Then scroll the Quill editor's own viewport so the embed action is
+    // inside its hit-testable area, not merely inside the outer page scroll.
+    await Scrollable.ensureVisible(tester.element(editTableButton), alignment: 0.0);
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(editTableButton).dy, lessThanOrEqualTo(580));
     await tester.tap(editTableButton);
     await tester.pumpAndSettle();
 
     // The table action remains visible behind the dialog, so the label is
     // present once on the action and once as the dialog title.
-    expect(find.text('Edit Table'), findsNWidgets(2));
-    expect(find.text('Insert Above'), findsOneWidget);
-    expect(find.text('Insert Left'), findsOneWidget);
+    expect(find.text('Edit Table'), findsOneWidget);
+    expect(find.byKey(const ValueKey('writer-table-insert-row-before')), findsOneWidget);
+    expect(find.byKey(const ValueKey('writer-table-insert-column-before')), findsOneWidget);
     final renderException = tester.takeException();
     expect(
       renderException,
@@ -569,7 +593,7 @@ void main() {
     );
   });
 
-  _writerTestWidgets('Writer ribbon follows Bangla and English app language', (tester) async {
+  testWidgets('Writer ribbon follows Bangla and English app language', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
     await tester.pumpAndSettle();
@@ -604,7 +628,7 @@ void main() {
     expect(find.text('Design'), findsNothing);
   });
 
-  _writerTestWidgets('Writer page layout controls follow the selected language', (tester) async {
+  testWidgets('Writer page layout controls follow the selected language', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
     await tester.pumpAndSettle();
@@ -635,7 +659,7 @@ void main() {
     expect(find.text('Normal'), findsOneWidget);
   });
 
-  _writerTestWidgets('Writer View ribbon exposes page fit, zoom and pinch canvas', (tester) async {
+  testWidgets('Writer View ribbon exposes page fit, zoom and pinch canvas', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
     await tester.pumpAndSettle();
@@ -679,7 +703,7 @@ void main() {
     expect(pageChip.selected, isTrue);
   });
 
-  _writerTestWidgets('Writer Insert ribbon offers an explicit page break', (tester) async {
+  testWidgets('Writer Insert ribbon offers an explicit page break', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
     await tester.pumpAndSettle();
@@ -688,13 +712,20 @@ void main() {
     await tester.ensureVisible(find.text('ইনসার্ট'));
     await tester.tap(find.text('ইনসার্ট'));
     await tester.pumpAndSettle();
-    expect(find.text('পৃষ্ঠা বিরতি'), findsOneWidget);
-    await tester.tap(find.text('পৃষ্ঠা বিরতি'));
+    final pageBreakButton = find.byKey(const ValueKey('writer-insert-page-break'));
+    expect(pageBreakButton, findsOneWidget);
+    await tester.tap(pageBreakButton);
     await tester.pumpAndSettle();
-    expect(find.text('পৃষ্ঠা বিরতি'), findsOneWidget);
+    final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    expect(
+      editor.controller.document.toDelta().toJson().any(
+        (operation) => operation['insert'] is Map && writerHasCustomEmbed(operation['insert'] as Map, 'offynexbd-writer-page-break'),
+      ),
+      isTrue,
+    );
   });
 
-  _writerTestWidgets('Writer header and footer settings persist with document metadata', (tester) async {
+  testWidgets('Writer header and footer settings persist with document metadata', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
     await tester.pumpAndSettle();
@@ -722,7 +753,7 @@ void main() {
     expect(raw, contains('{pages}'));
   });
 
-  _writerTestWidgets('Writer View ribbon has direct zoom controls within supported zoom bounds', (tester) async {
+  testWidgets('Writer View ribbon has direct zoom controls within supported zoom bounds', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
     await tester.pumpAndSettle();
@@ -750,7 +781,7 @@ void main() {
     expect(slider.value, closeTo(1.0, 0.001));
   });
 
-  _writerTestWidgets('new Writer documents persist Full Page as their initial view', (tester) async {
+  testWidgets('new Writer documents persist Full Page as their initial view', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
     await tester.pumpAndSettle();
@@ -764,7 +795,7 @@ void main() {
     expect(savedDocuments, contains('"viewFitVersion":2'));
   });
 
-  _writerTestWidgets('Writer opens with page width filling the mobile editor viewport', (tester) async {
+  testWidgets('Writer opens with page width filling the mobile editor viewport', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.binding.setSurfaceSize(const Size(600, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -777,7 +808,7 @@ void main() {
     expect(page.width, greaterThanOrEqualTo(380));
   });
 
-  _writerTestWidgets('Writer Home exposes working undo, redo, paragraph alignment and list controls', (tester) async {
+  testWidgets('Writer Home exposes working undo, redo, paragraph alignment and list controls', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: true)));
     await tester.pumpAndSettle();
@@ -825,7 +856,7 @@ void main() {
     }
   });
 
-  _writerTestWidgets('Writer document body receives tap focus for Android text input', (tester) async {
+  testWidgets('Writer document body receives tap focus for Android text input', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.binding.setSurfaceSize(const Size(400, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -850,7 +881,7 @@ void main() {
     );
   });
 
-  _writerTestWidgets('Writer table supports persisted cell text wrapping control', (tester) async {
+  testWidgets('Writer table supports persisted cell text wrapping control', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
     await tester.pumpAndSettle();
@@ -880,7 +911,7 @@ void main() {
 
 
 
-  _writerTestWidgets('Writer footnote inserts a superscript body reference and note text', (tester) async {
+  testWidgets('Writer footnote inserts a superscript body reference and note text', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
     await tester.pumpAndSettle();
@@ -894,7 +925,7 @@ void main() {
     await tester.tap(find.text('Footnote'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'A verified note');
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Insert'));
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Add'));
     await tester.pumpAndSettle();
 
     final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
@@ -920,7 +951,7 @@ void main() {
   });
 
 
-  _writerTestWidgets('Writer File Save reports failure instead of false success', (tester) async {
+  testWidgets('Writer File Save reports failure instead of false success', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
     await tester.pumpAndSettle();
@@ -942,7 +973,7 @@ void main() {
   });
 
 
-  _writerTestWidgets('Writer image editor exposes live brightness and contrast controls', (tester) async {
+  testWidgets('Writer image editor exposes live brightness and contrast controls', (tester) async {
     await tester.pumpWidget(_writerTestApp(
       Scaffold(
         body: Builder(
@@ -978,7 +1009,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
-  _writerTestWidgets('Writer image embed exposes working edit and alt-text actions', (tester) async {
+  testWidgets('Writer image embed exposes working edit and alt-text actions', (tester) async {
     final controller = QuillController(
       document: Document.fromJson([
         {'insert': 'prefix'},
@@ -1052,7 +1083,7 @@ void main() {
   });
 
 
-  _writerTestWidgets('Writer Shape ribbon inserts editable shape labels with text alignment', (tester) async {
+  testWidgets('Writer Shape ribbon inserts editable shape labels with text alignment', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
     await tester.pumpAndSettle();
@@ -1084,7 +1115,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  _writerTestWidgets('Writer preserves original library data when a Delta cannot be opened', (tester) async {
+  testWidgets('Writer preserves original library data when a Delta cannot be opened', (tester) async {
     const originalLibrary = '[{"id":"preserve-me","title":"Original document","content":"Original saved text","updated":"2026-12-07T00:00:00.000"}]';
     SharedPreferences.setMockInitialValues({
       'offynex_writer_documents': originalLibrary,

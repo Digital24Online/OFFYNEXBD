@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_quill/flutter_quill.dart';
+import 'writer_resource_lifecycle.dart';
 
 /// Measures wrapped cell text so preview rows expand instead of clipping it.
 /// Merged cells are measured at their full grid width and height is distributed
@@ -116,6 +117,9 @@ class WriterTableCellTextTransfer {
 /// Keep this type unchanged so previously saved table blocks remain readable.
 class WriterTableBlockEmbed extends CustomBlockEmbed {
   static const String embedType = 'offynexbd-writer-table';
+  static const int maxRows = 100;
+  static const int maxColumns = 50;
+  static const int maxCellCharacters = 100000;
 
   const WriterTableBlockEmbed(String value) : super(embedType, value);
 
@@ -588,7 +592,21 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
 
   int get columnCount => cells.isEmpty ? 1 : cells.first.length;
 
+  void _showTableLimitMessage({required bool rows}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(rows
+            ? _t('একটি টেবিলে সর্বোচ্চ ১০০টি সারি রাখা যাবে।', 'A Writer table can contain at most 100 rows.')
+            : _t('একটি টেবিলে সর্বোচ্চ ৫০টি কলাম রাখা যাবে।', 'A Writer table can contain at most 50 columns.')),
+      ),
+    );
+  }
+
   void addRow() {
+    if (cells.length >= WriterTableBlockEmbed.maxRows) {
+      _showTableLimitMessage(rows: true);
+      return;
+    }
     setState(() {
       merges = WriterTableBlockEmbed.insertRowInMerges(
         merges, rowCount: cells.length, columnCount: columnCount, index: cells.length,
@@ -599,6 +617,10 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   }
 
   void insertRowBefore() {
+    if (cells.length >= WriterTableBlockEmbed.maxRows) {
+      _showTableLimitMessage(rows: true);
+      return;
+    }
     setState(() {
       final index = selectedRow.clamp(0, cells.length).toInt();
       merges = WriterTableBlockEmbed.insertRowInMerges(
@@ -613,6 +635,10 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   }
 
   void insertRowAfter() {
+    if (cells.length >= WriterTableBlockEmbed.maxRows) {
+      _showTableLimitMessage(rows: true);
+      return;
+    }
     setState(() {
       final index = (selectedRow + 1).clamp(0, cells.length).toInt();
       merges = WriterTableBlockEmbed.insertRowInMerges(
@@ -654,6 +680,10 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   }
 
   void addColumn() {
+    if (columnCount >= WriterTableBlockEmbed.maxColumns) {
+      _showTableLimitMessage(rows: false);
+      return;
+    }
     setState(() {
       merges = WriterTableBlockEmbed.insertColumnInMerges(
         merges, rowCount: cells.length, columnCount: columnCount, index: columnCount,
@@ -666,6 +696,10 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   }
 
   void insertColumnBefore() {
+    if (columnCount >= WriterTableBlockEmbed.maxColumns) {
+      _showTableLimitMessage(rows: false);
+      return;
+    }
     setState(() {
       final index = selectedColumn.clamp(0, columnCount).toInt();
       merges = WriterTableBlockEmbed.insertColumnInMerges(
@@ -682,6 +716,10 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   }
 
   void insertColumnAfter() {
+    if (columnCount >= WriterTableBlockEmbed.maxColumns) {
+      _showTableLimitMessage(rows: false);
+      return;
+    }
     setState(() {
       final index = (selectedColumn + 1).clamp(0, columnCount).toInt();
       merges = WriterTableBlockEmbed.insertColumnInMerges(
@@ -858,11 +896,12 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
 
   @override
   void dispose() {
-    for (final row in cells) {
-      for (final controller in row) {
+    final controllers = cells.expand((row) => row).toList(growable: false);
+    disposeWriterResourcesAfterTransition(() {
+      for (final controller in controllers) {
         controller.dispose();
       }
-    }
+    });
     super.dispose();
   }
 
@@ -895,7 +934,7 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: screenHeight * 0.88),
+        constraints: BoxConstraints(maxHeight: screenHeight * 0.90),
         child: SizedBox(
           width: (screenSize.width * 0.88).clamp(280.0, 720.0),
           child: Column(
@@ -1096,6 +1135,10 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
                                 });
                               },
                               controller: cells[rowIndex][columnIndex],
+                              maxLength: math.max(
+                                WriterTableBlockEmbed.maxCellCharacters,
+                                cells[rowIndex][columnIndex].text.length,
+                              ).toInt(),
                               maxLines: wrapText ? null : 1,
                               minLines: 1,
                               decoration: InputDecoration(
@@ -1227,6 +1270,9 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
       merges: merges,
       wrapText: data['wrapText'] != false,
     );
+    final VoidCallback? editTable = embedContext.readOnly
+        ? null
+        : () => onEdit(context, data, embedContext.node.documentOffset);
 
     return Container(
       width: double.infinity,
@@ -1241,23 +1287,50 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
         children: [
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              key: const ValueKey('writer-table-edit-button'),
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, 32),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                visualDensity: VisualDensity.compact,
-              ),
-              onPressed: embedContext.readOnly
-                  ? null
-                  : () => onEdit(
-                        context,
-                        data,
-                        embedContext.node.documentOffset,
+            child: Semantics(
+              button: true,
+              enabled: editTable != null,
+              onTap: editTable,
+              child: Tooltip(
+                message: _t('টেবিল সম্পাদনা', 'Edit Table'),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final compact = constraints.maxWidth < 120;
+                    return GestureDetector(
+                      key: const ValueKey('writer-table-edit-button'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: editTable,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                        child: compact
+                            ? Icon(
+                                Icons.edit,
+                                size: 20,
+                                color: Theme.of(context).colorScheme.primary,
+                              )
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.edit,
+                                    size: 16,
+                                    color: Theme.of(context).colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    _t('টেবিল সম্পাদনা', 'Edit Table'),
+                                    style: TextStyle(
+                                      color: Theme.of(context).colorScheme.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
                       ),
-              icon: const Icon(Icons.edit, size: 16),
-              label: Text(_t('টেবিল সম্পাদনা', 'Edit Table')),
+                    );
+                  },
+                ),
+              ),
             ),
           ),
           if (rows.isEmpty)

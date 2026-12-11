@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/writer/writer_document_format_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory temp;
   setUp(() async { temp = await Directory.systemTemp.createTemp('writer-format-test-'); });
   tearDown(() async { if (await temp.exists()) await temp.delete(recursive: true); });
@@ -167,7 +168,7 @@ void main() {
     expect(styleAttrs['color'], '#123456');
     expect(styleAttrs['background'], '#F0E0D0');
     expect(double.parse(styleAttrs['size'].toString()), closeTo(18, 0.01));
-    expect(styleAttrs['font'], 'serif');
+    expect(styleAttrs['font'], 'Noto Serif Bengali');
     final customFont = imported.delta.firstWhere((op) => op['insert'] == 'Custom font');
     expect(customFont['attributes']['font'], 'SolaimanLipi');
     expect(imported.delta.any((op) => op['insert'] is Map && (op['insert'] as Map).containsKey('offynexbd-writer-table')), isTrue);
@@ -215,7 +216,7 @@ void main() {
       bytes: bytes, extension: 'docx', imageDirectory: temp, title: 'fonts.docx',
     );
     expect(imported.delta.any((op) => op['insert'] == 'Sans' && (op['attributes'] as Map?)?['font'] == 'sans-serif'), isTrue);
-    expect(imported.delta.any((op) => op['insert'] == 'Serif' && (op['attributes'] as Map?)?['font'] == 'serif'), isTrue);
+    expect(imported.delta.any((op) => op['insert'] == 'Serif' && (op['attributes'] as Map?)?['font'] == 'Noto Serif Bengali'), isTrue);
     expect(imported.delta.any((op) => op['insert'] == 'Custom font' && (op['attributes'] as Map?)?['font'] == 'SolaimanLipi'), isTrue);
     expect(imported.delta.any((op) => op['insert'] == 'Bangla font' && (op['attributes'] as Map?)?['font'] == 'SolaimanLipi'), isTrue);
   });
@@ -291,4 +292,59 @@ void main() {
     );
     expect(temp.listSync(), isEmpty);
   });
+  test('DOCX import reports revision, comment, footnote and dynamic-field losses', () async {
+    final archive = Archive();
+    const xml = '''
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:body>
+<w:p><w:ins><w:r><w:t>Inserted revision</w:t></w:r></w:ins><w:del><w:r><w:delText>Deleted revision</w:delText></w:r></w:del></w:p>
+<w:p><w:commentRangeStart w:id="1"/><w:r><w:t>Commented text</w:t></w:r><w:commentRangeEnd w:id="1"/><w:r><w:commentReference w:id="1"/></w:r></w:p>
+<w:p><w:r><w:footnoteReference w:id="2"/><w:fldSimple w:instr="PAGE"/></w:r></w:p>
+<w:sectPr/>
+</w:body></w:document>''';
+    final data = utf8.encode(xml);
+    archive.addFile(ArchiveFile('word/document.xml', data.length, data));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+      extension: 'docx',
+      imageDirectory: temp,
+      title: 'review.docx',
+    );
+    expect(imported.warnings, hasLength(4));
+    expect(imported.warnings.join(' '), contains('Tracked changes'));
+    expect(imported.warnings.join(' '), contains('review comments'));
+    expect(imported.warnings.join(' '), contains('footnote/endnote'));
+    expect(imported.warnings.join(' '), contains('Dynamic Word fields'));
+  });
+
+  test('ODT import reports tracked changes, annotations, notes and embedded objects', () async {
+    final archive = Archive();
+    const xml = '''
+<office:document-content
+ xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+ xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0">
+ <office:body><office:text>
+  <text:tracked-changes/>
+  <text:p>Body text</text:p>
+  <office:annotation/>
+  <text:note/>
+  <draw:object/>
+ </office:text></office:body>
+</office:document-content>''';
+    final data = utf8.encode(xml);
+    archive.addFile(ArchiveFile('content.xml', data.length, data));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+      extension: 'odt',
+      imageDirectory: temp,
+      title: 'review.odt',
+    );
+    expect(imported.warnings, hasLength(4));
+    expect(imported.warnings.join(' '), contains('tracked changes'));
+    expect(imported.warnings.join(' '), contains('comments'));
+    expect(imported.warnings.join(' '), contains('footnotes/endnotes'));
+    expect(imported.warnings.join(' '), contains('Embedded ODF objects'));
+  });
+
 }

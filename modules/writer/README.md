@@ -10,7 +10,7 @@
 
 ## Remaining implementation — all must be addressed, not silently dropped
 ### Editing and pagination
-- Replace estimated continuous-canvas page backgrounds with content-aware pagination and independent page layout/flow.
+- A page-local editor is now available from the View ribbon for the page containing the current caret. It uses measured UTF-16 page fragments and applies edits to the canonical Delta with stale-snapshot protection; editor-only terminal newlines are removed at visual page boundaries to preserve paragraph continuity. The primary canvas is still one continuous Quill editor, so true simultaneous independent page surfaces and persistent per-page carets remain incomplete.
 - Support explicit page/section breaks, keep-with-next, widow/orphan handling, paragraph spacing, page-number fields and section-specific page settings.
 - Keep text selection, cursor movement, IME/keyboard, undo/redo and autosave stable across page boundaries.
 - Preserve page-fit/zoom behavior on narrow phones, tablets and desktop.

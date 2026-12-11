@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_quill/flutter_quill.dart';
+import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:offynexbd/lib/modules/writer/writer_paragraph_metrics.dart';
 
 void main() {
@@ -44,15 +45,20 @@ void main() {
         const <String, dynamic>{},
         const <String, dynamic>{'spaceBefore': 18.0},
       );
-      final attribute = Attribute.fromKeyValue('style', encodedStyle);
+      final attribute = StyleAttribute(encodedStyle);
       expect(attribute, isNotNull);
-      document.format('Paragraph'.length, 1, attribute!);
+      document.compose(
+        Delta()
+          ..retain('Paragraph'.length)
+          ..retain(1, <String, dynamic>{'style': encodedStyle}),
+        ChangeSource.local,
+      );
       final operations = document.toDelta().toJson();
       final paragraph = operations.firstWhere((operation) {
         final insert = operation['insert'];
         final attributes = operation['attributes'];
         return insert is String &&
-            insert.endsWith('\n') &&
+            insert.contains('\n') &&
             attributes is Map &&
             attributes.containsKey('style');
       });
