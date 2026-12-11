@@ -507,7 +507,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
           ],
         ),
       );
-      if (method == null || !mounted) return;
+      if (method == null || !mounted || !dialogContext.mounted) return;
       final appearance = PdfSignatureAppearance(
         page: pageIndex,
         rect: pageRect,
