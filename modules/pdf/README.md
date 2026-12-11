@@ -6,6 +6,12 @@
 - Scan history can hand saved PDFs to the Reader. Original source bytes are retained during conversion.
 - Current Reader is read-only: preview, print and share are not PDF editing.
 
+## Integrated full editor workspace
+- Added the cross-platform Dart PDF editor to the Reader through an explicit Edit PDF action; the original read/print/share preview remains available.
+- The editor provides page thumbnails and reordering, page insert/delete/rotate/crop, split/export, merge/insert PDF, search and text selection, annotations, image placement/cropping, form filling/field management, signatures, undo/redo, and irreversible redaction through the editor engine.
+- Save, page export and split outputs use separate save-copy actions; opening or editing never overwrites the imported source automatically.
+- Image and font pickers validate size and actual file signatures before handing bytes to the editor.
+
 ## Remaining implementation — full document lifecycle
 ### Page and content editing
 - Add page thumbnails, reorder, rotate, insert blank page, extract, duplicate, delete, merge and split.
