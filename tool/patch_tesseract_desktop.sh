@@ -93,8 +93,8 @@ rm -f ${SRCROOT}/flusseract/include"""
     if not zstd_darwin_script.is_file():
         raise SystemExit(f"Flusseract zstd Darwin configure script not found: {zstd_darwin_script}")
     zstd_darwin = zstd_darwin_script.read_text()
-    cmake_command = 'cmake -G"Unix Makefiles" \\\\n'
-    cmake_patched = 'cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -G"Unix Makefiles" \\\\n'
+    cmake_command = 'cmake -G"Unix Makefiles"'
+    cmake_patched = 'cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -G"Unix Makefiles"'
     if cmake_patched not in zstd_darwin:
         if zstd_darwin.count(cmake_command) != 1:
             raise SystemExit("Unexpected Flusseract zstd Darwin CMake command layout.")
