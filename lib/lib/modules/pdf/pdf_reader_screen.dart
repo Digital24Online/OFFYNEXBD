@@ -1,10 +1,13 @@
 import 'dart:typed_data';
 
+import 'package:dart_pdf_editor/dart_pdf_editor.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 
 import 'pdf_to_document_service.dart';
+import 'pdf_editor_screen.dart';
 import '../../theme/offynex_theme.dart';
 
 /// Read-only PDF preview with native print/share actions.
@@ -21,6 +24,46 @@ class PdfReaderScreen extends StatelessWidget {
   final String fileName;
   final bool isBangla;
 
+  Future<void> _compareWith(BuildContext context) async {
+    try {
+      final selected = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+      );
+      if (selected == null || !context.mounted) return;
+      final length = selected.lengthSync() ?? await selected.length();
+      if (length == null || length < 8 ||
+          length > PdfToDocumentService.maxPdfBytes) {
+        throw const FormatException('Comparison PDF is invalid or exceeds 50 MB.');
+      }
+      final other = await selected.readAsBytes();
+      PdfToDocumentService.validatePdfBytes(other);
+      if (!context.mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => _PdfComparisonScreen(
+            before: bytes,
+            after: other,
+            beforeName: fileName,
+            afterName: selected.name,
+            isBangla: isBangla,
+          ),
+        ),
+      );
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              (isBangla ? 'PDF তুলনা করা যায়নি: ' : 'PDF comparison failed: ') +
+                  error.toString(),
+            ),
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     PdfToDocumentService.validatePdfBytes(bytes);
@@ -31,6 +74,26 @@ class PdfReaderScreen extends StatelessWidget {
         title: const Text('PDF Reader'),
         backgroundColor: OFFYNEXTheme.canvas,
         surfaceTintColor: Colors.transparent,
+        actions: [
+          IconButton(
+            tooltip: isBangla ? 'দুটি PDF তুলনা করুন' : 'Compare PDFs',
+            icon: const Icon(Icons.compare_arrows),
+            onPressed: () => _compareWith(context),
+          ),
+          IconButton(
+            tooltip: isBangla ? 'PDF সম্পাদনা করুন' : 'Edit PDF',
+            icon: const Icon(Icons.edit_document),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PdfEditorScreen(
+                  bytes: bytes,
+                  fileName: safeName,
+                  isBangla: isBangla,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       body: PdfPreview(
         build: (_) async => bytes,
@@ -56,4 +119,43 @@ class PdfReaderScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+
+class _PdfComparisonScreen extends StatelessWidget {
+  const _PdfComparisonScreen({
+    required this.before,
+    required this.after,
+    required this.beforeName,
+    required this.afterName,
+    required this.isBangla,
+  });
+
+  final Uint8List before;
+  final Uint8List after;
+  final String beforeName;
+  final String afterName;
+  final bool isBangla;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: OFFYNEXTheme.canvas,
+        appBar: AppBar(
+          title: Text(
+            isBangla
+                ? 'তুলনা: $beforeName / $afterName'
+                : 'Compare: $beforeName / $afterName',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          backgroundColor: OFFYNEXTheme.canvas,
+          surfaceTintColor: Colors.transparent,
+        ),
+        body: PdfComparisonView(
+          before: before,
+          after: after,
+          initialMode: PdfComparisonMode.sideBySide,
+          showNavigator: true,
+        ),
+      );
 }
