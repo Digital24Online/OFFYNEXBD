@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:docx_creator/docx_creator.dart' as dc;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf/pdf.dart';
 import 'package:offynexbd/lib/modules/writer/writer_pdf_export_service.dart';
@@ -151,6 +152,47 @@ void main() {
         ),
         isNull,
       );
+    });
+
+    test('appends scanned-page OCR without dropping existing image embeds', () {
+      final delta = PdfToDocumentService.appendOcrPagesToDelta(
+        <Map<String, dynamic>>[
+          <String, dynamic>{'insert': 'Selectable PDF text\\n'},
+          <String, dynamic>{'insert': <String, dynamic>{'image': 'page-image'}},
+        ],
+        <int, OcrRecognitionResult>{
+          2: const OcrRecognitionResult(
+            text: 'স্ক্যান পৃষ্ঠার লেখা',
+            confidence: 91,
+          ),
+        },
+      );
+      expect(delta[0]['insert'], 'Selectable PDF text\\n');
+      expect(delta[1]['insert'], contains('image'));
+      expect(delta.last['insert'], contains('Page 3'));
+      expect(delta.last['insert'], contains('স্ক্যান পৃষ্ঠার লেখা'));
+    });
+
+    test('appends OCR paragraphs to DOCX without removing original text', () async {
+      final original = await PdfToDocumentService.buildDocxFromPlainText(
+        'Original selectable text',
+      );
+      final appended = await PdfToDocumentService.appendOcrPagesToDocx(
+        original,
+        <int, OcrRecognitionResult>{
+          1: const OcrRecognitionResult(text: 'বাংলা OCR appendix'),
+        },
+      );
+      expect(PdfToDocumentService.isValidDocxBytes(appended), isTrue);
+      final document = await dc.DocxReader.loadFromBytes(appended);
+      final extracted = document.elements
+          .whereType<dc.DocxParagraph>()
+          .expand((paragraph) => paragraph.children)
+          .whereType<dc.DocxText>()
+          .map((run) => run.content)
+          .join(' ');
+      expect(extracted, contains('Original selectable text'));
+      expect(extracted, contains('বাংলা OCR appendix'));
     });
 
     test('creates an empty editable paragraph for empty input', () {
