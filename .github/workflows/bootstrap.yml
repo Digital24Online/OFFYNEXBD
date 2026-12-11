@@ -26,6 +26,7 @@ on:
     branches:
       - main
       - work/writer-sheets-pdf-scan-completion-20261120
+      - completion/writer-scan-pdf-20261212
     paths:
       - 'lib/**'
       - 'modules/**'
@@ -120,10 +121,15 @@ jobs:
       - name: Analyze Project
         run: flutter analyze
 
-      - name: Run Scan unit tests
+      - name: Run Writer regression tests
+        id: writer_unit_tests
+        continue-on-error: true
+        run: flutter test test/writer_*.dart --concurrency=1
+
+      - name: Run Scan and PDF regression tests
         id: scan_unit_tests
         continue-on-error: true
-        run: flutter test test/scan_document_service_test.dart test/pdf_to_document_test.dart
+        run: flutter test test/scan_document_service_test.dart test/pdf_to_document_test.dart --concurrency=1
 
       - name: Run Scan workspace tests
         id: scan_workspace_tests
@@ -284,6 +290,7 @@ jobs:
       - name: Enforce test and release verification gate
         if: always()
         env:
+          WRITER_UNIT_OUTCOME: ${{ steps.writer_unit_tests.outcome }}
           SCAN_UNIT_OUTCOME: ${{ steps.scan_unit_tests.outcome }}
           SCAN_WORKSPACE_OUTCOME: ${{ steps.scan_workspace_tests.outcome }}
           FULL_TEST_OUTCOME: ${{ steps.full_tests.outcome }}
@@ -291,7 +298,7 @@ jobs:
         run: |
           set -euo pipefail
           failed=0
-          for check in SCAN_UNIT_OUTCOME SCAN_WORKSPACE_OUTCOME FULL_TEST_OUTCOME; do
+          for check in WRITER_UNIT_OUTCOME SCAN_UNIT_OUTCOME SCAN_WORKSPACE_OUTCOME FULL_TEST_OUTCOME; do
             value="${!check}"
             if [ "$value" != "success" ]; then
               echo "ERROR: $check outcome was $value"
@@ -302,7 +309,7 @@ jobs:
             echo "Tests failed or were skipped. APK is not approved for distribution."
             exit 1
           fi
-          echo "All Scan and regression test gates passed."
+          echo "All Writer, Scan, PDF and regression test gates passed."
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4

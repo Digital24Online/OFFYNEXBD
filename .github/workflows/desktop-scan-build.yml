@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - work/writer-sheets-pdf-scan-completion-20261120
+      - completion/writer-scan-pdf-20261212
     paths:
       - 'lib/**'
       - 'modules/**'
