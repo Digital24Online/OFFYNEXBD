@@ -195,6 +195,21 @@ void main() {
       expect(extracted, contains('বাংলা OCR appendix'));
     });
 
+    test('cancels PDF OCR before rasterizing pages when requested', () async {
+      final source = pw.Document();
+      source.addPage(pw.Page(build: (_) => pw.Center(child: pw.Text('Cancel OCR'))));
+      final bytes = Uint8List.fromList(await source.save());
+      final token = PdfOcrCancellationToken()..cancel();
+      await expectLater(
+        PdfToDocumentService.recognizePdfPagesWithConfidence(
+          bytes,
+          pageCount: 1,
+          cancelToken: token,
+        ),
+        throwsA(isA<PdfOcrCancelledException>()),
+      );
+    });
+
     test('creates an empty editable paragraph for empty input', () {
       expect(PdfToDocumentService.plainTextToDelta('').single['insert'], '\n');
     });
