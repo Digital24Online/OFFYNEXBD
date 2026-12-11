@@ -157,7 +157,7 @@ void main() {
     test('appends scanned-page OCR without dropping existing image embeds', () {
       final delta = PdfToDocumentService.appendOcrPagesToDelta(
         <Map<String, dynamic>>[
-          <String, dynamic>{'insert': 'Selectable PDF text\\n'},
+          <String, dynamic>{'insert': 'Selectable PDF text\n'},
           <String, dynamic>{'insert': <String, dynamic>{'image': 'page-image'}},
         ],
         <int, OcrRecognitionResult>{
@@ -167,7 +167,7 @@ void main() {
           ),
         },
       );
-      expect(delta[0]['insert'], 'Selectable PDF text\\n');
+      expect(delta[0]['insert'], 'Selectable PDF text\n');
       expect(delta[1]['insert'], contains('image'));
       expect(delta.last['insert'], contains('Page 3'));
       expect(delta.last['insert'], contains('স্ক্যান পৃষ্ঠার লেখা'));
