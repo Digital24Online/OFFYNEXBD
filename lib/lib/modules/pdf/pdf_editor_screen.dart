@@ -458,21 +458,87 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
     }
   }
 
+  Future<PdfDigitalSignatureIdentity?> _pickExternalSigningIdentity() async {
+    final keyFile = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['pem', 'der', 'key'],
+    );
+    if (keyFile == null || !mounted) return null;
+    final keyLength = keyFile.lengthSync() ?? await keyFile.length();
+    if (keyLength == null || keyLength == 0 || keyLength > 2 * 1024 * 1024) {
+      throw const FormatException('Private key file must be between 1 byte and 2 MB.');
+    }
+    final certificateFile = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['pem', 'der', 'crt', 'cer'],
+    );
+    if (certificateFile == null || !mounted) return null;
+    final certificateLength =
+        certificateFile.lengthSync() ?? await certificateFile.length();
+    if (certificateLength == null ||
+        certificateLength == 0 ||
+        certificateLength > 4 * 1024 * 1024) {
+      throw const FormatException('Certificate file must be between 1 byte and 4 MB.');
+    }
+    final privateKey = await keyFile.readAsBytes();
+    final certificate = await certificateFile.readAsBytes();
+    if (privateKey.isEmpty || certificate.isEmpty) {
+      throw const FormatException('Private key or certificate file is empty.');
+    }
+    // Keys are read into memory only; this flow never persists private-key bytes.
+    return PdfDigitalSignatureIdentity.fromFiles(
+      privateKey: privateKey,
+      certificates: [certificate],
+    );
+  }
+
   Future<void> _placeDigitalSignature(
     BuildContext dialogContext, {
     required int pageIndex,
     required PdfRect pageRect,
   }) async {
     try {
-      final identity = await _signingIdentity(dialogContext);
-      if (identity == null || !mounted) return;
-      final signed = await _editing.addSelfSignedSignature(
-        identity,
-        appearance: PdfSignatureAppearance(
-          page: pageIndex,
-          rect: pageRect,
+      final method = await showDialog<String>(
+        context: dialogContext,
+        builder: (context) => AlertDialog(
+          title: Text(widget.isBangla ? 'ডিজিটাল স্বাক্ষর' : 'Digital signature'),
+          content: Text(widget.isBangla
+              ? 'নিজস্ব স্বাক্ষর অথবা PEM/DER সার্টিফিকেট দিয়ে স্বাক্ষর করুন।'
+              : 'Sign with a self-signed identity or an imported PEM/DER certificate.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'self'),
+              child: Text(widget.isBangla ? 'নিজস্ব স্বাক্ষর' : 'Self-signed'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, 'external'),
+              child: Text(widget.isBangla ? 'সার্টিফিকেট আমদানি' : 'Import certificate'),
+            ),
+          ],
         ),
       );
+      if (method == null || !mounted) return;
+      final appearance = PdfSignatureAppearance(
+        page: pageIndex,
+        rect: pageRect,
+      );
+      final bool signed;
+      if (method == 'external') {
+        final identity = await _pickExternalSigningIdentity();
+        if (identity == null || !mounted) return;
+        signed = await _editing.addDigitalSignature(
+          identity,
+          appearance: appearance,
+          reason: 'Signed with imported certificate',
+        );
+      } else {
+        final identity = await _signingIdentity(dialogContext);
+        if (identity == null || !mounted) return;
+        signed = await _editing.addSelfSignedSignature(
+          identity,
+          appearance: appearance,
+        );
+      }
       if (signed && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
