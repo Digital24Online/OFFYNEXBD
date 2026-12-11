@@ -5,6 +5,7 @@ import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 
 import 'pdf_to_document_service.dart';
+import 'pdf_editor_screen.dart';
 import '../../theme/offynex_theme.dart';
 
 /// Read-only PDF preview with native print/share actions.
@@ -31,6 +32,21 @@ class PdfReaderScreen extends StatelessWidget {
         title: const Text('PDF Reader'),
         backgroundColor: OFFYNEXTheme.canvas,
         surfaceTintColor: Colors.transparent,
+        actions: [
+          IconButton(
+            tooltip: isBangla ? 'PDF সম্পাদনা করুন' : 'Edit PDF',
+            icon: const Icon(Icons.edit_document),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PdfEditorScreen(
+                  bytes: bytes,
+                  fileName: safeName,
+                  isBangla: isBangla,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       body: PdfPreview(
         build: (_) async => bytes,
