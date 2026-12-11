@@ -28,7 +28,7 @@
 ## Remaining implementation
 - Improve preservation of complex multi-column reading order, mixed text/image layouts, and tables across DOCX and Writer Delta.
 - Add batch processing and PDF/A validation/reporting UI.
-- Add compression quality preview and a before/after visual comparison; current lossless, screen, eBook and print presets save a separate compressed copy.
+- Add rendered before/after page-quality preview; current lossless, screen, eBook and print presets show original/compressed file sizes and savings before saving a separate compressed copy.
 - Add a dedicated password-protected PDF open/save flow and encrypted import/export UI.
 - Add external PKCS#12/PEM certificate import and configurable trusted-root/revocation policy for signature verification.
 - Add fixtures and acceptance coverage for malformed, encrypted, mixed-content, multi-column, large and Bangla/English PDFs.
