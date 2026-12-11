@@ -185,6 +185,63 @@ if "EXCLUDE_FROM_ALL TRUE" not in build_functions:
     build_functions = build_functions.replace(external_project_call, replacement)
     build_functions_path.write_text(build_functions)
 
+# Apply the same safe caret-reveal guard used by the main Flutter/Android
+# validation: desktop navigation can also detach Quill's RenderEditor before
+# its deferred post-frame callback executes.
+quill_candidates = list(
+    cache.glob("hosted/pub.dev/flutter_quill-*/lib/src/editor/raw_editor/raw_editor_state.dart")
+)
+if len(quill_candidates) != 1:
+    raise SystemExit(
+        "Expected exactly one flutter_quill raw editor source, "
+        f"found {len(quill_candidates)}."
+    )
+quill_path = quill_candidates[0]
+quill_source = quill_path.read_text()
+old_caret = """    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (widget.config.scrollable || _scrollController.hasClients) {
+        _showCaretOnScreenScheduled = false;
+
+        if (!mounted) {
+          return;
+        }
+
+        final viewport = RenderAbstractViewport.of(renderEditor);
+        final editorOffset = renderEditor.localToGlobal(
+"""
+new_caret = """    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _showCaretOnScreenScheduled = false;
+      if (!mounted || !_scrollController.hasClients) {
+        return;
+      }
+
+      final editorContext = _editorKey.currentContext;
+      final editorObject = editorContext?.findRenderObject();
+      if (editorObject is! RenderEditor || !editorObject.attached) {
+        return;
+      }
+      final editor = editorObject;
+      final viewport = RenderAbstractViewport.maybeOf(editor);
+      if (viewport == null) {
+        return;
+      }
+      final editorOffset = editor.localToGlobal(
+"""
+if old_caret in quill_source:
+    quill_source = quill_source.replace(old_caret, new_caret, 1)
+    reveal_call = "final offset = renderEditor.getOffsetToRevealCursor("
+    if quill_source.count(reveal_call) != 1:
+        raise SystemExit("Unexpected flutter_quill caret-reveal call count.")
+    quill_source = quill_source.replace(
+        reveal_call, "final offset = editor.getOffsetToRevealCursor(", 1
+    )
+elif "final editorObject = editorContext?.findRenderObject();" not in quill_source:
+    raise SystemExit(
+        "Unexpected flutter_quill _showCaretOnScreen layout; refusing an unsafe patch."
+    )
+quill_path.write_text(quill_source)
+print("Patched flutter_quill caret reveal against detached desktop render objects.")
+
 # Flusseract's Windows target expects system Tesseract/Leptonica libraries.
 # Resolve those from the vcpkg installation and keep its headers discoverable.
 if os.name == "nt":
