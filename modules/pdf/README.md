@@ -22,12 +22,13 @@
 - Print and share through the existing native PDF preview.
 - Detect scanned pages individually in mixed text/image PDFs; Bengali/English OCR uses the configured mobile engine or desktop Flusseract, and page text/confidence is appended to Writer and DOCX without discarding original PDF text, tables or image embeds.
 - Show per-page OCR confidence and live progress; allow cancellation during page or embedded-image OCR.
+- Let users select OCR page ranges (for example, 1-3,5); reject malformed, reversed, out-of-range and over-limit selections.
 
 ## Remaining implementation
 - Add manual OCR text correction before exporting DOCX, plus user-selected page ranges for OCR. OCR text remains editable after opening the converted Writer document.
 - Improve preservation of complex multi-column reading order, mixed text/image layouts, and tables across DOCX and Writer Delta.
 - Add batch processing and PDF/A validation/reporting UI.
-- Add compression presets with before/after size and quality comparison.
+- Add compression quality preview and a before/after visual comparison; current lossless, screen, eBook and print presets save a separate compressed copy.
 - Add a dedicated password-protected PDF open/save flow and encrypted import/export UI.
 - Add external PKCS#12/PEM certificate import and configurable trusted-root/revocation policy for signature verification.
 - Add fixtures and acceptance coverage for malformed, encrypted, mixed-content, multi-column, large and Bangla/English PDFs.
