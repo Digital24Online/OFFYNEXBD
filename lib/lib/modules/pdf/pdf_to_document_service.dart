@@ -34,6 +34,7 @@ class PdfConversionResult {
     required this.docxBytes,
     required this.ocrUsed,
     this.ocrWarning,
+    this.ocrPageConfidence = const <int, double?>{},
   });
   final String title;
   final int pageCount;
@@ -42,6 +43,8 @@ class PdfConversionResult {
   final Uint8List docxBytes;
   final bool ocrUsed;
   final String? ocrWarning;
+  /// Zero-based PDF page index to mean hOCR confidence (0–100).
+  final Map<int, double?> ocrPageConfidence;
 }
 
 class PdfToDocumentService {
@@ -214,7 +217,14 @@ class PdfToDocumentService {
     if (preferBanglaExtraction) {
       // Correct the editable Writer text without replacing the PDF parser's
       // layout-preserving DOCX conversion or dropping its embedded objects.
-      delta = plainTextToDelta(banglaText);
+      final preservedEmbeds = delta
+          .where((operation) => operation['insert'] is! String)
+          .map((operation) => Map<String, dynamic>.from(operation))
+          .toList(growable: false);
+      delta = <Map<String, dynamic>>[
+        ...plainTextToDelta(banglaText),
+        ...preservedEmbeds,
+      ];
     }
     var ocrUsed = false;
     String? warning;
@@ -283,7 +293,7 @@ class PdfToDocumentService {
           final recognized = await _ocrImages(images, language: ocrLanguage);
           if (recognized.trim().isNotEmpty) {
             final appendix = <int, OcrRecognitionResult>{
-              0: OcrRecognitionResult(text: recognized.trim()),
+              -1: OcrRecognitionResult(text: recognized.trim()),
             };
             delta = appendOcrPagesToDelta(delta, appendix);
             if (includeDocx) {
