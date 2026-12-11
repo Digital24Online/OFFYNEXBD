@@ -23,19 +23,53 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
   Uint8List? sourcePdfBytes;
   String? error;
   bool busy = false;
+  PdfOcrCancellationToken? _ocrCancelToken;
+  ({int completed, int total})? _ocrProgress;
 
   Future<void> _convert() async {
     if (busy) return;
-    setState(() { busy = true; error = null; result = null; });
+    final cancelToken = PdfOcrCancellationToken();
+    setState(() {
+      busy = true;
+      error = null;
+      result = null;
+      _ocrCancelToken = cancelToken;
+      _ocrProgress = null;
+    });
     try {
-      final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['pdf']);
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+      );
       if (!mounted) return;
-      if (file == null) { setState(() => busy = false); return; }
+      if (file == null) {
+        setState(() {
+          busy = false;
+          _ocrCancelToken = null;
+          _ocrProgress = null;
+        });
+        return;
+      }
       final length = file.lengthSync() ?? await file.length();
-      if (length == null || length == 0) throw const FormatException('PDF ফাইলটি খালি।');
-      if (length > 50 * 1024 * 1024) throw const FormatException('PDF-এর সর্বোচ্চ সাইজ ৫০ MB।');
+      if (length == null || length == 0) {
+        throw const FormatException('PDF ফাইলটি খালি।');
+      }
+      if (length > PdfToDocumentService.maxPdfBytes) {
+        throw const FormatException('PDF-এর সর্বোচ্চ সাইজ ৫০ MB।');
+      }
       final Uint8List bytes = await file.readAsBytes();
-      final converted = await PdfToDocumentService.convert(bytes, sourceName: file.name);
+      final converted = await PdfToDocumentService.convert(
+        bytes,
+        sourceName: file.name,
+        ocrCancelToken: cancelToken,
+        onOcrProgress: (completed, total) {
+          if (!mounted) return;
+          setState(() => _ocrProgress = (
+            completed: completed,
+            total: total,
+          ));
+        },
+      );
       final record = <String, dynamic>{
         'id': DateTime.now().microsecondsSinceEpoch.toString(),
         'title': converted.title,
@@ -47,19 +81,37 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
           'pageCount': converted.pageCount,
           'imageCount': converted.imageCount,
           'ocrUsed': converted.ocrUsed,
+          'ocrWarning': converted.ocrWarning,
+          'ocrPageConfidence': converted.ocrPageConfidence.map(
+            (index, score) => MapEntry(index.toString(), score),
+          ),
         },
       };
       final documents = await loadDocuments();
       documents.add(record);
       await storeDocuments(documents);
       if (!mounted) return;
-      setState(() { sourceName = file.name; sourcePdfBytes = bytes; savedDocument = record; result = converted; busy = false; });
+      setState(() {
+        sourceName = file.name;
+        sourcePdfBytes = bytes;
+        savedDocument = record;
+        result = converted;
+        busy = false;
+        _ocrCancelToken = null;
+        _ocrProgress = null;
+      });
     } catch (e) {
       if (!mounted) return;
-      setState(() { error = e.toString().replaceFirst('Exception: ', ''); busy = false; });
+      setState(() {
+        error = e is PdfOcrCancelledException
+            ? (widget.isBangla ? 'OCR বাতিল করা হয়েছে।' : 'OCR cancelled.')
+            : e.toString().replaceFirst('Exception: ', '');
+        busy = false;
+        _ocrCancelToken = null;
+        _ocrProgress = null;
+      });
     }
   }
-
 
   Future<void> _openPdfFile() async {
     if (busy) return;
@@ -241,12 +293,24 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
               ]),
             ]),
           )),
-          if (busy) const Padding(
-            padding: EdgeInsets.all(24),
+          if (busy) Padding(
+            padding: const EdgeInsets.all(24),
             child: Column(children: [
-              CircularProgressIndicator(),
-              SizedBox(height: 10),
-              Text('PDF বিশ্লেষণ ও রূপান্তর হচ্ছে…'),
+              const CircularProgressIndicator(),
+              const SizedBox(height: 10),
+              Text(_ocrProgress == null
+                  ? (bn ? 'PDF বিশ্লেষণ ও রূপান্তর হচ্ছে…' : 'Analyzing and converting PDF…')
+                  : (bn
+                      ? 'OCR পৃষ্ঠা ${_ocrProgress!.completed}/${_ocrProgress!.total}'
+                      : 'OCR page ${_ocrProgress!.completed}/${_ocrProgress!.total}')),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _ocrCancelToken == null
+                    ? null
+                    : () => _ocrCancelToken!.cancel(),
+                icon: const Icon(Icons.cancel_outlined),
+                label: Text(bn ? 'OCR বাতিল' : 'Cancel OCR'),
+              ),
             ]),
           ),
           if (error != null) Card(
