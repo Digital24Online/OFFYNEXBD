@@ -268,6 +268,26 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
               Text(result!.ocrUsed
                   ? (bn ? 'বাংলা/ইংরেজি OCR ব্যবহার হয়েছে' : 'Bengali/English OCR used')
                   : (bn ? 'PDF-এর বিদ্যমান লেখা ব্যবহার হয়েছে' : 'Embedded PDF text used')),
+              if (result!.ocrPageConfidence.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: result!.ocrPageConfidence.entries.map((entry) {
+                      final confidence = entry.value;
+                      final label = confidence == null
+                          ? (bn ? 'পৃষ্ঠা ${entry.key + 1}: N/A' : 'Page ${entry.key + 1}: N/A')
+                          : (bn
+                              ? 'পৃষ্ঠা ${entry.key + 1}: ${confidence.toStringAsFixed(0)}%'
+                              : 'Page ${entry.key + 1}: ${confidence.toStringAsFixed(0)}%');
+                      return Chip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(label),
+                      );
+                    }).toList(growable: false),
+                  ),
+                ),
               if (result!.ocrWarning != null) Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(result!.ocrWarning!, style: const TextStyle(color: Colors.deepOrange)),
