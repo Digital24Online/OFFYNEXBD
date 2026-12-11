@@ -110,6 +110,28 @@ void main() {
       );
     });
 
+    test('aligns per-page OCR confidence without inventing unavailable scores', () {
+      expect(
+        ScanDocumentService.alignRecognizedPageConfidence([91.5, null], 3),
+        [91.5, null, null],
+      );
+      expect(
+        ScanDocumentService.alignRecognizedPageConfidence(
+          [105, -1, double.nan, 72],
+          4,
+        ),
+        [null, null, null, 72],
+      );
+      expect(
+        ScanDocumentService.alignRecognizedPageConfidence([1, 2, 3], 2),
+        [1, 2],
+      );
+      expect(
+        () => ScanDocumentService.alignRecognizedPageConfidence([], 51),
+        throwsA(isA<RangeError>()),
+      );
+    });
+
     test('combines recognized pages in order and separates page text', () {
       expect(
         ScanDocumentService.combineRecognizedPages([
