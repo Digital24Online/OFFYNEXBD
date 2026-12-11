@@ -507,6 +507,7 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   late List<List<TextEditingController>> cells;
   late List<double> rowHeights;
   late List<double> columnWidths;
+  late List<List<Map<String, dynamic>>> cellStyles;
   String _t(String bn, String en) => widget.isBangla ? bn : en;
   int borderColor = 0xFF333333;
   int backgroundColor = 0xFFFFFFFF;
@@ -581,6 +582,25 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
       rowCount: cells.length,
       columnCount: columnCount,
     );
+    final rawCellStyles = data?['cellStyles'];
+    cellStyles = List<List<Map<String, dynamic>>>.generate(
+      cells.length,
+      (row) => List<Map<String, dynamic>>.generate(
+        columnCount,
+        (column) {
+          if (rawCellStyles is List &&
+              row < rawCellStyles.length &&
+              rawCellStyles[row] is List &&
+              column < (rawCellStyles[row] as List).length &&
+              (rawCellStyles[row] as List)[column] is Map) {
+            return Map<String, dynamic>.from(
+              (rawCellStyles[row] as List)[column] as Map,
+            );
+          }
+          return <String, dynamic>{};
+        },
+      ),
+    );
   }
 
   List<List<TextEditingController>> _createEmptyCells() {
@@ -612,6 +632,7 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
         merges, rowCount: cells.length, columnCount: columnCount, index: cells.length,
       );
       cells.add(List.generate(columnCount, (_) => TextEditingController()));
+      cellStyles.add(List.generate(columnCount, (_) => <String, dynamic>{}));
       rowHeights.add(56.0);
     });
   }
@@ -630,6 +651,7 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
         index: index,
       );
       cells.insert(index, List.generate(columnCount, (_) => TextEditingController()));
+      cellStyles.insert(index, List.generate(columnCount, (_) => <String, dynamic>{}));
       rowHeights.insert(index, 56.0);
     });
   }
@@ -675,6 +697,7 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
         controller.dispose();
       }
       rowHeights.removeAt(index);
+      cellStyles.removeAt(index);
       selectedRow = index.clamp(0, cells.length - 1).toInt();
     });
   }
@@ -688,8 +711,9 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
       merges = WriterTableBlockEmbed.insertColumnInMerges(
         merges, rowCount: cells.length, columnCount: columnCount, index: columnCount,
       );
-      for (final row in cells) {
-        row.add(TextEditingController());
+      for (var row = 0; row < cells.length; row++) {
+        cells[row].add(TextEditingController());
+        cellStyles[row].add(<String, dynamic>{});
       }
       columnWidths.add(150.0);
     });
@@ -708,8 +732,9 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
         columnCount: columnCount,
         index: index,
       );
-      for (final row in cells) {
-        row.insert(index, TextEditingController());
+      for (var row = 0; row < cells.length; row++) {
+        cells[row].insert(index, TextEditingController());
+        cellStyles[row].insert(index, <String, dynamic>{});
       }
       columnWidths.insert(index, 150.0);
     });
@@ -754,8 +779,9 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
         columnCount: columnCount,
         index: index,
       );
-      for (final row in cells) {
-        row.removeAt(index).dispose();
+      for (var row = 0; row < cells.length; row++) {
+        cells[row].removeAt(index).dispose();
+        cellStyles[row].removeAt(index);
       }
       columnWidths.removeAt(index);
       selectedColumn = index.clamp(0, columnCount - 1).toInt();
@@ -876,6 +902,56 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
     });
   }
 
+  Map<String, dynamic> _selectedCellStyle() =>
+      cellStyles[selectedRow][selectedColumn];
+
+  void _updateSelectedCellStyle(String key, Object? value) {
+    setState(() {
+      final style = cellStyles[selectedRow][selectedColumn];
+      if (value == null || value == false || value == 'left') {
+        style.remove(key);
+      } else {
+        style[key] = value;
+      }
+    });
+  }
+
+  void _toggleSelectedCellStyle(String key) {
+    final enabled = _selectedCellStyle()[key] == true;
+    _updateSelectedCellStyle(key, !enabled);
+  }
+
+  Future<void> chooseCellFill() async {
+    const colors = <int>[
+      0xFFFFFFFF, 0xFFE3F2FD, 0xFFE8F5E9, 0xFFFFF3E0,
+      0xFFFCE4EC, 0xFFFFFDE7, 0xFFEDE7F6, 0xFFCFD8DC,
+    ];
+    final selected = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_t('নির্বাচিত ঘরের রং', 'Selected Cell Fill')),
+        content: Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: colors.map((color) => InkWell(
+            onTap: () => Navigator.pop(dialogContext, color),
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: Color(color),
+                border: Border.all(color: Colors.grey),
+                borderRadius: BorderRadius.circular(6),
+              ),
+            ),
+          )).toList(growable: false),
+        ),
+      ),
+    );
+    if (!mounted || selected == null) return;
+    _updateSelectedCellStyle('backgroundColor', selected);
+  }
+
   void saveTable() {
     final rows = cells
         .map((row) => row.map((controller) => controller.text).toList())
@@ -891,6 +967,7 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
       'rowHeights': rowHeights,
       'columnWidths': columnWidths,
       'merges': merges,
+      'cellStyles': cellStyles,
     });
   }
 
