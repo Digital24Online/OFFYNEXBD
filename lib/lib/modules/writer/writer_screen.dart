@@ -15,6 +15,7 @@ import 'writer_page_break.dart';
 import 'writer_note_position.dart';
 import 'writer_text_anchor.dart';
 import 'writer_page_fields.dart';
+import 'writer_page_navigation.dart';
 import 'writer_pdf_export_service.dart';
 import 'writer_document_codec.dart';
 import 'writer_document_backup_service.dart';
@@ -4153,6 +4154,87 @@ Future<void> showCustomFontSizeDialog() async {
     scheduleSave();
   }
 
+  WriterAutomaticPageLayout _currentMeasuredPageLayout() {
+    final page = _pageDimensions;
+    return _measuredPageLayoutFor(
+      maxWidth: math.max(
+        1,
+        page.width - (marginLeft + marginRight) * 96,
+      ).toDouble(),
+      pageContentHeight: math.max(
+        1,
+        page.height - (marginTop + marginBottom) * 96,
+      ).toDouble(),
+      textDirection: Directionality.of(context),
+    );
+  }
+
+  Future<void> _showPageNavigator() async {
+    if (_documentContentBlocked) return;
+    final layout = _currentMeasuredPageLayout();
+    final currentPage = WriterPageNavigation.currentPage(
+      layout: layout,
+      selectionOffset: quillController.selection.extentOffset,
+    );
+    final pageController = TextEditingController(
+      text: (currentPage + 1).toString(),
+    );
+    final selectedPage = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_t('পৃষ্ঠায় যান', 'Go to page')),
+        content: TextField(
+          controller: pageController,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          maxLength: layout.pageCount.toString().length + 1,
+          decoration: InputDecoration(
+            labelText: _t('পৃষ্ঠা নম্বর', 'Page number'),
+            helperText: _t(
+              'মোট ${layout.pageCount} পৃষ্ঠা',
+              '${layout.pageCount} pages total',
+            ),
+          ),
+          onSubmitted: (value) {
+            final page = int.tryParse(value);
+            if (page != null && page >= 1 && page <= layout.pageCount) {
+              Navigator.pop(dialogContext, page - 1);
+            }
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(_t('বাতিল', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () {
+              final page = int.tryParse(pageController.text.trim());
+              if (page == null || page < 1 || page > layout.pageCount) {
+                return;
+              }
+              Navigator.pop(dialogContext, page - 1);
+            },
+            child: Text(_t('যান', 'Go')),
+          ),
+        ],
+      ),
+    );
+    pageController.dispose();
+    if (!mounted || selectedPage == null) return;
+    final freshLayout = _currentMeasuredPageLayout();
+    final offset = WriterPageNavigation.caretOffset(
+      layout: freshLayout,
+      pageIndex: selectedPage.clamp(0, freshLayout.pageCount - 1).toInt(),
+      documentLength: quillController.document.length,
+    );
+    quillController.updateSelection(
+      TextSelection.collapsed(offset: offset),
+      ChangeSource.local,
+    );
+    _focusEditorAndShowKeyboard();
+  }
+
   Widget _buildViewportControls() {
     return Container(
       height: 36,
@@ -4202,6 +4284,25 @@ Future<void> showCustomFontSizeDialog() async {
               padding: EdgeInsets.zero,
               onPressed: () => _adjustZoom(0.1),
               icon: const Icon(Icons.add_circle_outline, size: 20),
+            ),
+            const VerticalDivider(width: 12, indent: 9, endIndent: 9),
+            Builder(
+              builder: (context) {
+                final layout = _currentMeasuredPageLayout();
+                final pageIndex = WriterPageNavigation.currentPage(
+                  layout: layout,
+                  selectionOffset: quillController.selection.extentOffset,
+                );
+                return TextButton.icon(
+                  key: const ValueKey('writer-page-navigator'),
+                  onPressed: _showPageNavigator,
+                  icon: const Icon(Icons.find_in_page_outlined, size: 16),
+                  label: Text(
+                    '${pageIndex + 1} / ${layout.pageCount}',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                );
+              },
             ),
             const VerticalDivider(width: 12, indent: 9, endIndent: 9),
             TextButton(
