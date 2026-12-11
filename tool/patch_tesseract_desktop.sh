@@ -87,6 +87,19 @@ rm -f ${SRCROOT}/flusseract/include"""
         podspec = podspec.replace(needle, diagnostics, 1)
         podspec_path.write_text(podspec)
 
+    # The zstd archive is downloaded by ExternalProject after this script runs,
+    # so patch its platform configure command to pass the CMake 4.x policy floor.
+    zstd_darwin_script = cache / "hosted/pub.dev/flusseract-0.1.3/src/libzstd/cmake-darwin.sh"
+    if not zstd_darwin_script.is_file():
+        raise SystemExit(f"Flusseract zstd Darwin configure script not found: {zstd_darwin_script}")
+    zstd_darwin = zstd_darwin_script.read_text()
+    cmake_command = 'cmake -G"Unix Makefiles" \\\\n'
+    cmake_patched = 'cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -G"Unix Makefiles" \\\\n'
+    if cmake_patched not in zstd_darwin:
+        if zstd_darwin.count(cmake_command) != 1:
+            raise SystemExit("Unexpected Flusseract zstd Darwin CMake command layout.")
+        zstd_darwin_script.write_text(zstd_darwin.replace(cmake_command, cmake_patched, 1))
+
     # CMake 4.x removed compatibility with projects declaring a policy
     # baseline older than 3.5. Flusseract vendors zstd with nested CMake
     # projects; patch every vendored CMakeLists that declares an older
@@ -133,6 +146,15 @@ if os.name == "nt":
         )
     cmake_path = flusseract_files[0]
     cmake = cmake_path.read_text()
+    # The plugin checks PLATFORM_NAME before checking the host OS. CI images may
+    # expose that variable globally; Windows must use its vcpkg host-library path,
+    # never the Apple cross-architecture aggregate target.
+    apple_branch = "elseif(DEFINED ENV{PLATFORM_NAME})"
+    windows_safe_branch = "elseif(DEFINED ENV{PLATFORM_NAME} AND NOT CMAKE_SYSTEM_NAME STREQUAL \\"Windows\\")"
+    if windows_safe_branch not in cmake:
+        if cmake.count(apple_branch) != 1:
+            raise SystemExit("Unexpected Flusseract platform-selection CMake layout.")
+        cmake = cmake.replace(apple_branch, windows_safe_branch, 1)
     replacements = [
         (
             'set(LIB_SEARCH_PATHS "/usr/local/lib")',
