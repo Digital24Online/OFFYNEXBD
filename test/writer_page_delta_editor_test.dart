@@ -91,6 +91,27 @@ void main() {
       ]);
     });
 
+    test('rejects malformed source operations before applying an edit', () {
+      expect(
+        () => WriterPageDeltaEditor.replaceRange(
+          source: [{'insert': {'image': 'a', 'shape': 'b'}}],
+          startOffset: 0,
+          endOffset: 0,
+          replacement: const [],
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => WriterPageDeltaEditor.replaceRange(
+          source: [{'insert': 'abc', 'attributes': 'bold'}],
+          startOffset: 0,
+          endOffset: 0,
+          replacement: const [],
+        ),
+        throwsFormatException,
+      );
+    });
+
     test('rejects out-of-range offsets and malformed operations', () {
       expect(
         () => WriterPageDeltaEditor.replaceRange(
