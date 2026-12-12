@@ -265,6 +265,31 @@ void main() {
       expect(enhanced, isNot(original));
     });
 
+    test('reduces broad paper shadow gradients without shifting page geometry', () {
+      final source = img.Image(width: 128, height: 64);
+      for (var y = 0; y < source.height; y++) {
+        for (var x = 0; x < source.width; x++) {
+          final shade = 100 + (x * 1.0);
+          source.setPixelRgb(x, y, shade, shade, shade);
+        }
+      }
+      final originalLeft = source.getPixel(10, 32).r.toDouble();
+      final originalRight = source.getPixel(118, 32).r.toDouble();
+      final correctedBytes = ScanDocumentService.transformPageImage(
+        Uint8List.fromList(img.encodePng(source)),
+        removeShadows: true,
+      );
+      final corrected = img.decodeImage(correctedBytes)!;
+      final correctedLeft = corrected.getPixel(10, 32).r.toDouble();
+      final correctedRight = corrected.getPixel(118, 32).r.toDouble();
+      expect(
+        (correctedLeft - correctedRight).abs(),
+        lessThan((originalLeft - originalRight).abs()),
+      );
+      expect(corrected.width, source.width);
+      expect(corrected.height, source.height);
+    });
+
     test('rejects unsafe imported PDF page crop and rotation settings', () {
       final source = img.Image(width: 4, height: 2);
       final bytes = Uint8List.fromList(img.encodePng(source));
