@@ -1706,14 +1706,17 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
   }
 
   Future<_ScanImagePage?> _cropScanImage(_ScanImagePage source) async {
-    final path = source.path;
-    if (path == null || path.isEmpty) return source;
+    final originalPath = source.path;
+    if (originalPath == null || originalPath.isEmpty) return source;
     final dot = source.name.lastIndexOf('.');
     final baseName = dot > 0 ? source.name.substring(0, dot) : source.name;
 
+    var workingPath = originalPath;
+    var workingName = source.name;
+    var nativeCropCreatedFile = false;
     if (Platform.isAndroid || Platform.isIOS) {
       final cropped = await ImageCropper().cropImage(
-        sourcePath: path,
+        sourcePath: originalPath,
         compressFormat: ImageCompressFormat.jpg,
         compressQuality: 92,
         uiSettings: [
@@ -1730,59 +1733,94 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         ],
       );
       if (cropped == null) return null;
-      return _ScanImagePage(
-        name: '${baseName}_edited.jpg',
-        path: cropped.path,
-        size: await File(cropped.path).length(),
-        readBytes: () => File(cropped.path).readAsBytes(),
-      );
+      workingPath = cropped.path;
+      workingName = '${baseName}_edited.jpg';
+      nativeCropCreatedFile = workingPath != originalPath;
+    } else if (!Platform.isWindows && !Platform.isMacOS) {
+      return source;
     }
 
-    if (!Platform.isWindows && !Platform.isMacOS) return source;
-    final edits = await showDialog<List<_ScanPageImageEdit>>(
-      context: context,
-      builder: (_) => _ScanPageImageEditorDialog(
-        pageImagePaths: [path],
-        isBangla: _bn,
-      ),
-    );
-    if (edits == null || edits.isEmpty) return null;
-    final edit = edits.first;
-    final changed = edit.rotationDegrees != 0 ||
-        edit.cropLeft != 0 ||
-        edit.cropTop != 0 ||
-        edit.cropRight != 0 ||
-        edit.cropBottom != 0 ||
-        edit.brightness != 1 ||
-        edit.contrast != 1 ||
-        edit.blackAndWhite ||
-        edit.removeShadows;
-    if (!changed) return source;
+    try {
+      // All platforms share the same final adjustment stage so imported
+      // images, webcam pages and native camera scans expose the same controls.
+      final edits = await showDialog<List<_ScanPageImageEdit>>(
+        context: context,
+        builder: (_) => _ScanPageImageEditorDialog(
+          pageImagePaths: [workingPath],
+          isBangla: _bn,
+        ),
+      );
+      if (edits == null || edits.isEmpty) {
+        if (nativeCropCreatedFile) {
+          try {
+            await File(workingPath).delete();
+          } catch (_) {}
+        }
+        return null;
+      }
+      final edit = edits.first;
+      final changed = edit.rotationDegrees != 0 ||
+          edit.cropLeft != 0 ||
+          edit.cropTop != 0 ||
+          edit.cropRight != 0 ||
+          edit.cropBottom != 0 ||
+          edit.brightness != 1 ||
+          edit.contrast != 1 ||
+          edit.blackAndWhite ||
+          edit.removeShadows;
+      if (!changed) {
+        if (!nativeCropCreatedFile) return source;
+        return _ScanImagePage(
+          name: workingName,
+          path: workingPath,
+          size: await File(workingPath).length(),
+          readBytes: () => File(workingPath).readAsBytes(),
+        );
+      }
 
-    final originalBytes = await source.readBytes();
-    final transformed = ScanDocumentService.transformPageImage(
-      originalBytes,
-      rotationDegrees: edit.rotationDegrees,
-      cropLeft: edit.cropLeft,
-      cropTop: edit.cropTop,
-      cropRight: edit.cropRight,
-      cropBottom: edit.cropBottom,
-      brightness: edit.brightness,
-      contrast: edit.contrast,
-      blackAndWhite: edit.blackAndWhite,
-      removeShadows: edit.removeShadows,
-    );
-    final temporaryDirectory = await getTemporaryDirectory();
-    final editedFile = File(
-      '${temporaryDirectory.path}/offynex_scan_page_${DateTime.now().microsecondsSinceEpoch}.png',
-    );
-    await editedFile.writeAsBytes(transformed, flush: true);
-    return _ScanImagePage(
-      name: '${baseName}_edited.png',
-      path: editedFile.path,
-      size: transformed.length,
-      readBytes: () => editedFile.readAsBytes(),
-    );
+      final originalBytes = await File(workingPath).readAsBytes();
+      final transformed = ScanDocumentService.transformPageImage(
+        originalBytes,
+        rotationDegrees: edit.rotationDegrees,
+        cropLeft: edit.cropLeft,
+        cropTop: edit.cropTop,
+        cropRight: edit.cropRight,
+        cropBottom: edit.cropBottom,
+        brightness: edit.brightness,
+        contrast: edit.contrast,
+        blackAndWhite: edit.blackAndWhite,
+        removeShadows: edit.removeShadows,
+      );
+      final temporaryDirectory = await getTemporaryDirectory();
+      final editedFile = File(
+        '${temporaryDirectory.path}/offynex_scan_page_${DateTime.now().microsecondsSinceEpoch}.png',
+      );
+      try {
+        await editedFile.writeAsBytes(transformed, flush: true);
+      } catch (_) {
+        if (await editedFile.exists()) await editedFile.delete();
+        rethrow;
+      }
+      if (nativeCropCreatedFile) {
+        try {
+          await File(workingPath).delete();
+        } catch (_) {}
+      }
+      return _ScanImagePage(
+        name: '${baseName}_edited.png',
+        path: editedFile.path,
+        size: transformed.length,
+        readBytes: () => editedFile.readAsBytes(),
+      );
+    } catch (_) {
+      if (nativeCropCreatedFile) {
+        try {
+          final file = File(workingPath);
+          if (await file.exists()) await file.delete();
+        } catch (_) {}
+      }
+      rethrow;
+    }
   }
 
   Future<List<_ScanImagePage>> _captureDesktopPhysicalScannerPages({
