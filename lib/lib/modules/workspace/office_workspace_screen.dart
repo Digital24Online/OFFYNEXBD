@@ -170,8 +170,8 @@ class _ScanPageImageEditorDialogState
     final imageAvailable = imagePath != null && imagePath.isNotEmpty;
     return AlertDialog(
       title: Text(isBangla
-          ? 'Imported PDF-এর পৃষ্ঠা-ছবি সম্পাদনা'
-          : 'Edit imported PDF page images'),
+          ? 'স্ক্যান পৃষ্ঠা-ছবি সম্পাদনা'
+          : 'Edit Scan page image'),
       content: SizedBox(
         width: 720,
         height: 600,
