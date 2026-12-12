@@ -44,3 +44,6 @@ The in-process Flusseract engine uses bundled Bengali and English traineddata in
 ## Remaining device acceptance
 
 Desktop webcam edge detection/perspective correction is still not implemented; webcam pages currently require manual crop/rotation. Real Windows WIA and macOS ImageCaptureCore device discovery, disconnect/cancel handling, permissions, physical image quality, and Bengali/English OCR accuracy still require hardware acceptance. These cannot be truthfully marked complete by source inspection alone.
+
+- Camera/image Scan and imported-PDF Scan now sequence linked Writer persistence before committing the Scan record. If the Scan metadata commit fails, the previous Writer records are restored where possible and newly created managed PDF/page-image files are cleaned safely.
+- Page-image edit rollback removes only uncommitted replacement images; once the Scan record references the new image paths, those files are retained even if a later linked Writer update reports an error.
