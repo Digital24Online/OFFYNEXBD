@@ -2659,3 +2659,7 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Page-image editing now tracks newly generated derivative files and cleans them if the Scan record was not committed. Previous images remain available until the linked Writer update succeeds.
 - Added a managed-PDF deletion guard that resolves symlinks and only removes PDF files whose canonical paths remain inside OFFYNEXBD/Scans.
 - Updated Scan module implementation/remaining-work documentation. Desktop webcam automatic edge detection/perspective correction and real Windows/macOS hardware acceptance remain incomplete. No Analyze, test execution, signing-key verification, CI, Android release build, APK signature, or APK package verification was run in this tranche.
+
+- Scan/Writer save sequencing is now recoverable for both camera/image scans and imported PDFs: linked Writer data is written first, Scan metadata is committed second, and a failed Scan metadata commit attempts to restore the previous Writer records and removes only newly-created managed PDF/page-image files.
+- Scan page-image edit failures now clean replacement files only when the Scan record itself was not committed; after commit, replacements are retained so persisted metadata never points to deleted files.
+- Desktop physical-scanner images are rejected when dimensions are invalid/oversized or the encoded page exceeds 30 MB.
