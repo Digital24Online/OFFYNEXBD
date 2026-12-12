@@ -61,6 +61,7 @@ typedef _ScanPageImageEdit = ({
   double brightness,
   double contrast,
   bool blackAndWhite,
+  bool removeShadows,
 });
 
 class _ScanPageImageEditorDialog extends StatefulWidget {
@@ -87,6 +88,7 @@ class _ScanPageImageEditorDialogState
   late final List<double> _brightness;
   late final List<double> _contrast;
   late final List<bool> _blackAndWhite;
+  late final List<bool> _removeShadows;
   int _pageIndex = 0;
 
   @override
@@ -101,6 +103,7 @@ class _ScanPageImageEditorDialogState
     _brightness = List<double>.filled(count, 1);
     _contrast = List<double>.filled(count, 1);
     _blackAndWhite = List<bool>.filled(count, false);
+    _removeShadows = List<bool>.filled(count, false);
   }
 
   List<_ScanPageImageEdit> _result() => List.generate(
@@ -114,6 +117,7 @@ class _ScanPageImageEditorDialogState
           brightness: _brightness[index],
           contrast: _contrast[index],
           blackAndWhite: _blackAndWhite[index],
+          removeShadows: _removeShadows[index],
         ),
         growable: false,
       );
@@ -285,6 +289,17 @@ class _ScanPageImageEditorDialogState
                         () => _blackAndWhite[_pageIndex] = value ?? false,
                       ),
               title: Text(isBangla ? 'সাদা-কালো ডকুমেন্ট উন্নত করুন' : 'Black & white document enhancement'),
+            ),
+            CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              value: _removeShadows[_pageIndex],
+              onChanged: !imageAvailable
+                  ? null
+                  : (value) => setState(
+                        () => _removeShadows[_pageIndex] = value ?? false,
+                      ),
+              title: Text(isBangla ? 'কাগজের ছায়া কমান' : 'Reduce paper shadows'),
             ),
           ],
         ),
