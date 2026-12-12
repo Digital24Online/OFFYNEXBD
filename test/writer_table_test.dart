@@ -376,6 +376,60 @@ void main() {
     expect(merged.single, lessThan(unmerged.single));
   });
 
+  testWidgets('Writer table cell formatting persists and follows inserted rows and columns', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    Map<String, dynamic>? saved;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () async {
+              saved = await showWriterTableEditor(
+                context,
+                initialData: {'rows': [['A', 'B'], ['C', 'D']]},
+              );
+            },
+            child: const Text('Open styled table'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Open styled table'));
+    await tester.pumpAndSettle();
+    final cell = find.byKey(const ValueKey('writer-table-cell-0-0'));
+    await tester.tap(cell);
+    final bold = find.byKey(const ValueKey('writer-table-cell-bold'));
+    await tester.ensureVisible(bold);
+    await tester.tap(bold);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(cell).style?.fontWeight, FontWeight.bold);
+
+    final insertColumn = find.byKey(const ValueKey('writer-table-insert-column-before'));
+    if (insertColumn.evaluate().isNotEmpty) {
+      await tester.ensureVisible(insertColumn);
+      await tester.tap(insertColumn);
+      await tester.pumpAndSettle();
+    }
+    final insertRow = find.byKey(const ValueKey('writer-table-insert-row-before'));
+    if (insertRow.evaluate().isNotEmpty) {
+      await tester.ensureVisible(insertRow);
+      await tester.tap(insertRow);
+      await tester.pumpAndSettle();
+    }
+    final apply = find.text('Apply Table');
+    await tester.ensureVisible(apply);
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+
+    expect(saved, isNotNull);
+    final styles = saved!['cellStyles'] as Map<String, dynamic>;
+    expect((styles['1:1'] as Map)['bold'], isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Writer table cells grow to show wrapped multiline content', (tester) async {
     tester.view.physicalSize = const Size(900, 1200);
     tester.view.devicePixelRatio = 1;
