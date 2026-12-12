@@ -23,19 +23,170 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
   Uint8List? sourcePdfBytes;
   String? error;
   bool busy = false;
+  PdfOcrCancellationToken? _ocrCancelToken;
+  ({int completed, int total})? _ocrProgress;
+
+  Future<String?> _askPdfPassword() async {
+    final controller = TextEditingController();
+    try {
+      return await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(widget.isBangla ? 'PDF পাসওয়ার্ড' : 'PDF password'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            obscureText: true,
+            onSubmitted: (value) => Navigator.pop(dialogContext, value),
+            decoration: InputDecoration(
+              labelText: widget.isBangla ? 'পাসওয়ার্ড লিখুন' : 'Enter password',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(widget.isBangla ? 'বাতিল' : 'Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, controller.text),
+              child: Text(widget.isBangla ? 'খুলুন' : 'Open'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      controller.dispose();
+    }
+  }
+
+  Future<String?> _askOcrPageSelection(int pageCount) async {
+    final controller = TextEditingController();
+    final selection = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(widget.isBangla ? 'OCR পৃষ্ঠা নির্বাচন' : 'Select OCR pages'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.isBangla
+                ? 'ফাঁকা রাখলে সব স্ক্যান পৃষ্ঠা OCR হবে। উদাহরণ: 1-3,5'
+                : 'Leave blank to OCR all scanned pages. Example: 1-3,5'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: widget.isBangla ? 'পৃষ্ঠা নম্বর/রেঞ্জ' : 'Page numbers/ranges',
+                hintText: '1-3,5',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              widget.isBangla
+                  ? 'মোট $pageCount পৃষ্ঠা • একবারে সর্বোচ্চ ${PdfToDocumentService.maxScanPdfOcrPages} পৃষ্ঠা'
+                  : '$pageCount pages • up to ${PdfToDocumentService.maxScanPdfOcrPages} pages per run',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(widget.isBangla ? 'বাতিল' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: Text(widget.isBangla ? 'চালিয়ে যান' : 'Continue'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return selection;
+  }
 
   Future<void> _convert() async {
     if (busy) return;
-    setState(() { busy = true; error = null; result = null; });
+    final cancelToken = PdfOcrCancellationToken();
+    setState(() {
+      busy = true;
+      error = null;
+      result = null;
+      _ocrCancelToken = cancelToken;
+      _ocrProgress = null;
+    });
     try {
-      final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['pdf']);
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+      );
       if (!mounted) return;
-      if (file == null) { setState(() => busy = false); return; }
+      if (file == null) {
+        setState(() {
+          busy = false;
+          _ocrCancelToken = null;
+          _ocrProgress = null;
+        });
+        return;
+      }
       final length = file.lengthSync() ?? await file.length();
-      if (length == null || length == 0) throw const FormatException('PDF ফাইলটি খালি।');
-      if (length > 50 * 1024 * 1024) throw const FormatException('PDF-এর সর্বোচ্চ সাইজ ৫০ MB।');
+      if (length == null || length == 0) {
+        throw const FormatException('PDF ফাইলটি খালি।');
+      }
+      if (length > PdfToDocumentService.maxPdfBytes) {
+        throw const FormatException('PDF-এর সর্বোচ্চ সাইজ ৫০ MB।');
+      }
       final Uint8List bytes = await file.readAsBytes();
-      final converted = await PdfToDocumentService.convert(bytes, sourceName: file.name);
+      var password = '';
+      late int pageCount;
+      try {
+        pageCount = await PdfToDocumentService.readPageCount(bytes);
+      } catch (_) {
+        if (!mounted) return;
+        final entered = await _askPdfPassword();
+        if (entered == null || !mounted) {
+          setState(() {
+            busy = false;
+            _ocrCancelToken = null;
+            _ocrProgress = null;
+          });
+          return;
+        }
+        password = entered;
+        pageCount = await PdfToDocumentService.readPageCount(
+          bytes,
+          password: password,
+        );
+      }
+      if (!mounted) return;
+      final pageInput = await _askOcrPageSelection(pageCount);
+      if (!mounted) return;
+      if (pageInput == null) {
+        setState(() {
+          busy = false;
+          _ocrCancelToken = null;
+          _ocrProgress = null;
+        });
+        return;
+      }
+      final selectedOcrPages =
+          PdfToDocumentService.parseOcrPageSelection(pageInput, pageCount);
+      final converted = await PdfToDocumentService.convert(
+        bytes,
+        sourceName: file.name,
+        ocrCancelToken: cancelToken,
+        ocrPageIndices: selectedOcrPages,
+        password: password,
+        onOcrProgress: (completed, total) {
+          if (!mounted) return;
+          setState(() => _ocrProgress = (
+            completed: completed,
+            total: total,
+          ));
+        },
+      );
       final record = <String, dynamic>{
         'id': DateTime.now().microsecondsSinceEpoch.toString(),
         'title': converted.title,
@@ -47,19 +198,37 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
           'pageCount': converted.pageCount,
           'imageCount': converted.imageCount,
           'ocrUsed': converted.ocrUsed,
+          'ocrWarning': converted.ocrWarning,
+          'ocrPageConfidence': converted.ocrPageConfidence.map(
+            (index, score) => MapEntry(index.toString(), score),
+          ),
         },
       };
       final documents = await loadDocuments();
       documents.add(record);
       await storeDocuments(documents);
       if (!mounted) return;
-      setState(() { sourceName = file.name; sourcePdfBytes = bytes; savedDocument = record; result = converted; busy = false; });
+      setState(() {
+        sourceName = file.name;
+        sourcePdfBytes = bytes;
+        savedDocument = record;
+        result = converted;
+        busy = false;
+        _ocrCancelToken = null;
+        _ocrProgress = null;
+      });
     } catch (e) {
       if (!mounted) return;
-      setState(() { error = e.toString().replaceFirst('Exception: ', ''); busy = false; });
+      setState(() {
+        error = e is PdfOcrCancelledException
+            ? (widget.isBangla ? 'OCR বাতিল করা হয়েছে।' : 'OCR cancelled.')
+            : e.toString().replaceFirst('Exception: ', '');
+        busy = false;
+        _ocrCancelToken = null;
+        _ocrProgress = null;
+      });
     }
   }
-
 
   Future<void> _openPdfFile() async {
     if (busy) return;
@@ -117,7 +286,15 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
         'updated': DateTime.now().toIso8601String(),
         'source': 'image_import',
         'sourceImageName': file.name,
-        'conversion': {'pageCount': converted.pageCount, 'imageCount': 1, 'ocrUsed': true},
+        'conversion': {
+          'pageCount': converted.pageCount,
+          'imageCount': 1,
+          'ocrUsed': true,
+          'ocrPageConfidence': converted.ocrPageConfidence.map(
+            (index, score) => MapEntry(index.toString(), score),
+          ),
+          'ocrWarning': converted.ocrWarning,
+        },
       };
       final documents = await loadDocuments();
       documents.add(record);
@@ -133,6 +310,125 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() { error = e.toString().replaceFirst('Exception: ', ''); busy = false; });
+    }
+  }
+
+  Future<void> _correctOcrText() async {
+    final current = result;
+    if (current == null || current.ocrPages.isEmpty || busy) return;
+    final controllers = <int, TextEditingController>{
+      for (final entry in current.ocrPages.entries)
+        entry.key: TextEditingController(text: entry.value.text),
+    };
+    try {
+      final corrected = await showDialog<Map<int, String>>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(widget.isBangla ? 'OCR লেখা সংশোধন' : 'Correct OCR text'),
+          content: SizedBox(
+            width: 560,
+            height: 440,
+            child: ListView(
+              children: current.ocrPages.entries.map((entry) {
+                final label = entry.key < 0
+                    ? (widget.isBangla ? 'PDF-এর এমবেডেড ছবি' : 'Embedded PDF images')
+                    : (widget.isBangla
+                        ? 'পৃষ্ঠা ${entry.key + 1}'
+                        : 'Page ${entry.key + 1}');
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: controllers[entry.key],
+                        minLines: 3,
+                        maxLines: 8,
+                        keyboardType: TextInputType.multiline,
+                        decoration: InputDecoration(
+                          border: const OutlineInputBorder(),
+                          hintText: widget.isBangla
+                              ? 'OCR লেখা এখানে সংশোধন করুন'
+                              : 'Edit recognized text here',
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(growable: false),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(widget.isBangla ? 'বাতিল' : 'Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                dialogContext,
+                controllers.map((key, controller) => MapEntry(key, controller.text)),
+              ),
+              child: Text(widget.isBangla ? 'সংশোধন সংরক্ষণ' : 'Apply corrections'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || corrected == null) return;
+      setState(() => busy = true);
+      final updated = await PdfToDocumentService.applyOcrCorrections(
+        current,
+        corrected,
+      );
+      final updatedRecord = savedDocument == null
+          ? null
+          : Map<String, dynamic>.from(savedDocument!);
+      if (updatedRecord != null) {
+        updatedRecord['content'] = updated.writerDelta;
+        updatedRecord['updated'] = DateTime.now().toIso8601String();
+        final conversion = updatedRecord['conversion'];
+        updatedRecord['conversion'] = <String, dynamic>{
+          if (conversion is Map) ...Map<String, dynamic>.from(conversion),
+          'ocrWarning': updated.ocrWarning,
+          'ocrUsed': updated.ocrUsed,
+          'ocrPageConfidence': updated.ocrPageConfidence.map(
+            (index, score) => MapEntry(index.toString(), score),
+          ),
+        };
+        final documents = await loadDocuments();
+        final index = documents.indexWhere(
+          (item) => item['id'] == updatedRecord['id'],
+        );
+        if (index >= 0) {
+          documents[index] = updatedRecord;
+          await storeDocuments(documents);
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        result = updated;
+        if (updatedRecord != null) savedDocument = updatedRecord;
+        busy = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(widget.isBangla
+              ? 'সংশোধিত OCR লেখা Writer ও DOCX-এ প্রয়োগ হয়েছে।'
+              : 'Corrected OCR text applied to Writer and DOCX.'),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        setState(() => busy = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('OCR correction failed: $error')),
+        );
+      }
+    } finally {
+      for (final controller in controllers.values) {
+        controller.dispose();
+      }
     }
   }
 
@@ -241,12 +537,24 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
               ]),
             ]),
           )),
-          if (busy) const Padding(
-            padding: EdgeInsets.all(24),
+          if (busy) Padding(
+            padding: const EdgeInsets.all(24),
             child: Column(children: [
-              CircularProgressIndicator(),
-              SizedBox(height: 10),
-              Text('PDF বিশ্লেষণ ও রূপান্তর হচ্ছে…'),
+              const CircularProgressIndicator(),
+              const SizedBox(height: 10),
+              Text(_ocrProgress == null
+                  ? (bn ? 'PDF বিশ্লেষণ ও রূপান্তর হচ্ছে…' : 'Analyzing and converting PDF…')
+                  : (bn
+                      ? 'OCR পৃষ্ঠা ${_ocrProgress!.completed}/${_ocrProgress!.total}'
+                      : 'OCR page ${_ocrProgress!.completed}/${_ocrProgress!.total}')),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _ocrCancelToken == null
+                    ? null
+                    : () => _ocrCancelToken!.cancel(),
+                icon: const Icon(Icons.cancel_outlined),
+                label: Text(bn ? 'OCR বাতিল' : 'Cancel OCR'),
+              ),
             ]),
           ),
           if (error != null) Card(
@@ -268,6 +576,27 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
               Text(result!.ocrUsed
                   ? (bn ? 'বাংলা/ইংরেজি OCR ব্যবহার হয়েছে' : 'Bengali/English OCR used')
                   : (bn ? 'PDF-এর বিদ্যমান লেখা ব্যবহার হয়েছে' : 'Embedded PDF text used')),
+              if (result!.ocrPageConfidence.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: result!.ocrPageConfidence.entries.map((entry) {
+                      final confidence = entry.value;
+                      final pageLabel = entry.key < 0
+                          ? (bn ? 'এমবেডেড ছবি' : 'Embedded image')
+                          : (bn ? 'পৃষ্ঠা ${entry.key + 1}' : 'Page ${entry.key + 1}');
+                      final label = confidence == null
+                          ? '$pageLabel: N/A'
+                          : '$pageLabel: ${confidence.toStringAsFixed(0)}%';
+                      return Chip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(label),
+                      );
+                    }).toList(growable: false),
+                  ),
+                ),
               if (result!.ocrWarning != null) Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(result!.ocrWarning!, style: const TextStyle(color: Colors.deepOrange)),
@@ -285,6 +614,13 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
                   icon: const Icon(Icons.edit_document),
                   label: Text(bn ? 'Writer-এ খুলুন' : 'Open in Writer'),
                 ),
+                if (result!.ocrPages.isNotEmpty)
+                  OutlinedButton.icon(
+                    key: const ValueKey('pdf-correct-ocr-text'),
+                    onPressed: busy ? null : _correctOcrText,
+                    icon: const Icon(Icons.spellcheck),
+                    label: Text(bn ? 'OCR লেখা সংশোধন' : 'Correct OCR text'),
+                  ),
                 OutlinedButton.icon(
                   onPressed: busy ? null : _saveDocx,
                   icon: const Icon(Icons.download),

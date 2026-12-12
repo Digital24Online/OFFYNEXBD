@@ -6,7 +6,9 @@ import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/writer/writer_document_format_service.dart';
 import 'package:offynexbd/lib/modules/writer/writer_paragraph_metrics.dart';
+import 'package:offynexbd/lib/modules/writer/writer_page_break.dart';
 import 'package:offynexbd/lib/modules/writer/writer_shapes.dart';
+import 'package:offynexbd/lib/modules/writer/writer_table.dart';
 
 Uint8List makeZip(Map<String, String> files) {
   final archive = Archive();
@@ -38,6 +40,23 @@ Map<String, dynamic> paragraphBlock(WriterImportedDocument document, String text
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('Writer document image dimensions enforce the 40-megapixel ceiling', () {
+    expect(
+      () => WriterDocumentFormatService.validateImageDimensions(8000, 5000),
+      returnsNormally,
+    );
+    for (final dimensions in [(0, 1), (1, 0), (-1, 10), (8001, 5000)]) {
+      expect(
+        () => WriterDocumentFormatService.validateImageDimensions(
+          dimensions.$1,
+          dimensions.$2,
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    }
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('DOCX gridSpan keeps the logical table columns aligned', () async {
@@ -158,6 +177,25 @@ void main() {
     expect(styles, contains('fo:line-height="150%"'));
   });
 
+  test('ODT header and footer export Word-style PAGE and NUMPAGES aliases', () async {
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-page-fields-');
+    addTearDown(() => directory.delete(recursive: true));
+    final exported = await WriterDocumentFormatService.exportOdt(
+      title: 'Page field aliases',
+      delta: [{'insert': 'Body\n'}],
+      imageDirectory: directory,
+      pageLayout: const {},
+      headerText: 'পৃষ্ঠা { PAGE } / {NUMPAGES}',
+      footerText: 'Page {page} / {pages}',
+    );
+    final archive = ZipDecoder().decodeBytes(exported);
+    final styles = utf8.decode(archive.findFile('styles.xml')!.readBytes()!);
+    expect(styles, contains('পৃষ্ঠা <text:page-number/> / <text:page-count/>'));
+    expect(styles, contains('Page <text:page-number/> / <text:page-count/>'));
+    expect(RegExp(r'<text:page-number/>').allMatches(styles).length, 2);
+    expect(RegExp(r'<text:page-count/>').allMatches(styles).length, 2);
+  });
+
   test('ODT export accepts canonical Quill line-height attributes', () async {
     final directory = await Directory.systemTemp.createTemp('offynex-odt-line-height-');
     addTearDown(() => directory.delete(recursive: true));
@@ -179,7 +217,7 @@ void main() {
     addTearDown(() => directory.delete(recursive: true));
     final image = File('${directory.path}/legacy.webp');
     await image.writeAsBytes(
-      base64Decode('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='),
+      await File('assets/branding/offynexbd_app_icon.png').readAsBytes(),
     );
     final bytes = await WriterDocumentFormatService.exportOdt(
       title: 'Legacy image format',
@@ -367,6 +405,33 @@ void main() {
     );
     expect(imported.headerText, 'Header & {page}');
     expect(imported.footerText, 'পৃষ্ঠা {page} / মোট {pages}');
+  });
+
+  test('ODT export preserves Quill custom table shape and page-break embeds', () async {
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-custom-embeds-');
+    addTearDown(() => directory.delete(recursive: true));
+    final table = WriterTableBlockEmbed.fromData({
+      'rows': <List<String>>[['Custom table cell']],
+      'headerRow': true,
+    });
+    final shape = WriterShapeEmbed.fromData({'type': 'rectangle', 'text': 'Custom shape label'});
+    final pageBreak = WriterPageBreakEmbed().toJsonString();
+    final bytes = await WriterDocumentFormatService.exportOdt(
+      title: 'Custom embeds',
+      delta: [
+        {'insert': {'custom': table.toJsonString()}},
+        {'insert': '\n'},
+        {'insert': {'custom': shape.toJsonString()}},
+        {'insert': {'custom': pageBreak}},
+      ],
+      imageDirectory: directory,
+      pageLayout: const {},
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final content = utf8.decode(archive.findFile('content.xml')!.readBytes()!);
+    expect(content, contains('Custom table cell'));
+    expect(content, contains('Custom shape label'));
+    expect(content, contains('OFFYNEXPageBreak'));
   });
 
   test('ODT export preserves editable Writer shape geometry and formatting', () async {
@@ -708,6 +773,617 @@ void main() {
     expect(restoredRows, hasLength(24));
     expect(restoredRows.last, hasLength(12));
     expect(restoredRows.last.last, 'R24C12');
+  });
+
+  test('ODT import resolves inherited text and paragraph styles across package parts', () async {
+    final bytes = makeZip({
+      'styles.xml': '''
+        <office:document-styles
+          xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+          xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+          xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
+          xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0">
+          <office:font-face-decls>
+            <style:font-face style:name="BanglaSerif" svg:font-family="'Noto Serif Bengali'"/>
+          </office:font-face-decls>
+          <office:styles>
+            <style:style style:name="BaseText" style:family="text">
+              <style:text-properties style:font-name-complex="BanglaSerif" fo:font-weight="600" fo:font-size-complex="12pt" fo:color="#123456"/>
+            </style:style>
+            <style:style style:name="BaseParagraph" style:family="paragraph">
+              <style:paragraph-properties fo:margin-left="0.95cm"/>
+            </style:style>
+          </office:styles>
+        </office:document-styles>
+      ''',
+      'content.xml': '''
+        <office:document-content
+          xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+          xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+          xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+          xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+          <office:automatic-styles>
+            <style:style style:name="ChildText" style:family="text"
+              style:parent-style-name="BaseText">
+              <style:text-properties fo:font-style="oblique"/>
+            </style:style>
+            <style:style style:name="ResetText" style:family="text"
+              style:parent-style-name="BaseText">
+              <style:text-properties fo:font-weight="normal" fo:font-style="normal"/>
+            </style:style>
+            <style:style style:name="QuotedFont" style:family="text">
+              <style:text-properties fo:font-family="'Noto Sans Bengali', sans-serif"/>
+            </style:style>
+            <style:style style:name="ChildParagraph" style:family="paragraph"
+              style:parent-style-name="BaseParagraph">
+              <style:paragraph-properties fo:margin-bottom="12pt"/>
+            </style:style>
+            <style:style style:name="ResetParagraph" style:family="paragraph"
+              style:parent-style-name="BaseParagraph">
+              <style:paragraph-properties fo:margin-left="0cm" fo:margin-bottom="0pt"/>
+            </style:style>
+          </office:automatic-styles>
+          <office:body><office:text>
+            <text:p text:style-name="ChildParagraph">
+              <text:span text:style-name="ChildText">Inherited formatting</text:span>
+              <text:span text:style-name="ResetText">Reset formatting</text:span>
+              <text:span text:style-name="QuotedFont">Quoted font</text:span>
+            </text:p>
+            <text:p text:style-name="ResetParagraph">Reset paragraph metrics</text:p>
+          </office:text></office:body>
+        </office:document-content>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-inherited-style-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'odt',
+      imageDirectory: directory,
+      title: 'Inherited styles.odt',
+    );
+
+    final run = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Inherited formatting',
+    );
+    expect(run['attributes'], containsPair('bold', true));
+    expect(run['attributes'], containsPair('italic', true));
+    expect(run['attributes'], containsPair('color', '#123456'));
+    expect(run['attributes'], containsPair('font', 'Noto Serif Bengali'));
+    expect(run['attributes'], containsPair('size', '16.00'));
+    final resetRun = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Reset formatting',
+    );
+    expect(resetRun['attributes'], containsPair('bold', false));
+    expect(resetRun['attributes'], containsPair('italic', false));
+    final quotedFontRun = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Quoted font',
+    );
+    expect(quotedFontRun['attributes'], containsPair('font', 'Noto Sans Bengali'));
+    final paragraph = paragraphBlock(imported, 'Inherited formatting');
+    expect((paragraph['attributes'] as Map)['indent'], 2);
+    expect((paragraph['attributes'] as Map)['spaceAfter'], 12.0);
+    final resetParagraph = paragraphBlock(imported, 'Reset paragraph metrics');
+    expect((resetParagraph['attributes'] as Map)['indent'], 0);
+    expect((resetParagraph['attributes'] as Map)['spaceAfter'], 0.0);
+  });
+
+  test('DOCX import preserves next-page section boundaries', () async {
+    final bytes = makeZip({
+      'word/document.xml': '''
+        <w:document xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:body>
+            <w:p>
+              <w:pPr><w:sectPr><w:type w:val="nextPage"/></w:sectPr></w:pPr>
+              <w:r><w:t>First section</w:t></w:r>
+            </w:p>
+            <w:p><w:r><w:t>Second section</w:t></w:r></w:p>
+            <w:sectPr/>
+          </w:body>
+        </w:document>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-section-break-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'docx',
+      imageDirectory: directory,
+      title: 'Sections.docx',
+    );
+    final firstText = imported.delta.indexWhere(
+      (operation) => operation['insert'] == 'First section',
+    );
+    final breakIndex = imported.delta.indexWhere((operation) {
+      final insert = operation['insert'];
+      return insert is Map &&
+          insert.containsKey(WriterPageBreakEmbed.embedType);
+    });
+    final secondText = imported.delta.indexWhere(
+      (operation) => operation['insert'] == 'Second section',
+    );
+    expect(firstText, greaterThanOrEqualTo(0));
+    expect(breakIndex, greaterThan(firstText));
+    expect(secondText, greaterThan(breakIndex));
+  });
+
+  test('DOCX continuous section does not create an artificial page break', () async {
+    final bytes = makeZip({
+      'word/document.xml': '''
+        <w:document xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:body>
+            <w:p>
+              <w:pPr><w:sectPr><w:type w:val="continuous"/></w:sectPr></w:pPr>
+              <w:r><w:t>Continuous section</w:t></w:r>
+            </w:p>
+            <w:p><w:r><w:t>Following text</w:t></w:r></w:p>
+            <w:sectPr/>
+          </w:body>
+        </w:document>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-continuous-section-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'docx',
+      imageDirectory: directory,
+      title: 'Continuous.docx',
+    );
+    expect(imported.delta.where((operation) {
+      final insert = operation['insert'];
+      return insert is Map &&
+          insert.containsKey(WriterPageBreakEmbed.embedType);
+    }), isEmpty);
+  });
+
+  test('ODT import applies default text and paragraph styles to unstyled content', () async {
+    final bytes = makeZip({
+      'styles.xml': '''
+        <office:document-styles
+          xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+          xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+          xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+          <office:styles>
+            <style:default-style style:family="text">
+              <style:text-properties fo:font-weight="bold" fo:color="#654321"/>
+            </style:default-style>
+            <style:default-style style:family="paragraph">
+              <style:paragraph-properties fo:margin-left="0.95cm" fo:margin-bottom="6pt"/>
+            </style:default-style>
+          </office:styles>
+        </office:document-styles>
+      ''',
+      'content.xml': '''
+        <office:document-content
+          xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+          xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">
+          <office:body><office:text>
+            <text:p>Default styled paragraph</text:p>
+          </office:text></office:body>
+        </office:document-content>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-default-style-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'odt',
+      imageDirectory: directory,
+      title: 'Default styles.odt',
+    );
+    final run = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Default styled paragraph',
+    );
+    expect(run['attributes'], containsPair('bold', true));
+    expect(run['attributes'], containsPair('color', '#654321'));
+    final paragraph = paragraphBlock(imported, 'Default styled paragraph');
+    expect((paragraph['attributes'] as Map)['indent'], 2);
+    expect((paragraph['attributes'] as Map)['spaceAfter'], 6.0);
+  });
+
+  test('DOCX import preserves superscript and subscript run formatting', () async {
+    final bytes = makeZip({
+      'word/document.xml': '''
+        <w:document xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:body>
+            <w:p>
+              <w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:t>super</w:t></w:r>
+              <w:r><w:rPr><w:vertAlign w:val="subscript"/></w:rPr><w:t>sub</w:t></w:r>
+            </w:p>
+            <w:sectPr/>
+          </w:body>
+        </w:document>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-script-format-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'docx',
+      imageDirectory: directory,
+      title: 'Script formatting.docx',
+    );
+    final superRun = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'super',
+    );
+    final subRun = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'sub',
+    );
+    expect(superRun['attributes'], containsPair('script', 'super'));
+    expect(subRun['attributes'], containsPair('script', 'sub'));
+  });
+
+  test('ODT import and export preserve superscript and subscript text positions', () async {
+    final bytes = makeZip({
+      'content.xml': '''
+        <office:document-content
+          xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+          xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+          xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">
+          <office:automatic-styles>
+            <style:style style:name="T_Super" style:family="text">
+              <style:text-properties style:text-position="super 58%"/>
+            </style:style>
+            <style:style style:name="T_Sub" style:family="text">
+              <style:text-properties style:text-position="sub 58%"/>
+            </style:style>
+          </office:automatic-styles>
+          <office:body><office:text><text:p>
+            <text:span text:style-name="T_Super">super</text:span>
+            <text:span text:style-name="T_Sub">sub</text:span>
+          </text:p></office:text></office:body>
+        </office:document-content>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-script-format-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'odt',
+      imageDirectory: directory,
+      title: 'Script formatting.odt',
+    );
+    final superRun = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'super',
+    );
+    final subRun = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'sub',
+    );
+    expect(superRun['attributes'], containsPair('script', 'super'));
+    expect(subRun['attributes'], containsPair('script', 'sub'));
+
+    final exported = await WriterDocumentFormatService.exportOdt(
+      title: 'Script formatting',
+      delta: imported.delta,
+      imageDirectory: directory,
+      pageLayout: const {},
+    );
+    final archive = ZipDecoder().decodeBytes(exported);
+    final styles = utf8.decode(archive.findFile('styles.xml')!.readBytes()!);
+    expect(styles, contains('style:text-position="super 58%"'));
+    expect(styles, contains('style:text-position="sub 58%"'));
+  });
+
+  test('ODT export preserves Unicode Bengali font family names', () async {
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-unicode-font-');
+    addTearDown(() => directory.delete(recursive: true));
+    final exported = await WriterDocumentFormatService.exportOdt(
+      title: 'Bengali font',
+      delta: [
+        {'insert': 'বাংলা টাইপফেস', 'attributes': {'font': 'সোলাইমানলিপি', 'size': '21.33'}},
+        {'insert': '\n'},
+      ],
+      imageDirectory: directory,
+      pageLayout: const {},
+    );
+    final archive = ZipDecoder().decodeBytes(exported);
+    final styles = utf8.decode(archive.findFile('styles.xml')!.readBytes()!);
+    expect(styles, contains('fo:font-family="সোলাইমানলিপি"'));
+    expect(styles, contains('style:font-name-complex="OFFYNEX_Font1"'));
+    expect(styles, contains('svg:font-family="\'সোলাইমানলিপি\'"'));
+    expect(styles, contains('fo:font-size="16.00pt"'));
+    expect(styles, contains('fo:font-size-complex="16.00pt"'));
+
+    final reimported = await WriterDocumentFormatService.importFile(
+      bytes: exported,
+      extension: 'odt',
+      imageDirectory: directory,
+      title: 'Bengali font round trip.odt',
+    );
+    final importedRun = reimported.delta.firstWhere(
+      (operation) => operation['insert'] == 'বাংলা টাইপফেস',
+    );
+    expect(importedRun['attributes'], containsPair('font', 'সোলাইমানলিপি'));
+    expect(importedRun['attributes'], containsPair('size', '21.33'));
+  });
+
+  test('DOCX import resolves inherited paragraph and character styles', () async {
+    final bytes = makeZip({
+      'word/styles.xml': '''
+        <w:styles xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:style w:type="paragraph" w:styleId="BaseParagraph">
+            <w:pPr><w:spacing w:after="240"/><w:ind w:left="540"/></w:pPr>
+            <w:rPr><w:b/><w:color w:val="123456"/><w:rFonts w:cs="Noto Sans Bengali"/><w:szCs w:val="32"/></w:rPr>
+          </w:style>
+          <w:style w:type="paragraph" w:styleId="ChildParagraph">
+            <w:basedOn w:val="BaseParagraph"/>
+            <w:pPr><w:jc w:val="center"/></w:pPr>
+          </w:style>
+          <w:style w:type="character" w:styleId="BaseCharacter">
+            <w:rPr><w:i/></w:rPr>
+          </w:style>
+          <w:style w:type="character" w:styleId="ChildCharacter">
+            <w:basedOn w:val="BaseCharacter"/>
+            <w:rPr><w:u w:val="single"/></w:rPr>
+          </w:style>
+        </w:styles>
+      ''',
+      'word/document.xml': '''
+        <w:document xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:body>
+            <w:p>
+              <w:pPr><w:pStyle w:val="ChildParagraph"/></w:pPr>
+              <w:r>
+                <w:rPr><w:rStyle w:val="ChildCharacter"/></w:rPr>
+                <w:t>Inherited DOCX style</w:t>
+              </w:r>
+            </w:p>
+            <w:p>
+              <w:pPr>
+                <w:pStyle w:val="ChildParagraph"/>
+                <w:spacing w:after="0"/>
+                <w:jc w:val="left"/>
+                <w:ind w:left="0"/>
+              </w:pPr>
+              <w:r><w:t>Reset DOCX paragraph style</w:t></w:r>
+            </w:p>
+            <w:sectPr/>
+          </w:body>
+        </w:document>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-inherited-style-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'docx',
+      imageDirectory: directory,
+      title: 'Inherited styles.docx',
+    );
+    final run = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Inherited DOCX style',
+    );
+    expect(run['attributes'], containsPair('bold', true));
+    expect(run['attributes'], containsPair('italic', true));
+    expect(run['attributes'], containsPair('underline', true));
+    expect(run['attributes'], containsPair('color', '#123456'));
+    expect(run['attributes'], containsPair('font', 'Noto Sans Bengali'));
+    expect(run['attributes'], containsPair('size', '21.33'));
+    final paragraph = paragraphBlock(imported, 'Inherited DOCX style');
+    expect((paragraph['attributes'] as Map)['align'], 'center');
+    expect((paragraph['attributes'] as Map)['spaceAfter'], 12.0);
+    expect((paragraph['attributes'] as Map)['indent'], 2);
+
+    final resetParagraph = paragraphBlock(imported, 'Reset DOCX paragraph style');
+    expect((resetParagraph['attributes'] as Map)['align'], 'left');
+    expect((resetParagraph['attributes'] as Map)['spaceAfter'], 0.0);
+    expect((resetParagraph['attributes'] as Map)['indent'], 0);
+  });
+
+  test('DOCX import applies the default paragraph style when no pStyle is present', () async {
+    final bytes = makeZip({
+      'word/styles.xml': '''
+        <w:styles xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
+            <w:pPr><w:spacing w:after="120"/></w:pPr>
+            <w:rPr><w:i/></w:rPr>
+          </w:style>
+        </w:styles>
+      ''',
+      'word/document.xml': '''
+        <w:document xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:body>
+            <w:p><w:r><w:t>Default paragraph style</w:t></w:r></w:p>
+            <w:sectPr/>
+          </w:body>
+        </w:document>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-default-style-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'docx',
+      imageDirectory: directory,
+      title: 'Default style.docx',
+    );
+    final run = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Default paragraph style',
+    );
+    expect(run['attributes'], containsPair('italic', true));
+    final paragraph = paragraphBlock(imported, 'Default paragraph style');
+    expect((paragraph['attributes'] as Map)['spaceAfter'], 6.0);
+  });
+
+  test('DOCX import applies document-default run formatting before direct overrides', () async {
+    final bytes = makeZip({
+      'word/styles.xml': '''
+        <w:styles xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:docDefaults>
+            <w:rPrDefault>
+              <w:rPr><w:b/><w:color w:val="2468AC"/></w:rPr>
+            </w:rPrDefault>
+          </w:docDefaults>
+        </w:styles>
+      ''',
+      'word/document.xml': '''
+        <w:document xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:body>
+            <w:p>
+              <w:r><w:t>Default run</w:t></w:r>
+              <w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t>Override bold</w:t></w:r>
+            </w:p>
+            <w:sectPr/>
+          </w:body>
+        </w:document>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-doc-defaults-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'docx',
+      imageDirectory: directory,
+      title: 'Document defaults.docx',
+    );
+    final defaultRun = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Default run',
+    );
+    final overriddenRun = imported.delta.firstWhere(
+      (operation) => operation['insert'] == 'Override bold',
+    );
+    expect(defaultRun['attributes'], containsPair('bold', true));
+    expect(defaultRun['attributes'], containsPair('color', '#2468AC'));
+    expect(overriddenRun['attributes'], containsPair('bold', false));
+    expect(overriddenRun['attributes'], containsPair('color', '#2468AC'));
+  });
+
+  test('DOCX import applies document-default paragraph properties', () async {
+    final bytes = makeZip({
+      'word/styles.xml': '''
+        <w:styles xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:docDefaults>
+            <w:pPrDefault>
+              <w:pPr>
+                <w:spacing w:after="180"/>
+                <w:jc w:val="center"/>
+              </w:pPr>
+            </w:pPrDefault>
+          </w:docDefaults>
+        </w:styles>
+      ''',
+      'word/document.xml': '''
+        <w:document xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:body>
+            <w:p><w:r><w:t>Document default paragraph</w:t></w:r></w:p>
+            <w:sectPr/>
+          </w:body>
+        </w:document>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-ppr-defaults-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'docx',
+      imageDirectory: directory,
+      title: 'Paragraph defaults.docx',
+    );
+    final paragraph = paragraphBlock(imported, 'Document default paragraph');
+    expect((paragraph['attributes'] as Map)['spaceAfter'], 9.0);
+    expect((paragraph['attributes'] as Map)['align'], 'center');
+  });
+
+  test('ODT import preserves paragraph page-break-before and page-break-after', () async {
+    final bytes = makeZip({
+      'content.xml': '''
+        <office:document-content
+          xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+          xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+          xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+          xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+          <office:automatic-styles>
+            <style:style style:name="BreakAfter" style:family="paragraph">
+              <style:paragraph-properties fo:break-after="page"/>
+            </style:style>
+            <style:style style:name="BreakBefore" style:family="paragraph">
+              <style:paragraph-properties fo:break-before="page"/>
+            </style:style>
+          </office:automatic-styles>
+          <office:body><office:text>
+            <text:p text:style-name="BreakAfter">First section</text:p>
+            <text:p>Middle section</text:p>
+            <text:p text:style-name="BreakBefore">Last section</text:p>
+          </office:text></office:body>
+        </office:document-content>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-section-breaks-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'odt',
+      imageDirectory: directory,
+      title: 'Section breaks.odt',
+    );
+    final pageBreaks = imported.delta.where((operation) {
+      final insert = operation['insert'];
+      return insert is Map && insert.containsKey(WriterPageBreakEmbed.embedType);
+    }).toList();
+    expect(pageBreaks, hasLength(2));
+  });
+
+  test('DOCX import preserves explicit page-break run elements', () async {
+    final bytes = makeZip({
+      'word/document.xml': '''
+        <w:document xmlns:w="urn:schemas-microsoft-com:office:word">
+          <w:body>
+            <w:p>
+              <w:r><w:t>Before break</w:t></w:r>
+              <w:r><w:br w:type="page"/></w:r>
+              <w:r><w:t>After break</w:t></w:r>
+            </w:p>
+            <w:sectPr/>
+          </w:body>
+        </w:document>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-docx-explicit-break-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'docx',
+      imageDirectory: directory,
+      title: 'Explicit page break.docx',
+    );
+    final pageBreaks = imported.delta.where((operation) {
+      final insert = operation['insert'];
+      return insert is Map && insert.containsKey(WriterPageBreakEmbed.embedType);
+    }).toList();
+    expect(pageBreaks, hasLength(1));
+  });
+
+  test('ODT import resolves automatic ordered-list styles from content.xml', () async {
+    final bytes = makeZip({
+      'content.xml': '''
+        <office:document-content
+          xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+          xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+          xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0">
+          <office:automatic-styles>
+            <text:list-style style:name="AutoOrdered">
+              <text:list-level-style-number text:level="1" style:num-format="A"/>
+            </text:list-style>
+          </office:automatic-styles>
+          <office:body><office:text>
+            <text:list text:style-name="AutoOrdered">
+              <text:list-item><text:p>Automatic ordered item</text:p></text:list-item>
+            </text:list>
+          </office:text></office:body>
+        </office:document-content>
+      ''',
+    });
+    final directory = await Directory.systemTemp.createTemp('offynex-odt-auto-list-');
+    addTearDown(() => directory.delete(recursive: true));
+    final imported = await WriterDocumentFormatService.importFile(
+      bytes: bytes,
+      extension: 'odt',
+      imageDirectory: directory,
+      title: 'Automatic list.odt',
+    );
+    final paragraph = paragraphBlock(imported, 'Automatic ordered item');
+    expect((paragraph['attributes'] as Map)['list'], 'ordered');
   });
 
 }

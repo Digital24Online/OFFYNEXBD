@@ -32,6 +32,18 @@ class WriterImageEditDialog extends StatefulWidget {
     );
   }
 
+  static const int maxSourceImagePixels = 40 * 1000 * 1000;
+
+  static void validateSourceDimensions(int width, int height) {
+    if (width <= 0 ||
+        height <= 0 ||
+        width > maxSourceImagePixels ~/ height) {
+      throw const FormatException(
+        'Writer images must not exceed 40 megapixels.',
+      );
+    }
+  }
+
   /// Crops equally from all four sides, then resizes while preserving the
   /// resulting aspect ratio. The output is a new PNG beside the source file.
   static Future<String> processImage({
@@ -60,10 +72,32 @@ class WriterImageEditDialog extends StatefulWidget {
       throw ArgumentError.value(rotationQuarterTurns, 'rotationQuarterTurns');
     }
 
-    final sourceBytes = await File(imagePath).readAsBytes();
+    final sourceFile = File(imagePath);
+    final sourceLength = await sourceFile.length();
+    if (sourceLength <= 0 || sourceLength > 15 * 1024 * 1024) {
+      throw const FormatException(
+        'Writer source image is empty or exceeds the 15 MB image limit.',
+      );
+    }
+    final sourceBytes = await sourceFile.readAsBytes();
+    if (sourceBytes.length != sourceLength) {
+      throw const FileSystemException('Writer source image changed while being read.');
+    }
     final codec = await ui.instantiateImageCodec(sourceBytes);
-    final frame = await codec.getNextFrame();
-    final decodedSource = frame.image;
+    late final ui.Image decodedSource;
+    try {
+      final frame = await codec.getNextFrame();
+      decodedSource = frame.image;
+      try {
+        validateSourceDimensions(decodedSource.width, decodedSource.height);
+      } catch (_) {
+        decodedSource.dispose();
+        rethrow;
+      }
+    } catch (_) {
+      codec.dispose();
+      rethrow;
+    }
     ui.Image? rotatedSource;
     ui.Image? transformedSource;
     try {
@@ -79,14 +113,17 @@ class WriterImageEditDialog extends StatefulWidget {
             rotationCanvas
               ..translate(source.height.toDouble(), 0)
               ..rotate(math.pi / 2);
+            break;
           case 2:
             rotationCanvas
               ..translate(source.width.toDouble(), source.height.toDouble())
               ..rotate(math.pi);
+            break;
           case 3:
             rotationCanvas
               ..translate(0, source.width.toDouble())
               ..rotate(3 * math.pi / 2);
+            break;
         }
         rotationCanvas.drawImage(source, ui.Offset.zero, ui.Paint());
         rotatedSource = await rotationRecorder
@@ -121,7 +158,10 @@ class WriterImageEditDialog extends StatefulWidget {
       // preserved even when a very large source reaches the output limits.
       final outputScale = math.min(
         scale,
-        math.min(4096 / sourceRect.width, 8192 / sourceRect.height),
+        math.min(
+          math.min(4096 / sourceRect.width, 8192 / sourceRect.height),
+          math.sqrt(24 * 1000 * 1000 / (sourceRect.width * sourceRect.height)),
+        ),
       );
       final targetWidth = (sourceRect.width * outputScale).round().clamp(1, 4096).toInt();
       final targetHeight = (sourceRect.height * outputScale).round().clamp(1, 8192).toInt();
@@ -150,6 +190,11 @@ class WriterImageEditDialog extends StatefulWidget {
         if (png == null || png.lengthInBytes == 0) {
           throw StateError('Could not encode the edited Writer image.');
         }
+        if (png.lengthInBytes > 15 * 1024 * 1024) {
+          throw const FormatException(
+            'Edited Writer image exceeds the 15 MB image limit.',
+          );
+        }
         final sourceFile = File(imagePath);
         final sourceName = sourceFile.uri.pathSegments.isEmpty
             ? 'writer_image'
@@ -162,11 +207,23 @@ class WriterImageEditDialog extends StatefulWidget {
           '${sourceFile.parent.path}${Platform.pathSeparator}'
           '${stem}_edited_${DateTime.now().microsecondsSinceEpoch}.png',
         );
-        await outputFile.writeAsBytes(
-          png.buffer.asUint8List(),
-          flush: true,
-        );
-        return outputFile.path;
+        final temporaryFile = File('${outputFile.path}.tmp');
+        try {
+          await temporaryFile.writeAsBytes(
+            png.buffer.asUint8List(),
+            flush: true,
+          );
+          final committedFile = await temporaryFile.rename(outputFile.path);
+          return committedFile.path;
+        } catch (_) {
+          try {
+            if (await temporaryFile.exists()) await temporaryFile.delete();
+          } catch (_) {}
+          try {
+            if (await outputFile.exists()) await outputFile.delete();
+          } catch (_) {}
+          rethrow;
+        }
       } finally {
         outputImage.dispose();
       }

@@ -550,4 +550,185 @@ void main() {
   });
 
 
+
+  testWidgets('Scan records can be renamed, tagged and found by tag search',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'offynex_writer_documents': jsonEncode([
+        {
+          'id': 'writer-1',
+          'title': 'Old title',
+          'content': [{'insert': 'Recognized contract text\\n'}],
+          'updated': '2026-12-01T10:00:00Z',
+        },
+      ]),
+      'offynex_workspace_scan_v1': jsonEncode([
+        {
+          'id': 'scan-1',
+          'writerDocumentId': 'writer-1',
+          'title': 'Old title',
+          'content': 'Recognized contract text',
+          'scanPdfPath': '/tmp/scan-1.pdf',
+          'pageCount': 2,
+          'updatedAt': '2026-12-01T10:00:00Z',
+        },
+      ]),
+    });
+    await tester.pumpWidget(const MaterialApp(
+      home: OfficeWorkspaceScreen(module: 'Scan', isBangla: false),
+    ));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Old title'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Old title'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Edit name and tags'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(1), 'Lease Agreement');
+    await tester.enterText(find.byType(TextField).at(2), 'urgent, legal');
+    await tester.tap(find.text('Save').last);
+    await tester.pumpAndSettle();
+
+    final prefs = await SharedPreferences.getInstance();
+    final records = jsonDecode(
+      prefs.getString('offynex_workspace_scan_v1')!,
+    ) as List;
+    expect(records.single['title'], 'Lease Agreement');
+    expect(records.single['tags'], ['urgent', 'legal']);
+    final writerRecords = jsonDecode(
+      prefs.getString('offynex_writer_documents')!,
+    ) as List;
+    expect(writerRecords.single['title'], 'Lease Agreement');
+
+    await tester.enterText(find.byType(TextField).first, 'urgent');
+    await tester.pumpAndSettle();
+    expect(find.text('Lease Agreement'), findsOneWidget);
+    expect(find.textContaining('Tags: urgent, legal'), findsOneWidget);
+  });
+
+  testWidgets('Scan page OCR corrections persist in order and update linked Writer text',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'offynex_writer_documents': jsonEncode([
+        {
+          'id': 'writer-pages',
+          'title': 'Scanned pages',
+          'content': [{'insert': 'First page\\n\\nSecond page\\n'}],
+          'updated': '2026-12-01T10:00:00Z',
+        },
+      ]),
+      'offynex_workspace_scan_v1': jsonEncode([
+        {
+          'id': 'scan-pages',
+          'writerDocumentId': 'writer-pages',
+          'title': 'Scanned pages',
+          'content': 'First page\\n\\nSecond page',
+          'pageTexts': ['First page', 'Second page'],
+          'scanPdfPath': '/tmp/scan-pages.pdf',
+          'pageCount': 2,
+          'updatedAt': '2026-12-01T10:00:00Z',
+        },
+      ]),
+    });
+    await tester.pumpWidget(const MaterialApp(
+      home: OfficeWorkspaceScreen(module: 'Scan', isBangla: false),
+    ));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Scanned pages'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Scanned pages'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Edit OCR by page'));
+    await tester.pumpAndSettle();
+    final pageFields = find.byType(TextField);
+    expect(pageFields, findsNWidgets(3));
+    await tester.enterText(pageFields.at(2), 'Corrected second page');
+    await tester.tap(find.text('Save').last);
+    await tester.pumpAndSettle();
+
+    final prefs = await SharedPreferences.getInstance();
+    final scans = jsonDecode(
+      prefs.getString('offynex_workspace_scan_v1')!,
+    ) as List;
+    expect(scans.single['pageTexts'], ['First page', 'Corrected second page']);
+    expect(scans.single['content'], 'First page\n\nCorrected second page');
+
+    final writers = jsonDecode(
+      prefs.getString('offynex_writer_documents')!,
+    ) as List;
+    expect(
+      writers.single['content'],
+      [{'insert': 'First page\n\nCorrected second page\n'}],
+    );
+  });
+
+
+  testWidgets('Scan warns before page OCR can replace a whole-document correction',
+      (tester) async {
+    const correctedText = 'Manually corrected complete document';
+    SharedPreferences.setMockInitialValues({
+      'offynex_writer_documents': jsonEncode([
+        {
+          'id': 'writer-whole',
+          'title': 'Corrected scan',
+          'content': [{'insert': '$correctedText\\n'}],
+        },
+      ]),
+      'offynex_workspace_scan_v1': jsonEncode([
+        {
+          'id': 'scan-whole',
+          'writerDocumentId': 'writer-whole',
+          'title': 'Corrected scan',
+          'content': correctedText,
+          'wholeTextCorrected': true,
+          'pageTexts': ['Original page OCR', 'Second page OCR'],
+          'pageCount': 2,
+          'scanPdfPath': '/tmp/scan-whole.pdf',
+          'updatedAt': '2026-12-12T10:00:00Z',
+        },
+      ]),
+    });
+    await tester.pumpWidget(const MaterialApp(
+      home: OfficeWorkspaceScreen(module: 'Scan', isBangla: false),
+    ));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Corrected scan'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Corrected scan'), findsOneWidget);
+    await tester.tap(find.byTooltip('Edit OCR by page'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining(
+        'New OCR from individual pages or page images will replace',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+
+    final prefs = await SharedPreferences.getInstance();
+    final scans = jsonDecode(
+      prefs.getString('offynex_workspace_scan_v1')!,
+    ) as List;
+    expect(scans.single['wholeTextCorrected'], isTrue);
+    expect(scans.single['content'], correctedText);
+    expect(scans.single['pageTexts'], ['Original page OCR', 'Second page OCR']);
+    final writers = jsonDecode(
+      prefs.getString('offynex_writer_documents')!,
+    ) as List;
+    expect(writers.single['content'], [{'insert': '$correctedText\\n'}]);
+  });
+
 }

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_quill/flutter_quill.dart';
+import 'writer_resource_lifecycle.dart';
 
 /// Measures wrapped cell text so preview rows expand instead of clipping it.
 /// Merged cells are measured at their full grid width and height is distributed
@@ -116,6 +117,9 @@ class WriterTableCellTextTransfer {
 /// Keep this type unchanged so previously saved table blocks remain readable.
 class WriterTableBlockEmbed extends CustomBlockEmbed {
   static const String embedType = 'offynexbd-writer-table';
+  static const int maxRows = 100;
+  static const int maxColumns = 50;
+  static const int maxCellCharacters = 100000;
 
   const WriterTableBlockEmbed(String value) : super(embedType, value);
 
@@ -511,6 +515,7 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   bool headerRow = true;
   bool wrapText = true;
   List<Map<String, int>> merges = <Map<String, int>>[];
+  Map<String, Map<String, dynamic>> cellStyles = <String, Map<String, dynamic>>{};
   bool _captureMergeStart = true;
   int? _mergeStartRow;
   int? _mergeStartColumn;
@@ -577,6 +582,33 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
       rowCount: cells.length,
       columnCount: columnCount,
     );
+    final rawCellStyles = data?['cellStyles'];
+    if (rawCellStyles is Map) {
+      for (final entry in rawCellStyles.entries) {
+        final coordinates = entry.key.toString().split(':');
+        final style = entry.value;
+        if (coordinates.length != 2 || style is! Map) continue;
+        final row = int.tryParse(coordinates[0]);
+        final column = int.tryParse(coordinates[1]);
+        if (row == null || column == null || row < 0 || row >= cells.length ||
+            column < 0 || column >= columnCount) {
+          continue;
+        }
+        final normalized = <String, dynamic>{};
+        for (final property in ['bold', 'italic', 'underline']) {
+          if (style[property] is bool) normalized[property] = style[property];
+        }
+        if (style['fontSize'] is num) {
+          normalized['fontSize'] = (style['fontSize'] as num).toDouble().clamp(8.0, 72.0);
+        }
+        if (style['color'] is int) normalized['color'] = style['color'];
+        if (style['alignment'] is String &&
+            const ['left', 'center', 'right', 'justify'].contains(style['alignment'])) {
+          normalized['alignment'] = style['alignment'];
+        }
+        if (normalized.isNotEmpty) cellStyles['$row:$column'] = normalized;
+      }
+    }
   }
 
   List<List<TextEditingController>> _createEmptyCells() {
@@ -588,7 +620,76 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
 
   int get columnCount => cells.isEmpty ? 1 : cells.first.length;
 
+  String _cellStyleKey(int row, int column) => '$row:$column';
+
+  Map<String, dynamic> _styleForCell(int row, int column) =>
+      cellStyles[_cellStyleKey(row, column)] ?? const <String, dynamic>{};
+
+  void _setSelectedCellStyle(String property, dynamic value) {
+    setState(() {
+      final key = _cellStyleKey(selectedRow, selectedColumn);
+      final style = Map<String, dynamic>.from(cellStyles[key] ?? const {});
+      if (value == null) {
+        style.remove(property);
+      } else {
+        style[property] = value;
+      }
+      if (style.isEmpty) {
+        cellStyles.remove(key);
+      } else {
+        cellStyles[key] = style;
+      }
+    });
+  }
+
+  void _toggleSelectedCellStyle(String property) {
+    _setSelectedCellStyle(
+      property,
+      _styleForCell(selectedRow, selectedColumn)[property] != true,
+    );
+  }
+
+  void _shiftCellStyles({
+    required bool rows,
+    required int index,
+    required bool insert,
+  }) {
+    final shifted = <String, Map<String, dynamic>>{};
+    for (final entry in cellStyles.entries) {
+      final coordinates = entry.key.split(':');
+      if (coordinates.length != 2) continue;
+      var row = int.tryParse(coordinates[0]);
+      var column = int.tryParse(coordinates[1]);
+      if (row == null || column == null) continue;
+      final position = rows ? row : column;
+      if (!insert && position == index) continue;
+      if (position > index || (insert && position == index)) {
+        if (rows) {
+          row += insert ? 1 : -1;
+        } else {
+          column += insert ? 1 : -1;
+        }
+      }
+      shifted['$row:$column'] = Map<String, dynamic>.from(entry.value);
+    }
+    cellStyles = shifted;
+  }
+
+  void _showTableLimitMessage({required bool rows}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(rows
+            ? _t('একটি টেবিলে সর্বোচ্চ ১০০টি সারি রাখা যাবে।', 'A Writer table can contain at most 100 rows.')
+            : _t('একটি টেবিলে সর্বোচ্চ ৫০টি কলাম রাখা যাবে।', 'A Writer table can contain at most 50 columns.')),
+      ),
+    );
+  }
+
   void addRow() {
+    if (cells.length >= WriterTableBlockEmbed.maxRows) {
+      _showTableLimitMessage(rows: true);
+      return;
+    }
     setState(() {
       merges = WriterTableBlockEmbed.insertRowInMerges(
         merges, rowCount: cells.length, columnCount: columnCount, index: cells.length,
@@ -599,8 +700,13 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   }
 
   void insertRowBefore() {
+    if (cells.length >= WriterTableBlockEmbed.maxRows) {
+      _showTableLimitMessage(rows: true);
+      return;
+    }
     setState(() {
       final index = selectedRow.clamp(0, cells.length).toInt();
+      _shiftCellStyles(rows: true, index: index, insert: true);
       merges = WriterTableBlockEmbed.insertRowInMerges(
         merges,
         rowCount: cells.length,
@@ -613,8 +719,13 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   }
 
   void insertRowAfter() {
+    if (cells.length >= WriterTableBlockEmbed.maxRows) {
+      _showTableLimitMessage(rows: true);
+      return;
+    }
     setState(() {
       final index = (selectedRow + 1).clamp(0, cells.length).toInt();
+      _shiftCellStyles(rows: true, index: index, insert: true);
       merges = WriterTableBlockEmbed.insertRowInMerges(
         merges,
         rowCount: cells.length,
@@ -631,6 +742,7 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
     if (cells.length <= 1) return;
     setState(() {
       final index = selectedRow.clamp(0, cells.length - 1).toInt();
+      _shiftCellStyles(rows: true, index: index, insert: false);
       final cellTexts = cells.map((row) => row.map((cell) => cell.text).toList()).toList();
       for (final transfer in WriterTableBlockEmbed.rowAnchorTextTransfers(
         cellTexts: cellTexts,
@@ -654,6 +766,10 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   }
 
   void addColumn() {
+    if (columnCount >= WriterTableBlockEmbed.maxColumns) {
+      _showTableLimitMessage(rows: false);
+      return;
+    }
     setState(() {
       merges = WriterTableBlockEmbed.insertColumnInMerges(
         merges, rowCount: cells.length, columnCount: columnCount, index: columnCount,
@@ -666,8 +782,13 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   }
 
   void insertColumnBefore() {
+    if (columnCount >= WriterTableBlockEmbed.maxColumns) {
+      _showTableLimitMessage(rows: false);
+      return;
+    }
     setState(() {
       final index = selectedColumn.clamp(0, columnCount).toInt();
+      _shiftCellStyles(rows: false, index: index, insert: true);
       merges = WriterTableBlockEmbed.insertColumnInMerges(
         merges,
         rowCount: cells.length,
@@ -682,8 +803,13 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   }
 
   void insertColumnAfter() {
+    if (columnCount >= WriterTableBlockEmbed.maxColumns) {
+      _showTableLimitMessage(rows: false);
+      return;
+    }
     setState(() {
       final index = (selectedColumn + 1).clamp(0, columnCount).toInt();
+      _shiftCellStyles(rows: false, index: index, insert: true);
       merges = WriterTableBlockEmbed.insertColumnInMerges(
         merges,
         rowCount: cells.length,
@@ -702,6 +828,7 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
     if (columnCount <= 1) return;
     setState(() {
       final index = selectedColumn.clamp(0, columnCount - 1).toInt();
+      _shiftCellStyles(rows: false, index: index, insert: false);
       final cellTexts = cells.map((row) => row.map((cell) => cell.text).toList()).toList();
       for (final transfer in WriterTableBlockEmbed.columnAnchorTextTransfers(
         cellTexts: cellTexts,
@@ -852,17 +979,19 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
       'backgroundColor': backgroundColor,
       'rowHeights': rowHeights,
       'columnWidths': columnWidths,
+      'cellStyles': cellStyles,
       'merges': merges,
     });
   }
 
   @override
   void dispose() {
-    for (final row in cells) {
-      for (final controller in row) {
+    final controllers = cells.expand((row) => row).toList(growable: false);
+    disposeWriterResourcesAfterTransition(() {
+      for (final controller in controllers) {
         controller.dispose();
       }
-    }
+    });
     super.dispose();
   }
 
@@ -895,7 +1024,7 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: screenHeight * 0.88),
+        constraints: BoxConstraints(maxHeight: screenHeight * 0.90),
         child: SizedBox(
           width: (screenSize.width * 0.88).clamp(280.0, 720.0),
           child: Column(
@@ -1025,6 +1154,42 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
                   icon: const Icon(Icons.call_split),
                   label: Text(_t('ঘর আলাদা', 'Split Cell')),
                 ),
+                _actionButton(
+                  key: const ValueKey('writer-table-cell-bold'),
+                  onPressed: () => _toggleSelectedCellStyle('bold'),
+                  icon: const Icon(Icons.format_bold),
+                  label: Text(_t('গাঢ়', 'Bold')),
+                ),
+                _actionButton(
+                  key: const ValueKey('writer-table-cell-italic'),
+                  onPressed: () => _toggleSelectedCellStyle('italic'),
+                  icon: const Icon(Icons.format_italic),
+                  label: Text(_t('তির্যক', 'Italic')),
+                ),
+                _actionButton(
+                  key: const ValueKey('writer-table-cell-underline'),
+                  onPressed: () => _toggleSelectedCellStyle('underline'),
+                  icon: const Icon(Icons.format_underline),
+                  label: Text(_t('আন্ডারলাইন', 'Underline')),
+                ),
+                _actionButton(
+                  key: const ValueKey('writer-table-cell-align-left'),
+                  onPressed: () => _setSelectedCellStyle('alignment', 'left'),
+                  icon: const Icon(Icons.format_align_left),
+                  label: Text(_t('বামে', 'Align Left')),
+                ),
+                _actionButton(
+                  key: const ValueKey('writer-table-cell-align-center'),
+                  onPressed: () => _setSelectedCellStyle('alignment', 'center'),
+                  icon: const Icon(Icons.format_align_center),
+                  label: Text(_t('মাঝে', 'Center')),
+                ),
+                _actionButton(
+                  key: const ValueKey('writer-table-cell-align-right'),
+                  onPressed: () => _setSelectedCellStyle('alignment', 'right'),
+                  icon: const Icon(Icons.format_align_right),
+                  label: Text(_t('ডানে', 'Align Right')),
+                ),
                 OutlinedButton(
                   onPressed: () => chooseColor(chooseBorder: true),
                   child: Text(_t('বর্ডারের রং', 'Border Color')),
@@ -1081,6 +1246,23 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
                               key: ValueKey('writer-table-cell-$rowIndex-$columnIndex'),
                               keyboardType: TextInputType.multiline,
                               textAlignVertical: TextAlignVertical.top,
+                              textAlign: switch (_styleForCell(rowIndex, columnIndex)['alignment']) {
+                                'center' => TextAlign.center,
+                                'right' => TextAlign.right,
+                                'justify' => TextAlign.justify,
+                                _ => TextAlign.left,
+                              },
+                              style: TextStyle(
+                                fontWeight: _styleForCell(rowIndex, columnIndex)['bold'] == true
+                                    ? FontWeight.bold : FontWeight.normal,
+                                fontStyle: _styleForCell(rowIndex, columnIndex)['italic'] == true
+                                    ? FontStyle.italic : FontStyle.normal,
+                                decoration: _styleForCell(rowIndex, columnIndex)['underline'] == true
+                                    ? TextDecoration.underline : TextDecoration.none,
+                                fontSize: (_styleForCell(rowIndex, columnIndex)['fontSize'] as num?)?.toDouble(),
+                                color: (_styleForCell(rowIndex, columnIndex)['color'] as int?) == null
+                                    ? null : Color(_styleForCell(rowIndex, columnIndex)['color'] as int),
+                              ),
                               onTap: () {
                                 setState(() {
                                   selectedRow = rowIndex;
@@ -1096,6 +1278,10 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
                                 });
                               },
                               controller: cells[rowIndex][columnIndex],
+                              maxLength: math.max(
+                                WriterTableBlockEmbed.maxCellCharacters,
+                                cells[rowIndex][columnIndex].text.length,
+                              ).toInt(),
                               maxLines: wrapText ? null : 1,
                               minLines: 1,
                               decoration: InputDecoration(
@@ -1144,6 +1330,19 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
       ),
     );
   }
+}
+
+Map<String, dynamic> _writerTableStyleForCell(
+  Map<String, dynamic> data,
+  int row,
+  int column,
+) {
+  final styles = data['cellStyles'];
+  if (styles is! Map) return const <String, dynamic>{};
+  final style = styles['$row:$column'];
+  return style is Map
+      ? Map<String, dynamic>.from(style)
+      : const <String, dynamic>{};
 }
 
 /// Renders and edits a table block in the Quill document.
@@ -1227,6 +1426,9 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
       merges: merges,
       wrapText: data['wrapText'] != false,
     );
+    final VoidCallback? editTable = embedContext.readOnly
+        ? null
+        : () => onEdit(context, data, embedContext.node.documentOffset);
 
     return Container(
       width: double.infinity,
@@ -1241,23 +1443,50 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
         children: [
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              key: const ValueKey('writer-table-edit-button'),
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, 32),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                visualDensity: VisualDensity.compact,
-              ),
-              onPressed: embedContext.readOnly
-                  ? null
-                  : () => onEdit(
-                        context,
-                        data,
-                        embedContext.node.documentOffset,
+            child: Semantics(
+              button: true,
+              enabled: editTable != null,
+              onTap: editTable,
+              child: Tooltip(
+                message: _t('টেবিল সম্পাদনা', 'Edit Table'),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final compact = constraints.maxWidth < 120;
+                    return GestureDetector(
+                      key: const ValueKey('writer-table-edit-button'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: editTable,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                        child: compact
+                            ? Icon(
+                                Icons.edit,
+                                size: 20,
+                                color: Theme.of(context).colorScheme.primary,
+                              )
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.edit,
+                                    size: 16,
+                                    color: Theme.of(context).colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    _t('টেবিল সম্পাদনা', 'Edit Table'),
+                                    style: TextStyle(
+                                      color: Theme.of(context).colorScheme.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
                       ),
-              icon: const Icon(Icons.edit, size: 16),
-              label: Text(_t('টেবিল সম্পাদনা', 'Edit Table')),
+                    );
+                  },
+                ),
+              ),
             ),
           ),
           if (rows.isEmpty)
@@ -1270,8 +1499,9 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
                 child: Column(
                   children: List.generate(rows.length, (rowIndex) {
                     final rowHeight = heights[rowIndex];
-                    Widget cellWidget(String value, double width, double height, {int? contentRowIndex}) {
+                    Widget cellWidget(String value, double width, double height, {int? contentRowIndex, required int contentColumnIndex}) {
                       final styleRow = contentRowIndex ?? rowIndex;
+                      final cellStyle = _writerTableStyleForCell(data, styleRow, contentColumnIndex);
                       return SizedBox(
                         width: width,
                         height: height,
@@ -1287,10 +1517,20 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
                             maxLines: data['wrapText'] == false ? 1 : null,
                             overflow: data['wrapText'] == false ? TextOverflow.clip : TextOverflow.visible,
                             softWrap: data['wrapText'] != false,
+                            textAlign: switch (cellStyle['alignment']) {
+                              'center' => TextAlign.center,
+                              'right' => TextAlign.right,
+                              'justify' => TextAlign.justify,
+                              _ => TextAlign.left,
+                            },
                             style: TextStyle(
-                              fontWeight: styleRow == 0 && hasHeaderRow
-                                  ? FontWeight.w600
-                                  : FontWeight.normal,
+                              fontWeight: cellStyle['bold'] == true || (styleRow == 0 && hasHeaderRow)
+                                  ? FontWeight.w600 : FontWeight.normal,
+                              fontStyle: cellStyle['italic'] == true ? FontStyle.italic : FontStyle.normal,
+                              decoration: cellStyle['underline'] == true
+                                  ? TextDecoration.underline : TextDecoration.none,
+                              fontSize: (cellStyle['fontSize'] as num?)?.toDouble(),
+                              color: (cellStyle['color'] as int?) == null ? null : Color(cellStyle['color'] as int),
                             ),
                           ),
                         ),
@@ -1303,7 +1543,7 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
                       final merge = mergeAtCell['$rowIndex:$columnIndex'];
                       if (merge == null) {
                         rowCells.add(cellWidget(
-                          rows[rowIndex][columnIndex], widths[columnIndex], rowHeight));
+                          rows[rowIndex][columnIndex], widths[columnIndex], rowHeight, contentColumnIndex: columnIndex));
                         columnIndex++;
                         continue;
                       }
@@ -1322,7 +1562,7 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
                           rowCells.add(SizedBox(width: mergedWidth));
                         } else {
                           rowCells.add(cellWidget(
-                            rows[rowIndex][columnIndex], mergedWidth, rowHeight));
+                            rows[rowIndex][columnIndex], mergedWidth, rowHeight, contentColumnIndex: columnIndex));
                         }
                         columnIndex += span;
                         continue;
@@ -1360,6 +1600,7 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
                                 heights.skip(merge['row']!).take(merge['rowSpan']!)
                                     .fold<double>(0, (sum, height) => sum + height),
                                 contentRowIndex: merge['row'],
+                                contentColumnIndex: merge['column']!,
                               ),
                             ),
                         ],

@@ -19,8 +19,12 @@ void main() {
     try {
       final image = File('${sourceImages.path}/photo.png');
       final scan = File('${sourceScans.path}/scan.pdf');
+      final pageImageDirectory = Directory('${sourceScans.path}/PageImages');
+      await pageImageDirectory.create(recursive: true);
+      final pageImage = File('${pageImageDirectory.path}/page_1.png');
       await image.writeAsBytes([137, 80, 78, 71, 13, 10, 26, 10, 1, 2]);
       await scan.writeAsBytes([37, 80, 68, 70, 45, 49, 46, 55, 1, 2]);
+      await pageImage.writeAsBytes([137, 80, 78, 71, 13, 10, 26, 10, 3, 4]);
       final source = <String, Object?>{
         'offynex_writer_documents': jsonEncode([
           {'id': 'writer-1', 'title': 'Photo document', 'content': [
@@ -28,7 +32,7 @@ void main() {
           ]},
         ]),
         'offynex_workspace_scan_v1': jsonEncode([
-          {'id': 'scan-1', 'title': 'Scanned pages', 'content': 'OCR', 'updatedAt': '2026-11-19T00:00:00Z', 'scanPdfPath': scan.path},
+          {'id': 'scan-1', 'title': 'Scanned pages', 'content': 'OCR', 'updatedAt': '2026-11-19T00:00:00Z', 'scanPdfPath': scan.path, 'pageImagePaths': [pageImage.path, null]},
         ]),
         'offynex_language_bangla_v1': true,
         'offynex_sheets_workbook_v1': '{"workbook":"preserved"}',
@@ -53,6 +57,12 @@ void main() {
       final restoredScan = (scans.single as Map)['scanPdfPath'] as String;
       expect(restoredScan, isNot(scan.path));
       expect(await File(restoredScan).readAsBytes(), await scan.readAsBytes());
+      final restoredPagePaths = (scans.single as Map)['pageImagePaths'] as List;
+      final restoredPageImage = restoredPagePaths.first as String;
+      expect(restoredPageImage, isNot(pageImage.path));
+      expect(restoredPageImage, contains('${Platform.pathSeparator}PageImages${Platform.pathSeparator}'));
+      expect(await File(restoredPageImage).readAsBytes(), await pageImage.readAsBytes());
+      expect(restoredPagePaths[1], isNull);
     } finally {
       await root.delete(recursive: true);
     }

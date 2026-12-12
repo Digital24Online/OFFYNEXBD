@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:camera/camera.dart';
+import 'package:flutter_desktop_scanner/flutter_desktop_scanner.dart' show Scanner;
+import 'package:image_cropper/image_cropper.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
@@ -10,6 +13,7 @@ import 'slides_preview_screen.dart';
 import 'slides_document_codec.dart';
 import 'slides_editor_screen.dart';
 import 'scan_document_service.dart';
+import 'scan_desktop_capture_service.dart';
 import '../fonts/offynex_font_service.dart';
 import 'database_rows_dialog.dart';
 import 'database_field_codec.dart';
@@ -26,6 +30,293 @@ import 'forms_question_codec.dart';
 import 'forms_answer_validator.dart';
 import '../writer/writer_screen.dart';
 import '../../theme/offynex_theme.dart';
+
+class _ScanImagePage {
+  const _ScanImagePage({
+    required this.name,
+    required this.path,
+    required this.size,
+    required this.readBytes,
+  });
+
+  factory _ScanImagePage.fromPlatformFile(PlatformFile file) => _ScanImagePage(
+        name: file.name,
+        path: file.path,
+        size: file.lengthSync() ?? 0,
+        readBytes: file.readAsBytes,
+      );
+
+  final String name;
+  final String? path;
+  final int size;
+  final Future<Uint8List> Function() readBytes;
+}
+
+typedef _ScanPageImageEdit = ({
+  int rotationDegrees,
+  double cropLeft,
+  double cropTop,
+  double cropRight,
+  double cropBottom,
+  double brightness,
+  double contrast,
+  bool blackAndWhite,
+  bool removeShadows,
+});
+
+class _ScanPageImageEditorDialog extends StatefulWidget {
+  const _ScanPageImageEditorDialog({
+    required this.pageImagePaths,
+    required this.isBangla,
+  });
+
+  final List<String?> pageImagePaths;
+  final bool isBangla;
+
+  @override
+  State<_ScanPageImageEditorDialog> createState() =>
+      _ScanPageImageEditorDialogState();
+}
+
+class _ScanPageImageEditorDialogState
+    extends State<_ScanPageImageEditorDialog> {
+  late final List<int> _rotations;
+  late final List<double> _left;
+  late final List<double> _top;
+  late final List<double> _right;
+  late final List<double> _bottom;
+  late final List<double> _brightness;
+  late final List<double> _contrast;
+  late final List<bool> _blackAndWhite;
+  late final List<bool> _removeShadows;
+  int _pageIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final count = widget.pageImagePaths.length;
+    _rotations = List<int>.filled(count, 0);
+    _left = List<double>.filled(count, 0);
+    _top = List<double>.filled(count, 0);
+    _right = List<double>.filled(count, 0);
+    _bottom = List<double>.filled(count, 0);
+    _brightness = List<double>.filled(count, 1);
+    _contrast = List<double>.filled(count, 1);
+    _blackAndWhite = List<bool>.filled(count, false);
+    _removeShadows = List<bool>.filled(count, false);
+  }
+
+  List<_ScanPageImageEdit> _result() => List.generate(
+        widget.pageImagePaths.length,
+        (index) => (
+          rotationDegrees: _rotations[index],
+          cropLeft: _left[index],
+          cropTop: _top[index],
+          cropRight: _right[index],
+          cropBottom: _bottom[index],
+          brightness: _brightness[index],
+          contrast: _contrast[index],
+          blackAndWhite: _blackAndWhite[index],
+          removeShadows: _removeShadows[index],
+        ),
+        growable: false,
+      );
+
+  Widget _cropSlider(String label, double value, ValueChanged<double> onChanged) {
+    return Row(
+      children: [
+        SizedBox(width: 74, child: Text(label)),
+        Expanded(
+          child: Slider(
+            min: 0,
+            max: 0.35,
+            divisions: 35,
+            value: value,
+            label: '${(value * 100).round()}%',
+            onChanged: widget.pageImagePaths[_pageIndex] == null ? null : onChanged,
+          ),
+        ),
+        SizedBox(
+          width: 42,
+          child: Text('${(value * 100).round()}%'),
+        ),
+      ],
+    );
+  }
+
+  Widget _adjustmentSlider(
+    String label,
+    double value,
+    ValueChanged<double> onChanged,
+  ) {
+    return Row(
+      children: [
+        SizedBox(width: 74, child: Text(label)),
+        Expanded(
+          child: Slider(
+            min: 0.5,
+            max: 1.5,
+            divisions: 20,
+            value: value,
+            label: value.toStringAsFixed(2),
+            onChanged: widget.pageImagePaths[_pageIndex] == null ? null : onChanged,
+          ),
+        ),
+        SizedBox(width: 42, child: Text(value.toStringAsFixed(1))),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isBangla = widget.isBangla;
+    final imagePath = widget.pageImagePaths[_pageIndex];
+    final imageAvailable = imagePath != null && imagePath.isNotEmpty;
+    return AlertDialog(
+      title: Text(isBangla
+          ? 'স্ক্যান পৃষ্ঠা-ছবি সম্পাদনা'
+          : 'Edit Scan page image'),
+      content: SizedBox(
+        width: 720,
+        height: 600,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(isBangla
+                ? 'পৃষ্ঠা ${_pageIndex + 1} / ${widget.pageImagePaths.length}'
+                : 'Page ${_pageIndex + 1} of ${widget.pageImagePaths.length}'),
+            const SizedBox(height: 8),
+            Expanded(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: !imageAvailable
+                    ? Center(
+                        child: Text(isBangla
+                            ? 'এই পৃষ্ঠার আলাদা ছবি পাওয়া যায়নি।'
+                            : 'No separate image is available for this page.'),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Image.file(
+                          File(imagePath),
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, error, stackTrace) => Center(
+                            child: Text(isBangla ? 'ছবি খোলা যায়নি।' : 'Image could not be opened.'),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                OutlinedButton.icon(
+                  onPressed: !imageAvailable
+                      ? null
+                      : () => setState(() =>
+                          _rotations[_pageIndex] =
+                              (_rotations[_pageIndex] + 270) % 360),
+                  icon: const Icon(Icons.rotate_left),
+                  label: Text(isBangla ? 'বামে ঘোরান' : 'Rotate left'),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: !imageAvailable
+                      ? null
+                      : () => setState(() =>
+                          _rotations[_pageIndex] =
+                              (_rotations[_pageIndex] + 90) % 360),
+                  icon: const Icon(Icons.rotate_right),
+                  label: Text(isBangla ? 'ডানে ঘোরান' : 'Rotate right'),
+                ),
+                const Spacer(),
+                IconButton(
+                  tooltip: isBangla ? 'আগের পৃষ্ঠা' : 'Previous page',
+                  onPressed: _pageIndex == 0
+                      ? null
+                      : () => setState(() => _pageIndex--),
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                IconButton(
+                  tooltip: isBangla ? 'পরের পৃষ্ঠা' : 'Next page',
+                  onPressed: _pageIndex >= widget.pageImagePaths.length - 1
+                      ? null
+                      : () => setState(() => _pageIndex++),
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
+            _cropSlider(
+              isBangla ? 'বাম' : 'Left',
+              _left[_pageIndex],
+              (value) => setState(() => _left[_pageIndex] = value),
+            ),
+            _cropSlider(
+              isBangla ? 'উপর' : 'Top',
+              _top[_pageIndex],
+              (value) => setState(() => _top[_pageIndex] = value),
+            ),
+            _cropSlider(
+              isBangla ? 'ডান' : 'Right',
+              _right[_pageIndex],
+              (value) => setState(() => _right[_pageIndex] = value),
+            ),
+            _cropSlider(
+              isBangla ? 'নিচ' : 'Bottom',
+              _bottom[_pageIndex],
+              (value) => setState(() => _bottom[_pageIndex] = value),
+            ),
+            _adjustmentSlider(
+              isBangla ? 'উজ্জ্বলতা' : 'Brightness',
+              _brightness[_pageIndex],
+              (value) => setState(() => _brightness[_pageIndex] = value),
+            ),
+            _adjustmentSlider(
+              isBangla ? 'কনট্রাস্ট' : 'Contrast',
+              _contrast[_pageIndex],
+              (value) => setState(() => _contrast[_pageIndex] = value),
+            ),
+            CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              value: _blackAndWhite[_pageIndex],
+              onChanged: !imageAvailable
+                  ? null
+                  : (value) => setState(
+                        () => _blackAndWhite[_pageIndex] = value ?? false,
+                      ),
+              title: Text(isBangla ? 'সাদা-কালো ডকুমেন্ট উন্নত করুন' : 'Black & white document enhancement'),
+            ),
+            CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              value: _removeShadows[_pageIndex],
+              onChanged: !imageAvailable
+                  ? null
+                  : (value) => setState(
+                        () => _removeShadows[_pageIndex] = value ?? false,
+                      ),
+              title: Text(isBangla ? 'কাগজের ছায়া কমান' : 'Reduce paper shadows'),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(isBangla ? 'বাতিল' : 'Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _result()),
+          child: Text(isBangla ? 'ছবি সংরক্ষণ' : 'Save page images'),
+        ),
+      ],
+    );
+  }
+}
 
 /// Offline-first workspaces shared by Slides, Fonts, AI, Cloud, Forms,
 /// Scan and Database. Each module stores its own versioned records.
@@ -44,6 +335,7 @@ class OfficeWorkspaceScreen extends StatefulWidget {
 }
 
 class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
+  static const MethodChannel _iosScanChannel = MethodChannel('com.offynexbd.offynexbd/document_scanner');
   static const _modules = <String, (String, String, IconData)>{
     'Slides': ('স্লাইডস', 'Presentations', Icons.slideshow_rounded),
     'Fonts': ('ফন্টস', 'Font library', Icons.font_download_rounded),
@@ -59,6 +351,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
   bool _busy = false;
+  String _scanOcrLanguage = 'ben+eng';
   bool _workspaceDataBlocked = false;
   String? _workspaceRecoveryKey;
   String _searchQuery = '';
@@ -394,6 +687,15 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         : widget.module == 'Fonts'
             ? item['fontPath']
             : null;
+    if (widget.module == 'Scan' && item['pageImagePaths'] is List) {
+      try {
+        await ScanDocumentService.deletePageImageCopies(
+          item['pageImagePaths'] as List,
+        );
+      } catch (_) {
+        // Removing the library record must not fail if optional image cleanup fails.
+      }
+    }
     if ((widget.module == 'Scan' || widget.module == 'Fonts') &&
         path is String && path.isNotEmpty) {
       try {
@@ -438,6 +740,150 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     }
   }
 
+  Future<void> _editScanDetails(Map<String, dynamic> item) async {
+    if (_workspaceDataBlocked) return;
+    final titleController = TextEditingController(
+      text: item['title']?.toString() ?? '',
+    );
+    final tagsController = TextEditingController(
+      text: (item['tags'] is List)
+          ? (item['tags'] as List).map((tag) => tag.toString()).join(', ')
+          : '',
+    );
+    final edited = await showDialog<({String title, List<String> tags})>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_bn ? 'স্ক্যানের নাম ও Tags' : 'Scan name and tags'),
+        content: SizedBox(
+          width: 520,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleController,
+                maxLength: 120,
+                decoration: InputDecoration(
+                  labelText: _bn ? 'ডকুমেন্টের নাম' : 'Document name',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: tagsController,
+                maxLength: 300,
+                decoration: InputDecoration(
+                  labelText: _bn ? 'Tags (কমা দিয়ে আলাদা)' : 'Tags (comma separated)',
+                  hintText: _bn ? 'চুক্তি, অফিস, জরুরি' : 'contract, office, urgent',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(_bn ? 'বাতিল' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final tags = tagsController.text
+                  .split(',')
+                  .map((tag) => tag.trim())
+                  .where((tag) => tag.isNotEmpty)
+                  .toSet()
+                  .take(20)
+                  .toList(growable: false);
+              Navigator.pop(dialogContext, (
+                title: titleController.text.trim(),
+                tags: tags,
+              ));
+            },
+            child: Text(_bn ? 'সংরক্ষণ' : 'Save'),
+          ),
+        ],
+      ),
+    );
+    // Keep controllers alive until the dialog's reverse transition has removed
+    // its TextFields from the tree; disposing immediately after Navigator.pop
+    // triggers use-after-dispose assertions during the exit animation.
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    titleController.dispose();
+    tagsController.dispose();
+    if (edited == null || !mounted) return;
+    if (edited.title.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn ? 'ডকুমেন্টের নাম খালি রাখা যাবে না।' : 'A scan name is required.'),
+      ));
+      return;
+    }
+    final updatedItem = <String, dynamic>{
+      ...item,
+      'title': edited.title,
+      'tags': edited.tags,
+      'updatedAt': DateTime.now().toIso8601String(),
+    };
+    final updated = _items
+        .map((entry) => entry['id'] == item['id'] ? updatedItem : entry)
+        .toList(growable: false);
+    await _save(updated);
+    if (mounted) setState(() => _items = updated);
+
+    final writerId = item['writerDocumentId']?.toString().trim() ?? '';
+    if (writerId.isNotEmpty) {
+      try {
+        final documents = await loadDocuments();
+        if (!writerLibraryDataBlocked) {
+          final index = documents.indexWhere(
+            (document) => document['id']?.toString() == writerId,
+          );
+          if (index >= 0) {
+            documents[index] = {
+              ...documents[index],
+              'title': edited.title,
+              'updated': DateTime.now().toIso8601String(),
+            };
+            await storeDocuments(documents);
+          }
+        }
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(_bn
+                ? 'Scan-এর নাম সংরক্ষিত হয়েছে; Writer শিরোনাম আপডেট করা যায়নি।'
+                : 'Scan name was saved, but the linked Writer title could not be updated.'),
+          ));
+        }
+      }
+    }
+  }
+
+  Future<bool> _confirmReplacingWholeScanText(
+    Map<String, dynamic> item,
+  ) async {
+    if (item['wholeTextCorrected'] != true) return true;
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(_bn ? 'সংশোধিত OCR লেখা প্রতিস্থাপন?' : 'Replace corrected OCR text?'),
+            content: Text(_bn
+                ? 'পৃষ্ঠা বা পৃষ্ঠা-ছবি থেকে নতুন OCR তৈরি করলে পুরো ডকুমেন্টে করা আগের সংশোধন প্রতিস্থাপিত হবে। চালিয়ে যাবেন?'
+                : 'New OCR from individual pages or page images will replace the previous whole-document text correction. Continue?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(_bn ? 'বাতিল' : 'Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(_bn ? 'চালিয়ে যান' : 'Continue'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
   Future<void> _reviewScanText(Map<String, dynamic> item) async {
     if (_workspaceDataBlocked) return;
     final controller = TextEditingController(text: item['content']?.toString() ?? '');
@@ -471,8 +917,13 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         ],
       ),
     );
+    // showDialog completes at pop time, before its reverse transition finishes.
+    await Future<void>.delayed(const Duration(milliseconds: 250));
     controller.dispose();
     if (edited == null || !mounted) return;
+    List<Map<String, dynamic>>? previousWriterDocuments;
+    var writerDocumentsWriteAttempted = false;
+    var scanRecordCommitted = false;
     try {
       final writerId = item['writerDocumentId']?.toString().trim().isNotEmpty == true
           ? item['writerDocumentId'].toString()
@@ -480,17 +931,18 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       final updatedItem = <String, dynamic>{
         ...item,
         'content': edited,
+        'wholeTextCorrected': true,
         'updatedAt': DateTime.now().toIso8601String(),
         if (edited.trim().isNotEmpty) 'writerDocumentId': writerId,
       };
       final updatedItems = _items
           .map((entry) => entry['id'] == item['id'] ? updatedItem : entry)
           .toList(growable: false);
-      await _save(updatedItems);
-      if (!mounted) return;
-      setState(() => _items = updatedItems);
-
-      final documents = await loadDocuments();
+      if (edited.trim().isNotEmpty && writerLibraryDataBlocked) {
+        throw StateError('Writer library is protected because its stored data needs recovery.');
+      }
+      previousWriterDocuments = await loadDocuments();
+      final documents = List<Map<String, dynamic>>.from(previousWriterDocuments!);
       final index = documents.indexWhere((document) => document['id']?.toString() == writerId);
       final writerRecord = <String, dynamic>{
         if (index >= 0) ...documents[index],
@@ -508,16 +960,423 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       } else if (edited.trim().isNotEmpty) {
         documents.add(writerRecord);
       }
-      await storeDocuments(documents);
+      if (index >= 0 || edited.trim().isNotEmpty) {
+        writerDocumentsWriteAttempted = true;
+        await storeDocuments(documents);
+      }
+      await _save(updatedItems);
+      scanRecordCommitted = true;
+      if (!mounted) return;
+      setState(() => _items = updatedItems);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(_bn ? 'OCR লেখা সংশোধন করে সংরক্ষণ হয়েছে।' : 'Corrected OCR text saved.')),
       );
     } catch (error) {
+      if (!scanRecordCommitted && writerDocumentsWriteAttempted &&
+          previousWriterDocuments != null) {
+        try {
+          await storeDocuments(previousWriterDocuments!);
+        } catch (_) {
+          // Keep the original error; the existing Scan text remains recoverable.
+        }
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text((_bn ? 'OCR লেখা সংরক্ষণ ব্যর্থ: ' : 'Could not save OCR text: ') + error.toString())),
         );
+      }
+    }
+  }
+
+  Future<void> _editScanPages(Map<String, dynamic> item) async {
+    if (_workspaceDataBlocked) return;
+    if (!await _confirmReplacingWholeScanText(item) || !mounted) return;
+    final rawPages = item['pageTexts'];
+    if (rawPages is! List || rawPages.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn ? 'এই PDF-এর জন্য আলাদা পৃষ্ঠা OCR লেখা নেই.' : 'Page-by-page OCR text is not available for this PDF.'),
+      ));
+      return;
+    }
+    final pageCount = item['pageCount'] is num
+        ? (item['pageCount'] as num).toInt()
+        : rawPages.length;
+    if (pageCount < 1 || pageCount > ScanDocumentService.maxPages) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn
+            ? 'স্ক্যানের পৃষ্ঠা সংখ্যা সঠিক নয়; মূল PDF অক্ষত আছে।'
+            : 'The Scan page count is invalid; the original PDF is unchanged.'),
+      ));
+      return;
+    }
+    final alignedPages = ScanDocumentService.alignRecognizedPages(
+      rawPages.map((value) => value?.toString() ?? ''),
+      pageCount,
+    );
+    final rawConfidence = item['pageConfidence'];
+    final confidenceValues = ScanDocumentService.alignRecognizedPageConfidence(
+      rawConfidence is List
+          ? rawConfidence.map((value) => value is num ? value.toDouble() : null)
+          : const <double?>[],
+      pageCount,
+    );
+    final controllers = alignedPages
+        .map((value) => TextEditingController(text: value))
+        .toList();
+    final edited = await showDialog<List<String>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_bn ? 'পৃষ্ঠা অনুযায়ী OCR সংশোধন' : 'Edit OCR by page'),
+        content: SizedBox(
+          width: 620,
+          height: 520,
+          child: ListView.separated(
+            itemCount: controllers.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            itemBuilder: (_, index) {
+              final rawScore = index < confidenceValues.length
+                  ? confidenceValues[index]
+                  : null;
+              final scoreLabel = rawScore is num
+                  ? '${rawScore.toStringAsFixed(0)}%'
+                  : (_bn ? 'পাওয়া যায়নি' : 'Unavailable');
+              return TextField(
+                controller: controllers[index],
+                minLines: 3,
+                maxLines: 7,
+                maxLength: 30000,
+                decoration: InputDecoration(
+                  labelText: _bn
+                      ? 'পৃষ্ঠা ${index + 1} · OCR Confidence: $scoreLabel'
+                      : 'Page ${index + 1} · OCR confidence: $scoreLabel',
+                  border: const OutlineInputBorder(),
+                ),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(_bn ? 'বাতিল' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              dialogContext,
+              controllers.map((controller) => controller.text).toList(),
+            ),
+            child: Text(_bn ? 'সংরক্ষণ' : 'Save'),
+          ),
+        ],
+      ),
+    );
+    // Do not dispose TextEditingControllers while the closing dialog still
+    // has mounted TextFields during its reverse transition.
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    for (final controller in controllers) {
+      controller.dispose();
+    }
+    if (edited == null || !mounted) return;
+    final combined = ScanDocumentService.combineRecognizedPages(edited);
+    if (combined.length > 100000) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn
+            ? 'সব পৃষ্ঠার OCR লেখা সর্বোচ্চ ১,০০,০০০ অক্ষরের মধ্যে রাখুন।'
+            : 'Combined page OCR text must not exceed 100,000 characters.'),
+      ));
+      return;
+    }
+    List<Map<String, dynamic>>? previousWriterDocuments;
+    var writerDocumentsWriteAttempted = false;
+    var scanRecordCommitted = false;
+    try {
+      final existingWriterId = item['writerDocumentId']?.toString().trim() ?? '';
+      final writerId = existingWriterId.isNotEmpty
+          ? existingWriterId
+          : combined.isNotEmpty
+              ? DateTime.now().microsecondsSinceEpoch.toString()
+              : '';
+      if (writerId.isNotEmpty && writerLibraryDataBlocked) {
+        throw StateError('Writer library is protected because its stored data needs recovery.');
+      }
+      final updatedItem = <String, dynamic>{
+        ...item,
+        'pageTexts': edited,
+        'content': combined,
+        'wholeTextCorrected': false,
+        if (writerId.isNotEmpty) 'writerDocumentId': writerId,
+        'updatedAt': DateTime.now().toIso8601String(),
+      };
+      final updatedItems = _items
+          .map((entry) => entry['id'] == item['id'] ? updatedItem : entry)
+          .toList(growable: false);
+      if (writerId.isNotEmpty) {
+        if (writerLibraryDataBlocked) {
+          throw StateError('Writer library is protected because its stored data needs recovery.');
+        }
+        previousWriterDocuments = await loadDocuments();
+        final documents = List<Map<String, dynamic>>.from(previousWriterDocuments!);
+        final index = documents.indexWhere(
+          (document) => document['id']?.toString() == writerId,
+        );
+        final writerRecord = <String, dynamic>{
+          if (index >= 0) ...documents[index],
+          'id': writerId,
+          'title': updatedItem['title']?.toString() ?? 'Scanned document',
+          'content': PdfToDocumentService.plainTextToDelta(combined),
+          'updated': DateTime.now().toIso8601String(),
+          'source': updatedItem['source']?.toString() ?? 'native_document_scan',
+          'scanPdfPath': updatedItem['scanPdfPath'],
+          if (updatedItem['pageCount'] is num) 'pageCount': updatedItem['pageCount'],
+          'ocrLanguage': updatedItem['ocrLanguage']?.toString() ?? 'ben+eng',
+        };
+        if (index >= 0) {
+          documents[index] = writerRecord;
+        } else if (combined.isNotEmpty) {
+          documents.add(writerRecord);
+        }
+        writerDocumentsWriteAttempted = true;
+        await storeDocuments(documents);
+      }
+      await _save(updatedItems);
+      scanRecordCommitted = true;
+      if (!mounted) return;
+      setState(() => _items = updatedItems);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_bn
+              ? 'পৃষ্ঠা অনুযায়ী OCR সংশোধন সংরক্ষিত হয়েছে।'
+              : 'Page-by-page OCR corrections saved.'),
+        ));
+      }
+    } catch (error) {
+      if (!scanRecordCommitted && writerDocumentsWriteAttempted &&
+          previousWriterDocuments != null) {
+        try {
+          await storeDocuments(previousWriterDocuments!);
+        } catch (_) {
+          // Keep the original failure; the Scan and Writer copies remain recoverable.
+        }
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text((_bn ? 'পৃষ্ঠা সংশোধন সংরক্ষণ ব্যর্থ: ' : 'Could not save page corrections: ') + error.toString()),
+        ));
+      }
+    }
+  }
+
+  Future<void> _editScanPageImages(Map<String, dynamic> item) async {
+    if (_workspaceDataBlocked) return;
+    if (!await _confirmReplacingWholeScanText(item) || !mounted) return;
+    final rawPaths = item['pageImagePaths'];
+    if (rawPaths is! List || rawPaths.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn
+            ? 'এই Imported PDF-এর আলাদা পৃষ্ঠা-ছবি নেই।'
+            : 'Separate page images are not available for this imported PDF.'),
+      ));
+      return;
+    }
+
+    final pageCount = item['pageCount'] is num
+        ? (item['pageCount'] as num).toInt()
+        : rawPaths.length;
+    if (pageCount < 1 || pageCount > ScanDocumentService.maxPages) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn
+            ? 'স্ক্যানের পৃষ্ঠা সংখ্যা সঠিক নয়; মূল PDF অক্ষত আছে।'
+            : 'The Scan page count is invalid; the original PDF is unchanged.'),
+      ));
+      return;
+    }
+    final paths = List<String?>.filled(pageCount, null);
+    for (var index = 0; index < rawPaths.length && index < pageCount; index++) {
+      final value = rawPaths[index];
+      if (value is String && value.trim().isNotEmpty) paths[index] = value;
+    }
+
+    var availablePageImages = 0;
+    for (final path in paths) {
+      if (path == null) continue;
+      try {
+        if (await File(path).exists()) availablePageImages++;
+      } catch (_) {
+        // Missing page images remain independently unavailable.
+      }
+    }
+    if (!mounted) return;
+    if (availablePageImages == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn
+            ? 'পৃষ্ঠা-ছবির ফাইল পাওয়া যায়নি। মূল PDF অক্ষত আছে।'
+            : 'Page-image files could not be found. The original PDF is unchanged.'),
+      ));
+      return;
+    }
+
+    final edits = await showDialog<List<_ScanPageImageEdit>>(
+      context: context,
+      builder: (_) => _ScanPageImageEditorDialog(
+        pageImagePaths: paths,
+        isBangla: _bn,
+      ),
+    );
+    if (edits == null || !mounted) return;
+
+    final rawTexts = item['pageTexts'] is List
+        ? item['pageTexts'] as List
+        : const [];
+    final pageTexts = ScanDocumentService.alignRecognizedPages(
+      rawTexts.map((value) => value?.toString() ?? ''),
+      pageCount,
+    ).toList(growable: true);
+    final rawScores = item['pageConfidence'] is List
+        ? item['pageConfidence'] as List
+        : const [];
+    final pageConfidence = ScanDocumentService.alignRecognizedPageConfidence(
+      rawScores is List
+          ? rawScores.map((value) => value is num ? value.toDouble() : null)
+          : const <double?>[],
+      pageCount,
+    ).toList(growable: true);
+
+    var editedCount = 0;
+    var scanRecordCommitted = false;
+    List<Map<String, dynamic>>? previousWriterDocuments;
+    var writerDocumentsWriteAttempted = false;
+    final supersededPageImages = <String>[];
+    final newlyCreatedPageImages = <String>[];
+    try {
+      for (var index = 0; index < pageCount; index++) {
+        final sourcePath = paths[index];
+        if (sourcePath == null) continue;
+        final edit = edits[index];
+        final changed = edit.rotationDegrees != 0 ||
+            edit.cropLeft != 0 ||
+            edit.cropTop != 0 ||
+            edit.cropRight != 0 ||
+            edit.cropBottom != 0 ||
+            edit.brightness != 1 ||
+            edit.contrast != 1 ||
+            edit.blackAndWhite ||
+            edit.removeShadows;
+        if (!changed) continue;
+
+        final sourceFile = File(sourcePath);
+        if (!await sourceFile.exists()) continue;
+        final source = await sourceFile.readAsBytes();
+        if (source.isEmpty ||
+            source.length > ScanDocumentService.maxOcrImageBytes ||
+            !PdfToDocumentService.hasValidImageSignature(source, 'page.png')) {
+          throw const FormatException('An imported PDF page image is invalid or oversized.');
+        }
+        final transformed = ScanDocumentService.transformPageImage(
+          source,
+          rotationDegrees: edit.rotationDegrees,
+          cropLeft: edit.cropLeft,
+          cropTop: edit.cropTop,
+          cropRight: edit.cropRight,
+          cropBottom: edit.cropBottom,
+          brightness: edit.brightness,
+          contrast: edit.contrast,
+          blackAndWhite: edit.blackAndWhite,
+          removeShadows: edit.removeShadows,
+        );
+        final replacementPath = await ScanDocumentService.savePageImageCopy(
+          transformed,
+          pageNumber: index + 1,
+        );
+        paths[index] = replacementPath;
+        newlyCreatedPageImages.add(replacementPath);
+        supersededPageImages.add(sourcePath);
+        try {
+          final recognition =
+              await PdfToDocumentService.recognizeImageWithConfidence(
+            transformed,
+            sourceName: 'edited_pdf_page_${index + 1}.png',
+            language: item['ocrLanguage']?.toString() ?? 'ben+eng',
+          );
+          pageTexts[index] = recognition.text;
+          pageConfidence[index] = recognition.confidence;
+        } catch (_) {
+          // Do not leave OCR text claiming to represent an edited image.
+          pageTexts[index] = '';
+          pageConfidence[index] = null;
+        }
+        editedCount++;
+      }
+
+      if (editedCount == 0) return;
+      final combined = ScanDocumentService.combineRecognizedPages(pageTexts);
+      final updatedItem = <String, dynamic>{
+        ...item,
+        'pageImagePaths': paths,
+        'pageTexts': pageTexts,
+        'pageConfidence': pageConfidence,
+        'content': combined,
+        'wholeTextCorrected': false,
+        'updatedAt': DateTime.now().toIso8601String(),
+      };
+      final updatedItems = _items
+          .map((entry) => entry['id'] == item['id'] ? updatedItem : entry)
+          .toList(growable: false);
+
+      final writerId = item['writerDocumentId']?.toString().trim() ?? '';
+      if (writerId.isNotEmpty) {
+        if (writerLibraryDataBlocked) {
+          throw StateError('Writer library is protected because its stored data needs recovery.');
+        }
+        previousWriterDocuments = await loadDocuments();
+        final documents = List<Map<String, dynamic>>.from(previousWriterDocuments!);
+        final writerIndex = documents.indexWhere(
+          (document) => document['id']?.toString() == writerId,
+        );
+        if (writerIndex >= 0) {
+          documents[writerIndex] = {
+            ...documents[writerIndex],
+            'content': PdfToDocumentService.plainTextToDelta(combined),
+            'updated': DateTime.now().toIso8601String(),
+            'ocrLanguage': item['ocrLanguage']?.toString() ?? 'ben+eng',
+            'pageCount': pageCount,
+          };
+          writerDocumentsWriteAttempted = true;
+          await storeDocuments(documents);
+        }
+      }
+      await _save(updatedItems);
+      scanRecordCommitted = true;
+      if (!mounted) return;
+      setState(() => _items = updatedItems);
+      // Retain superseded page images until the linked Writer update succeeds.
+      // A failed Writer sync must not destroy the previous recoverable copies.
+      await ScanDocumentService.deletePageImageCopies(supersededPageImages);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_bn
+              ? '$editedCountটি পৃষ্ঠা-ছবি আলাদাভাবে সম্পাদনা ও সংরক্ষণ হয়েছে। মূল PDF অপরিবর্তিত আছে।'
+              : '$editedCount page images were edited and saved separately. The original PDF remains unchanged.'),
+        ));
+      }
+    } catch (error) {
+      // If the Scan record was not committed, replacement page images are
+      // unreferenced temporary derivatives and must not accumulate. Once the
+      // record is committed, keep them because it may already reference them.
+      if (!scanRecordCommitted) {
+        if (writerDocumentsWriteAttempted && previousWriterDocuments != null) {
+          try {
+            await storeDocuments(previousWriterDocuments!);
+          } catch (_) {
+            // Keep the primary error; the old Scan page files remain untouched.
+          }
+        }
+        await ScanDocumentService.deletePageImageCopies(newlyCreatedPageImages);
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text((_bn ? 'পৃষ্ঠা-ছবি সম্পাদনা ব্যর্থ: ' : 'Page-image editing failed: ') + error.toString()),
+        ));
       }
     }
   }
@@ -617,6 +1476,32 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     }
   }
 
+  Future<void> _printScan(Map<String, dynamic> item) async {
+    final path = item['scanPdfPath'];
+    if (path is! String || path.isEmpty) return;
+    try {
+      final file = File(path);
+      if (!await file.exists()) {
+        throw const FileSystemException('Saved scan PDF was not found.');
+      }
+      final bytes = Uint8List.fromList(await file.readAsBytes());
+      PdfToDocumentService.validatePdfBytes(bytes);
+      final title = item['title']?.toString().trim();
+      final safeTitle = (title == null || title.isEmpty ? 'OFFYNEXBD-Scan' : title)
+          .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+      await Printing.layoutPdf(
+        name: '$safeTitle.pdf',
+        onLayout: (_) async => bytes,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text((_bn ? 'PDF প্রিন্ট ব্যর্থ: ' : 'PDF print failed: ') + error.toString()),
+        ));
+      }
+    }
+  }
+
   Future<void> _shareScan(Map<String, dynamic> item) async {
     final path = item['scanPdfPath'];
     if (path is! String || path.isEmpty) return;
@@ -636,32 +1521,619 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     }
   }
 
+  Future<void> _importScanPdf() async {
+    if (_busy || _workspaceDataBlocked) return;
+    setState(() => _busy = true);
+    ScanCaptureResult? capturedForCleanup;
+    List<Map<String, dynamic>>? previousWriterDocuments;
+    var writerDocumentsWriteAttempted = false;
+    var scanRecordCommitted = false;
+    try {
+      final picked = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+      );
+      if (picked == null) return;
+      final fileSize = picked.lengthSync() ?? await picked.length() ?? 0;
+      if (fileSize <= 0 || fileSize > ScanDocumentService.maxPdfBytes) {
+        throw const FormatException('PDF must be between 1 byte and 50 MB.');
+      }
+      final bytes = await picked.readAsBytes();
+      if (bytes.length != fileSize) {
+        throw const FileSystemException('The selected PDF changed while being read.');
+      }
+      final captured = await ScanDocumentService.captureImportedPdf(
+        bytes,
+        sourceName: picked.name,
+        ocrLanguage: _scanOcrLanguage,
+      );
+      capturedForCleanup = captured;
+      final recognizedText = captured.recognizedText;
+      final writerDocumentId = recognizedText.isEmpty
+          ? null
+          : DateTime.now().microsecondsSinceEpoch.toString();
+      final scanRecord = <String, dynamic>{
+        'id': DateTime.now().microsecondsSinceEpoch.toString(),
+        'writerDocumentId': writerDocumentId,
+        'title': ScanDocumentService.displayTitleFromPdfFileName(picked.name),
+        'content': recognizedText,
+        'updatedAt': DateTime.now().toIso8601String(),
+        'source': 'imported_pdf_scan',
+        'pageTexts': captured.recognizedPages,
+        'pageConfidence': captured.recognizedPageConfidence,
+        'pageImagePaths': captured.pageImagePaths,
+        'scanPdfPath': captured.pdfPath,
+        'pageCount': captured.pageCount,
+        'ocrLanguage': _scanOcrLanguage,
+        'originalFileName': picked.name,
+      };
+      // Save the Writer link first, then commit the Scan library record.
+      // If the second write fails, restore Writer and remove the staged Scan
+      // PDF/page-image copies rather than leaving a half-imported record.
+      if (writerDocumentId != null) {
+        if (writerLibraryDataBlocked) {
+          throw StateError('Writer library is protected because its stored data needs recovery.');
+        }
+        previousWriterDocuments = await loadDocuments();
+        final documents = [...previousWriterDocuments!, {
+          'id': writerDocumentId,
+          'title': scanRecord['title'],
+          'content': PdfToDocumentService.plainTextToDelta(recognizedText),
+          'updated': DateTime.now().toIso8601String(),
+          'source': 'imported_pdf_scan',
+          'scanPdfPath': captured.pdfPath,
+          'pageCount': captured.pageCount,
+          'ocrLanguage': _scanOcrLanguage,
+        }];
+        writerDocumentsWriteAttempted = true;
+        await storeDocuments(documents);
+      }
+      final updatedScans = [scanRecord, ..._items];
+      await _save(updatedScans);
+      scanRecordCommitted = true;
+      if (!mounted) return;
+      setState(() => _items = updatedScans);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn
+            ? '${captured.pageCount} পৃষ্ঠার PDF Scan-এ সংরক্ষিত হয়েছে। ${recognizedText.isEmpty ? 'OCR লেখা পাওয়া যায়নি।' : 'OCR লেখা Writer-এও সংরক্ষিত হয়েছে।'}'
+            : 'Imported PDF saved as a ${captured.pageCount}-page scan. ${recognizedText.isEmpty ? 'No OCR text was detected.' : 'OCR text was also saved to Writer.'}'),
+        action: SnackBarAction(
+          label: _bn ? 'PDF দেখুন' : 'View PDF',
+          onPressed: () => _openScanPdf(scanRecord),
+        ),
+      ));
+    } catch (error) {
+      if (!scanRecordCommitted && writerDocumentsWriteAttempted &&
+          previousWriterDocuments != null) {
+        try {
+          await storeDocuments(previousWriterDocuments!);
+        } catch (_) {
+          // Keep the primary import error; the source file remains recoverable.
+        }
+      }
+      if (!scanRecordCommitted && capturedForCleanup != null) {
+        await ScanDocumentService.deletePageImageCopies(
+          capturedForCleanup!.pageImagePaths,
+        );
+        await ScanDocumentService.deleteManagedScanPdf(
+          capturedForCleanup!.pdfPath,
+        );
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${_bn ? 'PDF Scan Import ব্যর্থ' : 'PDF scan import failed'}: $error'),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<List<_ScanImagePage>?> _prepareScanImagePages(
+    List<_ScanImagePage> selected,
+  ) async {
+    final pages = List<_ScanImagePage>.from(selected);
+    if (!mounted) return null;
+    return showDialog<List<_ScanImagePage>>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          title: Text(_bn ? 'স্ক্যান পৃষ্ঠা সাজান' : 'Arrange scan pages'),
+          content: SizedBox(
+            width: 520,
+            height: 420,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_bn
+                    ? 'টেনে পৃষ্ঠার ক্রম বদলান; বাদ দিতে মুছুন চাপুন।'
+                    : 'Drag to reorder pages; use remove to exclude a page.'),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: ReorderableListView.builder(
+                    itemCount: pages.length,
+                    onReorderItem: (oldIndex, newIndex) {
+                      refresh(() {
+                        final page = pages.removeAt(oldIndex);
+                        pages.insert(newIndex, page);
+                      });
+                    },
+                    itemBuilder: (context, index) {
+                      final page = pages[index];
+                      return ListTile(
+                        key: ValueKey('${page.path ?? page.name}-$index'),
+                        leading: const Icon(Icons.drag_handle),
+                        title: Text(
+                          page.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          (_bn ? 'পৃষ্ঠা ' : 'Page ') + (index + 1).toString(),
+                        ),
+                        trailing: IconButton(
+                          tooltip: _bn ? 'পৃষ্ঠা বাদ দিন' : 'Remove page',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => refresh(() => pages.removeAt(index)),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(_bn ? 'বাতিল' : 'Cancel'),
+            ),
+            FilledButton(
+              onPressed: pages.isEmpty
+                  ? null
+                  : () => Navigator.pop(
+                        dialogContext,
+                        List<_ScanImagePage>.unmodifiable(pages),
+                      ),
+              child: Text(_bn ? 'পরবর্তী ধাপ' : 'Continue'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<_ScanImagePage?> _cropScanImage(_ScanImagePage source) async {
+    final originalPath = source.path;
+    if (originalPath == null || originalPath.isEmpty) return source;
+    final dot = source.name.lastIndexOf('.');
+    final baseName = dot > 0 ? source.name.substring(0, dot) : source.name;
+
+    var workingPath = originalPath;
+    var workingName = source.name;
+    var nativeCropCreatedFile = false;
+    if (Platform.isAndroid || Platform.isIOS) {
+      final cropped = await ImageCropper().cropImage(
+        sourcePath: originalPath,
+        compressFormat: ImageCompressFormat.jpg,
+        compressQuality: 92,
+        uiSettings: [
+          AndroidUiSettings(
+            toolbarTitle: _bn ? 'স্ক্যান পৃষ্ঠা Crop ও Rotate' : 'Crop and rotate page',
+            lockAspectRatio: false,
+            hideBottomControls: false,
+          ),
+          IOSUiSettings(
+            title: _bn ? 'স্ক্যান পৃষ্ঠা Crop ও Rotate' : 'Crop and rotate page',
+            rotateButtonsHidden: false,
+            rotateClockwiseButtonHidden: false,
+          ),
+        ],
+      );
+      if (cropped == null) return null;
+      workingPath = cropped.path;
+      workingName = '${baseName}_edited.jpg';
+      nativeCropCreatedFile = workingPath != originalPath;
+    } else if (!Platform.isWindows && !Platform.isMacOS) {
+      return source;
+    }
+
+    try {
+      // All platforms share the same final adjustment stage so imported
+      // images, webcam pages and native camera scans expose the same controls.
+      final edits = await showDialog<List<_ScanPageImageEdit>>(
+        context: context,
+        builder: (_) => _ScanPageImageEditorDialog(
+          pageImagePaths: [workingPath],
+          isBangla: _bn,
+        ),
+      );
+      if (edits == null || edits.isEmpty) {
+        if (nativeCropCreatedFile) {
+          try {
+            await File(workingPath).delete();
+          } catch (_) {}
+        }
+        return null;
+      }
+      final edit = edits.first;
+      final changed = edit.rotationDegrees != 0 ||
+          edit.cropLeft != 0 ||
+          edit.cropTop != 0 ||
+          edit.cropRight != 0 ||
+          edit.cropBottom != 0 ||
+          edit.brightness != 1 ||
+          edit.contrast != 1 ||
+          edit.blackAndWhite ||
+          edit.removeShadows;
+      if (!changed) {
+        if (!nativeCropCreatedFile) return source;
+        return _ScanImagePage(
+          name: workingName,
+          path: workingPath,
+          size: await File(workingPath).length(),
+          readBytes: () => File(workingPath).readAsBytes(),
+        );
+      }
+
+      final originalBytes = await File(workingPath).readAsBytes();
+      final transformed = ScanDocumentService.transformPageImage(
+        originalBytes,
+        rotationDegrees: edit.rotationDegrees,
+        cropLeft: edit.cropLeft,
+        cropTop: edit.cropTop,
+        cropRight: edit.cropRight,
+        cropBottom: edit.cropBottom,
+        brightness: edit.brightness,
+        contrast: edit.contrast,
+        blackAndWhite: edit.blackAndWhite,
+        removeShadows: edit.removeShadows,
+      );
+      final temporaryDirectory = await getTemporaryDirectory();
+      final editedFile = File(
+        '${temporaryDirectory.path}/offynex_scan_page_${DateTime.now().microsecondsSinceEpoch}.png',
+      );
+      try {
+        await editedFile.writeAsBytes(transformed, flush: true);
+      } catch (_) {
+        if (await editedFile.exists()) await editedFile.delete();
+        rethrow;
+      }
+      if (nativeCropCreatedFile) {
+        try {
+          await File(workingPath).delete();
+        } catch (_) {}
+      }
+      return _ScanImagePage(
+        name: '${baseName}_edited.png',
+        path: editedFile.path,
+        size: transformed.length,
+        readBytes: () => editedFile.readAsBytes(),
+      );
+    } catch (_) {
+      if (nativeCropCreatedFile) {
+        try {
+          final file = File(workingPath);
+          if (await file.exists()) await file.delete();
+        } catch (_) {}
+      }
+      rethrow;
+    }
+  }
+
+  Future<List<_ScanImagePage>> _captureDesktopPhysicalScannerPages({
+    required List<String> temporaryPaths,
+  }) async {
+    final devices = await ScanDesktopCaptureService.discoverPhysicalScanners();
+    if (!mounted) return const [];
+    if (devices.isEmpty) {
+      throw StateError(_bn
+          ? 'কোনো USB/Flatbed Scanner পাওয়া যায়নি। সংযোগ ও ড্রাইভার পরীক্ষা করুন।'
+          : 'No USB/flatbed scanner was found. Check its connection and driver.');
+    }
+    final selectedDevice = await showDialog<Scanner>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(_bn ? 'Physical Scanner নির্বাচন' : 'Choose physical scanner'),
+        children: devices.map((device) => SimpleDialogOption(
+          onPressed: () => Navigator.pop(dialogContext, device),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(device.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text('${device.vendor} · ${device.model} · ${device.type}',
+                    style: const TextStyle(fontSize: 12)),
+              ],
+            ),
+          ),
+        )).toList(growable: false),
+      ),
+    );
+    if (selectedDevice == null) return const [];
+
+    final pages = <_ScanImagePage>[];
+    while (pages.length < ScanDocumentService.maxPages) {
+      final bytes = await ScanDesktopCaptureService.capturePhysicalScannerPage(
+        selectedDevice,
+      );
+      if (!mounted) break;
+      final pageNumber = pages.length + 1;
+      final temporaryDirectory = await getTemporaryDirectory();
+      final pageFile = File(
+        '${temporaryDirectory.path}/offynex_physical_scan_${DateTime.now().microsecondsSinceEpoch}_$pageNumber.png',
+      );
+      temporaryPaths.add(pageFile.path);
+      await pageFile.writeAsBytes(bytes, flush: true);
+      if (!mounted) break;
+      pages.add(_ScanImagePage(
+        name: 'physical_scan_page_$pageNumber.png',
+        path: pageFile.path,
+        size: bytes.length,
+        readBytes: () => pageFile.readAsBytes(),
+      ));
+      if (pages.length >= ScanDocumentService.maxPages) break;
+      final addAnother = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(_bn ? 'আরেকটি পৃষ্ঠা Scan করবেন?' : 'Scan another page?'),
+          content: Text(_bn
+              ? 'পৃষ্ঠা $pageNumber সংরক্ষিত হয়েছে।'
+              : 'Page $pageNumber has been captured.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(_bn ? 'সম্পন্ন' : 'Finish'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(_bn ? 'পরের পৃষ্ঠা' : 'Next page'),
+            ),
+          ],
+        ),
+      );
+      if (addAnother != true) break;
+    }
+    return pages;
+  }
+
+  Future<List<_ScanImagePage>> _captureDesktopWebcamPages({
+    required List<String> temporaryPaths,
+  }) async {
+    final cameras = await availableCameras();
+    if (cameras.isEmpty) {
+      throw StateError(_bn ? 'কোনো Webcam পাওয়া যায়নি।' : 'No webcam was found.');
+    }
+    final controller = CameraController(
+      cameras.first,
+      ResolutionPreset.high,
+      enableAudio: false,
+    );
+    final pages = <_ScanImagePage>[];
+    try {
+      await controller.initialize();
+      while (pages.length < ScanDocumentService.maxPages) {
+        if (!mounted) break;
+        final capturedPath = await showDialog<String>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(_bn ? 'Webcam দিয়ে পৃষ্ঠা Scan' : 'Scan page with webcam'),
+            content: SizedBox(
+              width: 760,
+              height: 480,
+              child: controller.value.isInitialized
+                  ? CameraPreview(controller)
+                  : const Center(child: CircularProgressIndicator()),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(_bn ? 'বাতিল' : 'Cancel'),
+              ),
+              FilledButton.icon(
+                onPressed: () async {
+                  try {
+                    final picture = await controller.takePicture();
+                    if (dialogContext.mounted) {
+                      Navigator.pop(dialogContext, picture.path);
+                    }
+                  } catch (error) {
+                    if (dialogContext.mounted) {
+                      ScaffoldMessenger.of(dialogContext).showSnackBar(
+                        SnackBar(content: Text(error.toString())),
+                      );
+                    }
+                  }
+                },
+                icon: const Icon(Icons.camera_alt_outlined),
+                label: Text(_bn ? 'ছবি তুলুন' : 'Capture page'),
+              ),
+            ],
+          ),
+        );
+        if (capturedPath == null) break;
+        temporaryPaths.add(capturedPath);
+        final file = File(capturedPath);
+        if (!await file.exists()) {
+          throw const FileSystemException('The webcam image was not saved.');
+        }
+        final size = await file.length();
+        if (size <= 0 || size > ScanDocumentService.maxOcrImageBytes) {
+          throw const FormatException('The webcam image is empty or exceeds 30 MB.');
+        }
+        if (!mounted) break;
+        final pageNumber = pages.length + 1;
+        pages.add(_ScanImagePage(
+          name: 'webcam_scan_page_$pageNumber.jpg',
+          path: capturedPath,
+          size: size,
+          readBytes: () => file.readAsBytes(),
+        ));
+        if (pages.length >= ScanDocumentService.maxPages) break;
+        final addAnother = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(_bn ? 'আরেকটি পৃষ্ঠা Scan করবেন?' : 'Scan another page?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(_bn ? 'সম্পন্ন' : 'Finish'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(_bn ? 'পরের পৃষ্ঠা' : 'Next page'),
+              ),
+            ],
+          ),
+        );
+        if (addAnother != true) break;
+      }
+      return pages;
+    } finally {
+      await controller.dispose();
+    }
+  }
+
   Future<void> _scanImage() async {
     if (_busy) return;
     setState(() => _busy = true);
+    final temporaryScanPaths = <String>[];
+    ScanCaptureResult? capturedForCleanup;
+    List<Map<String, dynamic>>? previousWriterDocuments;
+    var writerDocumentsWriteAttempted = false;
+    var scanRecordCommitted = false;
+    var usedNativeIosScanner = false;
+    var usedNativeDesktopScanner = false;
     try {
       ScanCaptureResult? captured;
       if (Platform.isAndroid) {
-        captured = await ScanDocumentService.captureAndroid();
+        captured = await ScanDocumentService.captureAndroid(ocrLanguage: _scanOcrLanguage);
       } else {
-        // iOS/desktop fallback: import multiple JPEG/PNG pages together and
-        // preserve them as one ordered, multi-page PDF with OCR text.
-        final selectedFiles = await FilePicker.pickFiles(
-          type: FileType.custom,
-          allowedExtensions: const ['jpg', 'jpeg', 'png'],
-        );
-        if (selectedFiles.isEmpty) return;
-        if (selectedFiles.length > ScanDocumentService.maxPages) {
+        // iOS uses VisionKit; Windows/macOS offer webcam and physical-scanner
+        // capture, with image import retained as a separate fallback.
+        final List<_ScanImagePage> pickedFiles;
+        if (Platform.isIOS) {
+          final useCamera = await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: Text(_bn ? 'স্ক্যানের উৎস বেছে নিন' : 'Choose scan source'),
+              content: Text(_bn
+                  ? 'ক্যামেরা দিয়ে কাগজ স্ক্যান করুন অথবা Photos থেকে ছবি নিন।'
+                  : 'Scan paper with the document camera or import images from Photos.'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, null),
+                  child: Text(_bn ? 'বাতিল' : 'Cancel'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: Text(_bn ? 'ছবি Import' : 'Import images'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: Text(_bn ? 'ক্যামেরা Scan' : 'Camera scan'),
+                ),
+              ],
+            ),
+          );
+          if (useCamera == null) return;
+          if (useCamera) {
+            usedNativeIosScanner = true;
+            final paths = await _iosScanChannel.invokeListMethod<String>('scanDocument');
+            if (paths == null || paths.isEmpty) return;
+            temporaryScanPaths.addAll(paths);
+            pickedFiles = paths.map((path) => _ScanImagePage(
+              name: path.split(Platform.pathSeparator).last,
+              path: path,
+              size: File(path).lengthSync(),
+              readBytes: () => File(path).readAsBytes(),
+            )).toList(growable: false);
+          } else {
+            final selected = await FilePicker.pickFiles(
+              type: FileType.custom,
+              allowedExtensions: const ['jpg', 'jpeg', 'png'],
+            );
+            pickedFiles = selected
+                .map(_ScanImagePage.fromPlatformFile)
+                .toList(growable: false);
+          }
+        } else {
+          final desktopSource = await showDialog<String>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: Text(_bn ? 'Desktop Scan-এর উৎস' : 'Desktop scan source'),
+              content: Text(_bn
+                  ? 'Webcam, USB/Flatbed Scanner অথবা ছবি Import বেছে নিন।'
+                  : 'Choose webcam, USB/flatbed scanner, or image import.'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: Text(_bn ? 'বাতিল' : 'Cancel'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, 'import'),
+                  child: Text(_bn ? 'ছবি Import' : 'Import images'),
+                ),
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(dialogContext, 'physical'),
+                  child: Text(_bn ? 'Physical Scanner' : 'Physical scanner'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, 'webcam'),
+                  child: Text(_bn ? 'Webcam Camera' : 'Webcam camera'),
+                ),
+              ],
+            ),
+          );
+          if (desktopSource == null) return;
+          if (desktopSource == 'physical') {
+            usedNativeDesktopScanner = true;
+            pickedFiles = await _captureDesktopPhysicalScannerPages(
+              temporaryPaths: temporaryScanPaths,
+            );
+          } else if (desktopSource == 'webcam') {
+            usedNativeDesktopScanner = true;
+            pickedFiles = await _captureDesktopWebcamPages(
+              temporaryPaths: temporaryScanPaths,
+            );
+          } else {
+            final selected = await FilePicker.pickFiles(
+              type: FileType.custom,
+              allowedExtensions: const ['jpg', 'jpeg', 'png'],
+            );
+            pickedFiles = selected
+                .map(_ScanImagePage.fromPlatformFile)
+                .toList(growable: false);
+          }
+        }
+        if (pickedFiles.isEmpty) return;
+        if (pickedFiles.length > ScanDocumentService.maxPages) {
           throw FormatException(
             _bn
                 ? 'একবারে সর্বোচ্চ ${ScanDocumentService.maxPages}টি পৃষ্ঠা নেওয়া যাবে।'
                 : 'You can scan up to ${ScanDocumentService.maxPages} pages at once.',
           );
         }
+        final arrangedFiles = await _prepareScanImagePages(pickedFiles);
+        if (arrangedFiles == null || arrangedFiles.isEmpty) return;
+        final selectedFiles = <_ScanImagePage>[];
+        for (final original in arrangedFiles) {
+          final edited = await _cropScanImage(original);
+          if (edited == null) return;
+          if (edited.path != null && edited.path != original.path) {
+            temporaryScanPaths.add(edited.path!);
+          }
+          selectedFiles.add(edited);
+        }
         final images = <({String name, Uint8List bytes})>[];
         var totalImageBytes = 0;
         for (final file in selectedFiles) {
-          final fileSize = file.lengthSync() ?? await file.length() ?? 0;
+          final bytes = await file.readBytes();
+          final fileSize = bytes.length;
           if (fileSize <= 0 || fileSize > ScanDocumentService.maxOcrImageBytes) {
             throw const FormatException('Each scan image must be between 1 byte and 30 MB.');
           }
@@ -669,15 +2141,15 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           if (totalImageBytes > ScanDocumentService.maxPdfBytes) {
             throw const FormatException('Combined scan images exceed 50 MB.');
           }
-          final bytes = await file.readAsBytes();
-          if (bytes.length != fileSize) {
-            throw const FileSystemException('A selected scan image changed while being read.');
-          }
           images.add((name: file.name, bytes: bytes));
         }
-        captured = await ScanDocumentService.captureImportedImages(images);
+        captured = await ScanDocumentService.captureImportedImages(
+          images,
+          ocrLanguage: _scanOcrLanguage,
+        );
       }
       if (captured == null) return;
+      capturedForCleanup = captured;
 
       final writerDocumentId = captured.recognizedText.trim().isEmpty
           ? null
@@ -688,19 +2160,24 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         'title': ScanDocumentService.displayTitleFromPdfFileName(captured.fileName),
         'content': captured.recognizedText,
         'updatedAt': DateTime.now().toIso8601String(),
-        'source': Platform.isAndroid ? 'native_document_scan' : 'imported_image_scan',
+        'source': Platform.isAndroid || usedNativeIosScanner || usedNativeDesktopScanner
+            ? 'native_document_scan'
+            : 'imported_image_scan',
+        'pageTexts': captured.recognizedPages,
+        'pageConfidence': captured.recognizedPageConfidence,
         'scanPdfPath': captured.pdfPath,
         'pageCount': captured.pageCount,
-        'ocrLanguage': 'ben+eng',
+        'ocrLanguage': _scanOcrLanguage,
       };
-      final updatedScans = [scanRecord, ..._items];
-      await _save(updatedScans);
-      if (!mounted) return;
-      setState(() => _items = updatedScans);
-
+      // Commit the linked Writer record first. If the Scan metadata write
+      // then fails, restore the previous Writer list and remove only the
+      // newly-created managed scan files.
       if (writerDocumentId != null) {
-        final documents = await loadDocuments();
-        documents.add({
+        if (writerLibraryDataBlocked) {
+          throw StateError('Writer library is protected because its stored data needs recovery.');
+        }
+        previousWriterDocuments = await loadDocuments();
+        final documents = [...previousWriterDocuments!, {
           'id': writerDocumentId,
           'title': scanRecord['title'],
           'content': PdfToDocumentService.plainTextToDelta(captured.recognizedText),
@@ -708,10 +2185,16 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           'source': scanRecord['source'],
           'scanPdfPath': captured.pdfPath,
           'pageCount': captured.pageCount,
-          'ocrLanguage': 'ben+eng',
-        });
+          'ocrLanguage': _scanOcrLanguage,
+        }];
+        writerDocumentsWriteAttempted = true;
         await storeDocuments(documents);
       }
+      final updatedScans = [scanRecord, ..._items];
+      await _save(updatedScans);
+      scanRecordCommitted = true;
+      if (!mounted) return;
+      setState(() => _items = updatedScans);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(_bn
@@ -724,12 +2207,41 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         duration: const Duration(seconds: 8),
       ));
     } catch (e) {
+      if (!scanRecordCommitted && writerDocumentsWriteAttempted &&
+          previousWriterDocuments != null) {
+        try {
+          await storeDocuments(previousWriterDocuments!);
+        } catch (_) {
+          // Preserve the original failure; the recovery copy remains available.
+        }
+      }
+      if (!scanRecordCommitted && capturedForCleanup != null) {
+        await ScanDocumentService.deletePageImageCopies(
+          capturedForCleanup!.pageImagePaths,
+        );
+        await ScanDocumentService.deleteManagedScanPdf(
+          capturedForCleanup!.pdfPath,
+        );
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.toString())),
         );
       }
     } finally {
+      for (final path in temporaryScanPaths) {
+        try {
+          final file = File(path);
+          if (await file.exists()) await file.delete();
+          final parent = file.parent;
+          if (await parent.exists() && await parent.list().isEmpty) {
+            await parent.delete();
+          }
+        } catch (_) {
+          // Temporary camera images are best-effort cleanup; saved scan PDFs
+          // and OCR records are stored separately and remain untouched.
+        }
+      }
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -916,6 +2428,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       'AI Assistant' => _bn
           ? 'বাংলা/ইংরেজি নির্দেশনা ও কাজের খসড়া সংরক্ষণ করুন। প্রকৃত AI উত্তর পেতে নিরাপদ AI service connection প্রয়োজন; এখনো সংযুক্ত নয়।'
           : 'Save Bangla/English prompts and drafts. A secure AI service connection is required for generated answers and is not connected yet.',
+      'Scan' => _bn
+          ? 'Android-এ ক্যামেরা/গ্যালারি দিয়ে Auto Capture, Edge Detection, Perspective Correction, Rotation, Image Cleanup ও Multi-page PDF স্ক্যান করুন। iOS-এ VisionKit document camera এবং Windows/macOS-এ Webcam বা USB/Flatbed Physical Scanner ব্যবহার করুন; ডেস্কটপ Webcam-এর পৃষ্ঠা এখনো ম্যানুয়ালি Crop/Rotate করতে হয়। Imported PDF-এর প্রতিটি পৃষ্ঠার আলাদা ছবি Crop/Rotate ও OCR সংশোধন করা যায়; মূল PDF অপরিবর্তিত থাকে। Windows/macOS/iOS-এ Bengali ও English OCR এবং সমর্থিত ক্ষেত্রে প্রকৃত hOCR Confidence Score পাওয়া যায়; Android-এ বিদ্যমান OCR ব্যবহৃত হয়। Scan-এর নাম, Tags ও OCR লেখা খুঁজুন; OCR সংশোধন Writer-এর লিঙ্কড কপিতেও সংরক্ষিত হয়।'
+          : 'On Android, scan with camera/gallery using auto capture, edge detection, perspective correction, rotation, image cleanup and multi-page PDF. iOS uses VisionKit document capture; Windows/macOS support webcam and USB/flatbed physical scanners. Desktop webcam pages still require manual crop/rotation. Imported PDF pages have independent editable image copies for crop/rotation and OCR while the original PDF remains unchanged. Windows/macOS/iOS use Bengali and English Tesseract OCR with real hOCR confidence when available; Android retains its existing OCR engine. Rename and tag scans, search tags/OCR text, correct OCR per page and sync corrections to the linked Writer copy.',
       'Forms' => _bn
           ? 'প্রতি লাইনে একটি প্রশ্ন লিখুন। সাধারণ লেখা optional short-answer। প্রয়োজন হলে `required text: নাম`, `email: ইমেইল`, `number: বয়স`, `date: তারিখ`, অথবা `choice: বিভাগ | বিকল্প ১ | বিকল্প ২` ব্যবহার করুন। উত্তর স্থানীয়ভাবে সংরক্ষিত হবে; অনলাইন শেয়ারিং এখনো যুক্ত হয়নি।'
           : 'Enter one question per line. Plain lines remain optional short answers. You can use `required text: Name`, `email: Email`, `number: Age`, `date: Date`, or `choice: Department | Sales | Support`. Responses are saved locally; online sharing is not connected yet.',
@@ -1407,7 +2922,10 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (query.isEmpty) return true;
       final title = item['title']?.toString().toLowerCase() ?? '';
       final content = item['content']?.toString().toLowerCase() ?? '';
-      return title.contains(query) || content.contains(query);
+      final tags = item['tags'] is List
+          ? (item['tags'] as List).join(' ').toLowerCase()
+          : '';
+      return title.contains(query) || content.contains(query) || tags.contains(query);
     }).toList(growable: false);
     return Scaffold(
       floatingActionButtonLocation: widget.module == 'Database'
@@ -1486,11 +3004,47 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                     label: Text(_bn ? 'TTF / OTF ফন্ট Import করুন' : 'Import TTF / OTF font'),
                   ),
                 if (widget.module == 'Scan')
-                  FilledButton.icon(
-                    onPressed: _busy ? null : _scanImage,
-                    icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.document_scanner),
-                    label: Text(_busy ? (_bn ? 'স্ক্যান হচ্ছে…' : 'Scanning…') : (_bn ? 'ছবি নির্বাচন করে OCR স্ক্যান' : 'Select image and OCR scan')),
+                  DropdownButtonFormField<String>(
+                    initialValue: _scanOcrLanguage,
+                    decoration: InputDecoration(
+                      labelText: _bn ? 'OCR ভাষা' : 'OCR language',
+                      border: const OutlineInputBorder(),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'ben+eng',
+                        child: Text(_bn ? 'বাংলা + English' : 'Bengali + English'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'ben',
+                        child: Text(_bn ? 'শুধু বাংলা' : 'Bengali only'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'eng',
+                        child: Text(_bn ? 'শুধু English' : 'English only'),
+                      ),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (value) {
+                            if (value != null) {
+                              setState(() => _scanOcrLanguage = value);
+                            }
+                          },
                   ),
+                if (widget.module == 'Scan') ...[
+                  FilledButton.icon(
+                    onPressed: _busy || _workspaceDataBlocked ? null : _scanImage,
+                    icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.document_scanner),
+                    label: Text(_busy ? (_bn ? 'স্ক্যান হচ্ছে…' : 'Scanning…') : (_bn ? 'ক্যামেরা / গ্যালারি থেকে স্ক্যান' : 'Scan from camera / gallery')),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _busy || _workspaceDataBlocked ? null : _importScanPdf,
+                    icon: const Icon(Icons.picture_as_pdf_outlined),
+                    label: Text(_bn ? 'বিদ্যমান PDF Import ও OCR' : 'Import existing PDF & OCR'),
+                  ),
+                ],
                 if (widget.module == 'Cloud') _cloudPanel(),
                 if (widget.module == 'AI Assistant')
                   Card(
@@ -1564,7 +3118,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                       ? Icons.text_fields
                                       : Icons.auto_awesome),
                       title: Text(item['title']?.toString() ?? ''),
-                      subtitle: Text(item['content']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
+                      subtitle: Text(
+                        widget.module == 'Scan' && item['tags'] is List &&
+                                (item['tags'] as List).isNotEmpty
+                            ? '${item['content']?.toString() ?? ''}\nTags: ${(item['tags'] as List).map((tag) => tag.toString()).join(', ')}'
+                            : item['content']?.toString() ?? '',
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       onTap: () => widget.module == 'Scan'
                           ? _openScanPdf(item)
                           : _editItem(item: item),
@@ -1607,6 +3168,13 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                 )
                               : widget.module == 'Scan'
                                   ? Wrap(spacing: 0, children: [
+                                      Tooltip(
+                                        message: _bn ? 'নাম ও Tags সম্পাদনা' : 'Edit name and tags',
+                                        child: IconButton(
+                                          icon: const Icon(Icons.edit_outlined),
+                                          onPressed: () => _editScanDetails(item),
+                                        ),
+                                      ),
                                       IconButton(
                                         tooltip: _bn ? 'Writer-এ খুলুন' : 'Open in Writer',
                                         icon: const Icon(Icons.description_outlined),
@@ -1617,6 +3185,23 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                         icon: const Icon(Icons.text_snippet_outlined),
                                         onPressed: () => _reviewScanText(item),
                                       ),
+                                      if (item['pageTexts'] is List && (item['pageTexts'] as List).isNotEmpty)
+                                        Tooltip(
+                                          message: _bn ? 'পৃষ্ঠা অনুযায়ী OCR সম্পাদনা' : 'Edit OCR by page',
+                                          child: IconButton(
+                                            icon: const Icon(Icons.auto_stories_outlined),
+                                            onPressed: () => _editScanPages(item),
+                                          ),
+                                        ),
+                                      if (item['pageImagePaths'] is List &&
+                                          (item['pageImagePaths'] as List).any(
+                                            (path) => path is String && path.isNotEmpty,
+                                          ))
+                                        IconButton(
+                                          tooltip: _bn ? 'Imported PDF-এর পৃষ্ঠা-ছবি সম্পাদনা' : 'Edit imported PDF page images',
+                                          icon: const Icon(Icons.image_outlined),
+                                          onPressed: () => _editScanPageImages(item),
+                                        ),
                                       IconButton(
                                         tooltip: _bn ? 'PDF দেখুন' : 'View PDF',
                                         icon: const Icon(Icons.picture_as_pdf_outlined),
@@ -1626,6 +3211,11 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                         tooltip: _bn ? 'PDF শেয়ার' : 'Share PDF',
                                         icon: const Icon(Icons.share_outlined),
                                         onPressed: () => _shareScan(item),
+                                      ),
+                                      IconButton(
+                                        tooltip: _bn ? 'PDF প্রিন্ট' : 'Print PDF',
+                                        icon: const Icon(Icons.print_outlined),
+                                        onPressed: () => _printScan(item),
                                       ),
                                       IconButton(
                                         tooltip: _bn ? 'মুছুন' : 'Delete',

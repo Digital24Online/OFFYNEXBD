@@ -5,13 +5,16 @@ import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
 import 'package:xml/xml.dart';
+
+import '../workspace/zip_archive_guard.dart';
 import 'writer_page_break.dart';
-import 'writer_table.dart';
-import 'writer_shapes.dart';
 import 'writer_paragraph_metrics.dart';
+import 'writer_shapes.dart';
+import 'writer_custom_embed.dart';
+import 'writer_table.dart';
 
 class WriterImportedDocument {
-  const WriterImportedDocument({required this.delta, required this.title, required this.format, this.pageLayout, this.headerText = '', this.footerText = '', this.imageAltTexts = const <String, String>{}});
+  const WriterImportedDocument({required this.delta, required this.title, required this.format, this.pageLayout, this.headerText = '', this.footerText = '', this.imageAltTexts = const <String, String>{}, this.warnings = const <String>[]});
   final List<Map<String, dynamic>> delta;
   final String title;
   final String format;
@@ -19,6 +22,8 @@ class WriterImportedDocument {
   final String headerText;
   final String footerText;
   final Map<String, String> imageAltTexts;
+  /// Interchange features detected in the source but not represented faithfully.
+  final List<String> warnings;
 }
 
 /// Safe, bounded DOCX/ODT interchange for editable paragraphs, common
@@ -28,8 +33,8 @@ class WriterDocumentFormatService {
   static const int maxExpandedBytes = 60 * 1024 * 1024;
   static const int maxEntries = 2000;
   static const int maxImageBytes = 15 * 1024 * 1024;
-  static const int maxImportedTableRows = 100;
-  static const int maxImportedTableColumns = 50;
+  static const int maxImportedTableRows = WriterTableBlockEmbed.maxRows;
+  static const int maxImportedTableColumns = WriterTableBlockEmbed.maxColumns;
 
   static Future<WriterImportedDocument> importFile({
     required Uint8List bytes,
@@ -93,16 +98,64 @@ class WriterDocumentFormatService {
       final normalized = await _normalizeOfficeImage(Uint8List.fromList(data), ext);
       if (normalized.bytes.length > maxImageBytes) return null;
       final path = '${imageDirectory.path}/imported_${DateTime.now().microsecondsSinceEpoch}_${savedImages.length}.${normalized.extension}';
-      await File(path).writeAsBytes(normalized.bytes, flush: true);
+      await _writeImageAtomically(File(path), normalized.bytes);
       savedImages[id] = path;
       return path;
     }
 
     final numberingFormats = _docxNumberingFormats(archive);
+    final styleDefinitions = _docxStyleDefinitions(archive, numberingFormats);
     final delta = <Map<String, dynamic>>[];
     for (final child in _elementChildren(body)) {
       if (child.name.local == 'p') {
-        await _appendDocxParagraph(child, _docxParagraphAttributes(child, numberingFormats), delta, saveImage, relationships, imageAltTexts);
+        final paragraphProperties = _firstChild(child, 'pPr');
+        final paragraphStyleElement = paragraphProperties == null
+            ? null
+            : _firstChild(paragraphProperties, 'pStyle');
+        final paragraphStyleId = paragraphStyleElement == null
+            ? null
+            : _attribute(paragraphStyleElement, 'val');
+        final resolvedParagraphStyle = paragraphStyleId == null
+            ? styleDefinitions['__default_paragraph__']
+            : styleDefinitions[paragraphStyleId];
+        final documentDefaultParagraph =
+            styleDefinitions['__doc_default_paragraph__']?['paragraph'];
+        final inheritedParagraph = resolvedParagraphStyle?['paragraph'];
+        final paragraphAttributes = <String, dynamic>{
+          if (documentDefaultParagraph is Map)
+            ...Map<String, dynamic>.from(documentDefaultParagraph),
+          if (inheritedParagraph is Map)
+            ...Map<String, dynamic>.from(inheritedParagraph),
+          ..._docxParagraphAttributes(child, numberingFormats),
+        };
+        final documentDefaultRun = styleDefinitions['__doc_default_run__']?['run'];
+        final inheritedRun = resolvedParagraphStyle?['run'];
+        final baseRunAttributes = <String, dynamic>{
+          if (documentDefaultRun is Map)
+            ...Map<String, dynamic>.from(documentDefaultRun),
+          if (inheritedRun is Map)
+            ...Map<String, dynamic>.from(inheritedRun),
+        };
+        await _appendDocxParagraph(
+          child,
+          paragraphAttributes,
+          delta,
+          saveImage,
+          relationships,
+          imageAltTexts,
+          baseRunAttributes: baseRunAttributes,
+          characterStyles: styleDefinitions,
+        );
+        if (_docxParagraphStartsNewSection(child)) {
+          final lastInsert = delta.isEmpty ? null : delta.last['insert'];
+          final alreadyHasPageBreak = lastInsert is Map &&
+              (decodeWriterCustomEmbed(lastInsert) ?? lastInsert)
+                  .containsKey(WriterPageBreakEmbed.embedType);
+          if (!alreadyHasPageBreak) {
+            delta.add({'insert': {WriterPageBreakEmbed.embedType: 'page'}});
+            delta.add({'insert': '\n'});
+          }
+        }
       } else if (child.name.local == 'tbl') {
         final tableData = _docxTable(child);
         final rows = tableData['rows'] as List<List<String>>;
@@ -118,10 +171,12 @@ class WriterDocumentFormatService {
     _ensureTrailingNewline(delta);
     final pageLayout = _docxPageLayout(body);
     final headerFooter = _docxHeaderFooter(archive, body, relationships);
+    final warnings = _officeImportWarnings(document, isDocx: true);
     return WriterImportedDocument(
       delta: delta, title: _safeTitle(title), format: 'DOCX',
       pageLayout: pageLayout, headerText: headerFooter.$1, footerText: headerFooter.$2,
       imageAltTexts: imageAltTexts,
+      warnings: warnings,
     );
   }
 
@@ -131,8 +186,10 @@ class WriterDocumentFormatService {
     List<Map<String, dynamic>> delta,
     Future<String?> Function(String) saveImage,
     Map<String, String> relationships,
-    Map<String, String> imageAltTexts,
-  ) async {
+    Map<String, String> imageAltTexts, {
+    required Map<String, dynamic> baseRunAttributes,
+    required Map<String, Map<String, dynamic>> characterStyles,
+  }) async {
     Future<void> walk(XmlNode node, Map<String, dynamic> attrs) async {
       if (node is! XmlElement) return;
       final name = node.name.local;
@@ -152,7 +209,22 @@ class WriterDocumentFormatService {
         return;
       }
       if (name == 'r') {
-        final runAttrs = <String, dynamic>{...attrs, ..._docxRunAttributes(_firstChild(node, 'rPr'))};
+        final runProperties = _firstChild(node, 'rPr');
+        final characterStyleElement = runProperties == null
+            ? null
+            : _firstChild(runProperties, 'rStyle');
+        final characterStyleId = characterStyleElement == null
+            ? null
+            : _attribute(characterStyleElement, 'val');
+        final resolvedCharacterStyle = characterStyleId == null
+            ? null
+            : characterStyles[characterStyleId]?['run'];
+        final runAttrs = <String, dynamic>{
+          ...attrs,
+          if (resolvedCharacterStyle is Map)
+            ...Map<String, dynamic>.from(resolvedCharacterStyle),
+          ..._docxRunAttributes(runProperties),
+        };
         for (final child in node.children) { await walk(child, runAttrs); }
         return;
       }
@@ -177,8 +249,108 @@ class WriterDocumentFormatService {
       }
       for (final child in node.children) { await walk(child, attrs); }
     }
-    for (final child in paragraph.children) { await walk(child, const <String, dynamic>{}); }
+    for (final child in paragraph.children) { await walk(child, baseRunAttributes); }
     delta.add({'insert': '\n', if (block.isNotEmpty) 'attributes': block});
+  }
+
+  /// Resolves Word paragraph/character style inheritance before applying
+  /// direct paragraph and run properties.
+  static Map<String, Map<String, dynamic>> _docxStyleDefinitions(
+    Archive archive,
+    Map<String, Map<int, String>> numberingFormats,
+  ) {
+    final file = archive.findFile('word/styles.xml');
+    if (file == null) return const {};
+    final document = XmlDocument.parse(utf8.decode(_fileBytes(file)));
+    final raw = <String, Map<String, dynamic>>{};
+    String? defaultParagraphId;
+    final documentDefaults = _firstDescendant(document, 'docDefaults');
+    final runDefaults = documentDefaults == null
+        ? null
+        : _firstDescendant(documentDefaults, 'rPrDefault');
+    final defaultRunProperties = runDefaults == null
+        ? null
+        : _firstChild(runDefaults, 'rPr');
+    final defaultRunAttributes = defaultRunProperties == null
+        ? <String, dynamic>{}
+        : _docxRunAttributes(defaultRunProperties);
+    final paragraphDefaults = documentDefaults == null
+        ? null
+        : _firstDescendant(documentDefaults, 'pPrDefault');
+    final defaultParagraphProperties = paragraphDefaults == null
+        ? null
+        : _firstChild(paragraphDefaults, 'pPr');
+    final defaultParagraphAttributes = defaultParagraphProperties == null
+        ? <String, dynamic>{}
+        : _docxParagraphPropertiesAttributes(
+            defaultParagraphProperties,
+            numberingFormats,
+          );
+    for (final style in _descendants(document, 'style')) {
+      final id = _attribute(style, 'styleId');
+      if (id == null || id.isEmpty) continue;
+      final type = _attribute(style, 'type');
+      final paragraph = type == 'paragraph'
+          ? _docxParagraphAttributes(style, numberingFormats)
+          : <String, dynamic>{};
+      final heading = RegExp(r'^heading([1-6])$', caseSensitive: false).firstMatch(id);
+      if (heading != null) paragraph['header'] = int.parse(heading.group(1)!);
+      final run = _docxRunAttributes(_firstChild(style, 'rPr'));
+      final basedOn = _firstChild(style, 'basedOn');
+      raw[id] = {
+        'paragraph': paragraph,
+        'run': run,
+        'parent': basedOn == null ? null : _attribute(basedOn, 'val'),
+        'type': type,
+      };
+      if (type == 'paragraph' && _attribute(style, 'default') == '1') {
+        defaultParagraphId = id;
+      }
+    }
+    final resolved = <String, Map<String, dynamic>>{};
+    final resolving = <String>{};
+    Map<String, dynamic> resolve(String id) {
+      final cached = resolved[id];
+      if (cached != null) return cached;
+      final own = raw[id];
+      if (own == null) return const <String, dynamic>{};
+      if (!resolving.add(id)) {
+        return <String, dynamic>{
+          'paragraph': Map<String, dynamic>.from(own['paragraph'] as Map),
+          'run': Map<String, dynamic>.from(own['run'] as Map),
+        };
+      }
+      final parentId = own['parent']?.toString();
+      final parent = parentId == null ? const <String, dynamic>{} : resolve(parentId);
+      final parentParagraph = parent['paragraph'];
+      final parentRun = parent['run'];
+      final ownParagraph = own['paragraph'];
+      final ownRun = own['run'];
+      final result = <String, dynamic>{
+        'paragraph': <String, dynamic>{
+          if (parentParagraph is Map) ...Map<String, dynamic>.from(parentParagraph),
+          if (ownParagraph is Map) ...Map<String, dynamic>.from(ownParagraph),
+        },
+        'run': <String, dynamic>{
+          if (parentRun is Map) ...Map<String, dynamic>.from(parentRun),
+          if (ownRun is Map) ...Map<String, dynamic>.from(ownRun),
+        },
+      };
+      resolving.remove(id);
+      resolved[id] = result;
+      return result;
+    }
+    for (final id in raw.keys) {
+      resolved[id] = resolve(id);
+    }
+    if (defaultParagraphId != null) {
+      resolved['__default_paragraph__'] = resolved[defaultParagraphId]!;
+    }
+    resolved['__doc_default_run__'] = {'run': defaultRunAttributes};
+    resolved['__doc_default_paragraph__'] = {
+      'paragraph': defaultParagraphAttributes,
+    };
+    return resolved;
   }
 
   static Map<String, Map<int, String>> _docxNumberingFormats(Archive archive) {
@@ -218,12 +390,32 @@ class WriterDocumentFormatService {
     return result;
   }
 
+  /// Section properties attached to a paragraph terminate the current
+  /// section. Writer currently has one page-layout profile per document, so
+  /// preserve the section boundary as a page break instead of silently
+  /// concatenating the following section onto the same page.
+  static bool _docxParagraphStartsNewSection(XmlElement paragraph) {
+    final properties = _firstChild(paragraph, 'pPr');
+    final section = properties == null ? null : _firstChild(properties, 'sectPr');
+    if (section == null) return false;
+    final type = _firstChild(section, 'type');
+    final value = type == null ? null : _attribute(type, 'val');
+    return value != 'continuous';
+  }
+
   static Map<String, dynamic> _docxParagraphAttributes(
     XmlElement paragraph,
     Map<String, Map<int, String>> numberingFormats,
   ) {
     final props = _firstChild(paragraph, 'pPr');
     if (props == null) return {};
+    return _docxParagraphPropertiesAttributes(props, numberingFormats);
+  }
+
+  static Map<String, dynamic> _docxParagraphPropertiesAttributes(
+    XmlElement props,
+    Map<String, Map<int, String>> numberingFormats,
+  ) {
     final result = <String, dynamic>{};
     final style = _firstChild(props, 'pStyle');
     final styleId = style == null ? null : _attribute(style, 'val');
@@ -233,24 +425,30 @@ class WriterDocumentFormatService {
     if (spacing != null) {
       double? twipsAsPoints(String key) {
         final value = double.tryParse(_attribute(spacing, key) ?? '');
-        if (value == null || !value.isFinite || value <= 0) return null;
+        if (value == null || !value.isFinite || value < 0) return null;
         return (value / 20).clamp(0.0, 240.0).toDouble();
       }
       final before = twipsAsPoints('before');
       final after = twipsAsPoints('after');
-      if (before != null && before > 0) result['spaceBefore'] = before;
-      if (after != null && after > 0) result['spaceAfter'] = after;
+      if (before != null) result['spaceBefore'] = before;
+      if (after != null) result['spaceAfter'] = after;
       final line = double.tryParse(_attribute(spacing, 'line') ?? '');
       final lineRule = _attribute(spacing, 'lineRule');
       if (line != null && line.isFinite && line > 0 &&
           (lineRule == null || lineRule == 'auto')) {
-        final factor = (line / 240).clamp(0.75, 3.0).toDouble();
-        if ((factor - 1.0).abs() > 0.01) result['lineHeight'] = factor;
+        result['lineHeight'] = (line / 240).clamp(0.75, 3.0).toDouble();
       }
     }
     final jc = _firstChild(props, 'jc');
     final align = jc == null ? null : _attribute(jc, 'val');
-    const aligns = {'center': 'center', 'right': 'right', 'both': 'justify'};
+    const aligns = {
+      'left': 'left',
+      'start': 'left',
+      'center': 'center',
+      'right': 'right',
+      'end': 'right',
+      'both': 'justify',
+    };
     if (aligns.containsKey(align)) result['align'] = aligns[align];
     final numbering = _firstChild(props, 'numPr');
     final numIdElement = numbering == null ? null : _firstChild(numbering, 'numId');
@@ -273,9 +471,8 @@ class WriterDocumentFormatService {
       final leftTwips = int.tryParse(
         indentation == null ? '' : (_attribute(indentation, 'left') ?? ''),
       );
-      if (leftTwips != null && leftTwips > 0) {
-        final indentLevel = (leftTwips / 270).round().clamp(0, 8).toInt();
-        if (indentLevel > 0) result['indent'] = indentLevel;
+      if (leftTwips != null && leftTwips >= 0) {
+        result['indent'] = (leftTwips / 270).round().clamp(0, 8).toInt();
       }
     }
     return result;
@@ -439,15 +636,21 @@ class WriterDocumentFormatService {
     final value = family.trim();
     final normalized = value.toLowerCase();
     if (normalized.isEmpty) return 'sans-serif';
-    if (normalized == 'serif' || normalized.contains('noto serif') ||
-        normalized.contains('times') || normalized.contains('georgia') ||
-        normalized.contains('cambria')) {
-      return 'serif';
+    // Preserve named Bengali typefaces (including Noto Bengali families)
+    // verbatim so imported documents can resolve the exact installed font.
+    if (normalized.contains('bengali') || normalized.contains('bangla')) {
+      return value;
     }
+    // Test sans-serif first: "sans-serif" itself contains "serif".
     if (normalized == 'sans-serif' || normalized.contains('sans') ||
         normalized.contains('arial') || normalized.contains('calibri') ||
         normalized.contains('helvetica') || normalized.contains('roboto')) {
       return 'sans-serif';
+    }
+    if (normalized == 'serif' || normalized.contains('noto serif') ||
+        normalized.contains('times') || normalized.contains('georgia') ||
+        normalized.contains('cambria')) {
+      return 'serif';
     }
     return value;
   }
@@ -455,14 +658,35 @@ class WriterDocumentFormatService {
   static Map<String, dynamic> _docxRunAttributes(XmlElement? props) {
     if (props == null) return {};
     final result = <String, dynamic>{};
-    if (_isOn(_firstChild(props, 'b'))) result['bold'] = true;
-    if (_isOn(_firstChild(props, 'i'))) result['italic'] = true;
-    if (_isOn(_firstChild(props, 'u'))) result['underline'] = true;
-    if (_isOn(_firstChild(props, 'strike'))) result['strike'] = true;
+    final bold = _firstChild(props, 'b');
+    final italic = _firstChild(props, 'i');
+    final underline = _firstChild(props, 'u');
+    final strike = _firstChild(props, 'strike');
+    // Explicit off values must override inherited document/style formatting;
+    // omitting them here would incorrectly leave inherited bold/italic/etc.
+    if (bold != null) result['bold'] = _isOn(bold);
+    if (italic != null) result['italic'] = _isOn(italic);
+    if (underline != null) {
+      result['underline'] = _isOn(underline) &&
+          (_attribute(underline, 'val') ?? 'single') != 'none';
+    }
+    if (strike != null) result['strike'] = _isOn(strike);
+    final verticalAlignment = _firstChild(props, 'vertAlign');
+    final verticalValue = verticalAlignment == null
+        ? null
+        : _attribute(verticalAlignment, 'val');
+    if (verticalValue == 'superscript') {
+      result['script'] = 'super';
+    } else if (verticalValue == 'subscript') {
+      result['script'] = 'sub';
+    } else if (verticalAlignment != null) {
+      result['script'] = 'normal';
+    }
     final color = _firstChild(props, 'color');
     final colorValue = color == null ? null : _attribute(color, 'val');
     if (colorValue != null && RegExp(r'^[0-9A-Fa-f]{6}$').hasMatch(colorValue)) result['color'] = '#$colorValue';
-    final size = _firstChild(props, 'sz');
+    // Word stores complex-script (including Bengali) run sizes separately.
+    final size = _firstChild(props, 'szCs') ?? _firstChild(props, 'sz');
     final halfPoints = size == null ? null : int.tryParse(_attribute(size, 'val') ?? '');
     if (halfPoints != null && halfPoints >= 12 && halfPoints <= 192) {
       result['size'] = (halfPoints / 2 * 4 / 3).toStringAsFixed(2);
@@ -574,20 +798,56 @@ class WriterDocumentFormatService {
     if (body == null) throw const FormatException('ODT text body is missing.');
 
     final styles = <String, Map<String, dynamic>>{};
+    final odtFontFaces = <String, String>{};
     final stylesFile = archive.findFile('styles.xml');
     void readStyles(XmlDocument source) {
-      for (final style in _descendants(source, 'style')) {
-        final name = _attribute(style, 'name');
+      for (final face in _descendants(source, 'font-face')) {
+        final name = _attribute(face, 'name');
+        final declaredFamily = _attribute(face, 'font-family');
+        if (name == null || name.trim().isEmpty ||
+            declaredFamily == null || declaredFamily.trim().isEmpty) {
+          continue;
+        }
+        var family = declaredFamily.trim();
+        if (family.length >= 2 &&
+            ((family.startsWith("'") && family.endsWith("'")) ||
+                (family.startsWith('"') && family.endsWith('"')))) {
+          family = family.substring(1, family.length - 1);
+        }
+        if (family.isNotEmpty) odtFontFaces[name] = family;
+      }
+      final localStyles = <String, Map<String, dynamic>>{};
+      final parentNames = <String, String>{};
+      final styleElements = <XmlElement>[
+        ..._descendants(source, 'style'),
+        ..._descendants(source, 'default-style'),
+      ];
+      for (final style in styleElements) {
+        final isDefault = style.name.local == 'default-style';
+        final family = _attribute(style, 'family');
+        final name = isDefault
+            ? family == 'text'
+                ? '__writer_default_text__'
+                : family == 'paragraph'
+                    ? '__writer_default_paragraph__'
+                    : null
+            : _attribute(style, 'name');
+        if (name == null || name.isEmpty) continue;
         final props = _firstDescendant(style, 'text-properties');
         final graphicProps = _firstDescendant(style, 'graphic-properties');
         final paragraphProps = _firstDescendant(style, 'paragraph-properties');
+        final breakBefore = paragraphProps == null
+            ? null
+            : _attribute(paragraphProps, 'break-before');
+        final breakAfter = paragraphProps == null
+            ? null
+            : _attribute(paragraphProps, 'break-after');
         final marginLeft = paragraphProps == null
             ? null
             : _lengthInches(_attribute(paragraphProps, 'margin-left'));
         double? odtPoints(String? value) {
           if (value == null) return null;
-          final match = RegExp(r'^([0-9]+(?:\.[0-9]+)?)(pt|px|in|cm|mm)$')
-              .firstMatch(value.trim());
+          final match = RegExp(r'^([0-9]+(?:\.[0-9]+)?)(pt|px|in|cm|mm)$').firstMatch(value.trim());
           if (match == null) return null;
           final amount = double.tryParse(match.group(1)!);
           if (amount == null || !amount.isFinite || amount < 0) return null;
@@ -612,8 +872,7 @@ class WriterDocumentFormatService {
         final parsedLineHeight = rawLineHeight == null
             ? null
             : double.tryParse(rawLineHeight.replaceAll('%', ''));
-        final lineHeightFactor = parsedLineHeight == null ||
-                !parsedLineHeight.isFinite
+        final lineHeightFactor = parsedLineHeight == null || !parsedLineHeight.isFinite
             ? null
             : rawLineHeight!.endsWith('%')
                 ? parsedLineHeight / 100
@@ -621,24 +880,49 @@ class WriterDocumentFormatService {
         final indent = marginLeft == null
             ? null
             : (marginLeft / 0.1875).round().clamp(0, 8).toInt();
-        if (name != null &&
-            (props != null || graphicProps != null || indent != null ||
-                spaceBefore != null || spaceAfter != null ||
-                lineHeightFactor != null)) {
-          styles[name] = {
-            if (props != null) ..._odtTextAttributes(props),
-            if (spaceBefore != null && spaceBefore > 0) 'spaceBefore': spaceBefore,
-            if (spaceAfter != null && spaceAfter > 0) 'spaceAfter': spaceAfter,
-            if (lineHeightFactor != null && lineHeightFactor > 0)
-              'lineHeight': lineHeightFactor.clamp(0.75, 3.0),
-            if (graphicProps != null) ...{
-              '_writerFillColor': _attribute(graphicProps, 'fill-color'),
-              '_writerStrokeColor': _attribute(graphicProps, 'stroke-color'),
-              '_writerStrokeWidth': _attribute(graphicProps, 'stroke-width'),
-            },
-            if (indent != null && indent > 0) '_writerParagraphIndent': indent,
-          };
+        localStyles[name] = {
+          if (props != null) ..._odtTextAttributes(props, fontFaces: odtFontFaces),
+          ...? (spaceBefore == null ? null : {'spaceBefore': spaceBefore}),
+          ...? (spaceAfter == null ? null : {'spaceAfter': spaceAfter}),
+          if (breakBefore case final value?)
+            '_writerBreakBeforePage': value == 'page',
+          if (breakAfter case final value?)
+            '_writerBreakAfterPage': value == 'page',
+          if (lineHeightFactor != null && lineHeightFactor > 0)
+            'lineHeight': lineHeightFactor.clamp(0.75, 3.0),
+          if (graphicProps case final props?) ...{
+            '_writerFillColor': _attribute(props, 'fill-color'),
+            '_writerStrokeColor': _attribute(props, 'stroke-color'),
+            '_writerStrokeWidth': _attribute(props, 'stroke-width'),
+          },
+          ...? (indent == null ? null : {'_writerParagraphIndent': indent}),
+        };
+        final parentName = _attribute(style, 'parent-style-name');
+        if (parentName != null && parentName.isNotEmpty) {
+          parentNames[name] = parentName;
         }
+      }
+      final resolved = <String, Map<String, dynamic>>{};
+      final resolving = <String>{};
+      Map<String, dynamic> resolve(String name) {
+        final cached = resolved[name];
+        if (cached != null) return cached;
+        final own = localStyles[name];
+        if (own == null) return styles[name] ?? const <String, dynamic>{};
+        if (!resolving.add(name)) return Map<String, dynamic>.from(own);
+        final parentName = parentNames[name];
+        final parent = parentName == null
+            ? const <String, dynamic>{}
+            : localStyles.containsKey(parentName)
+                ? resolve(parentName)
+                : styles[parentName] ?? const <String, dynamic>{};
+        final merged = <String, dynamic>{...parent, ...own};
+        resolving.remove(name);
+        resolved[name] = merged;
+        return merged;
+      }
+      for (final name in localStyles.keys) {
+        styles[name] = Map<String, dynamic>.from(resolve(name));
       }
     }
     if (stylesFile != null) {
@@ -653,6 +937,10 @@ class WriterDocumentFormatService {
     final delta = <Map<String, dynamic>>[];
     final imageAltTexts = <String, String>{};
     var imageIndex = 0;
+    void appendOdtPageBreak() {
+      delta.add({'insert': {WriterPageBreakEmbed.embedType: 'page'}});
+      delta.add({'insert': '\n'});
+    }
     for (final child in _elementChildren(body)) {
       if (child.name.local == 'p' || child.name.local == 'h') {
         if (_attribute(child, 'style-name') == 'OFFYNEXPageBreak') {
@@ -665,35 +953,55 @@ class WriterDocumentFormatService {
           final level = int.tryParse(_attribute(child, 'outline-level') ?? '1') ?? 1;
           block['header'] = level.clamp(1, 6).toInt();
         }
-        final paragraphStyle = styles[_attribute(child, 'style-name') ?? ''];
-        final paragraphIndent = paragraphStyle?['_writerParagraphIndent'];
-        if (paragraphIndent is int && paragraphIndent > 0) {
+        final paragraphStyle = <String, dynamic>{
+          ...?styles['__writer_default_paragraph__'],
+          ...?styles[_attribute(child, 'style-name') ?? ''],
+        };
+        if (paragraphStyle['_writerBreakBeforePage'] == true &&
+            delta.isNotEmpty) {
+          appendOdtPageBreak();
+        }
+        final paragraphIndent = paragraphStyle['_writerParagraphIndent'];
+        if (paragraphIndent is int) {
           block['indent'] = paragraphIndent;
         }
-        if (paragraphStyle != null) {
-          for (final key in ['spaceBefore', 'spaceAfter', 'lineHeight']) {
-            final value = paragraphStyle[key];
-            if (value is num && value.isFinite) block[key] = value;
-          }
+        for (final key in ['spaceBefore', 'spaceAfter', 'lineHeight']) {
+          final value = paragraphStyle[key];
+          if (value is num && value.isFinite) block[key] = value;
         }
         await _appendOdtParagraph(child, styles, delta, archive, imageDirectory, () => imageIndex++, imageAltTexts);
         delta.add({'insert': '\n', if (block.isNotEmpty) 'attributes': block});
+        if (paragraphStyle['_writerBreakAfterPage'] == true) {
+          appendOdtPageBreak();
+        }
       } else if (child.name.local == 'list') {
-        final listKind = _odtListKind(stylesFile, _attribute(child, 'style-name'));
+        final listKind = _odtListKind(
+          stylesFile,
+          _attribute(child, 'style-name'),
+          contentDocument: content,
+        );
         for (final item in _elementChildren(child).where((e) => e.name.local == 'list-item')) {
           for (final p in _elementChildren(item).where((e) => e.name.local == 'p' || e.name.local == 'h')) {
             final block = <String, dynamic>{'list': listKind};
-            final paragraphStyle = styles[_attribute(p, 'style-name') ?? ''];
-            final indent = paragraphStyle?['_writerParagraphIndent'];
-            if (indent is int && indent > 0) block['indent'] = indent;
-            if (paragraphStyle != null) {
-              for (final key in ['spaceBefore', 'spaceAfter', 'lineHeight']) {
-                final value = paragraphStyle[key];
-                if (value is num && value.isFinite) block[key] = value;
-              }
+            final paragraphStyle = <String, dynamic>{
+              ...?styles['__writer_default_paragraph__'],
+              ...?styles[_attribute(p, 'style-name') ?? ''],
+            };
+            if (paragraphStyle['_writerBreakBeforePage'] == true &&
+                delta.isNotEmpty) {
+              appendOdtPageBreak();
+            }
+            final indent = paragraphStyle['_writerParagraphIndent'];
+            if (indent is int) block['indent'] = indent;
+            for (final key in ['spaceBefore', 'spaceAfter', 'lineHeight']) {
+              final value = paragraphStyle[key];
+              if (value is num && value.isFinite) block[key] = value;
             }
             await _appendOdtParagraph(p, styles, delta, archive, imageDirectory, () => imageIndex++, imageAltTexts);
             delta.add({'insert': '\n', 'attributes': block});
+            if (paragraphStyle['_writerBreakAfterPage'] == true) {
+              appendOdtPageBreak();
+            }
           }
         }
       } else if (child.name.local == 'table') {
@@ -711,10 +1019,12 @@ class WriterDocumentFormatService {
     _ensureTrailingNewline(delta);
     final pageLayout = _odtPageLayout(stylesFile);
     final headerFooter = _odtHeaderFooter(stylesFile);
+    final warnings = _officeImportWarnings(content, isDocx: false);
     return WriterImportedDocument(
       delta: delta, title: _safeTitle(title), format: 'ODT',
       pageLayout: pageLayout, headerText: headerFooter.$1, footerText: headerFooter.$2,
       imageAltTexts: imageAltTexts,
+      warnings: warnings,
     );
   }
 
@@ -859,7 +1169,7 @@ class WriterDocumentFormatService {
                 final normalized = await _normalizeOfficeImage(Uint8List.fromList(data), ext);
                 if (normalized.bytes.length <= maxImageBytes) {
                   final path = '${imageDirectory.path}/odt_${DateTime.now().microsecondsSinceEpoch}_${nextImage()}.${normalized.extension}';
-                  await File(path).writeAsBytes(normalized.bytes, flush: true);
+                  await _writeImageAtomically(File(path), normalized.bytes);
                   delta.add({'insert': {'image': path}});
                   final description = attrs['_writerImageAltText']?.toString().trim();
                   if (description != null && description.isNotEmpty) imageAltTexts[path] = description;
@@ -872,50 +1182,99 @@ class WriterDocumentFormatService {
       }
       for (final child in node.children) { await walk(child, attrs); }
     }
-    for (final child in paragraph.children) { await walk(child, const <String, dynamic>{}); }
+    final defaultTextStyle = styles['__writer_default_text__'] ?? const <String, dynamic>{};
+    for (final child in paragraph.children) { await walk(child, defaultTextStyle); }
   }
 
-  static String _odtListKind(ArchiveFile? stylesFile, String? styleName) {
-    if (stylesFile == null || styleName == null) return 'bullet';
-    try {
-      final document = XmlDocument.parse(utf8.decode(_fileBytes(stylesFile)));
+  static String _odtListKind(
+    ArchiveFile? stylesFile,
+    String? styleName, {
+    XmlDocument? contentDocument,
+  }) {
+    if (styleName == null) return 'bullet';
+    final documents = <XmlDocument>[];
+    if (stylesFile != null) {
+      try {
+        documents.add(XmlDocument.parse(utf8.decode(_fileBytes(stylesFile))));
+      } catch (_) {
+        // Continue to content.xml automatic list styles if styles.xml is damaged.
+      }
+    }
+    if (contentDocument != null) documents.add(contentDocument);
+    for (final document in documents) {
       for (final listStyle in _descendants(document, 'list-style')) {
         if (_attribute(listStyle, 'name') != styleName) continue;
         return _firstDescendant(listStyle, 'list-level-style-number') == null
             ? 'bullet'
             : 'ordered';
       }
-    } catch (_) {
-      return 'bullet';
     }
     return 'bullet';
   }
 
-  static Map<String, dynamic> _odtTextAttributes(XmlElement props) {
+  static Map<String, dynamic> _odtTextAttributes(
+    XmlElement props, {
+    Map<String, String> fontFaces = const <String, String>{},
+  }) {
     final result = <String, dynamic>{};
     final weight = _attribute(props, 'font-weight');
-    if (weight == 'bold' || weight == '700') result['bold'] = true;
-    if (_attribute(props, 'font-style') == 'italic') result['italic'] = true;
+    if (weight != null) {
+      final numericWeight = double.tryParse(weight);
+      result['bold'] = weight == 'bold' ||
+          (numericWeight != null && numericWeight >= 600);
+    }
+    final fontStyle = _attribute(props, 'font-style');
+    if (fontStyle != null) result['italic'] = fontStyle == 'italic' || fontStyle == 'oblique';
     final underline = _attribute(props, 'text-underline-style');
-    if (underline != null && underline != 'none') result['underline'] = true;
-    final color = _attribute(props, 'color');
-    if (color != null && RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(color)) result['color'] = color;
+    if (underline != null) result['underline'] = underline != 'none';
     final strike = _attribute(props, 'text-line-through-style');
-    if (strike != null && strike != 'none') result['strike'] = true;
+    if (strike != null) result['strike'] = strike != 'none';
+    final textPosition = _attribute(props, 'text-position')?.trim().toLowerCase();
+    if (textPosition != null) {
+      if (textPosition.startsWith('super')) {
+        result['script'] = 'super';
+      } else if (textPosition.startsWith('sub')) {
+        result['script'] = 'sub';
+      }
+    }
+    final color = _attribute(props, 'color');
+    if (color != null && color.length == 7 && color.startsWith('#') &&
+        int.tryParse(color.substring(1), radix: 16) != null) {
+      result['color'] = color;
+    }
     final background = _attribute(props, 'background-color');
     if (background != null && RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(background)) result['background'] = background;
-    final size = _attribute(props, 'font-size');
+    // ODF can store complex-script font metrics independently from Latin.
+    final size = _attribute(props, 'font-size-complex') ??
+        _attribute(props, 'font-size');
     if (size != null) {
       final match = RegExp(r'^([0-9]+(?:\.[0-9]+)?)(pt|px)$').firstMatch(size.trim());
       if (match != null) {
         final amount = double.tryParse(match.group(1)!);
         if (amount != null && amount >= 5 && amount <= 144) {
-          result['size'] = (match.group(2) == 'px' ? amount * 0.75 : amount).toStringAsFixed(2);
+          result['size'] = (match.group(2) == 'pt' ? amount * (4 / 3) : amount).toStringAsFixed(2);
         }
       }
     }
-    final family = _attribute(props, 'font-family');
-    if (family != null) result['font'] = _fontFamilyCategory(family);
+    final declaredFamily = _attribute(props, 'font-family-complex') ??
+        _attribute(props, 'font-family');
+    final fontFaceName = _attribute(props, 'font-name-complex') ??
+        _attribute(props, 'font-name');
+    final rawFamily = declaredFamily ??
+        (fontFaceName == null
+            ? null
+            : fontFaces[fontFaceName] ?? fontFaceName);
+    if (rawFamily != null) {
+      var family = rawFamily.trim();
+      final separator = family.indexOf(',');
+      if (separator > 0) family = family.substring(0, separator).trim();
+      if (family.length >= 2 &&
+          ((family.startsWith("'") && family.endsWith("'")) ||
+              (family.startsWith('"') && family.endsWith('"')))) {
+        family = family.substring(1, family.length - 1);
+      }
+      if (family.isNotEmpty) result['font'] = _fontFamilyCategory(family);
+    }
     return result;
   }
 
@@ -1009,6 +1368,18 @@ class WriterDocumentFormatService {
     );
     final paragraph = StringBuffer();
     final inlineTextStyles = <String, String>{};
+    final fontFaceNames = <String, String>{};
+    final fontFaceDeclarations = <String>[];
+    String ensureFontFace(String family) {
+      return fontFaceNames.putIfAbsent(family, () {
+        final name = 'OFFYNEX_Font${fontFaceNames.length + 1}';
+        fontFaceDeclarations.add(
+          '<style:font-face style:name="$name" '
+          'svg:font-family="\'${_xmlEscape(family)}\'"/>',
+        );
+        return name;
+      });
+    }
     final graphicStyles = <String>[];
     final paragraphIndentStyles = <String>[];
     final paragraphFormatStyles = <String>[];
@@ -1080,20 +1451,40 @@ class WriterDocumentFormatService {
       if (attrs['italic'] == true) properties.add('fo:font-style="italic"');
       if (attrs['underline'] == true) properties.add('style:text-underline-style="solid"');
       if (attrs['strike'] == true) properties.add('style:text-line-through-style="solid"');
+      if (attrs['script'] == 'super') properties.add('style:text-position="super 58%"');
+      if (attrs['script'] == 'sub') properties.add('style:text-position="sub 58%"');
       final color = attrs['color']?.toString();
       if (color != null && RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(color)) properties.add('fo:color="$color"');
       final background = attrs['background']?.toString();
       if (background != null && RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(background)) properties.add('fo:background-color="$background"');
       final rawSize = double.tryParse(attrs['size']?.toString() ?? '');
-      if (rawSize != null && rawSize.isFinite && rawSize >= 5 && rawSize <= 144) properties.add('fo:font-size="${rawSize.toStringAsFixed(2)}pt"');
+      if (rawSize != null && rawSize.isFinite && rawSize >= 5 && rawSize <= 144) {
+        final pointSize = (rawSize * 0.75).toStringAsFixed(2);
+        properties.add('fo:font-size="${pointSize}pt"');
+        properties.add('fo:font-size-complex="${pointSize}pt"');
+      }
       final font = attrs['font']?.toString().trim();
+      String? fontFamily;
       if (font == 'serif') {
-        properties.add('fo:font-family="Noto Serif Bengali"');
+        fontFamily = 'Noto Serif Bengali';
       } else if (font == 'sans-serif') {
-        properties.add('fo:font-family="Noto Sans Bengali"');
+        fontFamily = 'Noto Sans Bengali';
       } else if (font != null) {
-        final safeFont = font.replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '').trim();
-        if (safeFont.isNotEmpty) properties.add('fo:font-family="${_xmlEscape(safeFont)}"');
+        final safeFont = font.trim();
+        final hasControlCharacter = safeFont.codeUnits.any(
+          (unit) => unit < 0x20 || unit == 0x7f,
+        );
+        final hasQuote = safeFont.contains("'") || safeFont.contains('"');
+        if (safeFont.isNotEmpty && safeFont.length <= 128 &&
+            !hasControlCharacter && !hasQuote) {
+          fontFamily = safeFont;
+        }
+      }
+      if (fontFamily != null) {
+        properties.add('fo:font-family="${_xmlEscape(fontFamily)}"');
+        final faceName = ensureFontFace(fontFamily);
+        properties.add('style:font-name="$faceName"');
+        properties.add('style:font-name-complex="$faceName"');
       }
       if (properties.isEmpty) return '';
       final key = properties.join(' ');
@@ -1154,10 +1545,11 @@ class WriterDocumentFormatService {
         flushParagraph();
         final source = File(insert['image'] as String);
         if (!await source.exists()) throw StateError('Writer image is missing: ${source.path}');
-        final data = await source.readAsBytes();
-        if (data.isEmpty || data.length > maxImageBytes) {
+        final sourceLength = await source.length();
+        if (sourceLength <= 0 || sourceLength > maxImageBytes) {
           throw const FormatException('Image exceeds 15 MB.');
         }
+        final data = await source.readAsBytes();
         final sourceExtension = _safeImageExtension(source.path);
         if (sourceExtension.isEmpty) {
           throw FormatException('Unsupported ODT image format: ${source.path}');
@@ -1172,13 +1564,13 @@ class WriterDocumentFormatService {
         manifestImages.add('<manifest:file-entry manifest:full-path="$name" manifest:media-type="${_imageMime(ext)}"/>');
         final altText = imageAltTexts[source.path]?.trim() ?? '';
         content.write('<text:p><draw:frame draw:name="Image$imageIndex" text:anchor-type="as-char"${altText.isEmpty ? '' : ' draw:desc="${_xmlEscape(altText)}"'}><draw:image xlink:href="$name" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame></text:p>');
-      } else if (insert is Map && insert.containsKey(WriterPageBreakEmbed.embedType)) {
+      } else if (insert is Map && (decodeWriterCustomEmbed(insert) ?? insert).containsKey(WriterPageBreakEmbed.embedType)) {
         flushParagraph();
         closeList();
         content.write('<text:p text:style-name="OFFYNEXPageBreak"/>');
-      } else if (insert is Map && insert['offynexbd-writer-table'] is String) {
+      } else if (insert is Map && (decodeWriterCustomEmbed(insert) ?? insert)['offynexbd-writer-table'] is String) {
         flushParagraph();
-        final rawTable = insert['offynexbd-writer-table'] as String;
+        final rawTable = (decodeWriterCustomEmbed(insert) ?? insert)['offynexbd-writer-table'] as String;
         final rows = _decodeTable(rawTable);
         Map<String, dynamic> tableData;
         try {
@@ -1226,11 +1618,11 @@ class WriterDocumentFormatService {
           }
           content.write('</table:table>');
         }
-      } else if (insert is Map && insert.containsKey(WriterShapeEmbed.embedType)) {
+      } else if (insert is Map && (decodeWriterCustomEmbed(insert) ?? insert).containsKey(WriterShapeEmbed.embedType)) {
         flushParagraph();
         closeList();
         final shape = WriterShapeEmbed.decode(
-          insert[WriterShapeEmbed.embedType]?.toString() ?? '{}',
+          (decodeWriterCustomEmbed(insert) ?? insert)[WriterShapeEmbed.embedType]?.toString() ?? '{}',
         );
         final index = ++shapeIndex;
         final styleName = 'G_WriterShape$index';
@@ -1300,6 +1692,7 @@ class WriterDocumentFormatService {
     }
     final styles = '''<?xml version="1.0" encoding="UTF-8"?>
 <office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.2">
+<office:font-face-decls>${fontFaceDeclarations.join('\n')}</office:font-face-decls>
 <office:styles>
 <text:list-style style:name="L_Bullet"><text:list-level-style-bullet text:level="1" text:bullet-char="•"/></text:list-style>
 <text:list-style style:name="L_Numbered"><text:list-level-style-number text:level="1" style:num-format="1"/></text:list-style>
@@ -1336,6 +1729,12 @@ ${manifestImages.join('\n')}
   }
 
   static Archive _decodeArchive(Uint8List bytes) {
+    ZipArchiveGuard.validate(
+      bytes,
+      maxEntries: maxEntries,
+      maxExpandedBytes: maxExpandedBytes,
+      maxEntryBytes: maxExpandedBytes,
+    );
     final archive = ZipDecoder().decodeBytes(bytes, verify: true);
     if (archive.files.isEmpty || archive.files.length > maxEntries) throw const FormatException('Invalid document archive entry count.');
     var expanded = 0;
@@ -1347,6 +1746,66 @@ ${manifestImages.join('\n')}
   }
 
   static List<int> _fileBytes(ArchiveFile file) => file.readBytes() ?? const <int>[];
+  /// Reports constructs that this importer cannot faithfully preserve.
+  /// It intentionally warns rather than silently implying full Office fidelity.
+  static List<String> _officeImportWarnings(
+    XmlDocument document, {
+    required bool isDocx,
+  }) {
+    final present = <String>{
+      for (final element in document.descendants.whereType<XmlElement>())
+        element.name.local,
+    };
+    final warnings = <String>[];
+    void addIfPresent(Iterable<String> names, String message) {
+      if (names.any(present.contains)) warnings.add(message);
+    }
+    if (isDocx) {
+      addIfPresent(
+        const ['ins', 'del', 'moveFrom', 'moveTo'],
+        'Tracked changes and deleted/moved revision content are not imported as editable revisions.',
+      );
+      addIfPresent(
+        const ['commentRangeStart', 'commentRangeEnd', 'commentReference'],
+        'Word review comments and their anchored ranges are not imported.',
+      );
+      addIfPresent(
+        const ['footnoteReference', 'endnoteReference'],
+        'Word footnote/endnote references are not imported as native notes.',
+      );
+      addIfPresent(
+        const ['fldSimple', 'instrText'],
+        'Dynamic Word fields (such as page numbers, cross-references and linked fields) may become static or be omitted.',
+      );
+      addIfPresent(
+        const ['altChunk', 'sdt', 'customXml', 'subDoc'],
+        'Embedded documents, content controls or custom XML content are not fully supported.',
+      );
+      addIfPresent(
+        const ['chart', 'diagram', 'oleObject'],
+        'Charts, SmartArt diagrams and embedded OLE objects are not imported as editable objects.',
+      );
+    } else {
+      addIfPresent(
+        const ['tracked-changes', 'change-start', 'change-end'],
+        'ODT tracked changes are not imported as editable revisions.',
+      );
+      addIfPresent(
+        const ['annotation', 'annotation-end'],
+        'ODT comments and their anchored ranges are not imported.',
+      );
+      addIfPresent(
+        const ['note'],
+        'ODT footnotes/endnotes are not imported as native notes.',
+      );
+      addIfPresent(
+        const ['object', 'object-ole'],
+        'Embedded ODF objects are not imported as editable objects.',
+      );
+    }
+    return List<String>.unmodifiable(warnings);
+  }
+
   static Iterable<XmlElement> _elementChildren(XmlElement e) => e.children.whereType<XmlElement>();
   static Iterable<XmlElement> _descendants(XmlNode n, String name) => n.descendants.whereType<XmlElement>().where((e) => e.name.local == name);
 
@@ -1490,6 +1949,37 @@ ${manifestImages.join('\n')}
     return parts.join('/');
   }
 
+  static const int maxImagePixels = 40 * 1000 * 1000;
+
+  static void validateImageDimensions(int width, int height) {
+    if (width <= 0 ||
+        height <= 0 ||
+        width > maxImagePixels ~/ height) {
+      throw const FormatException(
+        'Writer images must not exceed 40 megapixels.',
+      );
+    }
+  }
+
+  static Future<void> _writeImageAtomically(File target, Uint8List bytes) async {
+    final pending = File('${target.path}.pending');
+    try {
+      await pending.writeAsBytes(bytes, flush: true);
+      if (await pending.length() != bytes.length) {
+        throw const FileSystemException('Imported Writer image was not fully written.');
+      }
+      await pending.rename(target.path);
+    } catch (_) {
+      try {
+        if (await pending.exists()) await pending.delete();
+      } catch (_) {}
+      try {
+        if (await target.exists()) await target.delete();
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
   static Future<({Uint8List bytes, String extension})> _normalizeOfficeImage(
     Uint8List bytes, [
     String fallbackExtension = 'png',
@@ -1503,22 +1993,35 @@ ${manifestImages.join('\n')}
         bytes[5] == 0x0A &&
         bytes[6] == 0x1A &&
         bytes[7] == 0x0A;
-    if (isPng) return (bytes: bytes, extension: 'png');
     final isJpeg = bytes.length >= 3 &&
         bytes[0] == 0xFF &&
         bytes[1] == 0xD8 &&
         bytes[2] == 0xFF;
-    if (isJpeg) return (bytes: bytes, extension: 'jpg');
     final safeFallback = switch (fallbackExtension.toLowerCase()) {
       'jpg' || 'jpeg' => 'jpg',
       'png' || 'gif' || 'webp' || 'bmp' => fallbackExtension.toLowerCase(),
       _ => 'png',
     };
-    ui.Codec? codec;
+    final ui.Codec codec;
     try {
+      // Decode image headers before trusting PNG/JPEG signatures: compressed
+      // image dimensions can be far larger than their on-disk byte size.
       codec = await ui.instantiateImageCodec(bytes);
+    } catch (_) {
+      // Preserve legacy undecodable image payloads for backward compatibility.
+      return (bytes: bytes, extension: safeFallback);
+    }
+    try {
+      // Keep this guard outside the legacy-decoding fallback: a valid but
+      // oversized image must never be accepted as raw bytes.
       final frame = await codec.getNextFrame();
       try {
+        validateImageDimensions(frame.image.width, frame.image.height);
+        if (isPng) return (bytes: bytes, extension: 'png');
+        if (isJpeg) return (bytes: bytes, extension: 'jpg');
+        // Reuse the decoded frame. Calling getNextFrame a second time on a
+        // single-frame WebP/GIF codec is not guaranteed to yield another frame
+        // and previously caused valid legacy WebP images to remain mislabeled.
         final pngData = await frame.image.toByteData(
           format: ui.ImageByteFormat.png,
         );
@@ -1526,15 +2029,13 @@ ${manifestImages.join('\n')}
           return (bytes: bytes, extension: safeFallback);
         }
         return (bytes: pngData.buffer.asUint8List(), extension: 'png');
+      } catch (_) {
+        return (bytes: bytes, extension: safeFallback);
       } finally {
         frame.image.dispose();
       }
-    } catch (_) {
-      // Keep legacy/corrupt image bytes and their original safe extension;
-      // dropping the embed would also discard its alternative text/anchor.
-      return (bytes: bytes, extension: safeFallback);
     } finally {
-      codec?.dispose();
+      codec.dispose();
     }
   }
 
@@ -1580,11 +2081,14 @@ ${manifestImages.join('\n')}
 
   static String _odtTextWithPageFields(String value) {
     final buffer = StringBuffer();
-    final fields = RegExp(r'\{(page|pages)\}');
+    final fields = RegExp(
+      r'\{\s*(page|pages|numpages)\s*\}',
+      caseSensitive: false,
+    );
     var cursor = 0;
     for (final match in fields.allMatches(value)) {
       buffer.write(_xmlEscape(value.substring(cursor, match.start)));
-      buffer.write(match.group(1) == 'page'
+      buffer.write(match.group(1)!.toLowerCase() == 'page'
           ? '<text:page-number/>'
           : '<text:page-count/>');
       cursor = match.end;

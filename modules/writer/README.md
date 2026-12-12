@@ -10,13 +10,13 @@
 
 ## Remaining implementation — all must be addressed, not silently dropped
 ### Editing and pagination
-- Replace estimated continuous-canvas page backgrounds with content-aware pagination and independent page layout/flow.
+- A page-local editor is now available from the View ribbon for the page containing the current caret. It uses measured UTF-16 page fragments and applies edits to the canonical Delta with stale-snapshot protection; editor-only terminal newlines are removed at visual page boundaries to preserve paragraph continuity. The primary canvas is still one continuous Quill editor, so true simultaneous independent page surfaces and persistent per-page carets remain incomplete.
 - Support explicit page/section breaks, keep-with-next, widow/orphan handling, paragraph spacing, page-number fields and section-specific page settings.
 - Keep text selection, cursor movement, IME/keyboard, undo/redo and autosave stable across page boundaries.
 - Preserve page-fit/zoom behavior on narrow phones, tablets and desktop.
 
 ### Tables and objects
-- Upgrade plain-text table cells to editable rich cells with row/column resize, add/remove, merge/split, borders, cell shading, alignment, wrapping and table positioning.
+- Table cells now support persistent cell-level bold, italic, underline and paragraph alignment, alongside row/column resize, add/remove, merge/split, borders, cell shading and wrapping. Full inline rich-text runs inside a single cell, table positioning and advanced per-cell typography remain incomplete.
 - Preserve existing `offynexbd-writer-table` embeds and migrate old records without data loss.
 - Improve image resize/crop/wrap/position/alt text and object anchoring; keep images portable in native backups and DOCX/ODT/PDF.
 - Add shapes and robust hyperlink editing if supported by the document model.
@@ -47,13 +47,11 @@
 - Physical Android, keyboard, Bengali visual rendering, printer and Word/LibreOffice interoperability checks are recorded separately.
 
 
-## Active scope and completion requirements
-**Writer only.** The current user instruction explicitly excludes all other OFFYNEXBD modules until Writer is complete. Do not implement or advance Sheets, Slides, PDF, Fonts, AI, Cloud, Forms, Scan or Database as separate modules.
+## Integrated scope and completion requirements
+**Integrated scope: Writer, Scan and PDF.** These three modules share document import/export, OCR, page images, signatures and Writer handoff. Implement and validate them in integrated batches while preserving existing workspace modules, saved records and backward compatibility.
 
-Writer must reach a professional, desktop-class Microsoft Word-style feature set, with responsive phone/tablet/desktop behavior. Audit every ribbon and contextual command, then complete the remaining Writer work in integrated batches rather than isolated one-feature patches.
+- Writer: complete content-aware pagination, page/section layout, rich table cells, image wrapping/anchoring, Bangla/English proofing, DOCX/ODT fidelity and physical-device editing acceptance.
+- Scan: complete desktop webcam edge/perspective automation where feasible, validate native Windows WIA/macOS ImageCaptureCore hardware behavior, and measure OCR quality/confidence on real devices.
+- PDF: complete batch operations, PDF/A reporting, complex multi-column conversion, encrypted conversion/export and extended certificate trust/import workflows.
 
-Preserve existing saved documents and backward compatibility: Quill Delta content, legacy document records, `offynexbd-writer-table` and `offynexbd-writer-page-break` embeds, images, autosave, recovery/backup, page layout, comments, citations, revisions, header/footer metadata and existing export workflows.
-
-**Confirmed outstanding blocker:** the current editor is a single continuous Quill editor over a `CustomPaint` page background with estimated page count. True content-aware pagination—where text, images and tables flow naturally from one physical page to the next—has not been implemented or verified. Do not call Writer complete until this and all other required Writer workflows are implemented and tested end-to-end.
-
-Before changes, audit all Writer source, services, dependencies and tests. After changes, run Analyze, regression tests and Android build; inspect and fix every failure. A successful build alone is not proof of completion.
+Do not label a feature complete solely because source code exists; distinguish automated tests from physical-device and interoperability acceptance.

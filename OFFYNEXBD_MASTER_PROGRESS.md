@@ -2629,3 +2629,50 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Added image-block alignment choices (left, center, right) to the image embed action controls. The command formats the image's paragraph terminator in the canonical Quill Delta, so alignment persists through document save/reload and is available in both the main editor and Print Preview edit mode.
 - This is paragraph alignment for block images only; it does not implement floating anchors, inline positioning, width/height layout metadata or text wrapping.
 - Source commits: `ecb9e0cf6f88cdaa78e804a7ae156d40c6154b0d` (alignment UI and callbacks) and `6f182d661ad26e961478cfe76e000ffa8df936f6` (remove a second malformed duplicate tail exposed during the large-file update); widget regression-test commit: `41963ae7c1a9144617af15bd77b7716a7935e267`. Test is authored but not run.
+
+
+## Integrated Writer / Scan / PDF integrity continuation — 2026-12-12
+
+- Writer page-local Delta replacement now validates both edit boundaries against complete Unicode grapheme clusters across adjacent Delta operations. This prevents a page edit from splitting Bengali vowel signs/conjunct sequences or multi-code-unit emoji. Added regression cases for Bengali graphemes across formatting runs, complete-cluster replacement, and emoji boundaries.
+- Scan output validation now parses the generated PDF and checks that its actual page count matches the capture pipeline's declared page count. Replaced the former header-only scan fixture with a real generated one-page PDF and added a declared-page-count mismatch regression.
+- PDF batch splitting now parses every requested comma-separated page range before accepting output, checks output-file count against requested ranges, and opens each generated part to verify its actual page count matches that range. Added regression coverage for mixed single-page and multi-page ranges and malformed empty range tokens.
+- Source and regression-test changes are committed to the existing PR #26 branch. Per the current instruction, Analyze, test execution, signing-key verification, CI, Android release build, APK signature verification and APK package verification have not been run in this continuation.
+- These are integrity hardening changes, not completion of the three modules. Still open: Writer's fully independent rich-content page flow, native footnote/endnote layout, image wrapping/anchoring/layering, full review and Office round-trip fidelity; Scan desktop automatic edge detection and real camera/scanner/OCR acceptance; PDF/A formal conformance, encrypted/batch-password workflows, complex-document conversion fidelity, certificate trust/revocation and real-device acceptance. Preserve all existing documents, files, and metadata while completing the remaining work.
+
+
+## Integrated Writer / Scan / PDF Hardening — 2026-12-12 (continued)
+
+- PDF conversion fallback: corrected page text joining and paragraph splitting to use actual newline characters rather than literal backslash-n sequences. This preserves paragraph boundaries and separates extracted pages in editable Writer output and fallback DOCX.
+- Scan Android capture: OCR now processes no more image entries than the actual PDF page count, and the combined recognized text is built from the same page-aligned OCR list returned to callers. Extra/stale scanner image entries can no longer leak text beyond the PDF's pages.
+- Scan imported PDFs: page count is read and validated against the Scan module's 50-page limit before rasterization/OCR or page-image allocation; the conversion parser's page count is checked against the validated source count.
+- Added regression coverage for semantic PDF fallback page separators and Scan OCR text/page-count alignment.
+- The seven requested final validation tasks (Analyze, Tests, Signing Key, CI, Android Release Build, APK Signature, APK Package) remain intentionally unrun during this implementation phase. No test pass or build success is claimed for these new commits.
+
+- PDF OCR API now rejects out-of-range direct page indexes instead of silently filtering invalid selections; regression coverage added.
+
+
+## Scan module integrated completion tranche — 2026-12-12
+
+- Imported PDF Scan now reads the real source page count and validates the PDF before page rasterization/OCR; page-image allocations and OCR work are bounded to 1–50 pages and conversion page count must match the source.
+- Android scan OCR processes only available image paths up to the source PDF page count; both page text and confidence arrays are aligned to exactly that count before combining or returning.
+- Desktop physical scanner image output is checked for valid dimensions, a 100-megapixel ceiling, and a 30 MB encoded image ceiling before use.
+- Page-image editing now tracks newly generated derivative files and cleans them if the Scan record was not committed. Previous images remain available until the linked Writer update succeeds.
+- Added a managed-PDF deletion guard that resolves symlinks and only removes PDF files whose canonical paths remain inside OFFYNEXBD/Scans.
+- Updated Scan module implementation/remaining-work documentation. Desktop webcam automatic edge detection/perspective correction and real Windows/macOS hardware acceptance remain incomplete. No Analyze, test execution, signing-key verification, CI, Android release build, APK signature, or APK package verification was run in this tranche.
+
+- Scan/Writer save sequencing is now recoverable for both camera/image scans and imported PDFs: linked Writer data is written first, Scan metadata is committed second, and a failed Scan metadata commit attempts to restore the previous Writer records and removes only newly-created managed PDF/page-image files.
+- Scan page-image edit failures now clean replacement files only when the Scan record itself was not committed; after commit, replacements are retained so persisted metadata never points to deleted files.
+- Desktop physical-scanner images are rejected when dimensions are invalid/oversized or the encoded page exceeds 30 MB.
+
+- Scan whole-text OCR correction, page-by-page OCR correction and imported page-image editing now write linked Writer records before committing Scan metadata. If the Scan write fails, the previous Writer records are restored where possible; page-image replacement files are cleaned only when uncommitted.
+- Scan OCR/page-image editor entry points reject corrupt page counts outside the 1–50 page contract and normalize persisted confidence values before displaying or saving them.
+
+- Scan page editor now includes validated per-page brightness and contrast adjustment plus monochrome document enhancement. The same transform is used by desktop webcam/manual page editing and imported-PDF page-image editing before OCR refresh; regression cases cover adjustment output and invalid values.
+- Adaptive shadow/glare removal and automatic desktop webcam edge detection/perspective correction remain incomplete; manual brightness/contrast is not represented as a replacement for those advanced features.
+
+- Scan page editing now includes a bounded paper-shadow flattening option based on a blurred grayscale background estimate. The transform caps editable images at 40 megapixels, preserves source PDF bytes and keeps page dimensions. Regression coverage added for broad illumination-gradient reduction.
+- Glare reconstruction and automatic desktop webcam edge/perspective correction remain incomplete; manual shadow flattening is not represented as a full replacement for those features.
+
+- Android/iOS native cropper output now enters the same final page-image adjustment stage as desktop webcam/imported images. Brightness, contrast, monochrome and shadow correction are therefore available through one shared transform across supported platforms.
+
+- Desktop webcam and physical-scanner temporary files are now registered for cleanup immediately when each page is captured/created, before later file I/O or OCR can fail. A mid-session scanner/webcam error no longer loses the cleanup list for already captured pages.

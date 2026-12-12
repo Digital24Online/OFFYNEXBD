@@ -1,5 +1,13 @@
 # Project-level configuration.
 cmake_minimum_required(VERSION 3.14)
+
+# Use vcpkg-provided Tesseract and Leptonica for the desktop OCR FFI.
+if(DEFINED ENV{VCPKG_ROOT})
+  set(CMAKE_TOOLCHAIN_FILE
+    "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+    CACHE STRING "vcpkg toolchain file" FORCE)
+endif()
+
 project(offynexbd LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
@@ -71,6 +79,17 @@ endif()
 
 set(INSTALL_BUNDLE_DATA_DIR "${CMAKE_INSTALL_PREFIX}/data")
 set(INSTALL_BUNDLE_LIB_DIR "${CMAKE_INSTALL_PREFIX}")
+
+# Ship the Tesseract/Leptonica runtime DLLs required by the Flusseract plugin.
+if(DEFINED ENV{VCPKG_ROOT})
+  file(GLOB VCPKG_RUNTIME_DLLS
+    "$ENV{VCPKG_ROOT}/installed/x64-windows/bin/*.dll")
+  if(VCPKG_RUNTIME_DLLS)
+    install(FILES ${VCPKG_RUNTIME_DLLS}
+      DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+      COMPONENT Runtime)
+  endif()
+endif()
 
 install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)

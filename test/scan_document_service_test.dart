@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:image/image.dart' as img;
 import 'package:offynexbd/lib/modules/workspace/scan_document_service.dart';
 
 void main() {
@@ -67,6 +69,77 @@ void main() {
       expect(ScanDocumentService.displayTitleFromPdfFileName('my.scan.pdf'), 'my.scan');
       expect(ScanDocumentService.displayTitleFromPdfFileName('scan.jpg'), 'scan.jpg');
       expect(ScanDocumentService.displayTitleFromPdfFileName('  scan.pdf  '), 'scan');
+    });
+
+    test('extracts plain OCR text from Writer Delta without losing line breaks', () {
+      expect(
+        ScanDocumentService.recognizedTextFromDelta([
+          {'insert': 'বাংলা প্রথম লাইন\n'},
+          {'insert': 'English second line\n'},
+          {'insert': {'image': '/tmp/ignored.png'}},
+          {'insert': '  '},
+        ]),
+        'বাংলা প্রথম লাইন\nEnglish second line',
+      );
+    });
+
+    test('returns empty OCR text for image-only or empty Writer Delta', () {
+      expect(
+        ScanDocumentService.recognizedTextFromDelta([
+          {'insert': {'image': '/tmp/scan.png'}},
+        ]),
+        isEmpty,
+      );
+      expect(ScanDocumentService.recognizedTextFromDelta(const []), isEmpty);
+    });
+
+    test('aligns page OCR results with the PDF page count', () {
+      expect(
+        ScanDocumentService.alignRecognizedPages(['Page one', ''], 3),
+        ['Page one', '', ''],
+      );
+      expect(
+        ScanDocumentService.alignRecognizedPages(
+          ['Page one', 'Page two', 'extra'],
+          2,
+        ),
+        ['Page one', 'Page two'],
+      );
+      expect(
+        () => ScanDocumentService.alignRecognizedPages([], 51),
+        throwsA(isA<RangeError>()),
+      );
+    });
+
+    test('does not include OCR text beyond the PDF page count', () {
+      final aligned = ScanDocumentService.alignRecognizedPages(
+        ['Page one', 'Page two', 'stale extra image text'],
+        2,
+      );
+      expect(ScanDocumentService.combineRecognizedPages(aligned),
+          'Page one\n\nPage two');
+    });
+
+    test('aligns per-page OCR confidence without inventing unavailable scores', () {
+      expect(
+        ScanDocumentService.alignRecognizedPageConfidence([91.5, null], 3),
+        [91.5, null, null],
+      );
+      expect(
+        ScanDocumentService.alignRecognizedPageConfidence(
+          [105, -1, double.nan, 72],
+          4,
+        ),
+        [null, null, null, 72],
+      );
+      expect(
+        ScanDocumentService.alignRecognizedPageConfidence([1, 2, 3], 2),
+        [1, 2],
+      );
+      expect(
+        () => ScanDocumentService.alignRecognizedPageConfidence([], 51),
+        throwsA(isA<RangeError>()),
+      );
     });
 
     test('combines recognized pages in order and separates page text', () {
@@ -149,9 +222,120 @@ void main() {
       );
     });
 
-    test('rejects empty, malformed, oversized and out-of-range scan output', () {
-      final valid = Uint8List.fromList('%PDF-1.7'.codeUnits);
+    test('rotates and crops imported PDF page images independently', () {
+      final source = img.Image(width: 4, height: 2);
+      final bytes = Uint8List.fromList(img.encodePng(source));
+
+      final rotated = ScanDocumentService.transformPageImage(
+        bytes,
+        rotationDegrees: 90,
+      );
+      final rotatedImage = img.decodeImage(rotated)!;
+      expect(rotatedImage.width, 2);
+      expect(rotatedImage.height, 4);
+
+      final cropped = ScanDocumentService.transformPageImage(
+        bytes,
+        cropLeft: 0.25,
+        cropRight: 0.25,
+      );
+      final croppedImage = img.decodeImage(cropped)!;
+      expect(croppedImage.width, 2);
+      expect(croppedImage.height, 2);
+    });
+
+    test('applies brightness, contrast and monochrome document enhancement', () {
+      final source = img.Image(width: 4, height: 2);
+      for (var y = 0; y < source.height; y++) {
+        for (var x = 0; x < source.width; x++) {
+          source.setPixelRgb(x, y, 90, 120, 150);
+        }
+      }
+      final original = Uint8List.fromList(img.encodePng(source));
+      final enhanced = ScanDocumentService.transformPageImage(
+        original,
+        brightness: 1.2,
+        contrast: 1.3,
+        blackAndWhite: true,
+      );
+      final decoded = img.decodeImage(enhanced)!;
+      final pixel = decoded.getPixel(0, 0);
+      expect(pixel.r, pixel.g);
+      expect(pixel.g, pixel.b);
+      expect(enhanced, isNot(original));
+    });
+
+    test('reduces broad paper shadow gradients without shifting page geometry', () {
+      final source = img.Image(width: 128, height: 64);
+      for (var y = 0; y < source.height; y++) {
+        for (var x = 0; x < source.width; x++) {
+          final shade = 100 + (x * 1.0);
+          source.setPixelRgb(x, y, shade, shade, shade);
+        }
+      }
+      final originalLeft = source.getPixel(10, 32).r.toDouble();
+      final originalRight = source.getPixel(118, 32).r.toDouble();
+      final correctedBytes = ScanDocumentService.transformPageImage(
+        Uint8List.fromList(img.encodePng(source)),
+        removeShadows: true,
+      );
+      final corrected = img.decodeImage(correctedBytes)!;
+      final correctedLeft = corrected.getPixel(10, 32).r.toDouble();
+      final correctedRight = corrected.getPixel(118, 32).r.toDouble();
+      expect(
+        (correctedLeft - correctedRight).abs(),
+        lessThan((originalLeft - originalRight).abs()),
+      );
+      expect(corrected.width, source.width);
+      expect(corrected.height, source.height);
+    });
+
+    test('rejects unsafe imported PDF page crop and rotation settings', () {
+      final source = img.Image(width: 4, height: 2);
+      final bytes = Uint8List.fromList(img.encodePng(source));
+      expect(
+        () => ScanDocumentService.transformPageImage(
+          bytes,
+          rotationDegrees: 45,
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => ScanDocumentService.transformPageImage(
+          bytes,
+          cropLeft: 0.45,
+          cropRight: 0.45,
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => ScanDocumentService.transformPageImage(
+          bytes,
+          brightness: 2,
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => ScanDocumentService.transformPageImage(
+          bytes,
+          contrast: double.nan,
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test('validates actual scan PDF structure and declared page count', () async {
+      final document = pw.Document();
+      document.addPage(
+        pw.Page(build: (_) => pw.Center(child: pw.Text('Scan page'))),
+      );
+      final valid = Uint8List.fromList(await document.save());
+
       expect(() => ScanDocumentService.validateCapturedPdf(valid, 1), returnsNormally);
+      expect(
+        () => ScanDocumentService.validateCapturedPdf(valid, 2),
+        throwsFormatException,
+      );
       expect(() => ScanDocumentService.validateCapturedPdf(valid, 0), throwsFormatException);
       expect(
         () => ScanDocumentService.validateCapturedPdf(
