@@ -283,6 +283,20 @@ void main() {
         ),
         throwsFormatException,
       );
+      expect(
+        () => ScanDocumentService.transformPageImage(
+          bytes,
+          brightness: 2,
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => ScanDocumentService.transformPageImage(
+          bytes,
+          contrast: double.nan,
+        ),
+        throwsFormatException,
+      );
     });
 
     test('validates actual scan PDF structure and declared page count', () async {
