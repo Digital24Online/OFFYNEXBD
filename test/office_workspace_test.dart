@@ -670,4 +670,64 @@ void main() {
     );
   });
 
+
+  testWidgets('Scan warns before page OCR can replace a whole-document correction',
+      (tester) async {
+    const correctedText = 'Manually corrected complete document';
+    SharedPreferences.setMockInitialValues({
+      'offynex_writer_documents': jsonEncode([
+        {
+          'id': 'writer-whole',
+          'title': 'Corrected scan',
+          'content': [{'insert': '${correctedText}\\n'}],
+        },
+      ]),
+      'offynex_workspace_scan_v1': jsonEncode([
+        {
+          'id': 'scan-whole',
+          'writerDocumentId': 'writer-whole',
+          'title': 'Corrected scan',
+          'content': correctedText,
+          'wholeTextCorrected': true,
+          'pageTexts': ['Original page OCR', 'Second page OCR'],
+          'pageCount': 2,
+          'scanPdfPath': '/tmp/scan-whole.pdf',
+        },
+      ]),
+    });
+    await tester.pumpWidget(const MaterialApp(
+      home: OfficeWorkspaceScreen(module: 'Scan', isBangla: false),
+    ));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Corrected scan'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    await tester.tap(find.byTooltip('Edit OCR by page'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining(
+        'New OCR from individual pages or page images will replace',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+
+    final prefs = await SharedPreferences.getInstance();
+    final scans = jsonDecode(
+      prefs.getString('offynex_workspace_scan_v1')!,
+    ) as List;
+    expect(scans.single['wholeTextCorrected'], isTrue);
+    expect(scans.single['content'], correctedText);
+    expect(scans.single['pageTexts'], ['Original page OCR', 'Second page OCR']);
+    final writers = jsonDecode(
+      prefs.getString('offynex_writer_documents')!,
+    ) as List;
+    expect(writers.single['content'], [{'insert': '${correctedText}\\n'}]);
+  });
+
 }
