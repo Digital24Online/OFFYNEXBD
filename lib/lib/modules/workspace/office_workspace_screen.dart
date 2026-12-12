@@ -865,6 +865,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           .map((entry) => entry['id'] == item['id'] ? updatedItem : entry)
           .toList(growable: false);
       await _save(updatedItems);
+      scanRecordCommitted = true;
       if (!mounted) return;
       setState(() => _items = updatedItems);
 
@@ -1112,7 +1113,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     );
 
     var editedCount = 0;
+    var scanRecordCommitted = false;
     final supersededPageImages = <String>[];
+    final newlyCreatedPageImages = <String>[];
     try {
       for (var index = 0; index < pageCount; index++) {
         final sourcePath = paths[index];
@@ -1141,10 +1144,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           cropRight: edit.cropRight,
           cropBottom: edit.cropBottom,
         );
-        paths[index] = await ScanDocumentService.savePageImageCopy(
+        final replacementPath = await ScanDocumentService.savePageImageCopy(
           transformed,
           pageNumber: index + 1,
         );
+        paths[index] = replacementPath;
+        newlyCreatedPageImages.add(replacementPath);
         supersededPageImages.add(sourcePath);
         try {
           final recognition =
@@ -1212,6 +1217,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         ));
       }
     } catch (error) {
+      // If the Scan record was not committed, replacement page images are
+      // unreferenced temporary derivatives and must not accumulate. Once the
+      // record is committed, keep them because it may already reference them.
+      if (!scanRecordCommitted) {
+        await ScanDocumentService.deletePageImageCopies(newlyCreatedPageImages);
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text((_bn ? 'পৃষ্ঠা-ছবি সম্পাদনা ব্যর্থ: ' : 'Page-image editing failed: ') + error.toString()),
