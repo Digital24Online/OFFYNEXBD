@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:characters/characters.dart';
+
 /// Applies an edit made to one projected page back to the canonical Quill
 /// Delta. Page editors work with a UTF-16 range from the original document;
 /// this utility splices only that range and preserves all untouched operations,
@@ -23,6 +25,11 @@ class WriterPageDeltaEditor {
         endOffset > sourceLength) {
       throw RangeError('Writer page edit range is outside the canonical Delta.');
     }
+    _validateGraphemeBoundaries(
+      source,
+      startOffset: startOffset,
+      endOffset: endOffset,
+    );
     _validateReplacement(replacement);
 
     final result = <Map<String, dynamic>>[
@@ -56,6 +63,33 @@ class WriterPageDeltaEditor {
       }
     }
     return length;
+  }
+
+  /// Quill offsets are UTF-16 based, but an edit must not split a visible
+  /// grapheme (including Bengali vowel signs, conjuncts and emoji sequences).
+  /// Build the logical source across Delta operation boundaries so formatting
+  /// runs cannot accidentally make an interior grapheme offset look valid.
+  static void _validateGraphemeBoundaries(
+    List<Map<String, dynamic>> source, {
+    required int startOffset,
+    required int endOffset,
+  }) {
+    final logicalText = StringBuffer();
+    for (final operation in source) {
+      final insert = operation['insert'];
+      logicalText.write(insert is String ? insert : '\uFFFC');
+    }
+    final boundaries = <int>{0};
+    var offset = 0;
+    for (final grapheme in logicalText.toString().characters) {
+      offset += grapheme.length;
+      boundaries.add(offset);
+    }
+    if (!boundaries.contains(startOffset) || !boundaries.contains(endOffset)) {
+      throw RangeError(
+        'Writer page edit offsets must align with complete grapheme clusters.',
+      );
+    }
   }
 
   static void _validateReplacement(List<Map<String, dynamic>> operations) {
