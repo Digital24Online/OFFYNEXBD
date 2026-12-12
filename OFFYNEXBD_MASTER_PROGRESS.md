@@ -2647,3 +2647,5 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Scan imported PDFs: page count is read and validated against the Scan module's 50-page limit before rasterization/OCR or page-image allocation; the conversion parser's page count is checked against the validated source count.
 - Added regression coverage for semantic PDF fallback page separators and Scan OCR text/page-count alignment.
 - The seven requested final validation tasks (Analyze, Tests, Signing Key, CI, Android Release Build, APK Signature, APK Package) remain intentionally unrun during this implementation phase. No test pass or build success is claimed for these new commits.
+
+- PDF OCR API now rejects out-of-range direct page indexes instead of silently filtering invalid selections; regression coverage added.
