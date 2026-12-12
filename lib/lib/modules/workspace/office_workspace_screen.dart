@@ -1156,6 +1156,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
 
     var editedCount = 0;
     var scanRecordCommitted = false;
+    List<Map<String, dynamic>>? previousWriterDocuments;
+    var writerDocumentsWriteAttempted = false;
     final supersededPageImages = <String>[];
     final newlyCreatedPageImages = <String>[];
     try {
@@ -1224,16 +1226,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       final updatedItems = _items
           .map((entry) => entry['id'] == item['id'] ? updatedItem : entry)
           .toList(growable: false);
-      await _save(updatedItems);
-      if (!mounted) return;
-      setState(() => _items = updatedItems);
 
       final writerId = item['writerDocumentId']?.toString().trim() ?? '';
       if (writerId.isNotEmpty) {
         if (writerLibraryDataBlocked) {
           throw StateError('Writer library is protected because its stored data needs recovery.');
         }
-        final documents = await loadDocuments();
+        previousWriterDocuments = await loadDocuments();
+        final documents = List<Map<String, dynamic>>.from(previousWriterDocuments!);
         final writerIndex = documents.indexWhere(
           (document) => document['id']?.toString() == writerId,
         );
@@ -1245,9 +1245,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             'ocrLanguage': item['ocrLanguage']?.toString() ?? 'ben+eng',
             'pageCount': pageCount,
           };
+          writerDocumentsWriteAttempted = true;
           await storeDocuments(documents);
         }
       }
+      await _save(updatedItems);
+      scanRecordCommitted = true;
+      if (!mounted) return;
+      setState(() => _items = updatedItems);
       // Retain superseded page images until the linked Writer update succeeds.
       // A failed Writer sync must not destroy the previous recoverable copies.
       await ScanDocumentService.deletePageImageCopies(supersededPageImages);
@@ -1263,6 +1268,13 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       // unreferenced temporary derivatives and must not accumulate. Once the
       // record is committed, keep them because it may already reference them.
       if (!scanRecordCommitted) {
+        if (writerDocumentsWriteAttempted && previousWriterDocuments != null) {
+          try {
+            await storeDocuments(previousWriterDocuments!);
+          } catch (_) {
+            // Keep the primary error; the old Scan page files remain untouched.
+          }
+        }
         await ScanDocumentService.deletePageImageCopies(newlyCreatedPageImages);
       }
       if (mounted) {
