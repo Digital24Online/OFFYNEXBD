@@ -47,6 +47,7 @@ void main() {
           .join();
       expect(text, contains('First merged page'));
       expect(text, contains('Second merged page'));
+      expect(text, contains('First merged page\n\nSecond merged page'));
       expect(PdfToDocumentService.isValidDocxBytes(result.docxBytes), isTrue);
       expect(result.ocrWarning, contains('বিকল্প পাঠ-পদ্ধতি'));
     });
