@@ -591,7 +591,9 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
         final row = int.tryParse(coordinates[0]);
         final column = int.tryParse(coordinates[1]);
         if (row == null || column == null || row < 0 || row >= cells.length ||
-            column < 0 || column >= columnCount) continue;
+            column < 0 || column >= columnCount) {
+          continue;
+        }
         final normalized = <String, dynamic>{};
         for (final property in ['bold', 'italic', 'underline']) {
           if (style[property] is bool) normalized[property] = style[property];
@@ -1330,6 +1332,19 @@ class _WriterTableDialogState extends State<_WriterTableDialog> {
   }
 }
 
+Map<String, dynamic> _writerTableStyleForCell(
+  Map<String, dynamic> data,
+  int row,
+  int column,
+) {
+  final styles = data['cellStyles'];
+  if (styles is! Map) return const <String, dynamic>{};
+  final style = styles['$row:$column'];
+  return style is Map
+      ? Map<String, dynamic>.from(style)
+      : const <String, dynamic>{};
+}
+
 /// Renders and edits a table block in the Quill document.
 class WriterTableEmbedBuilder extends EmbedBuilder {
   WriterTableEmbedBuilder({required this.onEdit, this.isBangla = false});
@@ -1486,7 +1501,7 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
                     final rowHeight = heights[rowIndex];
                     Widget cellWidget(String value, double width, double height, {int? contentRowIndex, required int contentColumnIndex}) {
                       final styleRow = contentRowIndex ?? rowIndex;
-                      final cellStyle = _styleForCell(styleRow, contentColumnIndex);
+                      final cellStyle = _writerTableStyleForCell(data, styleRow, contentColumnIndex);
                       return SizedBox(
                         width: width,
                         height: height,
