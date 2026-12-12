@@ -386,13 +386,16 @@ class _PdfToDocumentScreenState extends State<PdfToDocumentScreen> {
           : Map<String, dynamic>.from(savedDocument!);
       if (updatedRecord != null) {
         updatedRecord['content'] = updated.writerDelta;
+        updatedRecord['updated'] = DateTime.now().toIso8601String();
         final conversion = updatedRecord['conversion'];
-        if (conversion is Map) {
-          updatedRecord['conversion'] = <String, dynamic>{
-            ...Map<String, dynamic>.from(conversion),
-            'ocrWarning': updated.ocrWarning,
-          };
-        }
+        updatedRecord['conversion'] = <String, dynamic>{
+          if (conversion is Map) ...Map<String, dynamic>.from(conversion),
+          'ocrWarning': updated.ocrWarning,
+          'ocrUsed': updated.ocrUsed,
+          'ocrPageConfidence': updated.ocrPageConfidence.map(
+            (index, score) => MapEntry(index.toString(), score),
+          ),
+        };
         final documents = await loadDocuments();
         final index = documents.indexWhere(
           (item) => item['id'] == updatedRecord['id'],
