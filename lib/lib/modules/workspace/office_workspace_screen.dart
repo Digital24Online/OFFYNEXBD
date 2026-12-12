@@ -1866,9 +1866,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       final pageFile = File(
         '${temporaryDirectory.path}/offynex_physical_scan_${DateTime.now().microsecondsSinceEpoch}_$pageNumber.png',
       );
+      temporaryPaths.add(pageFile.path);
       await pageFile.writeAsBytes(bytes, flush: true);
       if (!mounted) break;
-      temporaryPaths.add(pageFile.path);
       pages.add(_ScanImagePage(
         name: 'physical_scan_page_$pageNumber.png',
         path: pageFile.path,
@@ -1956,12 +1956,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           ),
         );
         if (capturedPath == null) break;
+        temporaryPaths.add(capturedPath);
         final file = File(capturedPath);
         if (!await file.exists()) {
           throw const FileSystemException('The webcam image was not saved.');
         }
         final size = await file.length();
-        temporaryPaths.add(capturedPath);
         if (size <= 0 || size > ScanDocumentService.maxOcrImageBytes) {
           throw const FormatException('The webcam image is empty or exceeds 30 MB.');
         }
