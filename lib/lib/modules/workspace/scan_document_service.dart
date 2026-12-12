@@ -281,6 +281,27 @@ class ScanDocumentService {
     );
   }
 
+  /// Deletes a saved scan PDF only when its canonical path remains inside
+  /// OFFYNEXBD's managed Scans directory. Symlink escapes and external files
+  /// are deliberately left untouched.
+  static Future<void> deleteManagedScanPdf(String? rawPath) async {
+    if (rawPath == null || rawPath.trim().isEmpty) return;
+    final documents = await getApplicationDocumentsDirectory();
+    final managedDirectory = Directory('${documents.path}/OFFYNEXBD/Scans');
+    if (!await managedDirectory.exists()) return;
+    try {
+      final root = await managedDirectory.resolveSymbolicLinks();
+      final file = File(rawPath);
+      if (!await file.exists()) return;
+      final canonical = await file.resolveSymbolicLinks();
+      if (!canonical.startsWith('$root${Platform.pathSeparator}')) return;
+      if (!canonical.toLowerCase().endsWith('.pdf')) return;
+      await File(canonical).delete();
+    } catch (_) {
+      // Cleanup must never remove an unverified path or hide the primary error.
+    }
+  }
+
   /// Deletes only page-image copies inside OFFYNEXBD's managed Scan folder.
   /// Paths outside that folder (including symlinks escaping it) are never removed.
   static Future<void> deletePageImageCopies(Iterable<Object?> rawPaths) async {
