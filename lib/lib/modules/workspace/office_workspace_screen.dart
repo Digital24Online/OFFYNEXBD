@@ -911,10 +911,30 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       ));
       return;
     }
+    final pageCount = item['pageCount'] is num
+        ? (item['pageCount'] as num).toInt()
+        : rawPages.length;
+    if (pageCount < 1 || pageCount > ScanDocumentService.maxPages) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn
+            ? 'স্ক্যানের পৃষ্ঠা সংখ্যা সঠিক নয়; মূল PDF অক্ষত আছে।'
+            : 'The Scan page count is invalid; the original PDF is unchanged.'),
+      ));
+      return;
+    }
+    final alignedPages = ScanDocumentService.alignRecognizedPages(
+      rawPages.map((value) => value?.toString() ?? ''),
+      pageCount,
+    );
     final rawConfidence = item['pageConfidence'];
-    final confidenceValues = rawConfidence is List ? rawConfidence : const [];
-    final controllers = rawPages
-        .map((value) => TextEditingController(text: value?.toString() ?? ''))
+    final confidenceValues = ScanDocumentService.alignRecognizedPageConfidence(
+      rawConfidence is List
+          ? rawConfidence.map((value) => value is num ? value.toDouble() : null)
+          : const <double?>[],
+      pageCount,
+    );
+    final controllers = alignedPages
+        .map((value) => TextEditingController(text: value))
         .toList();
     final edited = await showDialog<List<String>>(
       context: context,
@@ -1058,6 +1078,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     final pageCount = item['pageCount'] is num
         ? (item['pageCount'] as num).toInt()
         : rawPaths.length;
+    if (pageCount < 1 || pageCount > ScanDocumentService.maxPages) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn
+            ? 'স্ক্যানের পৃষ্ঠা সংখ্যা সঠিক নয়; মূল PDF অক্ষত আছে।'
+            : 'The Scan page count is invalid; the original PDF is unchanged.'),
+      ));
+      return;
+    }
     final paths = List<String?>.filled(pageCount, null);
     for (var index = 0; index < rawPaths.length && index < pageCount; index++) {
       final value = rawPaths[index];
@@ -1102,15 +1130,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     final rawScores = item['pageConfidence'] is List
         ? item['pageConfidence'] as List
         : const [];
-    final pageConfidence = List<double?>.generate(
+    final pageConfidence = ScanDocumentService.alignRecognizedPageConfidence(
+      rawScores is List
+          ? rawScores.map((value) => value is num ? value.toDouble() : null)
+          : const <double?>[],
       pageCount,
-      (index) {
-        if (index >= rawScores.length) return null;
-        final value = rawScores[index];
-        return value is num ? value.toDouble() : null;
-      },
-      growable: true,
-    );
+    ).toList(growable: true);
 
     var editedCount = 0;
     var scanRecordCommitted = false;
