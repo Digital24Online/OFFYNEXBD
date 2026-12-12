@@ -999,6 +999,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       ));
       return;
     }
+    List<Map<String, dynamic>>? previousWriterDocuments;
+    var writerDocumentsWriteAttempted = false;
+    var scanRecordCommitted = false;
     try {
       final existingWriterId = item['writerDocumentId']?.toString().trim() ?? '';
       final writerId = existingWriterId.isNotEmpty
@@ -1020,11 +1023,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       final updatedItems = _items
           .map((entry) => entry['id'] == item['id'] ? updatedItem : entry)
           .toList(growable: false);
-      await _save(updatedItems);
-      if (!mounted) return;
-      setState(() => _items = updatedItems);
       if (writerId.isNotEmpty) {
-        final documents = await loadDocuments();
+        if (writerLibraryDataBlocked) {
+          throw StateError('Writer library is protected because its stored data needs recovery.');
+        }
+        previousWriterDocuments = await loadDocuments();
+        final documents = List<Map<String, dynamic>>.from(previousWriterDocuments!);
         final index = documents.indexWhere(
           (document) => document['id']?.toString() == writerId,
         );
@@ -1044,8 +1048,13 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         } else if (combined.isNotEmpty) {
           documents.add(writerRecord);
         }
+        writerDocumentsWriteAttempted = true;
         await storeDocuments(documents);
       }
+      await _save(updatedItems);
+      scanRecordCommitted = true;
+      if (!mounted) return;
+      setState(() => _items = updatedItems);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_bn
@@ -1054,6 +1063,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         ));
       }
     } catch (error) {
+      if (!scanRecordCommitted && writerDocumentsWriteAttempted &&
+          previousWriterDocuments != null) {
+        try {
+          await storeDocuments(previousWriterDocuments!);
+        } catch (_) {
+          // Keep the original failure; the Scan and Writer copies remain recoverable.
+        }
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text((_bn ? 'পৃষ্ঠা সংশোধন সংরক্ষণ ব্যর্থ: ' : 'Could not save page corrections: ') + error.toString()),
