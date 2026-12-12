@@ -679,7 +679,7 @@ void main() {
         {
           'id': 'writer-whole',
           'title': 'Corrected scan',
-          'content': [{'insert': '${correctedText}\\n'}],
+          'content': [{'insert': '$correctedText\\n'}],
         },
       ]),
       'offynex_workspace_scan_v1': jsonEncode([
@@ -727,7 +727,7 @@ void main() {
     final writers = jsonDecode(
       prefs.getString('offynex_writer_documents')!,
     ) as List;
-    expect(writers.single['content'], [{'insert': '${correctedText}\\n'}]);
+    expect(writers.single['content'], [{'insert': '$correctedText\\n'}]);
   });
 
 }
