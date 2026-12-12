@@ -870,15 +870,10 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
     );
     if (preset == null || !mounted || !dialogContext.mounted) return;
     try {
-      final selection = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: const ['pdf'],
-      );
+      final selection = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['pdf']);
       if (!mounted || !dialogContext.mounted || selection.isEmpty) return;
       if (selection.length > PdfBatchProcessingService.maxFiles) {
-        throw FormatException(
-          'Select no more than ${PdfBatchProcessingService.maxFiles} PDFs per batch.',
-        );
+        throw FormatException('Select no more than ${PdfBatchProcessingService.maxFiles} PDFs per batch.');
       }
       setState(() => _saving = true);
       final documents = <Uint8List>[];
@@ -886,9 +881,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
       var totalBytes = 0;
       for (final file in selection) {
         final length = file.lengthSync() ?? await file.length();
-        if (length == null ||
-            length < 8 ||
-            length > PdfToDocumentService.maxPdfBytes) {
+        if (length == null || length < 8 || length > PdfToDocumentService.maxPdfBytes) {
           throw FormatException('Invalid or oversized PDF: ${file.name}');
         }
         totalBytes += length;
@@ -896,12 +889,36 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
           throw const FormatException('Combined PDFs exceed the 200 MB batch limit.');
         }
         final bytes = await file.readAsBytes();
-        if (bytes.length != length) {
-          throw FormatException('Could not read complete PDF: ${file.name}');
-        }
+        if (bytes.length != length) throw FormatException('Could not read complete PDF: ${file.name}');
         PdfToDocumentService.validatePdfBytes(bytes);
         documents.add(bytes);
-        names.add(file.name.replaceFirst(RegExp(r'\\.pdf
+        names.add(file.name.toLowerCase().endsWith('.pdf') ? file.name.substring(0, file.name.length - 4) : file.name);
+      }
+      final results = PdfBatchProcessingService.compress(documents, preset: preset);
+      if (!mounted) return;
+      setState(() => _saving = false);
+      var savedCount = 0;
+      var unchangedCount = 0;
+      for (var index = 0; index < results.length; index++) {
+        if (!mounted) return;
+        final result = results[index];
+        if (!result.reduced) { unchangedCount++; continue; }
+        await _saveBytes(result.compressedBytes, suggestedName: '${names[index]}-compressed.pdf');
+        savedCount++;
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(widget.isBangla
+          ? 'Batch সম্পন্ন: $savedCountটি কমেছে, $unchangedCountটি অপরিবর্তিত।'
+          : 'Batch complete: $savedCount compressed, $unchangedCount unchanged.')));
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        (widget.isBangla ? 'Batch কমপ্রেশন ব্যর্থ: ' : 'Batch compression failed: ') + error.toString())));
+    } finally {
+      if (mounted && _saving) setState(() => _saving = false);
+    }
+  }
+  Future<void> _saveSplitParts(List<Uint8List> parts) async {
     for (var index = 0; index < parts.length; index++) {
       if (!mounted) return;
       await _saveExport(parts[index], 'part-${index + 1}');
@@ -956,140 +973,6 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
             tooltip: widget.isBangla ? 'একাধিক PDF কমপ্রেস' : 'Batch compress PDFs',
             icon: const Icon(Icons.compress_outlined),
             onPressed: () => _batchCompress(context),
-          ),
-          (context, editing, viewer) => IconButton(
-            tooltip: widget.isBangla ? 'একাধিক PDF মার্জ' : 'Batch merge PDFs',
-            icon: const Icon(Icons.library_add),
-            onPressed: () => _batchMerge(context),
-          ),
-        ],
-        controller: _editing,
-        documentId: widget.fileName,
-        onSave: (bytes) => _saveBytes(
-          bytes,
-          suggestedName: '$_baseName-edited.pdf',
-        ),
-        onSaveAs: (bytes) => _saveBytes(
-          bytes,
-          suggestedName: '$_baseName-copy.pdf',
-        ),
-        alwaysAllowSave: true,
-        onPlaceSignature: _placeDigitalSignature,
-        onPickPdfToInsert: _pickPdfToInsert,
-        onExportPages: (bytes) => _saveExport(bytes, 'pages'),
-        onSplitPages: _saveSplitParts,
-        imagePicker: _pickImage,
-        formImagePicker: _pickFormImage,
-        fontPicker: _pickFont,
-        theme: const PdfEditorThemeData(
-          compactWidth: 640,
-          primary: Color(0xFF164A91),
-        ),
-      ),
-    );
-  }
-}
-
-
-class _PdfBookmarkEntry {
-  const _PdfBookmarkEntry({
-    required this.title,
-    required this.path,
-    required this.level,
-  });
-
-  final String title;
-  final List<int> path;
-  final int level;
-}
-, caseSensitive: false), ''));
-      }
-      final results = PdfBatchProcessingService.compress(documents, preset: preset);
-      if (!mounted) return;
-      setState(() => _saving = false);
-      var savedCount = 0;
-      var unchangedCount = 0;
-      for (var index = 0; index < results.length; index++) {
-        if (!mounted) return;
-        final result = results[index];
-        if (!result.reduced) {
-          unchangedCount++;
-          continue;
-        }
-        await _saveBytes(
-          result.compressedBytes,
-          suggestedName: '${names[index]}-compressed.pdf',
-        );
-        savedCount++;
-      }
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(widget.isBangla
-              ? 'Batch সম্পন্ন: $savedCountটি কমেছে, $unchangedCountটি অপরিবর্তিত।'
-              : 'Batch complete: $savedCount compressed, $unchangedCount unchanged.'),
-        ));
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text((widget.isBangla ? 'Batch কমপ্রেশন ব্যর্থ: ' : 'Batch compression failed: ') + error.toString()),
-        ));
-      }
-    } finally {
-      if (mounted && _saving) setState(() => _saving = false);
-    }
-  }
-
-  Future<void> _saveSplitParts(List<Uint8List> parts) async {
-    for (var index = 0; index < parts.length; index++) {
-      if (!mounted) return;
-      await _saveExport(parts[index], 'part-${index + 1}');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: OFFYNEXTheme.canvas,
-      appBar: AppBar(
-        title: Text(widget.isBangla ? 'PDF সম্পাদনা' : 'PDF Editor'),
-        backgroundColor: OFFYNEXTheme.canvas,
-        surfaceTintColor: Colors.transparent,
-        actions: [
-          if (_saving)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Center(
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
-            ),
-        ],
-      ),
-      body: PdfEditorView(
-        toolbarTrailing: [
-          (context, editing, viewer) => IconButton(
-            tooltip: widget.isBangla ? 'PDF সাইজ কমান' : 'Compress PDF',
-            icon: const Icon(Icons.compress),
-            onPressed: () => _compressCopy(context),
-          ),
-          (context, editing, viewer) => IconButton(
-            tooltip: widget.isBangla ? 'বুকমার্ক পরিচালনা' : 'Manage bookmarks',
-            icon: const Icon(Icons.bookmarks_outlined),
-            onPressed: () => _manageBookmarks(context),
-          ),
-          (context, editing, viewer) => IconButton(
-            tooltip: widget.isBangla ? 'PDF তথ্য' : 'Document metadata',
-            icon: const Icon(Icons.description_outlined),
-            onPressed: () => _editMetadata(context),
-          ),
-          (context, editing, viewer) => IconButton(
-            tooltip: widget.isBangla ? 'PDF/A যাচাই' : 'Validate PDF/A-2b',
-            icon: const Icon(Icons.verified_outlined),
-            onPressed: () => _validatePdfA(context),
           ),
           (context, editing, viewer) => IconButton(
             tooltip: widget.isBangla ? 'একাধিক PDF মার্জ' : 'Batch merge PDFs',
