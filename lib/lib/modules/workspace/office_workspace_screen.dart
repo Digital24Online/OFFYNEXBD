@@ -58,6 +58,9 @@ typedef _ScanPageImageEdit = ({
   double cropTop,
   double cropRight,
   double cropBottom,
+  double brightness,
+  double contrast,
+  bool blackAndWhite,
 });
 
 class _ScanPageImageEditorDialog extends StatefulWidget {
@@ -81,6 +84,9 @@ class _ScanPageImageEditorDialogState
   late final List<double> _top;
   late final List<double> _right;
   late final List<double> _bottom;
+  late final List<double> _brightness;
+  late final List<double> _contrast;
+  late final List<bool> _blackAndWhite;
   int _pageIndex = 0;
 
   @override
@@ -92,6 +98,9 @@ class _ScanPageImageEditorDialogState
     _top = List<double>.filled(count, 0);
     _right = List<double>.filled(count, 0);
     _bottom = List<double>.filled(count, 0);
+    _brightness = List<double>.filled(count, 1);
+    _contrast = List<double>.filled(count, 1);
+    _blackAndWhite = List<bool>.filled(count, false);
   }
 
   List<_ScanPageImageEdit> _result() => List.generate(
@@ -102,6 +111,9 @@ class _ScanPageImageEditorDialogState
           cropTop: _top[index],
           cropRight: _right[index],
           cropBottom: _bottom[index],
+          brightness: _brightness[index],
+          contrast: _contrast[index],
+          blackAndWhite: _blackAndWhite[index],
         ),
         growable: false,
       );
@@ -124,6 +136,29 @@ class _ScanPageImageEditorDialogState
           width: 42,
           child: Text('${(value * 100).round()}%'),
         ),
+      ],
+    );
+  }
+
+  Widget _adjustmentSlider(
+    String label,
+    double value,
+    ValueChanged<double> onChanged,
+  ) {
+    return Row(
+      children: [
+        SizedBox(width: 74, child: Text(label)),
+        Expanded(
+          child: Slider(
+            min: 0.5,
+            max: 1.5,
+            divisions: 20,
+            value: value,
+            label: value.toStringAsFixed(2),
+            onChanged: widget.pageImagePaths[_pageIndex] == null ? null : onChanged,
+          ),
+        ),
+        SizedBox(width: 42, child: Text(value.toStringAsFixed(1))),
       ],
     );
   }
@@ -229,6 +264,27 @@ class _ScanPageImageEditorDialogState
               isBangla ? 'নিচ' : 'Bottom',
               _bottom[_pageIndex],
               (value) => setState(() => _bottom[_pageIndex] = value),
+            ),
+            _adjustmentSlider(
+              isBangla ? 'উজ্জ্বলতা' : 'Brightness',
+              _brightness[_pageIndex],
+              (value) => setState(() => _brightness[_pageIndex] = value),
+            ),
+            _adjustmentSlider(
+              isBangla ? 'কনট্রাস্ট' : 'Contrast',
+              _contrast[_pageIndex],
+              (value) => setState(() => _contrast[_pageIndex] = value),
+            ),
+            CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              value: _blackAndWhite[_pageIndex],
+              onChanged: !imageAvailable
+                  ? null
+                  : (value) => setState(
+                        () => _blackAndWhite[_pageIndex] = value ?? false,
+                      ),
+              title: Text(isBangla ? 'সাদা-কালো ডকুমেন্ট উন্নত করুন' : 'Black & white document enhancement'),
             ),
           ],
         ),
