@@ -259,6 +259,33 @@ if os.name == "nt":
         if cpp_source.count(posix_include) != 1:
             raise SystemExit("Unexpected Flusseract unistd.h include; refusing an unsafe Windows patch.")
         cpp_source = cpp_source.replace(posix_include, guarded_include + "\n", 1)
+
+    # The plugin captures native Tesseract output with POSIX descriptor calls.
+    # Map those calls to the Microsoft CRT equivalents; unlike merely hiding
+    # unistd.h, this preserves the capture behavior on Windows.
+    windows_compat = """#ifdef _WIN32
+#include <BaseTsd.h>
+#include <fcntl.h>
+#include <io.h>
+#ifndef _SSIZE_T_DEFINED
+typedef SSIZE_T ssize_t;
+#define _SSIZE_T_DEFINED
+#endif
+static int offynex_pipe(int descriptors[2]) {
+  return _pipe(descriptors, 4096, _O_BINARY);
+}
+#define dup _dup
+#define dup2 _dup2
+#define close _close
+#define read _read
+#define pipe offynex_pipe
+#endif
+"""
+    if "static int offynex_pipe(int descriptors[2])" not in cpp_source:
+        include_anchor = guarded_include + "\n"
+        if cpp_source.count(include_anchor) != 1:
+            raise SystemExit("Unexpected Flusseract Windows include layout.")
+        cpp_source = cpp_source.replace(include_anchor, include_anchor + windows_compat, 1)
         flusseract_cpp.write_text(cpp_source)
     print("Excluded unused POSIX unistd.h from the Windows Flusseract build.")
 
