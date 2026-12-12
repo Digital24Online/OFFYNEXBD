@@ -246,6 +246,22 @@ print("Patched flutter_quill caret reveal against detached desktop render object
 # Flusseract's Windows target expects system Tesseract/Leptonica libraries.
 # Resolve those from the vcpkg installation and keep its headers discoverable.
 if os.name == "nt":
+    # Flusseract's wrapper includes POSIX unistd.h, but this translation unit
+    # does not use any symbols from it. MSVC has no unistd.h; keep the include
+    # only on POSIX hosts instead of adding an unnecessary compatibility shim.
+    flusseract_cpp = cache / "hosted/pub.dev/flusseract-0.1.3/src/flusseract.cpp"
+    if not flusseract_cpp.is_file():
+        raise SystemExit(f"Flusseract C++ source not found: {flusseract_cpp}")
+    cpp_source = flusseract_cpp.read_text()
+    posix_include = "#include <unistd.h>\\n"
+    guarded_include = "#ifndef _WIN32\\n#include <unistd.h>\\n#endif"
+    if guarded_include not in cpp_source:
+        if cpp_source.count(posix_include) != 1:
+            raise SystemExit("Unexpected Flusseract unistd.h include; refusing an unsafe Windows patch.")
+        cpp_source = cpp_source.replace(posix_include, guarded_include + "\\n", 1)
+        flusseract_cpp.write_text(cpp_source)
+    print("Excluded unused POSIX unistd.h from the Windows Flusseract build.")
+
     vcpkg_root = os.environ.get("VCPKG_ROOT")
     if not vcpkg_root:
         raise SystemExit("VCPKG_ROOT is required before preparing Windows Flusseract.")
