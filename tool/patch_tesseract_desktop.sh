@@ -253,12 +253,12 @@ if os.name == "nt":
     if not flusseract_cpp.is_file():
         raise SystemExit(f"Flusseract C++ source not found: {flusseract_cpp}")
     cpp_source = flusseract_cpp.read_text()
-    posix_include = "#include <unistd.h>\\n"
-    guarded_include = "#ifndef _WIN32\\n#include <unistd.h>\\n#endif"
+    posix_include = "#include <unistd.h>\n"
+    guarded_include = "#ifndef _WIN32\n#include <unistd.h>\n#endif"
     if guarded_include not in cpp_source:
         if cpp_source.count(posix_include) != 1:
             raise SystemExit("Unexpected Flusseract unistd.h include; refusing an unsafe Windows patch.")
-        cpp_source = cpp_source.replace(posix_include, guarded_include + "\\n", 1)
+        cpp_source = cpp_source.replace(posix_include, guarded_include + "\n", 1)
         flusseract_cpp.write_text(cpp_source)
     print("Excluded unused POSIX unistd.h from the Windows Flusseract build.")
 
