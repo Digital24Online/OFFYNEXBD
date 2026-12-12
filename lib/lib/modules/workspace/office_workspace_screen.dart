@@ -1774,6 +1774,10 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     if (_busy) return;
     setState(() => _busy = true);
     final temporaryScanPaths = <String>[];
+    ScanCaptureResult? capturedForCleanup;
+    List<Map<String, dynamic>>? previousWriterDocuments;
+    var writerDocumentsWriteAttempted = false;
+    var scanRecordCommitted = false;
     var usedNativeIosScanner = false;
     var usedNativeDesktopScanner = false;
     try {
@@ -1918,6 +1922,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         );
       }
       if (captured == null) return;
+      capturedForCleanup = captured;
 
       final writerDocumentId = captured.recognizedText.trim().isEmpty
           ? null
@@ -1937,14 +1942,15 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         'pageCount': captured.pageCount,
         'ocrLanguage': _scanOcrLanguage,
       };
-      final updatedScans = [scanRecord, ..._items];
-      await _save(updatedScans);
-      if (!mounted) return;
-      setState(() => _items = updatedScans);
-
+      // Commit the linked Writer record first. If the Scan metadata write
+      // then fails, restore the previous Writer list and remove only the
+      // newly-created managed scan files.
       if (writerDocumentId != null) {
-        final documents = await loadDocuments();
-        documents.add({
+        if (writerLibraryDataBlocked) {
+          throw StateError('Writer library is protected because its stored data needs recovery.');
+        }
+        previousWriterDocuments = await loadDocuments();
+        final documents = [...previousWriterDocuments!, {
           'id': writerDocumentId,
           'title': scanRecord['title'],
           'content': PdfToDocumentService.plainTextToDelta(captured.recognizedText),
@@ -1953,9 +1959,15 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           'scanPdfPath': captured.pdfPath,
           'pageCount': captured.pageCount,
           'ocrLanguage': _scanOcrLanguage,
-        });
+        }];
+        writerDocumentsWriteAttempted = true;
         await storeDocuments(documents);
       }
+      final updatedScans = [scanRecord, ..._items];
+      await _save(updatedScans);
+      scanRecordCommitted = true;
+      if (!mounted) return;
+      setState(() => _items = updatedScans);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(_bn
@@ -1968,6 +1980,22 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         duration: const Duration(seconds: 8),
       ));
     } catch (e) {
+      if (!scanRecordCommitted && writerDocumentsWriteAttempted &&
+          previousWriterDocuments != null) {
+        try {
+          await storeDocuments(previousWriterDocuments!);
+        } catch (_) {
+          // Preserve the original failure; the recovery copy remains available.
+        }
+      }
+      if (!scanRecordCommitted && capturedForCleanup != null) {
+        await ScanDocumentService.deletePageImageCopies(
+          capturedForCleanup!.pageImagePaths,
+        );
+        await ScanDocumentService.deleteManagedScanPdf(
+          capturedForCleanup!.pdfPath,
+        );
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.toString())),
