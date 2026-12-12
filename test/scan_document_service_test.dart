@@ -244,6 +244,27 @@ void main() {
       expect(croppedImage.height, 2);
     });
 
+    test('applies brightness, contrast and monochrome document enhancement', () {
+      final source = img.Image(width: 4, height: 2);
+      for (var y = 0; y < source.height; y++) {
+        for (var x = 0; x < source.width; x++) {
+          source.setPixelRgb(x, y, 90, 120, 150);
+        }
+      }
+      final original = Uint8List.fromList(img.encodePng(source));
+      final enhanced = ScanDocumentService.transformPageImage(
+        original,
+        brightness: 1.2,
+        contrast: 1.3,
+        blackAndWhite: true,
+      );
+      final decoded = img.decodeImage(enhanced)!;
+      final pixel = decoded.getPixel(0, 0);
+      expect(pixel.r, pixel.g);
+      expect(pixel.g, pixel.b);
+      expect(enhanced, isNot(original));
+    });
+
     test('rejects unsafe imported PDF page crop and rotation settings', () {
       final source = img.Image(width: 4, height: 2);
       final bytes = Uint8List.fromList(img.encodePng(source));
