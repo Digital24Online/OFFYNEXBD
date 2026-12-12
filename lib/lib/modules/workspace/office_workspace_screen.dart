@@ -1900,7 +1900,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     return pages;
   }
 
-  Future<List<_ScanImagePage>> _captureDesktopWebcamPages() async {
+  Future<List<_ScanImagePage>> _captureDesktopWebcamPages({
+    required List<String> temporaryPaths,
+  }) async {
     final cameras = await availableCameras();
     if (cameras.isEmpty) {
       throw StateError(_bn ? 'কোনো Webcam পাওয়া যায়নি।' : 'No webcam was found.');
@@ -1959,6 +1961,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           throw const FileSystemException('The webcam image was not saved.');
         }
         final size = await file.length();
+        temporaryPaths.add(capturedPath);
         if (size <= 0 || size > ScanDocumentService.maxOcrImageBytes) {
           throw const FormatException('The webcam image is empty or exceeds 30 MB.');
         }
@@ -2094,9 +2097,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             );
           } else if (desktopSource == 'webcam') {
             usedNativeDesktopScanner = true;
-            pickedFiles = await _captureDesktopWebcamPages();
-            temporaryScanPaths.addAll(
-              pickedFiles.map((page) => page.path).whereType<String>(),
+            pickedFiles = await _captureDesktopWebcamPages(
+              temporaryPaths: temporaryScanPaths,
             );
           } else {
             final selected = await FilePicker.pickFiles(
