@@ -445,7 +445,7 @@ class ScanDocumentService {
   /// bringing shadowed paper closer to a consistent white level.
   static img.Image _flattenPageShadows(img.Image source) {
     final grayscale = img.grayscale(img.Image.from(source));
-    final radius = math.max(4, math.min(32, math.min(source.width, source.height) ~/ 12));
+    final radius = math.max(4, math.min(32, math.min(source.width, source.height) ~/ 12)).toInt();
     final background = img.gaussianBlur(
       img.Image.from(grayscale),
       radius: radius,
