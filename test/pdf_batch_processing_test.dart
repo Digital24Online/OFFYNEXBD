@@ -102,6 +102,27 @@ void main() {
       expect(PdfDocument.open(secondTwo).pageCount, 2);
     });
 
+    test('checks each split output against its requested page range', () async {
+      final onePage = await _pdf('Range verification');
+      final threePages = PdfMerger.merge([onePage, onePage, onePage]);
+      final results = PdfBatchProcessingService.splitBatch(
+        [threePages],
+        pageRanges: '1-2,3',
+      );
+
+      expect(results, hasLength(1));
+      expect(results.single.parts, hasLength(2));
+      expect(PdfDocument.open(results.single.parts[0]).pageCount, 2);
+      expect(PdfDocument.open(results.single.parts[1]).pageCount, 1);
+      expect(
+        () => PdfBatchProcessingService.splitBatch(
+          [threePages],
+          pageRanges: '1,,2',
+        ),
+        throwsFormatException,
+      );
+    });
+
     test('rejects out-of-range batch split expressions', () async {
       final onePage = await _pdf('One page only');
       expect(
