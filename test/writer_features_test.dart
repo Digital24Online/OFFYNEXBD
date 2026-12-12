@@ -24,6 +24,31 @@ Widget _writerTestApp(Widget home) => MaterialApp(
     );
 
 void main() {
+  testWidgets('Writer page-local editor exposes complete paragraph and font controls', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Document'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(EditableText).last, 'Page-local formatting test');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('View'));
+    await tester.tap(find.text('View'));
+    await tester.pumpAndSettle();
+
+    final editPage = find.text('Edit Current Page');
+    await tester.ensureVisible(editPage);
+    await tester.tap(editPage);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit page 1'), findsOneWidget);
+    expect(find.byIcon(Icons.format_align_left), findsWidgets);
+    expect(find.byIcon(Icons.format_list_numbered), findsWidgets);
+    expect(find.byIcon(Icons.format_list_bulleted), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Writer Home exposes color palettes, text scripts and clear formatting', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(_writerTestApp(const WriterScreen(isBangla: false)));
