@@ -876,7 +876,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
       );
       if (!mounted || !dialogContext.mounted || selection.isEmpty) return;
       if (selection.length > PdfBatchProcessingService.maxFiles) {
-        throw FormatException('Select no more than ${PdfBatchProcessingService.maxFiles} PDFs per batch.');
+        throw FormatException(
+          'Select no more than ${PdfBatchProcessingService.maxFiles} PDFs per batch.',
+        );
       }
       setState(() => _saving = true);
       final documents = <Uint8List>[];
@@ -884,7 +886,9 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
       var totalBytes = 0;
       for (final file in selection) {
         final length = file.lengthSync() ?? await file.length();
-        if (length == null || length < 8 || length > PdfToDocumentService.maxPdfBytes) {
+        if (length == null ||
+            length < 8 ||
+            length > PdfToDocumentService.maxPdfBytes) {
           throw FormatException('Invalid or oversized PDF: ${file.name}');
         }
         totalBytes += length;
@@ -892,10 +896,12 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
           throw const FormatException('Combined PDFs exceed the 200 MB batch limit.');
         }
         final bytes = await file.readAsBytes();
-        if (bytes.length != length) throw FormatException('Could not read complete PDF: ${file.name}');
+        if (bytes.length != length) {
+          throw FormatException('Could not read complete PDF: ${file.name}');
+        }
         PdfToDocumentService.validatePdfBytes(bytes);
         documents.add(bytes);
-        names.add(file.name.replaceFirst(RegExp(r'\.pdf
+        names.add(file.name.replaceFirst(RegExp(r'\\.pdf
     for (var index = 0; index < parts.length; index++) {
       if (!mounted) return;
       await _saveExport(parts[index], 'part-${index + 1}');
@@ -1010,7 +1016,10 @@ class _PdfBookmarkEntry {
           unchangedCount++;
           continue;
         }
-        await _saveBytes(result.compressedBytes, suggestedName: '${names[index]}-compressed.pdf');
+        await _saveBytes(
+          result.compressedBytes,
+          suggestedName: '${names[index]}-compressed.pdf',
+        );
         savedCount++;
       }
       if (mounted) {
@@ -1030,6 +1039,7 @@ class _PdfBookmarkEntry {
       if (mounted && _saving) setState(() => _saving = false);
     }
   }
+
   Future<void> _saveSplitParts(List<Uint8List> parts) async {
     for (var index = 0; index < parts.length; index++) {
       if (!mounted) return;
