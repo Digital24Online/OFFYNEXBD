@@ -366,6 +366,9 @@ class ScanDocumentService {
     double cropTop = 0,
     double cropRight = 0,
     double cropBottom = 0,
+    double brightness = 1,
+    double contrast = 1,
+    bool blackAndWhite = false,
   }) {
     if (sourceBytes.isEmpty || sourceBytes.length > maxOcrImageBytes) {
       throw const FormatException('Scan page image is empty or oversized.');
@@ -374,8 +377,14 @@ class ScanDocumentService {
         [cropLeft, cropTop, cropRight, cropBottom]
             .any((value) => !value.isFinite || value < 0 || value > 0.45) ||
         cropLeft + cropRight >= 0.9 ||
-        cropTop + cropBottom >= 0.9) {
-      throw const FormatException('Invalid Scan page crop or rotation settings.');
+        cropTop + cropBottom >= 0.9 ||
+        !brightness.isFinite ||
+        brightness < 0.5 ||
+        brightness > 1.5 ||
+        !contrast.isFinite ||
+        contrast < 0.5 ||
+        contrast > 1.5) {
+      throw const FormatException('Invalid Scan crop, rotation or image adjustment settings.');
     }
     final decoded = img.decodeImage(sourceBytes);
     if (decoded == null) {
@@ -404,7 +413,13 @@ class ScanDocumentService {
             width: width,
             height: height,
           );
-    final output = Uint8List.fromList(img.encodePng(cropped));
+    final adjusted = img.adjustColor(
+      cropped,
+      brightness: brightness,
+      contrast: contrast,
+      saturation: blackAndWhite ? 0 : 1,
+    );
+    final output = Uint8List.fromList(img.encodePng(adjusted));
     if (output.isEmpty || output.length > maxOcrImageBytes) {
       throw const FormatException('Edited Scan page image exceeds 30 MB.');
     }
