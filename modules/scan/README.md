@@ -31,3 +31,16 @@ Windows and macOS provide separate webcam and physical-scanner capture paths. We
 Imported PDFs are retained byte-for-byte. Their pages are independently rasterized into managed PNG copies for page-level crop/rotation and OCR refresh. Portable workspace backup includes those page-image copies and restores them into the managed Scan image folder. Removing a Scan record or replacing an edited page image only removes files inside that managed folder.
 
 The in-process Flusseract engine uses bundled Bengali and English traineddata in the app-owned documents container for Windows and macOS. macOS App Sandbox stays enabled; no external Tesseract CLI process is launched. Before a local Windows/macOS/Linux desktop build, run `bash tool/patch_tesseract_desktop.sh`; it excludes the unused desktop `tesseract_ocr` adapters from Flutter plugin registration while preserving Android/iOS adapters. OCR confidence is calculated from real hOCR word scores where the engine exposes them; unsupported engines/pages report no score rather than a fabricated value.
+
+
+## Integrated Scan integrity hardening — 2026-12-12
+
+- Imported PDFs are structurally validated and their real page count is read before the page-image/OCR pipeline. The pipeline is capped at the supported 50-page limit before allocating per-page image slots or rasterizing pages; the conversion page count is cross-checked against the source count.
+- Android OCR iterates only over available page images up to the PDF's actual page count. Returned page text and confidence arrays are normalized to exactly the PDF page count, and combined text is built from the normalized list.
+- Desktop physical-scanner output is checked for non-zero dimensions, maximum dimensions/pixel count and the 30 MB encoded-page limit before it enters the shared Scan flow.
+- Failed page-image edits remove newly generated replacement images when the Scan record was not committed. Once committed, new images are retained and superseded originals are deleted only after linked Writer synchronization succeeds.
+- Managed Scan PDF cleanup now has a path-containment guard: only canonical PDF files within OFFYNEXBD's managed Scans directory are eligible for deletion; external paths and symlink escapes are retained.
+
+## Remaining device acceptance
+
+Desktop webcam edge detection/perspective correction is still not implemented; webcam pages currently require manual crop/rotation. Real Windows WIA and macOS ImageCaptureCore device discovery, disconnect/cancel handling, permissions, physical image quality, and Bengali/English OCR accuracy still require hardware acceptance. These cannot be truthfully marked complete by source inspection alone.
