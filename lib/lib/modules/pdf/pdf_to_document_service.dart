@@ -168,6 +168,10 @@ class PdfToDocumentService {
     if (dpi < 72 || dpi > 300) {
       throw ArgumentError.value(dpi, 'dpi', 'Must be between 72 and 300.');
     }
+    if (pageIndices != null &&
+        pageIndices.any((index) => index < 0 || index >= pageCount)) {
+      throw RangeError('PDF OCR page selection contains an out-of-range index.');
+    }
     final empty = const OcrRecognitionResult(text: '');
     final pages = List<OcrRecognitionResult>.filled(pageCount, empty);
     final requested = (pageIndices ??
