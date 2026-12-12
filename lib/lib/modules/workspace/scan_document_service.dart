@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:pdf/pdf.dart';
+import 'package:pdf_document/pdf_document.dart' show PdfDocument;
 import 'package:pdf/widgets.dart' as pw;
 
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
@@ -47,6 +48,12 @@ class ScanDocumentService {
       throw const FormatException('Scan output exceeds the 50 MB limit.');
     }
     PdfToDocumentService.validatePdfBytes(bytes);
+    final actualPageCount = PdfDocument.open(bytes).pageCount;
+    if (actualPageCount != pageCount) {
+      throw FormatException(
+        'Scan page count mismatch: expected $pageCount, found $actualPageCount.',
+      );
+    }
   }
 
   /// A scan PDF may also be the source file linked from a Writer document.
