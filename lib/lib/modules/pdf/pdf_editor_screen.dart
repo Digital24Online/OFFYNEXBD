@@ -862,8 +862,8 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
                         ? 'আগে: ${result.originalBytes.length} B  ·  পরে: ${result.compressedBytes.length} B'
                         : 'Before: ${result.originalBytes.length} B  ·  After: ${result.compressedBytes.length} B'),
                     Text(widget.isBangla
-                        ? '${saved} B সাশ্রয় · ${percent.toStringAsFixed(1)}%'
-                        : '${saved} B saved · ${percent.toStringAsFixed(1)}%'),
+                        ? '$saved B সাশ্রয় · ${percent.toStringAsFixed(1)}%'
+                        : '$saved B saved · ${percent.toStringAsFixed(1)}%'),
                   ],
                 );
               },
