@@ -2674,3 +2674,5 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Glare reconstruction and automatic desktop webcam edge/perspective correction remain incomplete; manual shadow flattening is not represented as a full replacement for those features.
 
 - Android/iOS native cropper output now enters the same final page-image adjustment stage as desktop webcam/imported images. Brightness, contrast, monochrome and shadow correction are therefore available through one shared transform across supported platforms.
+
+- Desktop webcam and physical-scanner temporary files are now registered for cleanup immediately when each page is captured/created, before later file I/O or OCR can fail. A mid-session scanner/webcam error no longer loses the cleanup list for already captured pages.
