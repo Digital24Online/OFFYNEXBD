@@ -287,7 +287,7 @@ class PdfToDocumentService {
       );
     }
     final text = useSemanticFallback
-        ? fallbackPageTexts.join('\\n\\n').trim()
+        ? fallbackPageTexts.join('\n\n').trim()
         : (pdf.text as String? ?? '').trim();
     // The Bangla-aware raw-byte extractor cannot unlock encrypted PDFs.
     // Keep password-protected conversion on the password-aware generic parser;
@@ -315,7 +315,7 @@ class PdfToDocumentService {
       if (useSemanticFallback) {
         final builder = dc.docx();
         for (var pageIndex = 0; pageIndex < fallbackPageTexts.length; pageIndex++) {
-          for (final paragraph in fallbackPageTexts[pageIndex].split('\\n')) {
+          for (final paragraph in fallbackPageTexts[pageIndex].split('\n')) {
             if (paragraph.trim().isNotEmpty) builder.p(paragraph);
           }
           if (pageIndex < fallbackPageTexts.length - 1) builder.pageBreak();
