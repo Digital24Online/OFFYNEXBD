@@ -206,7 +206,8 @@ class ScanDocumentService {
     required String sourceName,
     String ocrLanguage = 'ben+eng',
   }) async {
-    PdfToDocumentService.validatePdfBytes(bytes);
+    final importedPageCount = await PdfToDocumentService.readPageCount(bytes);
+    validateCapturedPdf(bytes, importedPageCount);
     final conversion = await PdfToDocumentService.convert(
       bytes,
       sourceName: sourceName,
@@ -217,6 +218,12 @@ class ScanDocumentService {
       ocrLanguage: ocrLanguage,
       allowEmptyText: true,
     );
+    if (conversion.pageCount != importedPageCount) {
+      throw FormatException(
+        'Imported Scan page count mismatch: expected $importedPageCount, '
+        'found ${conversion.pageCount}.',
+      );
+    }
     final pageImagePaths = List<String?>.filled(conversion.pageCount, null);
     final pageOcrResults =
         await PdfToDocumentService.recognizePdfPagesWithConfidence(
