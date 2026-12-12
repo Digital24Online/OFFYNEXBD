@@ -2663,3 +2663,6 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Scan/Writer save sequencing is now recoverable for both camera/image scans and imported PDFs: linked Writer data is written first, Scan metadata is committed second, and a failed Scan metadata commit attempts to restore the previous Writer records and removes only newly-created managed PDF/page-image files.
 - Scan page-image edit failures now clean replacement files only when the Scan record itself was not committed; after commit, replacements are retained so persisted metadata never points to deleted files.
 - Desktop physical-scanner images are rejected when dimensions are invalid/oversized or the encoded page exceeds 30 MB.
+
+- Scan whole-text OCR correction, page-by-page OCR correction and imported page-image editing now write linked Writer records before committing Scan metadata. If the Scan write fails, the previous Writer records are restored where possible; page-image replacement files are cleaned only when uncommitted.
+- Scan OCR/page-image editor entry points reject corrupt page counts outside the 1–50 page contract and normalize persisted confidence values before displaying or saving them.
