@@ -2666,3 +2666,6 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 
 - Scan whole-text OCR correction, page-by-page OCR correction and imported page-image editing now write linked Writer records before committing Scan metadata. If the Scan write fails, the previous Writer records are restored where possible; page-image replacement files are cleaned only when uncommitted.
 - Scan OCR/page-image editor entry points reject corrupt page counts outside the 1–50 page contract and normalize persisted confidence values before displaying or saving them.
+
+- Scan page editor now includes validated per-page brightness and contrast adjustment plus monochrome document enhancement. The same transform is used by desktop webcam/manual page editing and imported-PDF page-image editing before OCR refresh; regression cases cover adjustment output and invalid values.
+- Adaptive shadow/glare removal and automatic desktop webcam edge detection/perspective correction remain incomplete; manual brightness/contrast is not represented as a replacement for those advanced features.
