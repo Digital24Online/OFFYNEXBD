@@ -57,3 +57,5 @@ Desktop webcam edge detection/perspective correction is still not implemented; w
 - The manual shadow correction keeps the original page dimensions and is applied only to the derived edited image; the archived source PDF remains byte-for-byte unchanged.
 
 - The shared crop/adjustment stage is now used after native cropper selection on Android/iOS as well as desktop webcam/imported-image paths. Brightness, contrast, monochrome and shadow flattening therefore use one validated transform across the supported platforms.
+
+- Desktop webcam and physical-scanner page paths are added to the temporary cleanup list immediately after capture/file creation, before size checks or further I/O, so partial multi-page sessions clean up correctly when a later page fails.
