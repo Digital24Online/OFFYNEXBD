@@ -111,6 +111,15 @@ void main() {
       );
     });
 
+    test('does not include OCR text beyond the PDF page count', () {
+      final aligned = ScanDocumentService.alignRecognizedPages(
+        ['Page one', 'Page two', 'stale extra image text'],
+        2,
+      );
+      expect(ScanDocumentService.combineRecognizedPages(aligned),
+          'Page one\\n\\nPage two');
+    });
+
     test('aligns per-page OCR confidence without inventing unavailable scores', () {
       expect(
         ScanDocumentService.alignRecognizedPageConfidence([91.5, null], 3),
