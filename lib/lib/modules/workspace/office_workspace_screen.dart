@@ -1374,6 +1374,10 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
   Future<void> _importScanPdf() async {
     if (_busy || _workspaceDataBlocked) return;
     setState(() => _busy = true);
+    ScanCaptureResult? capturedForCleanup;
+    List<Map<String, dynamic>>? previousWriterDocuments;
+    var writerDocumentsWriteAttempted = false;
+    var scanRecordCommitted = false;
     try {
       final picked = await FilePicker.pickFile(
         type: FileType.custom,
@@ -1393,6 +1397,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         sourceName: picked.name,
         ocrLanguage: _scanOcrLanguage,
       );
+      capturedForCleanup = captured;
       final recognizedText = captured.recognizedText;
       final writerDocumentId = recognizedText.isEmpty
           ? null
@@ -1412,13 +1417,15 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         'ocrLanguage': _scanOcrLanguage,
         'originalFileName': picked.name,
       };
-      final updatedScans = [scanRecord, ..._items];
-      await _save(updatedScans);
-      if (!mounted) return;
-      setState(() => _items = updatedScans);
+      // Save the Writer link first, then commit the Scan library record.
+      // If the second write fails, restore Writer and remove the staged Scan
+      // PDF/page-image copies rather than leaving a half-imported record.
       if (writerDocumentId != null) {
-        final documents = await loadDocuments();
-        documents.add({
+        if (writerLibraryDataBlocked) {
+          throw StateError('Writer library is protected because its stored data needs recovery.');
+        }
+        previousWriterDocuments = await loadDocuments();
+        final documents = [...previousWriterDocuments!, {
           'id': writerDocumentId,
           'title': scanRecord['title'],
           'content': PdfToDocumentService.plainTextToDelta(recognizedText),
@@ -1427,9 +1434,15 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           'scanPdfPath': captured.pdfPath,
           'pageCount': captured.pageCount,
           'ocrLanguage': _scanOcrLanguage,
-        });
+        }];
+        writerDocumentsWriteAttempted = true;
         await storeDocuments(documents);
       }
+      final updatedScans = [scanRecord, ..._items];
+      await _save(updatedScans);
+      scanRecordCommitted = true;
+      if (!mounted) return;
+      setState(() => _items = updatedScans);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(_bn
@@ -1441,6 +1454,22 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         ),
       ));
     } catch (error) {
+      if (!scanRecordCommitted && writerDocumentsWriteAttempted &&
+          previousWriterDocuments != null) {
+        try {
+          await storeDocuments(previousWriterDocuments!);
+        } catch (_) {
+          // Keep the primary import error; the source file remains recoverable.
+        }
+      }
+      if (!scanRecordCommitted && capturedForCleanup != null) {
+        await ScanDocumentService.deletePageImageCopies(
+          capturedForCleanup!.pageImagePaths,
+        );
+        await ScanDocumentService.deleteManagedScanPdf(
+          capturedForCleanup!.pdfPath,
+        );
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text('${_bn ? 'PDF Scan Import ব্যর্থ' : 'PDF scan import failed'}: $error'),
