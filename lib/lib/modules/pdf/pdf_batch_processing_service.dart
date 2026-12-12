@@ -147,39 +147,7 @@ class PdfBatchProcessingService {
     final counts = <int>[];
     for (final token in expression.split(',')) {
       final part = token.trim();
-      final match = RegExp(r'^(\\d+)(?:\\s*-\\s*(\\d+))?
-    if (documents.length < 2 || documents.length > maxFiles) {
-      throw FormatException('Select 2 to $maxFiles PDF files to merge.');
-    }
-    var totalBytes = 0;
-    var totalPages = 0;
-    for (var index = 0; index < documents.length; index++) {
-      final bytes = documents[index];
-      try {
-        PdfToDocumentService.validatePdfBytes(bytes);
-      } on FormatException catch (error) {
-        throw FormatException('PDF ${index + 1}: ${error.message}');
-      }
-      totalBytes += bytes.length;
-      if (totalBytes > maxTotalBytes) {
-        throw const FormatException('Combined PDFs exceed the 200 MB batch limit.');
-      }
-      final document = PdfDocument.open(bytes);
-      totalPages += document.pageCount;
-      if (totalPages > maxTotalPages) {
-        throw FormatException('Merged PDF exceeds $maxTotalPages pages.');
-      }
-    }
-    final merged = PdfMerger.merge(documents);
-    PdfToDocumentService.validatePdfBytes(merged);
-    final mergedDocument = PdfDocument.open(merged);
-    if (mergedDocument.pageCount != totalPages) {
-      throw const FormatException('Merged PDF page count does not match the selected sources.');
-    }
-    return merged;
-  }
-}
-).firstMatch(part);
+      final match = RegExp(r'^([0-9]+)(?:\s*-\s*([0-9]+))?$').firstMatch(part);
       if (match == null) {
         throw const FormatException('Invalid PDF page range expression.');
       }
