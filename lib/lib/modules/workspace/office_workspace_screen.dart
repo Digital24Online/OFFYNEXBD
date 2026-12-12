@@ -787,6 +787,32 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     }
   }
 
+  Future<bool> _confirmReplacingWholeScanText(
+    Map<String, dynamic> item,
+  ) async {
+    if (item['wholeTextCorrected'] != true) return true;
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(_bn ? 'সংশোধিত OCR লেখা প্রতিস্থাপন?' : 'Replace corrected OCR text?'),
+            content: Text(_bn
+                ? 'পৃষ্ঠা বা পৃষ্ঠা-ছবি থেকে নতুন OCR তৈরি করলে পুরো ডকুমেন্টে করা আগের সংশোধন প্রতিস্থাপিত হবে। চালিয়ে যাবেন?'
+                : 'New OCR from individual pages or page images will replace the previous whole-document text correction. Continue?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(_bn ? 'বাতিল' : 'Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(_bn ? 'চালিয়ে যান' : 'Continue'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
   Future<void> _reviewScanText(Map<String, dynamic> item) async {
     if (_workspaceDataBlocked) return;
     final controller = TextEditingController(text: item['content']?.toString() ?? '');
@@ -831,6 +857,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       final updatedItem = <String, dynamic>{
         ...item,
         'content': edited,
+        'wholeTextCorrected': true,
         'updatedAt': DateTime.now().toIso8601String(),
         if (edited.trim().isNotEmpty) 'writerDocumentId': writerId,
       };
@@ -875,6 +902,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
 
   Future<void> _editScanPages(Map<String, dynamic> item) async {
     if (_workspaceDataBlocked) return;
+    if (!await _confirmReplacingWholeScanText(item) || !mounted) return;
     final rawPages = item['pageTexts'];
     if (rawPages is! List || rawPages.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -964,6 +992,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         ...item,
         'pageTexts': edited,
         'content': combined,
+        'wholeTextCorrected': false,
         if (writerId.isNotEmpty) 'writerDocumentId': writerId,
         'updatedAt': DateTime.now().toIso8601String(),
       };
@@ -1014,6 +1043,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
 
   Future<void> _editScanPageImages(Map<String, dynamic> item) async {
     if (_workspaceDataBlocked) return;
+    if (!await _confirmReplacingWholeScanText(item) || !mounted) return;
     final rawPaths = item['pageImagePaths'];
     if (rawPaths is! List || rawPaths.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -1141,6 +1171,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         'pageTexts': pageTexts,
         'pageConfidence': pageConfidence,
         'content': combined,
+        'wholeTextCorrected': false,
         'updatedAt': DateTime.now().toIso8601String(),
       };
       final updatedItems = _items
