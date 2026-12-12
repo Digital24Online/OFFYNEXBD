@@ -459,7 +459,10 @@ class ScanDocumentService {
     final recognizedPages = <String>[];
     final recognizedPageConfidence = <double?>[];
     final imagePaths = result.images ?? const <String>[];
-    for (var index = 0; index < imagePaths.length; index++) {
+    final imagePageCount = imagePaths.length < pdf.pageCount
+        ? imagePaths.length
+        : pdf.pageCount;
+    for (var index = 0; index < imagePageCount; index++) {
       try {
         final imageFile = File(imagePaths[index]);
         if (!await imageFile.exists()) {
@@ -495,17 +498,19 @@ class ScanDocumentService {
       }
     }
 
+    final alignedPages = alignRecognizedPages(recognizedPages, pdf.pageCount);
+    final alignedConfidence = alignRecognizedPageConfidence(
+      recognizedPageConfidence,
+      pdf.pageCount,
+    );
     return ScanCaptureResult(
       pdfBytes: pdfBytes,
       pdfPath: savedFile.path,
       fileName: fileName,
       pageCount: pdf.pageCount,
-      recognizedText: combineRecognizedPages(recognizedPages),
-      recognizedPages: alignRecognizedPages(recognizedPages, pdf.pageCount),
-      recognizedPageConfidence: alignRecognizedPageConfidence(
-        recognizedPageConfidence,
-        pdf.pageCount,
-      ),
+      recognizedText: combineRecognizedPages(alignedPages),
+      recognizedPages: alignedPages,
+      recognizedPageConfidence: alignedConfidence,
     );
   }
 
