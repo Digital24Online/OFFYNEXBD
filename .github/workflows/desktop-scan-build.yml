@@ -78,8 +78,11 @@ jobs:
             git clone --depth 1 https://github.com/microsoft/vcpkg.git $root
             & (Join-Path $root 'bootstrap-vcpkg.bat') -disableMetrics
           }
+          # CMake treats backslash sequences such as \\v in Windows paths as escapes.
+          # Export VCPKG_ROOT with forward slashes so generated install scripts remain valid.
+          $root = $root -replace '\\\\', '/'
           Add-Content -Path $env:GITHUB_ENV -Value "VCPKG_ROOT=$root"
-          & (Join-Path $root 'vcpkg.exe') install tesseract:x64-windows
+          & "$root/vcpkg.exe" install tesseract:x64-windows
 
       - name: Prepare Bengali and English OCR models
         shell: bash
