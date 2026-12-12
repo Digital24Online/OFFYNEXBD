@@ -50,3 +50,6 @@ Desktop webcam edge detection/perspective correction is still not implemented; w
 
 - Whole-text OCR review, page-by-page OCR correction and page-image editing synchronize linked Writer content before committing Scan metadata. Failed Scan commits attempt to restore the previous Writer record set; newly generated page images are removed only when they were never committed.
 - Scan correction dialogs validate stored page counts against the 1–50 page limit and normalize confidence values, preventing corrupt workspace metadata from allocating unbounded page-editor state or showing invalid confidence.
+
+- Desktop webcam and imported PDF page-image editing now expose per-page brightness, contrast and monochrome document enhancement alongside crop and rotation. Values are range-checked and applied before the edited PNG is archived and OCR is refreshed. Android/iOS native capture retains platform document-scanner filters/crop behavior.
+- Adaptive shadow/glare removal and automatic desktop webcam edge/perspective detection are still outstanding; the new brightness/contrast controls are manual enhancement, not a claim that those advanced corrections are implemented.
