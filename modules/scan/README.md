@@ -55,3 +55,5 @@ Desktop webcam edge detection/perspective correction is still not implemented; w
 - Manual broad-shadow flattening is now available using a blurred paper-background estimate; it is not a substitute for glare reconstruction or robust uneven-light correction. Automatic desktop webcam edge detection/perspective correction remains outstanding.
 
 - The manual shadow correction keeps the original page dimensions and is applied only to the derived edited image; the archived source PDF remains byte-for-byte unchanged.
+
+- The shared crop/adjustment stage is now used after native cropper selection on Android/iOS as well as desktop webcam/imported-image paths. Brightness, contrast, monochrome and shadow flattening therefore use one validated transform across the supported platforms.
