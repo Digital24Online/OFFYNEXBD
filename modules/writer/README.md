@@ -16,7 +16,7 @@
 - Preserve page-fit/zoom behavior on narrow phones, tablets and desktop.
 
 ### Tables and objects
-- Upgrade plain-text table cells to editable rich cells with row/column resize, add/remove, merge/split, borders, cell shading, alignment, wrapping and table positioning.
+- Table cells now support persistent cell-level bold, italic, underline and paragraph alignment, alongside row/column resize, add/remove, merge/split, borders, cell shading and wrapping. Full inline rich-text runs inside a single cell, table positioning and advanced per-cell typography remain incomplete.
 - Preserve existing `offynexbd-writer-table` embeds and migrate old records without data loss.
 - Improve image resize/crop/wrap/position/alt text and object anchoring; keep images portable in native backups and DOCX/ODT/PDF.
 - Add shapes and robust hyperlink editing if supported by the document model.
