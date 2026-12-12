@@ -117,7 +117,7 @@ void main() {
         2,
       );
       expect(ScanDocumentService.combineRecognizedPages(aligned),
-          'Page one\\n\\nPage two');
+          'Page one\n\nPage two');
     });
 
     test('aligns per-page OCR confidence without inventing unavailable scores', () {
