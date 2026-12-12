@@ -111,12 +111,26 @@ class PdfBatchProcessingService {
       if (totalPages > maxTotalPages) {
         throw FormatException('Batch exceeds $maxTotalPages total pages.');
       }
+      final expectedPartPageCounts = _expectedSplitPartPageCounts(
+        pageRanges,
+        document.pageCount,
+      );
       final parts = PdfSplitter.splitExpression(bytes, pageRanges.trim());
-      if (parts.isEmpty) {
-        throw FormatException('PDF ${index + 1}: no page ranges were selected.');
+      if (parts.length != expectedPartPageCounts.length) {
+        throw FormatException(
+          'PDF ${index + 1}: split output count does not match the selected ranges.',
+        );
       }
-      for (final part in parts) {
+      for (var partIndex = 0; partIndex < parts.length; partIndex++) {
+        final part = parts[partIndex];
         PdfToDocumentService.validatePdfBytes(part);
+        final actualPartPageCount = PdfDocument.open(part).pageCount;
+        if (actualPartPageCount != expectedPartPageCounts[partIndex]) {
+          throw FormatException(
+            'PDF ${index + 1}, output ${partIndex + 1}: expected '
+            '${expectedPartPageCounts[partIndex]} pages, found $actualPartPageCount.',
+          );
+        }
       }
       results.add(PdfBatchSplitResult(
         sourceIndex: index,
@@ -124,6 +138,61 @@ class PdfBatchProcessingService {
       ));
     }
     return List.unmodifiable(results);
+  }
+
+  static List<int> _expectedSplitPartPageCounts(
+    String expression,
+    int sourcePageCount,
+  ) {
+    final counts = <int>[];
+    for (final token in expression.split(',')) {
+      final part = token.trim();
+      final match = RegExp(r'^(\\d+)(?:\\s*-\\s*(\\d+))?
+    if (documents.length < 2 || documents.length > maxFiles) {
+      throw FormatException('Select 2 to $maxFiles PDF files to merge.');
+    }
+    var totalBytes = 0;
+    var totalPages = 0;
+    for (var index = 0; index < documents.length; index++) {
+      final bytes = documents[index];
+      try {
+        PdfToDocumentService.validatePdfBytes(bytes);
+      } on FormatException catch (error) {
+        throw FormatException('PDF ${index + 1}: ${error.message}');
+      }
+      totalBytes += bytes.length;
+      if (totalBytes > maxTotalBytes) {
+        throw const FormatException('Combined PDFs exceed the 200 MB batch limit.');
+      }
+      final document = PdfDocument.open(bytes);
+      totalPages += document.pageCount;
+      if (totalPages > maxTotalPages) {
+        throw FormatException('Merged PDF exceeds $maxTotalPages pages.');
+      }
+    }
+    final merged = PdfMerger.merge(documents);
+    PdfToDocumentService.validatePdfBytes(merged);
+    final mergedDocument = PdfDocument.open(merged);
+    if (mergedDocument.pageCount != totalPages) {
+      throw const FormatException('Merged PDF page count does not match the selected sources.');
+    }
+    return merged;
+  }
+}
+).firstMatch(part);
+      if (match == null) {
+        throw const FormatException('Invalid PDF page range expression.');
+      }
+      final first = int.parse(match.group(1)!);
+      final last = int.parse(match.group(2) ?? match.group(1)!);
+      if (first < 1 || last < first || last > sourcePageCount) {
+        throw FormatException(
+          'PDF page range must be between 1 and $sourcePageCount.',
+        );
+      }
+      counts.add(last - first + 1);
+    }
+    return counts;
   }
 
   static Uint8List merge(List<Uint8List> documents) {
