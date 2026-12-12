@@ -2649,3 +2649,13 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - The seven requested final validation tasks (Analyze, Tests, Signing Key, CI, Android Release Build, APK Signature, APK Package) remain intentionally unrun during this implementation phase. No test pass or build success is claimed for these new commits.
 
 - PDF OCR API now rejects out-of-range direct page indexes instead of silently filtering invalid selections; regression coverage added.
+
+
+## Scan module integrated completion tranche — 2026-12-12
+
+- Imported PDF Scan now reads the real source page count and validates the PDF before page rasterization/OCR; page-image allocations and OCR work are bounded to 1–50 pages and conversion page count must match the source.
+- Android scan OCR processes only available image paths up to the source PDF page count; both page text and confidence arrays are aligned to exactly that count before combining or returning.
+- Desktop physical scanner image output is checked for valid dimensions, a 100-megapixel ceiling, and a 30 MB encoded image ceiling before use.
+- Page-image editing now tracks newly generated derivative files and cleans them if the Scan record was not committed. Previous images remain available until the linked Writer update succeeds.
+- Added a managed-PDF deletion guard that resolves symlinks and only removes PDF files whose canonical paths remain inside OFFYNEXBD/Scans.
+- Updated Scan module implementation/remaining-work documentation. Desktop webcam automatic edge detection/perspective correction and real Windows/macOS hardware acceptance remain incomplete. No Analyze, test execution, signing-key verification, CI, Android release build, APK signature, or APK package verification was run in this tranche.
