@@ -897,13 +897,73 @@ class _PdfEditorScreenState extends State<PdfEditorScreen> {
       final results = PdfBatchProcessingService.compress(documents, preset: preset);
       if (!mounted) return;
       setState(() => _saving = false);
+      final reducedIndexes = <int>[
+        for (var index = 0; index < results.length; index++)
+          if (results[index].reduced) index,
+      ];
+      final unchangedCount = results.length - reducedIndexes.length;
+      if (reducedIndexes.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(widget.isBangla
+              ? 'কোনো PDF-এর সাইজ কমেনি; মূল ফাইল অপরিবর্তিত আছে।'
+              : 'No PDF became smaller; all original files remain unchanged.'),
+        ));
+        return;
+      }
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(widget.isBangla
+              ? 'কমপ্রেশন ফলাফল যাচাই'
+              : 'Review batch compression results'),
+          content: SizedBox(
+            width: 560,
+            height: 360,
+            child: ListView.separated(
+              itemCount: reducedIndexes.length,
+              separatorBuilder: (_, _) => const Divider(height: 12),
+              itemBuilder: (_, row) {
+                final index = reducedIndexes[row];
+                final result = results[index];
+                final saved = result.bytesSaved;
+                final percent = result.originalBytes.isEmpty
+                    ? 0.0
+                    : saved * 100 / result.originalBytes.length;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(names[index], style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(widget.isBangla
+                        ? 'আগে: ${result.originalBytes.length} B  ·  পরে: ${result.compressedBytes.length} B'
+                        : 'Before: ${result.originalBytes.length} B  ·  After: ${result.compressedBytes.length} B'),
+                    Text(widget.isBangla
+                        ? '${saved} B সাশ্রয় · ${percent.toStringAsFixed(1)}%'
+                        : '${saved} B saved · ${percent.toStringAsFixed(1)}%'),
+                  ],
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(widget.isBangla ? 'বাতিল' : 'Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(widget.isBangla ? 'কমপ্রেসড কপি সংরক্ষণ' : 'Save compressed copies'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
       var savedCount = 0;
-      var unchangedCount = 0;
-      for (var index = 0; index < results.length; index++) {
+      for (final index in reducedIndexes) {
         if (!mounted) return;
-        final result = results[index];
-        if (!result.reduced) { unchangedCount++; continue; }
-        await _saveBytes(result.compressedBytes, suggestedName: '${names[index]}-compressed.pdf');
+        await _saveBytes(
+          results[index].compressedBytes,
+          suggestedName: '${names[index]}-compressed.pdf',
+        );
         savedCount++;
       }
       if (mounted) {
