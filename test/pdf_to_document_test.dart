@@ -276,6 +276,20 @@ void main() {
       );
     });
 
+    test('rejects out-of-range direct OCR page indexes instead of silently skipping them', () async {
+      final source = pw.Document();
+      source.addPage(pw.Page(build: (_) => pw.Center(child: pw.Text('OCR index'))));
+      final bytes = Uint8List.fromList(await source.save());
+      await expectLater(
+        PdfToDocumentService.recognizePdfPagesWithConfidence(
+          bytes,
+          pageCount: 1,
+          pageIndices: const [1],
+        ),
+        throwsRangeError,
+      );
+    });
+
     test('enforces the per-run OCR page selection limit', () {
       expect(
         () => PdfToDocumentService.parseOcrPageSelection('1-51', 100),
