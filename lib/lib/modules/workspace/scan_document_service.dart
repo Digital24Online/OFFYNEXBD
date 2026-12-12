@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:pdf/pdf.dart';
 import 'package:pdf_document/pdf_document.dart' show PdfDocument;
@@ -369,6 +370,7 @@ class ScanDocumentService {
     double brightness = 1,
     double contrast = 1,
     bool blackAndWhite = false,
+    bool removeShadows = false,
   }) {
     if (sourceBytes.isEmpty || sourceBytes.length > maxOcrImageBytes) {
       throw const FormatException('Scan page image is empty or oversized.');
@@ -389,6 +391,15 @@ class ScanDocumentService {
     final decoded = img.decodeImage(sourceBytes);
     if (decoded == null) {
       throw const FormatException('Scan page image could not be decoded.');
+    }
+    if (decoded.width < 1 ||
+        decoded.height < 1 ||
+        decoded.width > 20000 ||
+        decoded.height > 20000 ||
+        decoded.width * decoded.height > 40000000) {
+      throw const FormatException(
+        'Scan page image exceeds the 40-megapixel editing limit.',
+      );
     }
     final normalizedRotation = rotationDegrees % 360;
     final rotated = normalizedRotation == 0
@@ -413,17 +424,41 @@ class ScanDocumentService {
             width: width,
             height: height,
           );
+    final shadowCorrected = removeShadows
+        ? _flattenPageShadows(cropped)
+        : cropped;
     final adjusted = img.adjustColor(
-      cropped,
+      shadowCorrected,
       brightness: brightness,
       contrast: contrast,
-      saturation: blackAndWhite ? 0 : 1,
+      saturation: blackAndWhite || removeShadows ? 0 : 1,
     );
     final output = Uint8List.fromList(img.encodePng(adjusted));
     if (output.isEmpty || output.length > maxOcrImageBytes) {
       throw const FormatException('Edited Scan page image exceeds 30 MB.');
     }
     return output;
+  }
+
+  /// Flattens broad illumination gradients using a blurred grayscale
+  /// estimate of the paper background. It preserves dark strokes while
+  /// bringing shadowed paper closer to a consistent white level.
+  static img.Image _flattenPageShadows(img.Image source) {
+    final grayscale = img.grayscale(img.Image.from(source));
+    final radius = math.max(4, math.min(32, math.min(source.width, source.height) ~/ 12));
+    final background = img.gaussianBlur(
+      img.Image.from(grayscale),
+      radius: radius,
+    );
+    for (var y = 0; y < grayscale.height; y++) {
+      for (var x = 0; x < grayscale.width; x++) {
+        final foreground = grayscale.getPixel(x, y).r.toDouble();
+        final illumination = background.getPixel(x, y).r.toDouble().clamp(48, 255);
+        final corrected = (foreground / illumination * 232).clamp(0, 255);
+        grayscale.setPixelRgb(x, y, corrected, corrected, corrected);
+      }
+    }
+    return grayscale;
   }
 
   static Future<File> _savePdf(
