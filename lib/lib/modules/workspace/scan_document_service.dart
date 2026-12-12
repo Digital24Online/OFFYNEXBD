@@ -224,7 +224,14 @@ class ScanDocumentService {
         'found ${conversion.pageCount}.',
       );
     }
-    final pageImagePaths = List<String?>.filled(conversion.pageCount, null);
+    // The page-image/OCR pipeline is intentionally bounded by the same
+    // public Scan limit before any page rasterization or image allocation.
+    if (importedPageCount < 1 || importedPageCount > maxPages) {
+      throw FormatException(
+        'Imported Scan page count must be between 1 and $maxPages.',
+      );
+    }
+    final pageImagePaths = List<String?>.filled(importedPageCount, null);
     final pageOcrResults =
         await PdfToDocumentService.recognizePdfPagesWithConfidence(
       bytes,
