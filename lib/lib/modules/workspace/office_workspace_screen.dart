@@ -850,6 +850,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     await Future<void>.delayed(const Duration(milliseconds: 250));
     controller.dispose();
     if (edited == null || !mounted) return;
+    List<Map<String, dynamic>>? previousWriterDocuments;
+    var writerDocumentsWriteAttempted = false;
+    var scanRecordCommitted = false;
     try {
       final writerId = item['writerDocumentId']?.toString().trim().isNotEmpty == true
           ? item['writerDocumentId'].toString()
@@ -864,12 +867,11 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       final updatedItems = _items
           .map((entry) => entry['id'] == item['id'] ? updatedItem : entry)
           .toList(growable: false);
-      await _save(updatedItems);
-      scanRecordCommitted = true;
-      if (!mounted) return;
-      setState(() => _items = updatedItems);
-
-      final documents = await loadDocuments();
+      if (edited.trim().isNotEmpty && writerLibraryDataBlocked) {
+        throw StateError('Writer library is protected because its stored data needs recovery.');
+      }
+      previousWriterDocuments = await loadDocuments();
+      final documents = List<Map<String, dynamic>>.from(previousWriterDocuments!);
       final index = documents.indexWhere((document) => document['id']?.toString() == writerId);
       final writerRecord = <String, dynamic>{
         if (index >= 0) ...documents[index],
@@ -887,12 +889,27 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       } else if (edited.trim().isNotEmpty) {
         documents.add(writerRecord);
       }
-      await storeDocuments(documents);
+      if (index >= 0 || edited.trim().isNotEmpty) {
+        writerDocumentsWriteAttempted = true;
+        await storeDocuments(documents);
+      }
+      await _save(updatedItems);
+      scanRecordCommitted = true;
+      if (!mounted) return;
+      setState(() => _items = updatedItems);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(_bn ? 'OCR লেখা সংশোধন করে সংরক্ষণ হয়েছে।' : 'Corrected OCR text saved.')),
       );
     } catch (error) {
+      if (!scanRecordCommitted && writerDocumentsWriteAttempted &&
+          previousWriterDocuments != null) {
+        try {
+          await storeDocuments(previousWriterDocuments!);
+        } catch (_) {
+          // Keep the original error; the existing Scan text remains recoverable.
+        }
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text((_bn ? 'OCR লেখা সংরক্ষণ ব্যর্থ: ' : 'Could not save OCR text: ') + error.toString())),
