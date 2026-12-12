@@ -50,7 +50,22 @@ class ScanDesktopCaptureService {
       (image) {
         if (image == null || result.isCompleted) return;
         try {
-          result.complete(Uint8List.fromList(img.encodePng(image)));
+          if (image.width < 1 ||
+              image.height < 1 ||
+              image.width > 20000 ||
+              image.height > 20000 ||
+              image.width * image.height > 100000000) {
+            throw const FormatException(
+              'The physical scanner returned invalid or oversized image dimensions.',
+            );
+          }
+          final encoded = Uint8List.fromList(img.encodePng(image));
+          if (encoded.isEmpty || encoded.length > 30 * 1024 * 1024) {
+            throw const FormatException(
+              'The physical scanner page exceeds the 30 MB image limit.',
+            );
+          }
+          result.complete(encoded);
         } catch (error, stackTrace) {
           result.completeError(error, stackTrace);
         }
