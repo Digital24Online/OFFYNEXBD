@@ -112,7 +112,21 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${{ matrix.target }}" = "windows" ]; then
-            flutter build windows --release
+            if ! flutter build windows --release; then
+              echo "Windows Flutter build failed; replaying the generated CMake install script with verbose diagnostics."
+              if [ -f build/windows/x64/cmake_install.cmake ]; then
+                cmake --install build/windows/x64 --config Release --verbose || true
+              fi
+              echo "Checking generated Windows install inputs."
+              for path in build/windows/x64/runner/Release/data/flutter_assets build/windows/x64/native_assets/windows; do
+                if [ -e "$path" ]; then
+                  echo "PRESENT: $path"
+                else
+                  echo "MISSING: $path"
+                fi
+              done
+              exit 1
+            fi
           else
             flutter build macos --release
           fi
