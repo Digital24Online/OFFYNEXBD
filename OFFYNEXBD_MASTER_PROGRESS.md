@@ -2638,3 +2638,12 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - PDF batch splitting now parses every requested comma-separated page range before accepting output, checks output-file count against requested ranges, and opens each generated part to verify its actual page count matches that range. Added regression coverage for mixed single-page and multi-page ranges and malformed empty range tokens.
 - Source and regression-test changes are committed to the existing PR #26 branch. Per the current instruction, Analyze, test execution, signing-key verification, CI, Android release build, APK signature verification and APK package verification have not been run in this continuation.
 - These are integrity hardening changes, not completion of the three modules. Still open: Writer's fully independent rich-content page flow, native footnote/endnote layout, image wrapping/anchoring/layering, full review and Office round-trip fidelity; Scan desktop automatic edge detection and real camera/scanner/OCR acceptance; PDF/A formal conformance, encrypted/batch-password workflows, complex-document conversion fidelity, certificate trust/revocation and real-device acceptance. Preserve all existing documents, files, and metadata while completing the remaining work.
+
+
+## Integrated Writer / Scan / PDF Hardening — 2026-12-12 (continued)
+
+- PDF conversion fallback: corrected page text joining and paragraph splitting to use actual newline characters rather than literal backslash-n sequences. This preserves paragraph boundaries and separates extracted pages in editable Writer output and fallback DOCX.
+- Scan Android capture: OCR now processes no more image entries than the actual PDF page count, and the combined recognized text is built from the same page-aligned OCR list returned to callers. Extra/stale scanner image entries can no longer leak text beyond the PDF's pages.
+- Scan imported PDFs: page count is read and validated against the Scan module's 50-page limit before rasterization/OCR or page-image allocation; the conversion parser's page count is checked against the validated source count.
+- Added regression coverage for semantic PDF fallback page separators and Scan OCR text/page-count alignment.
+- The seven requested final validation tasks (Analyze, Tests, Signing Key, CI, Android Release Build, APK Signature, APK Package) remain intentionally unrun during this implementation phase. No test pass or build success is claimed for these new commits.
