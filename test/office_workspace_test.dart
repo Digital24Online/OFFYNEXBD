@@ -701,6 +701,11 @@ void main() {
     ));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Corrected scan'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Corrected scan'), findsOneWidget);
     await tester.tap(find.byTooltip('Edit OCR by page'));
     await tester.pumpAndSettle();
