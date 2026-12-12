@@ -2672,3 +2672,5 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 
 - Scan page editing now includes a bounded paper-shadow flattening option based on a blurred grayscale background estimate. The transform caps editable images at 40 megapixels, preserves source PDF bytes and keeps page dimensions. Regression coverage added for broad illumination-gradient reduction.
 - Glare reconstruction and automatic desktop webcam edge/perspective correction remain incomplete; manual shadow flattening is not represented as a full replacement for those features.
+
+- Android/iOS native cropper output now enters the same final page-image adjustment stage as desktop webcam/imported images. Brightness, contrast, monochrome and shadow correction are therefore available through one shared transform across supported platforms.
