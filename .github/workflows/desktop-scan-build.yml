@@ -80,7 +80,7 @@ jobs:
           }
           # CMake treats backslash sequences such as \\v in Windows paths as escapes.
           # Export VCPKG_ROOT with forward slashes so generated install scripts remain valid.
-          $root = $root -replace '\\\\', '/'
+          $root = $root -replace '\\', '/'
           Add-Content -Path $env:GITHUB_ENV -Value "VCPKG_ROOT=$root"
           & "$root/vcpkg.exe" install tesseract:x64-windows
 
