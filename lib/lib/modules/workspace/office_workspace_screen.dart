@@ -1260,7 +1260,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             edit.cropBottom != 0 ||
             edit.brightness != 1 ||
             edit.contrast != 1 ||
-            edit.blackAndWhite;
+            edit.blackAndWhite ||
+            edit.removeShadows;
         if (!changed) continue;
 
         final sourceFile = File(sourcePath);
@@ -1281,6 +1282,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           brightness: edit.brightness,
           contrast: edit.contrast,
           blackAndWhite: edit.blackAndWhite,
+          removeShadows: edit.removeShadows,
         );
         final replacementPath = await ScanDocumentService.savePageImageCopy(
           transformed,
@@ -1753,7 +1755,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         edit.cropBottom != 0 ||
         edit.brightness != 1 ||
         edit.contrast != 1 ||
-        edit.blackAndWhite;
+        edit.blackAndWhite ||
+        edit.removeShadows;
     if (!changed) return source;
 
     final originalBytes = await source.readBytes();
@@ -1767,6 +1770,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       brightness: edit.brightness,
       contrast: edit.contrast,
       blackAndWhite: edit.blackAndWhite,
+      removeShadows: edit.removeShadows,
     );
     final temporaryDirectory = await getTemporaryDirectory();
     final editedFile = File(
