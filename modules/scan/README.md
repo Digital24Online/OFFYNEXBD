@@ -52,4 +52,6 @@ Desktop webcam edge detection/perspective correction is still not implemented; w
 - Scan correction dialogs validate stored page counts against the 1–50 page limit and normalize confidence values, preventing corrupt workspace metadata from allocating unbounded page-editor state or showing invalid confidence.
 
 - Desktop webcam and imported PDF page-image editing now expose per-page brightness, contrast and monochrome document enhancement alongside crop and rotation. Values are range-checked and applied before the edited PNG is archived and OCR is refreshed. Android/iOS native capture retains platform document-scanner filters/crop behavior.
-- Adaptive shadow/glare removal and automatic desktop webcam edge/perspective detection are still outstanding; the new brightness/contrast controls are manual enhancement, not a claim that those advanced corrections are implemented.
+- Manual broad-shadow flattening is now available using a blurred paper-background estimate; it is not a substitute for glare reconstruction or robust uneven-light correction. Automatic desktop webcam edge detection/perspective correction remains outstanding.
+
+- The manual shadow correction keeps the original page dimensions and is applied only to the derived edited image; the archived source PDF remains byte-for-byte unchanged.
