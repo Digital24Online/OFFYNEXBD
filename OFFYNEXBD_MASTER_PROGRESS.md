@@ -2669,3 +2669,6 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 
 - Scan page editor now includes validated per-page brightness and contrast adjustment plus monochrome document enhancement. The same transform is used by desktop webcam/manual page editing and imported-PDF page-image editing before OCR refresh; regression cases cover adjustment output and invalid values.
 - Adaptive shadow/glare removal and automatic desktop webcam edge detection/perspective correction remain incomplete; manual brightness/contrast is not represented as a replacement for those advanced features.
+
+- Scan page editing now includes a bounded paper-shadow flattening option based on a blurred grayscale background estimate. The transform caps editable images at 40 megapixels, preserves source PDF bytes and keeps page dimensions. Regression coverage added for broad illumination-gradient reduction.
+- Glare reconstruction and automatic desktop webcam edge/perspective correction remain incomplete; manual shadow flattening is not represented as a full replacement for those features.
