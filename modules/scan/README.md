@@ -47,3 +47,6 @@ Desktop webcam edge detection/perspective correction is still not implemented; w
 
 - Camera/image Scan and imported-PDF Scan now sequence linked Writer persistence before committing the Scan record. If the Scan metadata commit fails, the previous Writer records are restored where possible and newly created managed PDF/page-image files are cleaned safely.
 - Page-image edit rollback removes only uncommitted replacement images; once the Scan record references the new image paths, those files are retained even if a later linked Writer update reports an error.
+
+- Whole-text OCR review, page-by-page OCR correction and page-image editing synchronize linked Writer content before committing Scan metadata. Failed Scan commits attempt to restore the previous Writer record set; newly generated page images are removed only when they were never committed.
+- Scan correction dialogs validate stored page counts against the 1–50 page limit and normalize confidence values, preventing corrupt workspace metadata from allocating unbounded page-editor state or showing invalid confidence.
