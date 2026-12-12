@@ -127,6 +127,44 @@ void main() {
       );
     });
 
+    test('rejects an edit boundary inside a Bengali grapheme across Delta runs', () {
+      expect(
+        () => WriterPageDeltaEditor.replaceRange(
+          source: [
+            {'insert': 'ক'},
+            {'insert': 'ি', 'attributes': {'italic': true}},
+            {'insert': 'তা'},
+          ],
+          startOffset: 1,
+          endOffset: 2,
+          replacement: [{'insert': 'া'}],
+        ),
+        throwsRangeError,
+      );
+    });
+
+    test('allows replacing a complete Bengali grapheme cluster', () {
+      final result = WriterPageDeltaEditor.replaceRange(
+        source: [{'insert': 'কিতাব'}],
+        startOffset: 0,
+        endOffset: 'কি'.length,
+        replacement: [{'insert': 'বা'}],
+      );
+      expect(result, [{'insert': 'বাতাব'}]);
+    });
+
+    test('rejects an edit boundary inside a multi-code-unit emoji', () {
+      expect(
+        () => WriterPageDeltaEditor.replaceRange(
+          source: [{'insert': 'A👩‍💻B'}],
+          startOffset: 2,
+          endOffset: 3,
+          replacement: [{'insert': 'X'}],
+        ),
+        throwsRangeError,
+      );
+    });
+
     test('rejects out-of-range offsets and malformed operations', () {
       expect(
         () => WriterPageDeltaEditor.replaceRange(
