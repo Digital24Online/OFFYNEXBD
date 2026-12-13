@@ -1191,6 +1191,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         'content': captured.recognizedText,
         'ocrPages': captured.recognizedPages,
         'scanPageImagePaths': captured.pageImagePaths,
+        'scanPageSizes': captured.pageSizes,
         'updatedAt': now,
         'source': 'image_import_scan',
         'scanPdfPath': captured.pdfPath,
@@ -1776,6 +1777,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         'content': captured.recognizedText,
         'ocrPages': captured.recognizedPages,
         'scanPageImagePaths': captured.pageImagePaths,
+        'scanPageSizes': captured.pageSizes,
         'updatedAt': now,
         'source': Platform.isAndroid || Platform.isIOS
             ? 'native_document_scan'
