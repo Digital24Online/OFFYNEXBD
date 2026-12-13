@@ -329,8 +329,8 @@ class WriterDocxExportService {
       final element = kind == 'header' ? 'hdr' : 'ftr';
       files['word/$fileName'] = utf8.encode(
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<w:$element xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-        _headerFooterParagraphs(text)
+        '<w:$element xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+        _headerFooterParagraphs(text) +
         '</w:$element>',
       );
       final partType = kind == 'header'
@@ -477,7 +477,7 @@ class WriterDocxExportService {
           uri.scheme.toLowerCase() == 'mailto' &&
           uri.path.isNotEmpty;
       if (isWebLink || isMailLink) {
-        text = '<a href="${_escape(normalized!)}">$text</a>';
+        text = '<a href="${_escape(normalized)}">$text</a>';
       }
     }
     return styles.isEmpty ? text : '<span style="${styles.join(';')}">$text</span>';
