@@ -184,7 +184,15 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
   Future<void> _exportRecords() async {
     if (_workspaceDataBlocked) return;
     try {
-      final json = WorkspaceRecordCodec.encode(widget.module, _items);
+      final exportRecords = widget.module == 'Scan'
+          ? _items.map((record) => <String, dynamic>{
+                ...record,
+                'pdfUnavailable': true,
+                'pageImagesUnavailable': true,
+                'scanPageImagePaths': <String>[],
+              }..remove('scanPdfPath')).toList(growable: false)
+          : _items;
+      final json = WorkspaceRecordCodec.encode(widget.module, exportRecords);
       final safeModule = widget.module.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
       final saved = await FilePicker.saveFile(
         fileName: 'OFFYNEXBD-$safeModule-records.json',
