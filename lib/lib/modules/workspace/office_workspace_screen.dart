@@ -586,7 +586,17 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                       },
                       itemBuilder: (context, index) => ListTile(
                         key: ValueKey(paths[index]),
-                        leading: const Icon(Icons.drag_handle),
+                        leading: ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: Image.file(
+                            File(paths[index]),
+                            width: 48,
+                            height: 60,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                const Icon(Icons.broken_image_outlined),
+                          ),
+                        ),
                         title: Text('${_bn ? 'পৃষ্ঠা' : 'Page'} ${index + 1}'),
                         subtitle: Text(originalOcr[index].trim().isEmpty
                             ? (_bn ? 'OCR লেখা নেই' : 'No OCR text')
