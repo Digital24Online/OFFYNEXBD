@@ -544,30 +544,38 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                       onPressed: paths.length >= ScanDocumentService.maxPages
                           ? null
                           : () async {
-                              final picked = await FilePicker.pickFile(
-                                type: FileType.custom,
-                                allowedExtensions: const ['jpg', 'jpeg', 'png', 'bmp'],
-                              );
-                              if (picked == null) return;
-                              final bytes = await picked.readAsBytes();
-                              final normalized = ScanDocumentService.normalizeImageToJpeg(bytes);
-                              final scanDir = File(paths.first).parent;
-                              final addedPage = File('${scanDir.path}/${DateTime.now().microsecondsSinceEpoch}_added.jpg');
-                              await addedPage.writeAsBytes(normalized, flush: true);
-                              createdPagePaths.add(addedPage.path);
-                              var recognized = '';
                               try {
-                                recognized = await PdfToDocumentService.recognizeImageBytes(
-                                  normalized,
-                                  sourceName: 'added_page.jpg',
+                                final picked = await FilePicker.pickFile(
+                                  type: FileType.custom,
+                                  allowedExtensions: const ['jpg', 'jpeg', 'png', 'bmp'],
                                 );
-                              } catch (_) {
-                                // Adding a page remains available when OCR is unsupported.
+                                if (picked == null) return;
+                                final bytes = await picked.readAsBytes();
+                                final normalized = ScanDocumentService.normalizeImageToJpeg(bytes);
+                                final scanDir = File(paths.first).parent;
+                                final addedPage = File('${scanDir.path}/${DateTime.now().microsecondsSinceEpoch}_added.jpg');
+                                await addedPage.writeAsBytes(normalized, flush: true);
+                                createdPagePaths.add(addedPage.path);
+                                var recognized = '';
+                                try {
+                                  recognized = await PdfToDocumentService.recognizeImageBytes(
+                                    normalized,
+                                    sourceName: 'added_page.jpg',
+                                  );
+                                } catch (_) {
+                                  // Adding a page remains available when OCR is unsupported.
+                                }
+                                refresh(() {
+                                  paths.add(addedPage.path);
+                                  originalOcr.add(recognized.trim());
+                                });
+                              } catch (error) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                    content: Text((_bn ? 'পৃষ্ঠা যোগ ব্যর্থ: ' : 'Could not add page: ') + error.toString()),
+                                  ));
+                                }
                               }
-                              refresh(() {
-                                paths.add(addedPage.path);
-                                originalOcr.add(recognized.trim());
-                              });
                             },
                       icon: const Icon(Icons.add_photo_alternate_outlined),
                       label: Text(_bn ? 'নতুন পৃষ্ঠা যোগ' : 'Add page'),
@@ -614,36 +622,38 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                               tooltip: _bn ? 'ছবি প্রতিস্থাপন' : 'Replace image',
                               icon: const Icon(Icons.image_outlined),
                               onPressed: () async {
-                                final picked = await FilePicker.pickFile(
-                                  type: FileType.custom,
-                                  allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
-                                );
-                                if (picked == null) return;
-                                final bytes = await picked.readAsBytes();
-                                if (bytes.isEmpty || bytes.length > 30 * 1024 * 1024) {
-                                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                    content: Text(_bn ? 'ছবির সাইজ ৩০ MB-এর মধ্যে হতে হবে।' : 'Image must be 30 MB or smaller.'),
-                                  ));
-                                  return;
-                                }
-                                final normalized = ScanDocumentService.normalizeImageToJpeg(bytes);
-                                final scanDir = File(paths[index]).parent;
-                                final replacement = File('${scanDir.path}/${DateTime.now().microsecondsSinceEpoch}_replacement.jpg');
-                                await replacement.writeAsBytes(normalized, flush: true);
-                                createdPagePaths.add(replacement.path);
-                                var recognized = '';
                                 try {
-                                  recognized = await PdfToDocumentService.recognizeImageBytes(
-                                    normalized,
-                                    sourceName: 'replacement.jpg',
+                                  final picked = await FilePicker.pickFile(
+                                    type: FileType.custom,
+                                    allowedExtensions: const ['jpg', 'jpeg', 'png', 'bmp'],
                                   );
-                                } catch (_) {
-                                  // Keep replacement available even when OCR is unsupported.
+                                  if (picked == null) return;
+                                  final bytes = await picked.readAsBytes();
+                                  final normalized = ScanDocumentService.normalizeImageToJpeg(bytes);
+                                  final scanDir = File(paths[index]).parent;
+                                  final replacement = File('${scanDir.path}/${DateTime.now().microsecondsSinceEpoch}_replacement.jpg');
+                                  await replacement.writeAsBytes(normalized, flush: true);
+                                  createdPagePaths.add(replacement.path);
+                                  var recognized = '';
+                                  try {
+                                    recognized = await PdfToDocumentService.recognizeImageBytes(
+                                      normalized,
+                                      sourceName: 'replacement.jpg',
+                                    );
+                                  } catch (_) {
+                                    // Keep replacement available even when OCR is unsupported.
+                                  }
+                                  refresh(() {
+                                    paths[index] = replacement.path;
+                                    originalOcr[index] = recognized.trim();
+                                  });
+                                } catch (error) {
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                      content: Text((_bn ? 'পৃষ্ঠা প্রতিস্থাপন ব্যর্থ: ' : 'Could not replace page: ') + error.toString()),
+                                    ));
+                                  }
                                 }
-                                refresh(() {
-                                  paths[index] = replacement.path;
-                                  originalOcr[index] = recognized.trim();
-                                });
                               },
                             ),
                             IconButton(
