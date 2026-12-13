@@ -46,6 +46,8 @@ class PdfToDocumentService {
     Uint8List bytes, {
     required String sourceName,
     bool runOcr = true,
+    String ocrLanguage = 'ben+eng',
+    bool allowEmptyText = false,
   }) async {
     if (bytes.length > maxPdfBytes) {
       throw const FormatException('PDF exceeds the 50 MB conversion limit.');
@@ -74,7 +76,7 @@ class PdfToDocumentService {
         warning = 'স্ক্যান পৃষ্ঠা-ছবি পাওয়া যায়নি; OCR করা সম্ভব হয়নি।';
       } else {
         try {
-          final recognized = await _ocrImages(images);
+          final recognized = await _ocrImages(images, language: ocrLanguage);
           if (recognized.trim().isNotEmpty) {
             delta = plainTextToDelta(recognized.trim());
             // The PDF parser's initial DOCX contains no selectable text for
@@ -91,8 +93,11 @@ class PdfToDocumentService {
       }
     }
     if (_isEmpty(delta) && text.isNotEmpty) delta = plainTextToDelta(text);
-    if (_isEmpty(delta)) {
+    if (_isEmpty(delta) && !allowEmptyText) {
       throw const FormatException('PDF থেকে সম্পাদনাযোগ্য লেখা পাওয়া যায়নি।');
+    }
+    if (_isEmpty(delta) && allowEmptyText) {
+      delta = plainTextToDelta('');
     }
     final title = sourceName.replaceFirst(
       RegExp(r'\.pdf$', caseSensitive: false), '',
@@ -106,6 +111,20 @@ class PdfToDocumentService {
       ocrUsed: ocrUsed,
       ocrWarning: warning,
     );
+  }
+
+  static Future<int> readPageCount(Uint8List bytes) async {
+    if (bytes.length < 8 ||
+        bytes.length > maxPdfBytes ||
+        String.fromCharCodes(bytes.take(5)) != '%PDF-') {
+      throw const FormatException('নির্বাচিত ফাইলটি সঠিক PDF নয় বা ৫০ MB-এর বেশি।');
+    }
+    final dynamic pdf = await dc.PdfReader.loadFromBytes(bytes);
+    final pageCount = (pdf.pageCount as int?) ?? 0;
+    if (pageCount < 1 || pageCount > maxPdfPages) {
+      throw const FormatException('PDF page count is invalid or exceeds the supported limit.');
+    }
+    return pageCount;
   }
 
   /// Builds an editable DOCX from OCR text, retaining paragraph breaks.
@@ -295,7 +314,10 @@ class PdfToDocumentService {
       delta.every((op) =>
           op['insert'] is String && (op['insert'] as String).trim().isEmpty);
 
-  static Future<String> _ocrImages(List<dynamic> images) async {
+  static Future<String> _ocrImages(
+    List<dynamic> images, {
+    String language = 'ben+eng',
+  }) async {
     final temp = await getTemporaryDirectory();
     final results = <String>[];
     for (var i = 0; i < images.length; i++) {
@@ -308,6 +330,7 @@ class PdfToDocumentService {
         final text = await recognizeImageBytes(
           bytes,
           sourceName: 'scan_page_$i.png',
+          language: language,
         );
         if (text.trim().isNotEmpty) results.add(text.trim());
         continue;
@@ -320,7 +343,7 @@ class PdfToDocumentService {
         final text = await TesseractOcr.extractText(
           file.path,
           config: OCRConfig(
-            language: 'ben+eng',
+            language: language,
             engine: OCREngine.tesseract,
             options: const {'preserve_interword_spaces': '1'},
           ),
