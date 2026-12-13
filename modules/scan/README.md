@@ -38,7 +38,8 @@ permission directly.
 ## Local history, files and backup
 
 - Scan records are stored in the Scan workspace's versioned local preferences.
-- Records can be searched, exported/imported as JSON, shared, and deleted.
+- Records can be searched, exported/imported as JSON, shared, and deleted. JSON interchange carries history metadata only; a local PDF path from another device is discarded rather than treated as a valid attachment.
+- Use the Cloud workspace's portable .offynex backup to transfer Scan PDFs together with Scan history and Writer references.
 - Captured PDFs are included by the portable workspace backup service.
 - OCR-created Writer documents can reference the same saved scan PDF. Removing
   a Scan history entry must not delete a PDF that remains referenced by Writer.
