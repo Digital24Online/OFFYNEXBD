@@ -144,6 +144,26 @@ void main() {
     }
   });
 
+  test('portable backup rejects scan page formats the page editor cannot edit', () async {
+    final root = await Directory.systemTemp.createTemp('offynex-portable-page-format-');
+    try {
+      final manifest = utf8.encode(WorkspaceBackupCodec.encode({}));
+      final archive = Archive()
+        ..addFile(ArchiveFile('manifest.json', manifest.length, manifest))
+        ..addFile(ArchiveFile('scan-pages/asset_1.webp', 3, [1, 2, 3]));
+      await expectLater(
+        PortableWorkspaceBackupService.importArchive(
+          Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+          writerImageDirectory: Directory('${root.path}/images'),
+          scanDirectory: Directory('${root.path}/scans'),
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
+
   test('portable backup rejects traversal archive entries', () async {
     final root = await Directory.systemTemp.createTemp('offynex-portable-path-');
     try {
