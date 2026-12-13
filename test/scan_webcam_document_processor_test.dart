@@ -61,7 +61,7 @@ void main() {
       expect(result.height, source.height);
     });
 
-    test('rejects empty, undecodable and oversized-dimension input', () {
+    test('rejects empty and undecodable input', () {
       expect(
         () => ScanWebcamDocumentProcessor.process(Uint8List(0)),
         throwsFormatException,
