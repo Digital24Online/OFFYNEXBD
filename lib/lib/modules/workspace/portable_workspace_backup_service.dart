@@ -89,7 +89,12 @@ class PortableWorkspaceBackupService {
     await writerImageDirectory.create(recursive: true);
     await scanDirectory.create(recursive: true);
     final writerRoot = await _resolveDirectDirectoryRoot(writerImageDirectory);
+    final appRoot = await _resolveDirectDirectoryRoot(scanDirectory.parent);
     final scanRoot = await _resolveDirectDirectoryRoot(scanDirectory);
+    final scanParent = await Directory(scanRoot).parent.resolveSymbolicLinks();
+    if (!_samePath(scanParent, appRoot)) {
+      throw StateError('The managed Scans directory resolves outside the OFFYNEXBD app folder.');
+    }
     final data = Map<String, Object?>.from(source);
     final archive = Archive();
     final packaged = <String, String>{};
@@ -302,7 +307,12 @@ class PortableWorkspaceBackupService {
     await writerImageDirectory.create(recursive: true);
     await scanDirectory.create(recursive: true);
     final writerRoot = await _resolveDirectDirectoryRoot(writerImageDirectory);
+    final appRoot = await _resolveDirectDirectoryRoot(scanDirectory.parent);
     final scanRoot = await _resolveDirectDirectoryRoot(scanDirectory);
+    final scanParent = await Directory(scanRoot).parent.resolveSymbolicLinks();
+    if (!_samePath(scanParent, appRoot)) {
+      throw StateError('The managed Scans directory resolves outside the OFFYNEXBD app folder.');
+    }
     final restored = <String, String>{};
     final createdFiles = <File>[];
     final stamp = DateTime.now().microsecondsSinceEpoch;
