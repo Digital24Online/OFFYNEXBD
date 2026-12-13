@@ -108,3 +108,4 @@ Desktop webcam edge detection, perspective rectification, manual fallback and op
 - Portable backup/restore now includes both the current edited Scan PDF and the retained original source PDF; regression-test source covers byte-preserving round-trip of both paths.
 - PDF regeneration preflights every page-image file and the aggregate image payload before reading all pages into memory; the combined page-image input is capped at the Scan PDF size limit.
 - New PDFs generated from gallery/scanner images or edited page copies now select portrait/landscape A4 orientation per page based on the image dimensions instead of forcing every page to portrait.
+- Portable restore validates the asset role as well as the token prefix: Scan PDF fields can only resolve `scan-pdfs` entries, and page-image slots can only resolve `scan-page-images` entries.
