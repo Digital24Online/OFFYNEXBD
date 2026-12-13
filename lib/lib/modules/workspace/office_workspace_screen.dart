@@ -361,7 +361,6 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             height: 360,
             child: TextField(
               controller: controller,
-              minLines: 12,
               maxLines: null,
               expands: true,
               textAlignVertical: TextAlignVertical.top,
@@ -439,6 +438,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_bn ? 'OCR-এর সংশোধিত লেখা সংরক্ষিত হয়েছে।' : 'Reviewed OCR text saved.'),
+        ));
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text((_bn ? 'OCR লেখা সংরক্ষণ ব্যর্থ: ' : 'Could not save reviewed OCR text: ') + error.toString()),
         ));
       }
     } finally {
