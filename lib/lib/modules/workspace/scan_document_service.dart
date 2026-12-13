@@ -163,7 +163,27 @@ class ScanDocumentService {
     final savedFile = await _savePdf(pdfBytes);
     final recognizedPages = <String>[];
     final recognizedPageConfidence = <double?>[];
+    final pageImagePaths = List<String?>.filled(images.length, null);
     for (var index = 0; index < images.length; index++) {
+      // Preserve each imported/native capture as a managed page image so
+      // iOS, desktop webcam/scanner and gallery scans remain editable later.
+      try {
+        final decodedPage = img.decodeImage(images[index].bytes);
+        if (decodedPage != null &&
+            decodedPage.width > 0 &&
+            decodedPage.height > 0 &&
+            decodedPage.width <= 20000 &&
+            decodedPage.height <= 20000 &&
+            decodedPage.width * decodedPage.height <= 40000000) {
+          final pngBytes = Uint8List.fromList(img.encodePng(decodedPage));
+          pageImagePaths[index] = await savePageImageCopy(
+            pngBytes,
+            pageNumber: index + 1,
+          );
+        }
+      } catch (_) {
+        // The source PDF and OCR remain available without an editable copy.
+      }
       try {
         final result = await PdfToDocumentService.recognizeImageWithConfidence(
           images[index].bytes,
@@ -187,6 +207,7 @@ class ScanDocumentService {
       recognizedText: combineRecognizedPages(recognizedPages),
       recognizedPages: List.unmodifiable(recognizedPages),
       recognizedPageConfidence: List.unmodifiable(recognizedPageConfidence),
+      pageImagePaths: List.unmodifiable(pageImagePaths),
     );
   }
 
