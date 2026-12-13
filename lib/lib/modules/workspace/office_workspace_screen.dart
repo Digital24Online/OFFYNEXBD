@@ -2241,8 +2241,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           final correctedFile = File(
             '${file.parent.path}/offynex_webcam_corrected_${DateTime.now().microsecondsSinceEpoch}.$pageExtension',
           );
-          await correctedFile.writeAsBytes(autoCorrection.bytes, flush: true);
+          // Track before writing so partial output is cleaned if disk I/O fails.
           temporaryPaths.add(correctedFile.path);
+          await correctedFile.writeAsBytes(autoCorrection.bytes, flush: true);
           pagePath = correctedFile.path;
           pageBytes = autoCorrection.bytes;
         }
