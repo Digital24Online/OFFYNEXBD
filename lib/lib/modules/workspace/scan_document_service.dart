@@ -37,6 +37,30 @@ class ScanDocumentService {
   static const int maxPages = 50;
   static const int maxPdfBytes = 50 * 1024 * 1024;
 
+  /// Confirms a local asset resolves inside the app-managed Scan folder.
+  /// Resolving symlinks prevents imported paths from targeting unrelated files.
+  static Future<bool> isManagedScanAsset(
+    String rawPath, {
+    required Set<String> allowedExtensions,
+  }) async {
+    try {
+      final documents = await getApplicationDocumentsDirectory();
+      final root = Directory('${documents.path}/OFFYNEXBD/Scans');
+      if (!await root.exists()) return false;
+      final canonicalRoot = await root.resolveSymbolicLinks();
+      final file = File(rawPath);
+      if (!await file.exists()) return false;
+      final canonicalFile = await file.resolveSymbolicLinks();
+      if (!canonicalFile.startsWith('$canonicalRoot${Platform.pathSeparator}')) {
+        return false;
+      }
+      final extension = canonicalFile.split('.').last.toLowerCase();
+      return allowedExtensions.contains(extension);
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// A scan PDF may also be linked from the Writer document created by OCR.
   /// Removing its Scan history entry must not break that Writer document.
   static bool isPdfReferencedByWriterDocuments(
