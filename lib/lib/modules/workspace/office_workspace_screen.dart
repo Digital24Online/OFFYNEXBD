@@ -501,6 +501,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     }
     final paths = rawPaths.cast<String>().toList();
     final createdPagePaths = <String>[];
+    File? pendingPdfTemp;
     for (final path in paths) {
       if (!await ScanDocumentService.isManagedScanAsset(
         path,
@@ -703,6 +704,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       }
       final pdfBytes = await ScanDocumentService.buildPdfFromPageImages(result);
       final temp = File('${target.path}.new');
+      pendingPdfTemp = temp;
       final rollback = File('${target.path}.rollback');
       if (await rollback.exists()) await rollback.delete();
       await temp.writeAsBytes(pdfBytes, flush: true);
@@ -784,6 +786,11 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         ));
       }
     } catch (error) {
+      try {
+        if (pendingPdfTemp != null && await pendingPdfTemp.exists()) {
+          await pendingPdfTemp.delete();
+        }
+      } catch (_) {}
       for (final path in createdPagePaths) {
         try { final file = File(path); if (await file.exists()) await file.delete(); } catch (_) {}
       }
