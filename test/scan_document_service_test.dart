@@ -46,10 +46,27 @@ void main() {
       );
     });
 
+    test('recognizes PDF and JPEG file signatures', () {
+      expect(
+        ScanDocumentService.isPdfBytes(
+          Uint8List.fromList([0x25, 0x50, 0x44, 0x46, 0x2D, 0x31]),
+        ),
+        isTrue,
+      );
+      expect(ScanDocumentService.isPdfBytes(Uint8List.fromList([1, 2, 3])), isFalse);
+      expect(
+        ScanDocumentService.isJpegBytes(
+          Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xD9]),
+        ),
+        isTrue,
+      );
+      expect(ScanDocumentService.isJpegBytes(Uint8List.fromList([1, 2, 3, 4])), isFalse);
+    });
+
     test('validates native scan page count and per-page and aggregate image limits', () {
       ScanDocumentService.validateNativePageImages([
-        Uint8List.fromList([1]),
-        Uint8List.fromList([2, 3]),
+        Uint8List.fromList([0xFF, 0xD8, 1, 0xFF, 0xD9]),
+        Uint8List.fromList([0xFF, 0xD8, 2, 0xFF, 0xD9]),
       ]);
       expect(
         () => ScanDocumentService.validateNativePageImages(const []),
