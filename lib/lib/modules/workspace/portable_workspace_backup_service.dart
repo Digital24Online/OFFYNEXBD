@@ -71,8 +71,11 @@ class PortableWorkspaceBackupService {
       if (isScanPageImage && extension != 'png') {
         throw const FormatException('Portable backup Scan page image must be PNG.');
       }
-      if (file.size <= 0) {
-        throw const FormatException('Portable backup contains an empty asset.');
+      final perAssetLimit = isPdf
+          ? 50 * 1024 * 1024
+          : 30 * 1024 * 1024;
+      if (file.size <= 0 || file.size > perAssetLimit) {
+        throw const FormatException('Portable backup asset is empty or exceeds its per-file size limit.');
       }
     }
     if (manifestCount != 1) {
@@ -303,7 +306,7 @@ class PortableWorkspaceBackupService {
       bytes,
       maxEntries: maxFiles,
       maxExpandedBytes: maxExpandedBytes,
-      maxEntryBytes: maxExpandedBytes,
+      maxEntryBytes: 50 * 1024 * 1024,
     );
     final archive = ZipDecoder().decodeBytes(bytes);
     _validateArchiveEntries(archive);
@@ -315,8 +318,12 @@ class PortableWorkspaceBackupService {
       throw const FormatException('Portable backup expands beyond 100 MB.');
     }
     final manifest = archive.findFile('manifest.json');
-    final manifestBytes = manifest?.readBytes();
-    if (manifestBytes == null || manifestBytes.length > WorkspaceBackupCodec.maxBackupBytes) {
+    if (manifest == null || manifest.size <= 0 ||
+        manifest.size > WorkspaceBackupCodec.maxBackupBytes) {
+      throw const FormatException('Portable backup manifest is missing or invalid.');
+    }
+    final manifestBytes = manifest.readBytes();
+    if (manifestBytes.length > WorkspaceBackupCodec.maxBackupBytes) {
       throw const FormatException('Portable backup manifest is missing or invalid.');
     }
     final data = WorkspaceBackupCodec.decode(utf8.decode(manifestBytes, allowMalformed: false));
@@ -371,12 +378,14 @@ class PortableWorkspaceBackupService {
       }
       if (restored.containsKey(archivePath)) return restored[archivePath]!;
       final entry = archive.findFile(archivePath);
-      final content = entry?.readBytes();
-      if (content == null || content.isEmpty) {
-        throw const FormatException('A backup asset is missing.');
+      final perAssetLimit = isPdf
+          ? 50 * 1024 * 1024
+          : 30 * 1024 * 1024;
+      if (entry == null || entry.size <= 0 || entry.size > perAssetLimit) {
+        throw const FormatException('A backup asset is missing or exceeds its supported file-size limit.');
       }
-      if ((isPdf && content.length > 50 * 1024 * 1024) ||
-          ((isImage || isScanPageImage) && content.length > 30 * 1024 * 1024)) {
+      final content = entry.readBytes();
+      if (content.isEmpty || content.length > perAssetLimit) {
         throw const FormatException('A backup asset exceeds its supported file-size limit.');
       }
       final validContent = isPdf
