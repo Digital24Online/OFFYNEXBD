@@ -1396,7 +1396,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           sourceName: item['title']?.toString() ?? 'OFFYNEXBD_Scan',
         );
       }
-      final oldPdfPath = item['scanPdfPath']?.toString();
+      final oldPdfPath = item['scanPdfPath']?.toString().trim();
       final existingOriginalPdfPath =
           item['sourceScanPdfPath']?.toString().trim();
       final preservedOriginalPdfPath =
