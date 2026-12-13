@@ -1976,18 +1976,21 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           // handle frames that cannot be decoded or safely rectified.
         }
 
+        final autoCorrection = correction;
         var pagePath = capturedPath;
         var pageExtension = 'jpg';
         var pageBytes = originalBytes;
-        if (correction?.detected == true) {
-          pageExtension = correction!.extension;
+        final autoCorrected =
+            autoCorrection != null && autoCorrection.detected;
+        if (autoCorrected) {
+          pageExtension = autoCorrection.extension;
           final correctedFile = File(
             '${file.parent.path}/offynex_webcam_corrected_${DateTime.now().microsecondsSinceEpoch}.$pageExtension',
           );
-          await correctedFile.writeAsBytes(correction.bytes, flush: true);
+          await correctedFile.writeAsBytes(autoCorrection.bytes, flush: true);
           temporaryPaths.add(correctedFile.path);
           pagePath = correctedFile.path;
-          pageBytes = correction.bytes;
+          pageBytes = autoCorrection.bytes;
         }
 
         final pageNumber = pages.length + 1;
@@ -1995,14 +1998,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           name: 'webcam_scan_page_$pageNumber.$pageExtension',
           path: pagePath,
           size: pageBytes.length,
-          readBytes: correction?.detected == true
+          readBytes: autoCorrected
               ? () async => pageBytes
               : () => file.readAsBytes(),
         ));
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(correction?.detected == true
+              content: Text(autoCorrected
                   ? (_bn
                       ? 'ডকুমেন্টের চারপাশ শনাক্ত করে স্বয়ংক্রিয়ভাবে সোজা করা হয়েছে।'
                       : 'Document edges detected and perspective corrected automatically.')
