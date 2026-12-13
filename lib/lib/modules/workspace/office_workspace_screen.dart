@@ -555,6 +555,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       }
     }
     if (item['source'] == 'imported_pdf_scan' && pageSizes.isNotEmpty) {
+      if (!mounted) return;
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
@@ -584,6 +585,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     if (originalOcr.length > paths.length) {
       originalOcr.removeRange(paths.length, originalOcr.length);
     }
+    if (!mounted) return;
     try {
       final result = await showDialog<List<String>>(
         context: context,
@@ -641,7 +643,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                   pageSizes.add({'width': 595.28, 'height': 841.89});
                                 });
                               } catch (error) {
-                                if (mounted) {
+                                if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                                     content: Text((_bn ? 'পৃষ্ঠা যোগ ব্যর্থ: ' : 'Could not add page: ') + error.toString()),
                                   ));
@@ -656,9 +658,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                     child: ReorderableListView.builder(
                       buildDefaultDragHandles: false,
                       itemCount: paths.length,
-                      onReorder: (oldIndex, newIndex) {
+                      onReorderItem: (oldIndex, newIndex) {
                         refresh(() {
-                          if (newIndex > oldIndex) newIndex--;
                           final path = paths.removeAt(oldIndex);
                           final ocr = originalOcr.removeAt(oldIndex);
                           final size = pageSizes.removeAt(oldIndex);
@@ -680,7 +681,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                               cacheWidth: 120,
                               cacheHeight: 150,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) =>
+                              errorBuilder: (_, _, _) =>
                                   const Icon(Icons.broken_image_outlined),
                             ),
                           ),
@@ -706,6 +707,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                   if (sourceLength <= 0 || sourceLength > 30 * 1024 * 1024) {
                                     throw const FormatException('Scan page image is empty or exceeds 30 MB.');
                                   }
+                                  if (!context.mounted) return;
                                   final edit = await showDialog<ScanPageImageEdit>(
                                     context: context,
                                     builder: (_) => ScanPageImageEditorDialog(
@@ -761,7 +763,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                     }
                                   });
                                 } catch (error) {
-                                  if (mounted) {
+                                  if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                                       content: Text((_bn ? 'পৃষ্ঠা সম্পাদনা ব্যর্থ: ' : 'Could not edit page: ') + error.toString()),
                                     ));
@@ -811,7 +813,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                     }
                                   });
                                 } catch (error) {
-                                  if (mounted) {
+                                  if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                                       content: Text((_bn ? 'পৃষ্ঠা ঘোরানো ব্যর্থ: ' : 'Could not rotate page: ') + error.toString()),
                                     ));
@@ -860,7 +862,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                     }
                                   });
                                 } catch (error) {
-                                  if (mounted) {
+                                  if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                                       content: Text((_bn ? 'পৃষ্ঠা প্রতিস্থাপন ব্যর্থ: ' : 'Could not replace page: ') + error.toString()),
                                     ));
@@ -1385,6 +1387,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
 
   Future<List<({String name, Uint8List bytes})>> _captureDesktopWebcamPages() async {
     final cameras = await availableCameras();
+    if (!mounted) return const [];
     if (cameras.isEmpty) {
       throw StateError(_bn ? 'কোনো Webcam পাওয়া যায়নি।' : 'No webcam was found.');
     }
