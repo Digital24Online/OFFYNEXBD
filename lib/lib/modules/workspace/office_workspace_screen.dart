@@ -379,6 +379,188 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     }
   }
 
+  Future<void> _manageScanPages(Map<String, dynamic> item) async {
+    if (_workspaceDataBlocked || _busy) return;
+    final rawPaths = item['scanPageImagePaths'];
+    if (rawPaths is! List ||
+        rawPaths.isEmpty ||
+        rawPaths.any((path) => path is! String || path.isEmpty)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_bn
+              ? 'এই স্ক্যানের সম্পাদনাযোগ্য পৃষ্ঠা-ছবি নেই। মূল PDF অক্ষত রাখা হয়েছে।'
+              : 'Editable page images are unavailable for this scan. The original PDF is unchanged.'),
+        ));
+      }
+      return;
+    }
+    final paths = rawPaths.cast<String>().toList();
+    final originalPaths = List<String>.from(paths);
+    final originalOcr = (item['ocrPages'] is List
+            ? (item['ocrPages'] as List).map((value) => value.toString()).toList()
+            : List<String>.filled(paths.length, ''))
+        .toList();
+    var changed = false;
+    try {
+      final result = await showDialog<List<String>>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, refresh) => AlertDialog(
+            title: Text(_bn ? 'স্ক্যান পৃষ্ঠা সাজান ও সম্পাদনা' : 'Reorder and edit scan pages'),
+            content: SizedBox(
+              width: 560,
+              height: 420,
+              child: Column(
+                children: [
+                  Text(_bn
+                      ? 'উপর/নিচে দিয়ে পৃষ্ঠা সাজান, প্রতিস্থাপন করুন অথবা বাদ দিন। অন্তত একটি পৃষ্ঠা রাখতে হবে।'
+                      : 'Move pages, replace an image, or remove a page. Keep at least one page.'),
+                  const SizedBox(height: 10),
+                  Expanded(
+                    child: ReorderableListView.builder(
+                      itemCount: paths.length,
+                      onReorder: (oldIndex, newIndex) {
+                        refresh(() {
+                          if (newIndex > oldIndex) newIndex--;
+                          final path = paths.removeAt(oldIndex);
+                          final ocr = originalOcr.removeAt(oldIndex);
+                          paths.insert(newIndex, path);
+                          originalOcr.insert(newIndex, ocr);
+                        });
+                      },
+                      itemBuilder: (context, index) => ListTile(
+                        key: ValueKey('${paths[index]}_$index'),
+                        leading: const Icon(Icons.drag_handle),
+                        title: Text('${_bn ? 'পৃষ্ঠা' : 'Page'} ${index + 1}'),
+                        subtitle: Text(originalOcr[index].trim().isEmpty
+                            ? (_bn ? 'OCR লেখা নেই' : 'No OCR text')
+                            : originalOcr[index],
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                        trailing: Wrap(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: _bn ? 'ছবি প্রতিস্থাপন' : 'Replace image',
+                              icon: const Icon(Icons.image_outlined),
+                              onPressed: () async {
+                                final picked = await FilePicker.pickFile(
+                                  type: FileType.custom,
+                                  allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
+                                );
+                                if (picked == null) return;
+                                final bytes = await picked.readAsBytes();
+                                if (bytes.isEmpty || bytes.length > 30 * 1024 * 1024) {
+                                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                    content: Text(_bn ? 'ছবির সাইজ ৩০ MB-এর মধ্যে হতে হবে।' : 'Image must be 30 MB or smaller.'),
+                                  ));
+                                  return;
+                                }
+                                final scanDir = File(paths[index]).parent;
+                                final replacement = File('${scanDir.path}/${DateTime.now().microsecondsSinceEpoch}_replacement.jpg');
+                                await replacement.writeAsBytes(bytes, flush: true);
+                                final recognized = await PdfToDocumentService.recognizeImageBytes(
+                                  bytes,
+                                  sourceName: picked.name,
+                                );
+                                refresh(() {
+                                  paths[index] = replacement.path;
+                                  originalOcr[index] = recognized.trim();
+                                });
+                              },
+                            ),
+                            IconButton(
+                              tooltip: _bn ? 'পৃষ্ঠা বাদ দিন' : 'Remove page',
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: paths.length <= 1 ? null : () {
+                                refresh(() {
+                                  paths.removeAt(index);
+                                  originalOcr.removeAt(index);
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(_bn ? 'বাতিল' : 'Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, paths),
+                child: Text(_bn ? 'পৃষ্ঠা পরিবর্তন সংরক্ষণ' : 'Save page changes'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (result == null || !mounted) return;
+      if (result.isEmpty || result.length > ScanDocumentService.maxPages) {
+        throw const FormatException('A scan must contain between 1 and 50 pages.');
+      }
+      changed = result.length != originalPaths.length;
+      final pageOcr = List<String>.from(originalOcr);
+      final pdfBytes = await ScanDocumentService.buildPdfFromPageImages(result);
+      final oldPdfPath = item['scanPdfPath'];
+      if (oldPdfPath is! String || oldPdfPath.isEmpty) {
+        throw const FormatException('The original scan PDF path is missing.');
+      }
+      final target = File(oldPdfPath);
+      if (!await target.exists()) {
+        throw const FileSystemException('The original scan PDF is missing.');
+      }
+      final temp = File('${target.path}.new');
+      await temp.writeAsBytes(pdfBytes, flush: true);
+      await temp.rename(target.path);
+      final now = DateTime.now().toIso8601String();
+      final combined = ScanDocumentService.combineRecognizedPages(pageOcr);
+      final updated = _items.map((entry) {
+        if (entry['id'] != item['id']) return entry;
+        return <String, dynamic>{
+          ...entry,
+          'scanPageImagePaths': result,
+          'ocrPages': pageOcr,
+          'pageCount': result.length,
+          'content': combined,
+          'updatedAt': now,
+          'pagesEditedAt': now,
+        };
+      }).toList(growable: false);
+      await _save(updated);
+      if (mounted) setState(() => _items = updated);
+      final writerDocuments = await loadDocuments();
+      if (!writerLibraryDataBlocked) {
+        final index = writerDocuments.lastIndexWhere((doc) => doc['scanPdfPath'] == oldPdfPath);
+        if (index >= 0) {
+          writerDocuments[index] = {
+            ...writerDocuments[index],
+            'content': PdfToDocumentService.plainTextToDelta(combined),
+            'pageCount': result.length,
+            'updated': now,
+            'pagesEditedAt': now,
+          };
+          await storeDocuments(writerDocuments);
+        }
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_bn ? 'স্ক্যানের পৃষ্ঠা পরিবর্তন সংরক্ষিত হয়েছে।' : 'Scan page changes saved.'),
+        ));
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text((_bn ? 'পৃষ্ঠা সম্পাদনা ব্যর্থ: ' : 'Page editing failed: ') + error.toString()),
+        ));
+      }
+    }
+  }
+
   Future<void> _reviewScanText(Map<String, dynamic> item) async {
     if (_workspaceDataBlocked) return;
     final controller = TextEditingController(
@@ -496,6 +678,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           'title': captured.fileName.replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), ''),
           'content': captured.recognizedText,
           'ocrPages': captured.recognizedPages,
+          'scanPageImagePaths': captured.pageImagePaths,
           'updatedAt': DateTime.now().toIso8601String(),
           'source': 'native_document_scan',
           'scanPdfPath': captured.pdfPath,
@@ -1445,6 +1628,11 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                 )
                               : widget.module == 'Scan'
                                   ? Wrap(spacing: 0, children: [
+                                      IconButton(
+                                        tooltip: _bn ? 'পৃষ্ঠা সাজান/সম্পাদনা' : 'Manage scan pages',
+                                        icon: const Icon(Icons.auto_awesome_mosaic_outlined),
+                                        onPressed: () => _manageScanPages(item),
+                                      ),
                                       IconButton(
                                         tooltip: _bn ? 'OCR লেখা যাচাই' : 'Review OCR text',
                                         icon: const Icon(Icons.edit_outlined),
