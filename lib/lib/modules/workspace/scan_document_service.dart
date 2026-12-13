@@ -480,6 +480,7 @@ class ScanDocumentService {
     final pdfFile = File('${scansDirectory.path}/$baseName.pdf');
     final pageFiles = <File>[];
     final normalizedPages = <Uint8List>[];
+    final pageSizes = <Map<String, double>>[];
     final pdf = pw.Document();
     late final Uint8List pdfBytes;
     var totalNormalizedBytes = 0;
@@ -493,6 +494,8 @@ class ScanDocumentService {
         }
         totalNormalizedBytes += normalized.length;
         normalizedPages.add(normalized);
+        final pageSize = pageSizeForImageBytes(normalized);
+        pageSizes.add(pageSize);
         final pageFile = File(
           '${scansDirectory.path}/${baseName}_page_${index + 1}.jpg',
         );
@@ -511,7 +514,7 @@ class ScanDocumentService {
         }
         final image = pw.MemoryImage(normalized);
         pdf.addPage(pw.Page(
-          pageFormat: PdfPageFormat.a4,
+          pageFormat: PdfPageFormat(pageSize['width']!, pageSize['height']!),
           margin: pw.EdgeInsets.zero,
           build: (_) => pw.Center(
             child: pw.Image(image, fit: pw.BoxFit.contain),
@@ -523,7 +526,18 @@ class ScanDocumentService {
       if (!isPdfBytes(pdfBytes) || pdfBytes.length > maxPdfBytes) {
         throw const FormatException('Generated multi-page scan PDF is invalid or exceeds 50 MB.');
       }
-      await pdfFile.writeAsBytes(pdfBytes, flush: true);
+      final pendingPdf = File('${pdfFile.path}.pending');
+      try {
+        await pendingPdf.writeAsBytes(pdfBytes, flush: true);
+        if (await pendingPdf.length() != pdfBytes.length) {
+          throw const FileSystemException('Generated multi-page Scan PDF was not fully written.');
+        }
+        await pendingPdf.rename(pdfFile.path);
+      } catch (_) {
+        if (await pendingPdf.exists()) await pendingPdf.delete();
+        if (await pdfFile.exists()) await pdfFile.delete();
+        rethrow;
+      }
     } catch (_) {
       for (final file in pageFiles) {
         try {
@@ -558,6 +572,7 @@ class ScanDocumentService {
       pageImagePaths: List<String>.unmodifiable(
         pageFiles.map((file) => file.path),
       ),
+      pageSizes: List<Map<String, double>>.unmodifiable(pageSizes),
     );
   }
 
