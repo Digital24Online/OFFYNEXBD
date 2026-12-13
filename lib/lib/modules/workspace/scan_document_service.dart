@@ -600,6 +600,7 @@ class ScanDocumentService {
 
     final recognizedPages = <String>[];
     final recognizedPageConfidence = <double?>[];
+    final pageImagePaths = List<String?>.filled(pdf.pageCount, null);
     final imagePaths = result.images ?? const <String>[];
     final imagePageCount = imagePaths.length < pdf.pageCount
         ? imagePaths.length
@@ -623,6 +624,25 @@ class ScanDocumentService {
           recognizedPages.add('');
           recognizedPageConfidence.add(null);
           continue;
+        }
+        // Keep an editable managed page-image copy alongside the original
+        // native PDF. OCR and later page editing then share the same page index.
+        try {
+          final decodedPage = img.decodeImage(imageBytes);
+          if (decodedPage != null &&
+              decodedPage.width > 0 &&
+              decodedPage.height > 0 &&
+              decodedPage.width <= 20000 &&
+              decodedPage.height <= 20000 &&
+              decodedPage.width * decodedPage.height <= 40000000) {
+            final pngBytes = Uint8List.fromList(img.encodePng(decodedPage));
+            pageImagePaths[index] = await savePageImageCopy(
+              pngBytes,
+              pageNumber: index + 1,
+            );
+          }
+        } catch (_) {
+          // Keep the PDF and OCR even when an editable image copy cannot be made.
         }
         final recognition = await PdfToDocumentService.recognizeImageWithConfidence(
           imageBytes,
@@ -653,6 +673,7 @@ class ScanDocumentService {
       recognizedText: combineRecognizedPages(alignedPages),
       recognizedPages: alignedPages,
       recognizedPageConfidence: alignedConfidence,
+      pageImagePaths: List.unmodifiable(pageImagePaths),
     );
   }
 
