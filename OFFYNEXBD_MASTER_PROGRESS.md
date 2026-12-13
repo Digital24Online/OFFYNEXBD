@@ -1950,3 +1950,8 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] Webcam Auto Capture now requires both a stable camera view and a detected document boundary. Manual Capture remains available when boundary detection is uncertain.
 - [x] Scan workspace source was restored to one canonical workspace/dialog implementation before re-integrating PDF import; only one `_FormResponseDialog` and one `_WorkspaceItemDialog` declaration remain.
 - [ ] Analyze, Tests, Signing Key verification, CI, Android Release Build, APK Signature verification and APK Package verification remain intentionally excluded as requested.
+
+
+### Scan OCR preservation after page edits — 2026-12-13
+- [x] Page add/replace/rotate/crop now preserves the prior per-page OCR text when OCR refresh is unavailable instead of silently replacing it with an empty string.
+- [x] Scan history and linked Writer records are marked OCR-out-of-date when edited pages could not be re-recognized; successful OCR refreshes replace only the corresponding page text.
