@@ -401,6 +401,18 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     }
   }
 
+  String _writerPlainText(dynamic content) {
+    if (content is String) return content;
+    if (content is! List) return '';
+    final buffer = StringBuffer();
+    for (final operation in content) {
+      if (operation is! Map) continue;
+      final insert = operation['insert'];
+      if (insert is String) buffer.write(insert);
+    }
+    return buffer.toString();
+  }
+
   Future<void> _manageScanPages(Map<String, dynamic> item) async {
     if (_workspaceDataBlocked || _busy) return;
     final rawPaths = item['scanPageImagePaths'];
@@ -593,12 +605,18 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         if (mounted) setState(() => _items = updated);
         final index = writerDocuments.lastIndexWhere((doc) => doc['scanPdfPath'] == oldPdfPath);
         if (index >= 0) {
+          final writerDocument = writerDocuments[index];
+          final writerText = _writerPlainText(writerDocument['content']).trim();
+          final scanTextBeforeEdit = (item['content']?.toString() ?? '').trim();
+          final writerStillMatchesScan = writerText == scanTextBeforeEdit;
           writerDocuments[index] = {
-            ...writerDocuments[index],
-            'content': PdfToDocumentService.plainTextToDelta(combined),
+            ...writerDocument,
+            if (writerStillMatchesScan)
+              'content': PdfToDocumentService.plainTextToDelta(combined),
             'pageCount': result.length,
             'updated': now,
             'pagesEditedAt': now,
+            'scanOcrOutOfDate': !writerStillMatchesScan,
           };
           await storeDocuments(writerDocuments);
         }
@@ -707,7 +725,19 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             'ocrReviewedAt': now,
           };
           if (index >= 0) {
-            documents[index] = {...documents[index], ...writerRecord};
+            final existingWriter = documents[index];
+            final writerStillMatchesScan =
+                _writerPlainText(existingWriter['content']).trim() ==
+                    (item['content']?.toString() ?? '').trim();
+            documents[index] = {
+              ...existingWriter,
+              if (writerStillMatchesScan)
+                'content': writerRecord['content'],
+              'updated': now,
+              'pageCount': item['pageCount'],
+              'ocrReviewedAt': now,
+              'scanOcrOutOfDate': !writerStillMatchesScan,
+            };
           } else if (reviewedText.trim().isNotEmpty) {
             documents.add(writerRecord);
           }
