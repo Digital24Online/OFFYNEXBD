@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 
 import 'workspace_backup_codec.dart';
+import 'zip_archive_guard.dart';
 
 /// Portable app backup that packages SharedPreferences plus local Writer
 /// images and scanned PDFs. Online sync is intentionally a separate feature.
@@ -193,6 +194,14 @@ class PortableWorkspaceBackupService {
     if (bytes.isEmpty || bytes.length > maxArchiveBytes) {
       throw const FormatException('Portable backup must be between 1 byte and 25 MB.');
     }
+    // Inspect central-directory limits before ZipDecoder allocates expanded
+    // entries; compressed size alone is not a safe memory bound.
+    ZipArchiveGuard.validate(
+      bytes,
+      maxEntries: maxFiles,
+      maxExpandedBytes: maxExpandedBytes,
+      maxEntryBytes: maxExpandedBytes,
+    );
     final archive = ZipDecoder().decodeBytes(bytes);
     _validateArchiveEntries(archive);
     if (archive.files.length > maxFiles) {
@@ -254,8 +263,10 @@ class PortableWorkspaceBackupService {
               : scanDirectory;
       await directory.create(recursive: true);
       final target = File('${directory.path}/offynex_restore_${stamp}_${restored.length}.$extension');
-      await target.writeAsBytes(content, flush: true);
+      // Register the target before writing so a partial disk write is also
+      // removed by the rollback path if the filesystem runs out of space.
       createdFiles.add(target);
+      await target.writeAsBytes(content, flush: true);
       restored[archivePath] = target.path;
       return target.path;
     }
