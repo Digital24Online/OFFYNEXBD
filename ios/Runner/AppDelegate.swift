@@ -101,7 +101,7 @@ private final class OffynexDocumentScannerPlugin: NSObject, FlutterPlugin, VNDoc
     controller.dismiss(animated: true) {
       let callback = self.pendingResult
       self.pendingResult = nil
-      guard !pageImages.isEmpty, !pdfData.isEmpty else {
+      guard pageImages.count == scan.pageCount, !pageImages.isEmpty, !pdfData.isEmpty else {
         callback?(FlutterError(code: "EMPTY_SCAN", message: "No pages were captured.", details: nil))
         return
       }
