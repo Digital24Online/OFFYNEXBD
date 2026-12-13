@@ -13,6 +13,7 @@ import 'scan_document_service.dart';
 import 'scan_desktop_capture_service.dart';
 import 'scan_webcam_document_processor.dart';
 import 'scan_webcam_stability_analyzer.dart';
+import 'scan_page_image_editor_dialog.dart';
 import 'database_rows_dialog.dart';
 import 'database_field_codec.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -333,7 +334,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           try {
             final isManaged = await ScanDocumentService.isManagedScanAsset(
               pagePath,
-              allowedExtensions: const {'jpg', 'jpeg'},
+              allowedExtensions: const {'jpg', 'jpeg', 'png'},
             );
             if (isManaged) {
               final pageFile = File(pagePath);
@@ -508,7 +509,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     for (final path in paths) {
       if (!await ScanDocumentService.isManagedScanAsset(
         path,
-        allowedExtensions: const {'jpg', 'jpeg'},
+        allowedExtensions: const {'jpg', 'jpeg', 'png'},
       )) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -624,6 +625,69 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                         trailing: Wrap(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            IconButton(
+                              tooltip: _bn ? 'Crop ও Image Adjust' : 'Crop and adjust image',
+                              icon: const Icon(Icons.tune_outlined),
+                              onPressed: () async {
+                                try {
+                                  final source = File(paths[index]);
+                                  final sourceLength = await source.length();
+                                  if (sourceLength <= 0 || sourceLength > 30 * 1024 * 1024) {
+                                    throw const FormatException('Scan page image is empty or exceeds 30 MB.');
+                                  }
+                                  final edit = await showDialog<ScanPageImageEdit>(
+                                    context: context,
+                                    builder: (_) => ScanPageImageEditorDialog(
+                                      imagePath: source.path,
+                                      isBangla: _bn,
+                                    ),
+                                  );
+                                  if (edit == null || !mounted) return;
+                                  final bytes = await source.readAsBytes();
+                                  if (bytes.length != sourceLength) {
+                                    throw const FileSystemException('Scan page image changed while being read.');
+                                  }
+                                  final transformed = ScanDocumentService.transformPageImage(
+                                    bytes,
+                                    rotationDegrees: edit.rotationDegrees,
+                                    cropLeft: edit.cropLeft,
+                                    cropTop: edit.cropTop,
+                                    cropRight: edit.cropRight,
+                                    cropBottom: edit.cropBottom,
+                                    brightness: edit.brightness,
+                                    contrast: edit.contrast,
+                                    blackAndWhite: edit.blackAndWhite,
+                                    removeShadows: edit.removeShadows,
+                                    reduceGlare: edit.reduceGlare,
+                                  );
+                                  final editedFile = File(
+                                    '${source.parent.path}/${DateTime.now().microsecondsSinceEpoch}_edited.png',
+                                  );
+                                  await editedFile.writeAsBytes(transformed, flush: true);
+                                  createdPagePaths.add(editedFile.path);
+                                  var recognized = '';
+                                  try {
+                                    recognized = await PdfToDocumentService.recognizeImageBytes(
+                                      transformed,
+                                      sourceName: 'edited_page.png',
+                                      language: (item['ocrLanguage']?.toString() ?? 'ben+eng'),
+                                    );
+                                  } catch (_) {
+                                    // The edited page remains saved when OCR is unavailable.
+                                  }
+                                  refresh(() {
+                                    paths[index] = editedFile.path;
+                                    originalOcr[index] = recognized.trim();
+                                  });
+                                } catch (error) {
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                      content: Text((_bn ? 'পৃষ্ঠা সম্পাদনা ব্যর্থ: ' : 'Could not edit page: ') + error.toString()),
+                                    ));
+                                  }
+                                }
+                              },
+                            ),
                             IconButton(
                               tooltip: _bn ? '৯০° ঘোরান' : 'Rotate 90°',
                               icon: const Icon(Icons.rotate_right),
@@ -1517,7 +1581,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           if (pagePath.isNotEmpty &&
               await ScanDocumentService.isManagedScanAsset(
                 pagePath,
-                allowedExtensions: const {'jpg', 'jpeg'},
+                allowedExtensions: const {'jpg', 'jpeg', 'png'},
               )) {
             final page = File(pagePath);
             if (await page.exists()) await page.delete();
