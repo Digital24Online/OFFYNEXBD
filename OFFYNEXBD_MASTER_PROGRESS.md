@@ -1928,3 +1928,12 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] Image-import Writer handoff now retains the selected OCR language instead of resetting it to Bengali+English.
 - [x] Added macOS camera and USB-device sandbox entitlements to both Debug/Profile and Release configurations; App Sandbox remains enabled.
 - [ ] Hardware permission, native scanner, and OCR runtime behavior still require platform-device acceptance; cloud synchronization requires a configured backend.
+
+
+### Scan page editing and import refinement — 2026-12-13
+- [x] Crop, rotate, brightness/contrast, black-and-white, paper-shadow and conservative glare adjustments now save compact high-quality JPEG page assets, reducing oversized PNG output risk.
+- [x] Existing PDF import is available in Scan history with selectable-text extraction and best-effort image OCR; source PDF bytes remain unchanged.
+- [x] Added atomic temporary-file writes for imported multi-page assets and iOS Scan PDF/page images; partial page writes are cleaned up.
+- [x] Added file-length consistency checks to Scan page add/replace pickers.
+- [ ] Existing-PDF pages without retained source images remain preview/print/share capable but cannot be individually cropped/reordered until page rasterization is available.
+- [ ] Online Scan cloud synchronization remains blocked on a configured backend; Windows Tesseract requires a local executable; macOS OCR still requires platform runtime acceptance.
