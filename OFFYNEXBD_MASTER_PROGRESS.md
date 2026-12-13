@@ -2692,3 +2692,10 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Added regression-test source for perspective rectification, safe no-detection fallback, invalid image input and small-glare reduction. No tests or Analyze/CI/release/signing/APK checks were run, in accordance with the explicit exclusion list.
 - Real webcam and WIA/ImageCaptureCore hardware acceptance, first-run permission/cancel/disconnect behavior, and Bengali/English OCR quality benchmarking remain physical-device acceptance items.
 - Glare UI/service commits: `d67ff70` (processing), `df72208` and `8853f7c` (editor integration), `4f87104` (regression test), `433a310` (module specification).
+
+## Scan large-image processing hardening — 2026-12-13
+
+- Optimized the optional isolated-glare reduction path: removed per-candidate tuple-list allocation and three per-pixel sorts; uses a fixed eight-neighbor sample set and bounded local averaging only for bright neutral pixels with sufficient darker neighboring detail.
+- The feature remains intentionally conservative and does not claim to reconstruct large or fully clipped glare. Existing page geometry and source PDF preservation behavior remain unchanged.
+- Regression coverage for glare reduction already exists in `test/scan_document_service_test.dart`; it was not executed because Tests are explicitly excluded.
+- Commit: `bed2703`.
