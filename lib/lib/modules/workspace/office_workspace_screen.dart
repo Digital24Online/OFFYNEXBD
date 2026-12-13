@@ -907,7 +907,17 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           'ocrLanguage': 'ben+eng',
         };
         final updatedScans = [scanRecord, ..._items];
-        await _save(updatedScans);
+        try {
+          await _save(updatedScans);
+        } catch (_) {
+          try { final pdf = File(captured.pdfPath); if (await pdf.exists()) await pdf.delete(); } catch (_) {}
+          for (final pagePath in captured.pageImagePaths) {
+            if (pagePath.isNotEmpty) {
+              try { final page = File(pagePath); if (await page.exists()) await page.delete(); } catch (_) {}
+            }
+          }
+          rethrow;
+        }
         if (!mounted) return;
         setState(() => _items = updatedScans);
         var writerSaved = false;
@@ -972,7 +982,17 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         'ocrAvailable': captured.recognizedText.trim().isNotEmpty,
       };
       final updatedScans = [scanRecord, ..._items];
-      await _save(updatedScans);
+      try {
+        await _save(updatedScans);
+      } catch (_) {
+        try { final pdf = File(captured.pdfPath); if (await pdf.exists()) await pdf.delete(); } catch (_) {}
+        for (final pagePath in captured.pageImagePaths) {
+          if (pagePath.isNotEmpty) {
+            try { final page = File(pagePath); if (await page.exists()) await page.delete(); } catch (_) {}
+          }
+        }
+        rethrow;
+      }
       if (!mounted) return;
       setState(() => _items = updatedScans);
       var writerSaved = false;
