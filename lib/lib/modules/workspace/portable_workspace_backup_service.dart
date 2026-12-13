@@ -51,6 +51,9 @@ class PortableWorkspaceBackupService {
       if (isPdf && extension != 'pdf') {
         throw const FormatException('Portable backup scan extension is invalid.');
       }
+      if (isScanPage && !imageExtensions.contains(extension)) {
+        throw const FormatException('Portable backup scan page extension is invalid.');
+      }
       if (file.size <= 0) {
         throw const FormatException('Portable backup contains an empty asset.');
       }
@@ -95,13 +98,14 @@ class PortableWorkspaceBackupService {
         throw const FormatException('Portable backup expands beyond 100 MB.');
       }
       final extension = canonical.split('.').last.toLowerCase();
-      final allowed = kind == 'writer-images'
-          ? const {'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'}
-          : const {'pdf'};
+      final allowed = kind == 'scan-pdfs'
+          ? const {'pdf'}
+          : const {'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'};
       if (!allowed.contains(extension)) {
         throw FormatException('Unsupported $kind asset type: $extension');
       }
-      final archivePath = '$kind/asset_${++assetNumber}.$extension';
+      final archiveKind = kind == 'scan-page-images' ? 'scan-pages' : kind;
+      final archivePath = '$archiveKind/asset_${++assetNumber}.$extension';
       archive.addFile(ArchiveFile(archivePath, bytes.length, bytes));
       final token = '$_assetPrefix$archivePath';
       packaged[canonical] = token;
@@ -150,6 +154,18 @@ class PortableWorkspaceBackupService {
         final record = Map<String, dynamic>.from(rawRecord);
         final scanPath = record['scanPdfPath'];
         if (scanPath is String) record['scanPdfPath'] = await packageAsset(scanPath, 'scan-pdfs');
+        final pagePaths = record['scanPageImagePaths'];
+        if (pagePaths is List) {
+          final packagedPages = <String>[];
+          for (final pagePath in pagePaths) {
+            if (pagePath is! String || pagePath.isEmpty) {
+              packagedPages.add('');
+            } else {
+              packagedPages.add(await packageAsset(pagePath, 'scan-page-images'));
+            }
+          }
+          record['scanPageImagePaths'] = packagedPages;
+        }
         decoded[recordIndex] = record;
       }
       data['offynex_workspace_scan_v1'] = jsonEncode(decoded);
@@ -204,7 +220,8 @@ class PortableWorkspaceBackupService {
       final archivePath = token.substring(_assetPrefix.length);
       final isImage = archivePath.startsWith('writer-images/');
       final isPdf = archivePath.startsWith('scan-pdfs/');
-      if (!isImage && !isPdf) throw const FormatException('Portable backup has an unknown asset path.');
+      final isScanPage = archivePath.startsWith('scan-pages/');
+      if (!isImage && !isPdf && !isScanPage) throw const FormatException('Portable backup has an unknown asset path.');
       final name = archivePath.split('/').last;
       final dot = name.lastIndexOf('.');
       final extension = dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
@@ -218,6 +235,9 @@ class PortableWorkspaceBackupService {
       }
       if (isPdf && extension != 'pdf') {
         throw const FormatException('Portable backup PDF path has an invalid extension.');
+      }
+      if (isScanPage && !imageExtensions.contains(extension)) {
+        throw const FormatException('Portable backup scan page path has an invalid extension.');
       }
       if (archivePath.contains('..') ||
           archivePath.startsWith('/') ||
@@ -278,6 +298,16 @@ class PortableWorkspaceBackupService {
           final record = Map<String, dynamic>.from(rawRecord);
           final path = record['scanPdfPath'];
           if (path is String) record['scanPdfPath'] = await restoreAsset(path);
+          final pagePaths = record['scanPageImagePaths'];
+          if (pagePaths is List) {
+            final restoredPages = <String>[];
+            for (final pagePath in pagePaths) {
+              restoredPages.add(pagePath is String && pagePath.isNotEmpty
+                  ? await restoreAsset(pagePath)
+                  : '');
+            }
+            record['scanPageImagePaths'] = restoredPages;
+          }
           decoded[recordIndex] = record;
         }
         data['offynex_workspace_scan_v1'] = jsonEncode(decoded);
