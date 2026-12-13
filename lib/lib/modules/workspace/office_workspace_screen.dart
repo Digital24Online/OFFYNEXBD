@@ -574,6 +574,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                   ),
                   Expanded(
                     child: ReorderableListView.builder(
+                      buildDefaultDragHandles: false,
                       itemCount: paths.length,
                       onReorder: (oldIndex, newIndex) {
                         refresh(() {
@@ -586,15 +587,18 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                       },
                       itemBuilder: (context, index) => ListTile(
                         key: ValueKey(paths[index]),
-                        leading: ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: Image.file(
-                            File(paths[index]),
-                            width: 48,
-                            height: 60,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                                const Icon(Icons.broken_image_outlined),
+                        leading: ReorderableDelayedDragStartListener(
+                          index: index,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: Image.file(
+                              File(paths[index]),
+                              width: 48,
+                              height: 60,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) =>
+                                  const Icon(Icons.broken_image_outlined),
+                            ),
                           ),
                         ),
                         title: Text('${_bn ? 'পৃষ্ঠা' : 'Page'} ${index + 1}'),
