@@ -1874,3 +1874,5 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 
 - [x] Scan OCR/page synchronization now compares existing Writer text with the prior Scan OCR text before updating; independent Writer edits are preserved and flagged as OCR-out-of-date. Added regression coverage for this data-preservation path.
 - [x] Native Android/iOS scan and non-Android image import now treat Writer handoff failure as a separate recoverable condition: the saved Scan PDF/history is retained and the UI no longer reports the scan itself as failed.
+
+- [x] Added in-app Scan PDF preview and system print actions alongside the existing share workflow; preview/print/share validate the PDF path and size before reading.
