@@ -334,7 +334,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           try {
             final isManaged = await ScanDocumentService.isManagedScanAsset(
               pagePath,
-              allowedExtensions: const {'jpg', 'jpeg', 'png'},
+              allowedExtensions: const {'jpg', 'jpeg', 'png', 'bmp'},
             );
             if (isManaged) {
               final pageFile = File(pagePath);
@@ -509,7 +509,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     for (final path in paths) {
       if (!await ScanDocumentService.isManagedScanAsset(
         path,
-        allowedExtensions: const {'jpg', 'jpeg', 'png'},
+        allowedExtensions: const {'jpg', 'jpeg', 'png', 'bmp'},
       )) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -1581,7 +1581,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           if (pagePath.isNotEmpty &&
               await ScanDocumentService.isManagedScanAsset(
                 pagePath,
-                allowedExtensions: const {'jpg', 'jpeg', 'png'},
+                allowedExtensions: const {'jpg', 'jpeg', 'png', 'bmp'},
               )) {
             final page = File(pagePath);
             if (await page.exists()) await page.delete();
