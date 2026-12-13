@@ -743,8 +743,10 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      if (Platform.isAndroid) {
-        final captured = await ScanDocumentService.captureAndroid();
+      if (Platform.isAndroid || Platform.isIOS) {
+        final captured = Platform.isAndroid
+            ? await ScanDocumentService.captureAndroid()
+            : await ScanDocumentService.captureIOS();
         if (captured == null) return;
         final scanRecord = <String, dynamic>{
           'id': DateTime.now().microsecondsSinceEpoch.toString(),
@@ -1600,7 +1602,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                     icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.document_scanner),
                     label: Text(_busy
                         ? (_bn ? 'স্ক্যান হচ্ছে…' : 'Scanning…')
-                        : Platform.isAndroid
+                        : (Platform.isAndroid || Platform.isIOS)
                             ? (_bn ? 'ডকুমেন্ট স্ক্যান করুন' : 'Scan document')
                             : Platform.isWindows
                                 ? (_bn ? 'ছবি থেকে PDF Scan (OCR নেই)' : 'Import image as PDF (OCR unavailable)')
