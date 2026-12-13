@@ -8,8 +8,8 @@ import 'workspace_backup_codec.dart';
 import 'zip_archive_guard.dart';
 import '../pdf/pdf_to_document_service.dart';
 
-/// Portable app backup that packages SharedPreferences plus local Writer
-/// images and scanned PDFs. Online sync is intentionally a separate feature.
+/// Portable app backup that packages SharedPreferences, Writer images, Scan
+/// PDFs and editable Scan page-image copies. Online sync is a separate feature.
 class PortableWorkspaceBackupService {
   static const int maxArchiveBytes = 100 * 1024 * 1024;
   static const int maxExpandedBytes = 100 * 1024 * 1024;
