@@ -255,6 +255,8 @@ class PdfToDocumentService {
           'preserve_interword_spaces=1',
         ],
         runInShell: false,
+        stdoutEncoding: utf8,
+        stderrEncoding: utf8,
       );
       if (result.exitCode != 0) {
         final details = result.stderr.toString().trim();
