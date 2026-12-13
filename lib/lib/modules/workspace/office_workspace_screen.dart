@@ -612,6 +612,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                               File(paths[index]),
                               width: 48,
                               height: 60,
+                              cacheWidth: 120,
+                              cacheHeight: 150,
                               fit: BoxFit.cover,
                               errorBuilder: (_, __, ___) =>
                                   const Icon(Icons.broken_image_outlined),
