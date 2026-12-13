@@ -1242,19 +1242,15 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       return;
     }
     final paths = List<String?>.filled(pageCount, null);
+    var availablePageImages = 0;
     for (var index = 0; index < rawPaths.length && index < pageCount; index++) {
       final value = rawPaths[index];
-      if (value is String && value.trim().isNotEmpty) paths[index] = value;
-    }
-
-    var availablePageImages = 0;
-    for (final path in paths) {
-      if (path == null) continue;
-      try {
-        if (await File(path).exists()) availablePageImages++;
-      } catch (_) {
-        // Missing page images remain independently unavailable.
-      }
+      if (value is! String || value.trim().isEmpty) continue;
+      final managedFile =
+          await ScanDocumentService.resolveManagedPageImageCopy(value);
+      if (managedFile == null) continue;
+      paths[index] = managedFile.path;
+      availablePageImages++;
     }
     if (!mounted) return;
     if (availablePageImages == 0) {
