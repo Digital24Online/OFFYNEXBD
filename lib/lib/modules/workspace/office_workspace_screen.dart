@@ -673,7 +673,11 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                         ),
                         title: Text('${_bn ? 'পৃষ্ঠা' : 'Page'} ${index + 1}'),
                         subtitle: Text(originalOcr[index].trim().isEmpty
-                            ? (_bn ? 'OCR লেখা নেই' : 'No OCR text')
+                            ? item['pdfHasSelectableText'] == true
+                                ? (_bn ? 'PDF-এর Text Layer' : 'Selectable PDF text')
+                                : item['ocrReviewOutOfDate'] == true
+                                    ? (_bn ? 'OCR পুনরায় যাচাই প্রয়োজন' : 'OCR needs review')
+                                    : (_bn ? 'OCR লেখা নেই' : 'No OCR text')
                             : originalOcr[index],
                             maxLines: 1, overflow: TextOverflow.ellipsis),
                         trailing: Wrap(
@@ -931,8 +935,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       }
       final now = DateTime.now().toIso8601String();
       final machineRecognizedText = ScanDocumentService.combineRecognizedPages(pageOcr);
-      final hasReviewedText =
-          item['ocrReviewedText'] is String || item['ocrReviewedAt'] is String;
+      final hasReviewedText = item['ocrReviewedText'] is String ||
+          item['ocrReviewedAt'] is String ||
+          item['pdfHasSelectableText'] == true;
       final reviewedText = item['ocrReviewedText'] is String
           ? item['ocrReviewedText'] as String
           : item['content']?.toString() ?? machineRecognizedText;
@@ -946,6 +951,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           'ocrPages': pageOcr,
           'pageCount': result.length,
           'content': combined,
+          if (item['pdfHasSelectableText'] == true && item['ocrReviewedText'] is! String)
+            'ocrReviewedText': reviewedText,
+          'pdfHasSelectableText': false,
           'ocrReviewOutOfDate': hasReviewedText || ocrRefreshFailed,
           'updatedAt': now,
           'pagesEditedAt': now,
@@ -1280,6 +1288,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         'ocrPages': captured.recognizedPages,
         'scanPageImagePaths': captured.pageImagePaths,
         'scanPageSizes': captured.pageSizes,
+        'pdfHasSelectableText': captured.hasSelectableText,
         'updatedAt': now,
         'source': 'imported_pdf_scan',
         'scanPdfPath': captured.pdfPath,
