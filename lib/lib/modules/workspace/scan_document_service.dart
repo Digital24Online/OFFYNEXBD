@@ -616,6 +616,10 @@ class ScanDocumentService {
       throw const FormatException('iOS scanner returned an invalid page image.');
     }
     validateNativePageImages(imageBytes);
+    final pdfPageCount = await PdfToDocumentService.readPageCount(pdfValue);
+    if (pdfPageCount != imageBytes.length) {
+      throw const FormatException('iOS scanner PDF page count does not match its page images.');
+    }
     final documents = await getApplicationDocumentsDirectory();
     final scansDirectory = Directory('${documents.path}/OFFYNEXBD/Scans');
     await scansDirectory.create(recursive: true);
@@ -802,6 +806,10 @@ class ScanDocumentService {
         !isPdfBytes(pdfBytes) ||
         pdfBytes.length > maxPdfBytes) {
       throw const FormatException('স্ক্যান PDF খালি অথবা ৫০ MB-এর বেশি।');
+    }
+    final parsedPageCount = await PdfToDocumentService.readPageCount(pdfBytes);
+    if (parsedPageCount != pdf.pageCount) {
+      throw const FormatException('Android scanner PDF page count does not match its metadata.');
     }
 
     // Save the PDF before OCR so recognition failures cannot discard the scan.
