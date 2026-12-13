@@ -78,10 +78,16 @@ void main() {
         ]),
         throwsA(isA<FormatException>()),
       );
+      final firstPage = Uint8List(26 * 1024 * 1024)
+        ..[0] = 0xFF
+        ..[1] = 0xD8;
+      final secondPage = Uint8List(25 * 1024 * 1024)
+        ..[0] = 0xFF
+        ..[1] = 0xD8;
       expect(
         () => ScanDocumentService.validateNativePageImages([
-          Uint8List(26 * 1024 * 1024),
-          Uint8List(25 * 1024 * 1024),
+          firstPage,
+          secondPage,
         ]),
         throwsA(isA<FormatException>()),
       );
