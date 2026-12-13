@@ -76,33 +76,65 @@ private final class OffynexDocumentScannerPlugin: NSObject, FlutterPlugin, VNDoc
     _ controller: VNDocumentCameraViewController,
     didFinishWith scan: VNDocumentCameraScan
   ) {
-    let pageRect = CGRect(x: 0, y: 0, width: 595.28, height: 841.89)
-    var pageImages: [FlutterStandardTypedData] = []
-    let renderer = UIGraphicsPDFRenderer(bounds: pageRect)
-    let pdfData = renderer.pdfData { context in
-      for index in 0..<scan.pageCount {
-        let image = scan.imageOfPage(at: index)
-        if let jpeg = image.jpegData(compressionQuality: 0.92) {
-          pageImages.append(FlutterStandardTypedData(bytes: jpeg))
-        }
-        context.beginPage()
-        let imageSize = image.size
-        let scale = min(pageRect.width / imageSize.width, pageRect.height / imageSize.height)
-        let drawSize = CGSize(width: imageSize.width * scale, height: imageSize.height * scale)
-        let drawRect = CGRect(
-          x: (pageRect.width - drawSize.width) / 2,
-          y: (pageRect.height - drawSize.height) / 2,
-          width: drawSize.width,
-          height: drawSize.height
-        )
-        image.draw(in: drawRect)
-      }
-    }
     controller.dismiss(animated: true) {
       let callback = self.pendingResult
       self.pendingResult = nil
-      guard pageImages.count == scan.pageCount, !pageImages.isEmpty, !pdfData.isEmpty else {
+
+      guard scan.pageCount > 0 else {
         callback?(FlutterError(code: "EMPTY_SCAN", message: "No pages were captured.", details: nil))
+        return
+      }
+      guard scan.pageCount <= 50 else {
+        callback?(FlutterError(code: "PAGE_LIMIT", message: "A scan can contain at most 50 pages.", details: nil))
+        return
+      }
+
+      let pageRect = CGRect(x: 0, y: 0, width: 595.28, height: 841.89)
+      var pageImages: [FlutterStandardTypedData] = []
+      var totalImageBytes = 0
+      let renderer = UIGraphicsPDFRenderer(bounds: pageRect)
+      let pdfData = renderer.pdfData { context in
+        for index in 0..<scan.pageCount {
+          let image = scan.imageOfPage(at: index)
+          guard let jpeg = image.jpegData(compressionQuality: 0.88),
+                !jpeg.isEmpty,
+                jpeg.count <= 30 * 1024 * 1024 else {
+            continue
+          }
+          totalImageBytes += jpeg.count
+          guard totalImageBytes <= 50 * 1024 * 1024 else {
+            continue
+          }
+          pageImages.append(FlutterStandardTypedData(bytes: jpeg))
+          context.beginPage()
+          let imageSize = image.size
+          guard imageSize.width > 0, imageSize.height > 0 else { continue }
+          let scale = min(pageRect.width / imageSize.width, pageRect.height / imageSize.height)
+          let drawSize = CGSize(width: imageSize.width * scale, height: imageSize.height * scale)
+          let drawRect = CGRect(
+            x: (pageRect.width - drawSize.width) / 2,
+            y: (pageRect.height - drawSize.height) / 2,
+            width: drawSize.width,
+            height: drawSize.height
+          )
+          image.draw(in: drawRect)
+        }
+      }
+
+      guard pageImages.count == scan.pageCount else {
+        callback?(FlutterError(
+          code: "PAGE_IMAGE_LIMIT",
+          message: "A page image is invalid or the scan exceeds the 50 MB image limit.",
+          details: nil
+        ))
+        return
+      }
+      guard !pdfData.isEmpty, pdfData.count <= 50 * 1024 * 1024 else {
+        callback?(FlutterError(
+          code: "PDF_SIZE_LIMIT",
+          message: "The generated scan PDF is empty or exceeds 50 MB.",
+          details: nil
+        ))
         return
       }
       callback?([
