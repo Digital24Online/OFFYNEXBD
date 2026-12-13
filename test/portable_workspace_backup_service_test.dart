@@ -19,6 +19,8 @@ void main() {
     try {
       final image = File('${sourceImages.path}/photo.png');
       final scan = File('${sourceScans.path}/scan.pdf');
+      final page = File('${sourceScans.path}/scan_page.jpg');
+      await page.writeAsBytes([255, 216, 255, 217]);
       await image.writeAsBytes([137, 80, 78, 71, 13, 10, 26, 10, 1, 2]);
       await scan.writeAsBytes([37, 80, 68, 70, 45, 49, 46, 55, 1, 2]);
       final source = <String, Object?>{
@@ -28,7 +30,7 @@ void main() {
           ], 'scanPdfPath': scan.path},
         ]),
         'offynex_workspace_scan_v1': jsonEncode([
-          {'id': 'scan-1', 'title': 'Scanned pages', 'content': 'OCR', 'updatedAt': '2026-11-19T00:00:00Z', 'scanPdfPath': scan.path},
+          {'id': 'scan-1', 'title': 'Scanned pages', 'content': 'OCR', 'updatedAt': '2026-11-19T00:00:00Z', 'scanPdfPath': scan.path, 'scanPageImagePaths': [page.path]},
         ]),
         'offynex_language_bangla_v1': true,
         'offynex_sheets_workbook_v1': '{"workbook":"preserved"}',
@@ -54,6 +56,9 @@ void main() {
       expect(restoredScan, isNot(scan.path));
       expect((writer.single as Map)['scanPdfPath'], restoredScan);
       expect(await File(restoredScan).readAsBytes(), await scan.readAsBytes());
+      final restoredPage = ((scans.single as Map)['scanPageImagePaths'] as List).single as String;
+      expect(restoredPage, isNot(page.path));
+      expect(await File(restoredPage).readAsBytes(), await page.readAsBytes());
     } finally {
       await root.delete(recursive: true);
     }
