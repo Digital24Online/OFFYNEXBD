@@ -616,8 +616,8 @@ class ScanDocumentService {
               rasterPage.width > 20000 ||
               rasterPage.height > 20000 ||
               pixelCount > 20000000 ||
-              pageWidthPoints < 18 ||
-              pageHeightPoints < 18 ||
+              pageWidthPoints < 72 ||
+              pageHeightPoints < 72 ||
               pageWidthPoints > 1440 ||
               pageHeightPoints > 1440) {
             throw const FormatException('Imported PDF page exceeds the supported image or page-size limits.');
