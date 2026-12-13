@@ -78,6 +78,12 @@ void main() {
       expect(ScanDocumentService.isPdfReferencedByScanRecords(pdf, records), isTrue);
       expect(ScanDocumentService.isPageImageReferencedByScanRecords(image, records), isTrue);
       expect(ScanDocumentService.isPdfReferencedByScanRecords(pdf, const []), isFalse);
+      expect(
+        ScanDocumentService.isPdfReferencedByScanRecords(pdf, [
+          {'id': 'edited-scan', 'sourceScanPdfPath': pdf},
+        ]),
+        isTrue,
+      );
       expect(ScanDocumentService.isPageImageReferencedByScanRecords(image, const []), isFalse);
       expect(ScanDocumentService.isPdfReferencedByScanRecords(' ', records), isFalse);
       expect(ScanDocumentService.isPageImageReferencedByScanRecords(' ', records), isFalse);
