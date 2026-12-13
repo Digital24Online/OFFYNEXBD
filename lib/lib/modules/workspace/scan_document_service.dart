@@ -667,7 +667,7 @@ class ScanDocumentService {
           }
           totalImageBytes += jpegBytes.length;
           final pageFile = File(
-            '${scansDirectory.path}/OFFYNEXBD_Imported_Scan_$stamp_page_${pageIndex + 1}.jpg',
+            '${scansDirectory.path}/OFFYNEXBD_Imported_Scan_${stamp}_page_${pageIndex + 1}.jpg',
           );
           final pendingPage = File('${pageFile.path}.pending');
           pendingPageFiles.add(pendingPage);
@@ -804,7 +804,7 @@ class ScanDocumentService {
       final pageSize = pageSizeForImageBytes(bytes);
       File? pendingPage;
       try {
-        final pageFile = File('${scansDirectory.path}/OFFYNEXBD_Scan_$stamp_page_${index + 1}.jpg');
+        final pageFile = File('${scansDirectory.path}/OFFYNEXBD_Scan_${stamp}_page_${index + 1}.jpg');
         pendingPage = File('${pageFile.path}.pending');
         await pendingPage.writeAsBytes(bytes, flush: true);
         if (await pendingPage.length() != bytes.length) {
