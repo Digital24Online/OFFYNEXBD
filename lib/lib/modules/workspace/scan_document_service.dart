@@ -792,13 +792,16 @@ class ScanDocumentService {
 
     final pagePaths = <String>[];
     final recognizedPages = <String>[];
+    final pageSizes = <Map<String, double>>[];
     for (var index = 0; index < imageBytes.length; index++) {
       final bytes = imageBytes[index];
       if (bytes.isEmpty || bytes.length > 30 * 1024 * 1024) {
         pagePaths.add('');
         recognizedPages.add('');
+        pageSizes.add(Map<String, double>.from(a4PortraitPageSize));
         continue;
       }
+      final pageSize = pageSizeForImageBytes(bytes);
       File? pendingPage;
       try {
         final pageFile = File('${scansDirectory.path}/OFFYNEXBD_Scan_$stamp_page_${index + 1}.jpg');
@@ -809,6 +812,7 @@ class ScanDocumentService {
         }
         await pendingPage.rename(pageFile.path);
         pagePaths.add(pageFile.path);
+        pageSizes.add(pageSize);
         try {
           recognizedPages.add((await PdfToDocumentService.recognizeImageBytes(
             bytes,
@@ -824,6 +828,7 @@ class ScanDocumentService {
         }
         pagePaths.add('');
         recognizedPages.add('');
+        pageSizes.add(Map<String, double>.from(a4PortraitPageSize));
       }
     }
     return ScanCaptureResult(
@@ -834,6 +839,7 @@ class ScanDocumentService {
       recognizedText: combineRecognizedPages(recognizedPages),
       recognizedPages: List<String>.unmodifiable(recognizedPages),
       pageImagePaths: List<String>.unmodifiable(pagePaths),
+      pageSizes: List<Map<String, double>>.unmodifiable(pageSizes),
     );
   }
 
