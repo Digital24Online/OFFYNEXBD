@@ -256,10 +256,14 @@ class PdfToDocumentService {
       '${temp.path}/offynex_windows_ocr_${DateTime.now().microsecondsSinceEpoch}',
     );
     final tessdata = Directory('${work.path}/tessdata');
-    await tessdata.create(recursive: true);
-    final extension = sourceName.split('.').last.toLowerCase();
+    const supportedExtensions = {'jpg', 'jpeg', 'png', 'bmp', 'tif', 'tiff', 'webp'};
+    final suppliedExtension = sourceName.split('.').last.toLowerCase();
+    final extension = supportedExtensions.contains(suppliedExtension)
+        ? suppliedExtension
+        : 'png';
     final imageFile = File('${work.path}/scan.$extension');
     try {
+      await tessdata.create(recursive: true);
       await imageFile.writeAsBytes(imageBytes, flush: true);
       for (final language in const ['ben', 'eng']) {
         final data = await rootBundle.load('assets/tessdata/$language.traineddata');
