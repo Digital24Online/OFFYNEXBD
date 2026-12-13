@@ -1457,6 +1457,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (managedPdf == null) {
         throw const FileSystemException('The source Scan PDF is unavailable in the managed Scan folder.');
       }
+      PdfToDocumentService.validatePdfBytes(
+        Uint8List.fromList(await managedPdf.readAsBytes()),
+      );
       final documents = await loadDocuments();
       if (writerLibraryDataBlocked) {
         throw StateError('Writer library is protected because its stored data needs recovery.');
