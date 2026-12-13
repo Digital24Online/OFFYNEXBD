@@ -1301,7 +1301,6 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           contrast: edit.contrast,
           blackAndWhite: edit.blackAndWhite,
           removeShadows: edit.removeShadows,
-        reduceGlare: edit.reduceGlare,
           reduceGlare: edit.reduceGlare,
         );
         final replacementPath = await ScanDocumentService.savePageImageCopy(
@@ -1810,6 +1809,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         contrast: edit.contrast,
         blackAndWhite: edit.blackAndWhite,
         removeShadows: edit.removeShadows,
+        reduceGlare: edit.reduceGlare,
       );
       final temporaryDirectory = await getTemporaryDirectory();
       final editedFile = File(
