@@ -197,9 +197,16 @@ class ScanDocumentService {
 
     final document = pw.Document();
     for (final image in images) {
+      final decoded = img.decodeImage(image.bytes);
+      if (decoded == null) {
+        throw FormatException('Imported page image could not be decoded: ${image.name}');
+      }
+      final pageFormat = decoded.width > decoded.height
+          ? PdfPageFormat.a4.landscape
+          : PdfPageFormat.a4;
       final memoryImage = pw.MemoryImage(image.bytes);
       document.addPage(pw.Page(
-        pageFormat: PdfPageFormat.a4,
+        pageFormat: pageFormat,
         margin: const pw.EdgeInsets.all(24),
         build: (_) => pw.Center(
           child: pw.Image(memoryImage, fit: pw.BoxFit.contain),
@@ -690,8 +697,11 @@ class ScanDocumentService {
           decoded.width * decoded.height > 40000000) {
         throw FormatException('Edited Scan page ${index + 1} has invalid dimensions.');
       }
+      final pageFormat = decoded.width > decoded.height
+          ? PdfPageFormat.a4.landscape
+          : PdfPageFormat.a4;
       document.addPage(pw.Page(
-        pageFormat: PdfPageFormat.a4,
+        pageFormat: pageFormat,
         margin: const pw.EdgeInsets.all(24),
         build: (_) => pw.Center(
           child: pw.Image(pw.MemoryImage(bytes), fit: pw.BoxFit.contain),
