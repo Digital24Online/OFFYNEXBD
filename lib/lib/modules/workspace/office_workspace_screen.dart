@@ -859,27 +859,33 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       await _save(updatedScans);
       if (!mounted) return;
       setState(() => _items = updatedScans);
+      var writerSaved = false;
       if (captured.recognizedText.trim().isNotEmpty) {
-        final documents = await loadDocuments();
-        if (!writerLibraryDataBlocked) {
-          documents.add({
-            'id': DateTime.now().microsecondsSinceEpoch.toString(),
-            'title': scanRecord['title'],
-            'content': PdfToDocumentService.plainTextToDelta(captured.recognizedText),
-            'updated': now,
-            'source': 'image_import_scan',
-            'scanPdfPath': captured.pdfPath,
-            'pageCount': captured.pageCount,
-            'ocrLanguage': 'ben+eng',
-          });
-          await storeDocuments(documents);
+        try {
+          final documents = await loadDocuments();
+          if (!writerLibraryDataBlocked) {
+            documents.add({
+              'id': DateTime.now().microsecondsSinceEpoch.toString(),
+              'title': scanRecord['title'],
+              'content': PdfToDocumentService.plainTextToDelta(captured.recognizedText),
+              'updated': now,
+              'source': 'image_import_scan',
+              'scanPdfPath': captured.pdfPath,
+              'pageCount': captured.pageCount,
+              'ocrLanguage': 'ben+eng',
+            });
+            await storeDocuments(documents);
+            writerSaved = true;
+          }
+        } catch (_) {
+          // Keep the successfully saved Scan PDF/history even if Writer handoff fails.
         }
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(_bn
-            ? 'ছবি থেকে PDF Scan সংরক্ষিত হয়েছে। ${captured.recognizedText.trim().isEmpty ? 'এই প্ল্যাটফর্মে OCR পাওয়া যায়নি।' : 'OCR লেখা Writer-এ সংরক্ষিত হয়েছে।'}'
-            : 'Image saved as a scan PDF. ${captured.recognizedText.trim().isEmpty ? 'OCR was unavailable on this platform.' : 'Recognized text was saved to Writer.'}'),
+            ? 'ছবি থেকে PDF Scan সংরক্ষিত হয়েছে। ${captured.recognizedText.trim().isEmpty ? 'এই প্ল্যাটফর্মে OCR পাওয়া যায়নি।' : writerSaved ? 'OCR লেখা Writer-এ সংরক্ষিত হয়েছে।' : 'Writer লাইব্রেরি আপডেট হয়নি; Scan PDF সংরক্ষিত আছে।'}'
+            : 'Image saved as a scan PDF. ${captured.recognizedText.trim().isEmpty ? 'OCR was unavailable on this platform.' : writerSaved ? 'Recognized text was saved to Writer.' : 'Writer library was not updated; the Scan PDF is safe.'}'),
         action: SnackBarAction(
           label: _bn ? 'PDF শেয়ার' : 'Share PDF',
           onPressed: () => _shareScan(scanRecord),
