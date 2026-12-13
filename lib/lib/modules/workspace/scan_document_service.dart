@@ -1,7 +1,8 @@
 import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:flutter/services.dart';
+import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../pdf/pdf_to_document_service.dart';
@@ -93,8 +94,6 @@ class ScanDocumentService {
       throw const FormatException('স্ক্যান PDF খালি অথবা ৫০ MB-এর বেশি।');
     }
 
-    // Preserve the captured PDF before OCR, so a recognition failure cannot
-    // discard the user's scan.
     // Save the PDF before OCR so recognition failures cannot discard the scan.
     final documents = await getApplicationDocumentsDirectory();
     final scansDirectory = Directory('${documents.path}/OFFYNEXBD/Scans');
