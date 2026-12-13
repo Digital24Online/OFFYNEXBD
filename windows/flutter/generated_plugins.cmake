@@ -3,7 +3,9 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  camera_desktop
   file_selector_windows
+  flutter_desktop_scanner
   printing
   url_launcher_windows
 )
