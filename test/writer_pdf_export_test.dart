@@ -29,6 +29,7 @@ void main() {
       latinFontData: latin,
       pageFormat: PdfPageFormat.a4,
       marginTop: 54, marginBottom: 54, marginLeft: 54, marginRight: 54,
+      pageBackgroundColor: 0xFFFFFFFF,
     );
     expect(bytes.length, greaterThan(1000));
     expect(String.fromCharCodes(bytes), startsWith('%PDF-'));
@@ -56,6 +57,7 @@ void main() {
       marginBottom: 54,
       marginLeft: 54,
       marginRight: 54,
+      pageBackgroundColor: 0xFFFFFFFF,
       headerText: 'OFFYNEXBD Header',
       footerText: 'Page {page} of {pages}',
     );
@@ -83,6 +85,7 @@ void main() {
       marginBottom: 54,
       marginLeft: 54,
       marginRight: 54,
+      pageBackgroundColor: 0xFFFFFFFF,
     );
     final extracted = BanglaPdfExtractor.extract(bytes).text;
     expect(extracted.split(title).length - 1, 1);
@@ -104,6 +107,7 @@ void main() {
       marginBottom: 54,
       marginLeft: 54,
       marginRight: 54,
+      pageBackgroundColor: 0xFFFFFFFF,
     );
     final extracted = BanglaPdfExtractor.extract(bytes).text;
     expect(extracted, contains(title));
@@ -129,6 +133,7 @@ void main() {
       marginBottom: 54,
       marginLeft: 54,
       marginRight: 54,
+      pageBackgroundColor: 0xFFFFFFFF,
     );
     final extracted = BanglaPdfExtractor.extract(bytes).text;
     expect(extracted, contains('•'));
@@ -159,6 +164,7 @@ void main() {
       marginBottom: 54,
       marginLeft: 54,
       marginRight: 54,
+      pageBackgroundColor: 0xFFFFFFFF,
     );
     final extracted = BanglaPdfExtractor.extract(bytes).text;
     expect(extracted, contains('First page content'));
