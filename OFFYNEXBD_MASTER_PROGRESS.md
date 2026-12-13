@@ -2742,3 +2742,4 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Portable backup import now checks the selected file's reported length before reading its bytes and verifies the actual read length, preventing oversized or changing files from causing unnecessary memory allocation.
 - Portable backup export and restore now enforce the same per-asset limits (50 MB per PDF, 30 MB per image) as the Scan import/editor pipeline, preventing creation of archives that the importer would later reject.
 - Portable archive export preserves empty optional Scan path fields and null/missing page-image slots; added source regression coverage for round-trip field preservation.
+- Scan PDF sharing now validates the saved PDF before handoff and sanitizes the suggested filename, matching the existing guarded open/print path.
