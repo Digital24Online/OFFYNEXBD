@@ -65,7 +65,7 @@ permission directly.
 Android ML Kit and iOS VisionKit native multi-page scanning, cross-platform image
 imports, local PDF persistence, Bengali/English OCR where supported, per-page OCR
 retention, OCR review/correction, Writer handoff, Scan-history
-search/export/import/share/delete, Android/iOS page reorder/replace/delete, and
+search/export/import/share/delete, Android/iOS page add/reorder/replace/delete, and
 portable backup integration are implemented in source. Windows/macOS native
 camera capture, Windows OCR, and online cloud synchronization remain unimplemented.
 Manual physical-device validation is separate from source implementation.
