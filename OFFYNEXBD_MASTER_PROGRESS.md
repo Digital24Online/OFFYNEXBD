@@ -1960,3 +1960,5 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 ### Manual OCR review persistence correction — 2026-12-13
 - [x] Explicitly persist `ocrReviewedText` separately from machine `ocrPages`; page edits now retain the user's reviewed text and flag it as stale until the user reviews it again.
 - [x] Saving a fresh manual OCR review clears the stale-review flag without overwriting per-page machine OCR.
+
+- [x] Backward compatibility: older Scan records that have `ocrReviewedAt` but predate the separate `ocrReviewedText` field retain their reviewed content during page edits.
