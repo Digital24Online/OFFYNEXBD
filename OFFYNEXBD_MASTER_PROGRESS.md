@@ -1967,3 +1967,10 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 ### macOS Scan print and file-panel permissions — 2026-12-13
 - [x] Added the documented `com.apple.security.print` entitlement to both macOS Debug/Profile and Release builds so the sandboxed app can use the native system PDF print flow.
 - [x] Confirmed the same entitlement files include App Sandbox, camera, USB scanner and user-selected file read/write permissions.
+
+
+### Existing scanned-PDF page editing — 2026-12-13
+- [x] Image-only/scanned PDFs with embedded page images are rasterized locally through the existing Printing PDF renderer; each rendered page is bounded to 20 megapixels/30 MB and the retained page-image set to 50 MB.
+- [x] Imported page sizes are stored in points and preserved when rebuilding the PDF after reorder, rotate, crop, replace or delete. New pages use A4; 90-degree rotation swaps the page dimensions.
+- [x] Before editing an imported PDF, the UI warns that saving page edits can flatten selectable text/vector details; the original PDF remains unchanged until the user explicitly saves page changes.
+- [x] Text/vector PDFs without image-only scan content remain unchanged and do not get silently rasterized for editing.
