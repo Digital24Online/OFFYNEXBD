@@ -21,7 +21,7 @@ Android uses Google's ML Kit Document Scanner through
 - Per-page OCR text is retained in capture order, including empty entries for pages whose OCR failed
 - In-app PDF preview, system print dialog, PDF sharing and local Scan-history entries
 - Selectable Bengali + English, Bengali-only or English-only OCR
-- Import an existing PDF into Scan history with selectable-text extraction and best-effort OCR; the original PDF bytes are retained unchanged
+- Import an existing PDF into Scan history with selectable-text extraction and best-effort OCR; the original PDF bytes are retained unchanged. Image-only/scanned PDFs are rasterized into editable page images with their original page dimensions retained. Text/vector PDFs remain original and are not silently flattened.
 
 The native scanner UI and image-processing resources are provided by Google
 Play services. First use may require an internet connection to download scanner
@@ -60,7 +60,7 @@ permission directly.
 - Scan records are stored in the Scan workspace's versioned local preferences.
 - Records can be searched, exported/imported as JSON, previewed, printed, shared, and deleted. JSON interchange carries history metadata only; local PDF/page-image paths are omitted from exports and any device-local paths supplied by an imported JSON are discarded.
 - Use the Cloud workspace's portable .offynex backup to transfer Scan PDFs, editable page images, Scan history and Writer references. The current portable archive limit is 25 MB; larger archives fail explicitly rather than silently omitting scan assets.
-- Captured PDFs and retained page images are included by the portable workspace backup service.
+- Captured PDFs and retained page images are included by the portable workspace backup service. Imported PDF page-size metadata is retained with the Scan record and backup.
 - OCR-created Writer documents can reference the same saved scan PDF. Removing
   a Scan history entry must not delete a PDF that remains referenced by Writer.
 - Cloud synchronization of scan PDFs/history is not implemented; do not present
@@ -88,7 +88,8 @@ cross-platform multi-image imports, local PDF persistence, selectable Bengali/
 English OCR where supported, per-page OCR
 retention, OCR review/correction, Writer handoff, Scan-history
 search/export/import/share/delete, page add/reorder/rotate/crop/replace/delete, local brightness/contrast and
-shadow/glare cleanup, existing-PDF import, and portable backup integration are
+shadow/glare cleanup, existing-PDF import with scanned-page rasterization and
+page-size preservation, and portable backup integration are
 implemented in source. Edited pages are re-encoded as bounded JPEG files to keep
 storage and OCR input sizes controlled. Windows OCR requires an
 installed Tesseract CLI on Windows and macOS. Online Scan cloud synchronization remains unimplemented.
