@@ -25,7 +25,7 @@ void main() {
         'offynex_writer_documents': jsonEncode([
           {'id': 'writer-1', 'title': 'Photo document', 'content': [
             {'insert': {'image': image.path}}, {'insert': '\n'},
-          ]},
+          ], 'scanPdfPath': scan.path},
         ]),
         'offynex_workspace_scan_v1': jsonEncode([
           {'id': 'scan-1', 'title': 'Scanned pages', 'content': 'OCR', 'updatedAt': '2026-11-19T00:00:00Z', 'scanPdfPath': scan.path},
@@ -52,6 +52,7 @@ void main() {
       final scans = jsonDecode(restored['offynex_workspace_scan_v1']! as String) as List;
       final restoredScan = (scans.single as Map)['scanPdfPath'] as String;
       expect(restoredScan, isNot(scan.path));
+      expect((writer.single as Map)['scanPdfPath'], restoredScan);
       expect(await File(restoredScan).readAsBytes(), await scan.readAsBytes());
     } finally {
       await root.delete(recursive: true);
