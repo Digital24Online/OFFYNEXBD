@@ -367,7 +367,10 @@ class ScanDocumentService {
     final scanDirectory = Directory('${appDirectory.path}/Scans');
     if (create) await scanDirectory.create(recursive: true);
     if (!await scanDirectory.exists()) return null;
+    final documentsRoot = await Directory(documents.path).resolveSymbolicLinks();
     final appRoot = await appDirectory.resolveSymbolicLinks();
+    final appParent = await Directory(appRoot).parent.resolveSymbolicLinks();
+    if (!_sameManagedPath(appParent, documentsRoot)) return null;
     final scanRoot = await scanDirectory.resolveSymbolicLinks();
     final scanParent = await Directory(scanRoot).parent.resolveSymbolicLinks();
     return _sameManagedPath(scanParent, appRoot) ? scanRoot : null;
