@@ -1876,3 +1876,6 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] Native Android/iOS scan and non-Android image import now treat Writer handoff failure as a separate recoverable condition: the saved Scan PDF/history is retained and the UI no longer reports the scan itself as failed.
 
 - [x] Added in-app Scan PDF preview and system print actions alongside the existing share workflow; preview/print/share validate the PDF path and size before reading.
+
+- [x] Scan page manager now supports adding a page as well as reordering, replacing and deleting; temporary replacement/addition images are cleaned up on cancel, failed save, or removal before commit.
+- [x] Added a valid JPEG-to-PDF generation regression test; all test sources remain unexecuted per the explicit exclusion of Tests.
