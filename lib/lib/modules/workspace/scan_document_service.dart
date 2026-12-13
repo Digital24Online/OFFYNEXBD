@@ -80,6 +80,10 @@ class ScanDocumentService {
       throw const FormatException('স্ক্যান থেকে PDF তৈরি হয়নি।');
     }
 
+    if (pdf.pageCount < 1 || pdf.pageCount > maxPages) {
+      throw FormatException('স্ক্যানের পৃষ্ঠা সংখ্যা ১ থেকে $maxPages-এর মধ্যে হতে হবে।');
+    }
+
     final sourcePdf = File(pdf.uri);
     if (!await sourcePdf.exists()) {
       throw const FileSystemException('স্ক্যান করা PDF ফাইল পাওয়া যায়নি।');
@@ -101,26 +105,26 @@ class ScanDocumentService {
     await savedFile.writeAsBytes(pdfBytes, flush: true);
 
     final recognizedPages = <String>[];
-    final imagePaths = result.images ?? const <String>[];
+    final imagePaths = (result.images ?? const <String>[]).take(maxPages);
     for (var index = 0; index < imagePaths.length; index++) {
-      final imageFile = File(imagePaths[index]);
-      if (!await imageFile.exists()) {
-        recognizedPages.add('');
-        continue;
-      }
-      final imageBytes = await imageFile.readAsBytes();
-      if (imageBytes.isEmpty || imageBytes.length > 30 * 1024 * 1024) {
-        recognizedPages.add('');
-        continue;
-      }
       try {
+        final imageFile = File(imagePaths.elementAt(index));
+        if (!await imageFile.exists()) {
+          recognizedPages.add('');
+          continue;
+        }
+        final imageBytes = await imageFile.readAsBytes();
+        if (imageBytes.isEmpty || imageBytes.length > 30 * 1024 * 1024) {
+          recognizedPages.add('');
+          continue;
+        }
         final text = await PdfToDocumentService.recognizeImageBytes(
           imageBytes,
           sourceName: 'scan_page_${index + 1}.jpg',
         );
         recognizedPages.add(text.trim());
       } catch (_) {
-        // Keep the captured PDF and page alignment even if OCR fails.
+        // Preserve the PDF and page alignment when any single page fails OCR.
         recognizedPages.add('');
       }
     }
