@@ -597,6 +597,7 @@ class ScanDocumentService {
     final recognizedPages = List<String>.filled(pageCount, '');
     final pageSizes = <Map<String, double>>[];
     final createdPageFiles = <File>[];
+    final pendingPageFiles = <File>[];
     final shouldRasterizePages =
         conversion.imageCount > 0 && (conversion.ocrUsed || extractedText.isEmpty);
     if (shouldRasterizePages) {
@@ -608,12 +609,18 @@ class ScanDocumentService {
             throw const FormatException('PDF rasterizer returned more pages than the PDF contains.');
           }
           final pixelCount = rasterPage.width * rasterPage.height;
+          final pageWidthPoints = rasterPage.width * 72 / 96;
+          final pageHeightPoints = rasterPage.height * 72 / 96;
           if (rasterPage.width < 1 ||
               rasterPage.height < 1 ||
               rasterPage.width > 20000 ||
               rasterPage.height > 20000 ||
-              pixelCount > 20000000) {
-            throw const FormatException('Imported PDF page exceeds the 20-megapixel editing limit.');
+              pixelCount > 20000000 ||
+              pageWidthPoints < 18 ||
+              pageHeightPoints < 18 ||
+              pageWidthPoints > 1440 ||
+              pageHeightPoints > 1440) {
+            throw const FormatException('Imported PDF page exceeds the supported image or page-size limits.');
           }
           final pngBytes = await rasterPage.toPng();
           if (pngBytes.isEmpty || pngBytes.length > 30 * 1024 * 1024) {
@@ -628,16 +635,18 @@ class ScanDocumentService {
             '${scansDirectory.path}/OFFYNEXBD_Imported_Scan_$stamp_page_${pageIndex + 1}.jpg',
           );
           final pendingPage = File('${pageFile.path}.pending');
+          pendingPageFiles.add(pendingPage);
           await pendingPage.writeAsBytes(jpegBytes, flush: true);
           if (await pendingPage.length() != jpegBytes.length) {
             throw FileSystemException('Rasterized PDF page was not fully written.', pageFile.path);
           }
           await pendingPage.rename(pageFile.path);
+          pendingPageFiles.remove(pendingPage);
           createdPageFiles.add(pageFile);
           pageImagePaths[pageIndex] = pageFile.path;
           pageSizes.add({
-            'width': rasterPage.width * 72 / 96,
-            'height': rasterPage.height * 72 / 96,
+            'width': pageWidthPoints,
+            'height': pageHeightPoints,
           });
           try {
             recognizedPages[pageIndex] = (await PdfToDocumentService.recognizeImageBytes(
@@ -654,6 +663,11 @@ class ScanDocumentService {
           throw const FormatException('PDF rasterizer did not return every page.');
         }
       } catch (_) {
+        for (final pendingFile in pendingPageFiles) {
+          try {
+            if (await pendingFile.exists()) await pendingFile.delete();
+          } catch (_) {}
+        }
         for (final file in createdPageFiles) {
           try {
             if (await file.exists()) await file.delete();
