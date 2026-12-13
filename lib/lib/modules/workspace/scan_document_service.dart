@@ -384,6 +384,28 @@ class ScanDocumentService {
     }
   }
 
+  static Future<File?> resolveManagedPageImageCopy(String? rawPath) async {
+    if (rawPath == null || rawPath.trim().isEmpty) return null;
+    try {
+      final documents = await getApplicationDocumentsDirectory();
+      final managedDirectory = Directory(
+        '${documents.path}/OFFYNEXBD/Scans/PageImages',
+      );
+      if (!await managedDirectory.exists()) return null;
+      final root = await managedDirectory.resolveSymbolicLinks();
+      final file = File(rawPath);
+      if (!await file.exists()) return null;
+      final canonical = await file.resolveSymbolicLinks();
+      if (!_isPathInsideManagedDirectory(canonical, root) ||
+          !canonical.toLowerCase().endsWith('.png')) {
+        return null;
+      }
+      return File(canonical);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Deletes only page-image copies inside OFFYNEXBD's managed Scan folder.
   /// Paths outside that folder (including symlinks escaping it) are never removed.
   static Future<void> deletePageImageCopies(Iterable<Object?> rawPaths) async {
