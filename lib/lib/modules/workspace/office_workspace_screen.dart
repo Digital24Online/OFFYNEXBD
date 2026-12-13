@@ -412,6 +412,10 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             ? (item['ocrPages'] as List).map((value) => value.toString()).toList()
             : List<String>.filled(paths.length, ''))
         .toList();
+    while (originalOcr.length < paths.length) { originalOcr.add(''); }
+    if (originalOcr.length > paths.length) {
+      originalOcr.removeRange(paths.length, originalOcr.length);
+    }
     try {
       final result = await showDialog<List<String>>(
         context: context,
@@ -515,7 +519,6 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         throw const FormatException('A scan must contain between 1 and 50 pages.');
       }
       final pageOcr = List<String>.from(originalOcr);
-      final pdfBytes = await ScanDocumentService.buildPdfFromPageImages(result);
       final oldPdfPath = item['scanPdfPath'];
       if (oldPdfPath is! String || oldPdfPath.isEmpty) {
         throw const FormatException('The original scan PDF path is missing.');
@@ -524,9 +527,22 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (!await target.exists()) {
         throw const FileSystemException('The original scan PDF is missing.');
       }
+      final writerDocuments = await loadDocuments();
+      if (writerLibraryDataBlocked) {
+        throw StateError('Writer library could not be verified; page editing is blocked to protect linked documents.');
+      }
+      final pdfBytes = await ScanDocumentService.buildPdfFromPageImages(result);
+      final originalPdfBytes = await target.readAsBytes();
       final temp = File('${target.path}.new');
+      final rollback = File('${target.path}.rollback');
       await temp.writeAsBytes(pdfBytes, flush: true);
-      await temp.rename(target.path);
+      await target.rename(rollback.path);
+      try {
+        await temp.rename(target.path);
+      } catch (_) {
+        if (await rollback.exists()) await rollback.rename(target.path);
+        rethrow;
+      }
       final now = DateTime.now().toIso8601String();
       final combined = ScanDocumentService.combineRecognizedPages(pageOcr);
       final updated = _items.map((entry) {
@@ -541,10 +557,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           'pagesEditedAt': now,
         };
       }).toList(growable: false);
-      await _save(updated);
-      if (mounted) setState(() => _items = updated);
-      final writerDocuments = await loadDocuments();
-      if (!writerLibraryDataBlocked) {
+      try {
+        await _save(updated);
+        if (mounted) setState(() => _items = updated);
         final index = writerDocuments.lastIndexWhere((doc) => doc['scanPdfPath'] == oldPdfPath);
         if (index >= 0) {
           writerDocuments[index] = {
@@ -555,6 +570,21 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             'pagesEditedAt': now,
           };
           await storeDocuments(writerDocuments);
+        }
+        if (await rollback.exists()) await rollback.delete();
+      } catch (_) {
+        if (await target.exists()) await target.delete();
+        if (await rollback.exists()) await rollback.rename(target.path);
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_key, jsonEncode(_items));
+        rethrow;
+      }
+      for (final oldPath in (item['scanPageImagePaths'] as List).whereType<String>()) {
+        if (!result.contains(oldPath)) {
+          try {
+            final oldFile = File(oldPath);
+            if (await oldFile.exists()) await oldFile.delete();
+          } catch (_) {}
         }
       }
       if (mounted) {
