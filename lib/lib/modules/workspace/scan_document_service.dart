@@ -361,15 +361,40 @@ class ScanDocumentService {
     return candidate.startsWith(prefix);
   }
 
+  static Future<String?> _resolveManagedScanRoot({bool create = false}) async {
+    final documents = await getApplicationDocumentsDirectory();
+    final appDirectory = Directory('${documents.path}/OFFYNEXBD');
+    final scanDirectory = Directory('${appDirectory.path}/Scans');
+    if (create) await scanDirectory.create(recursive: true);
+    if (!await scanDirectory.exists()) return null;
+    final appRoot = await appDirectory.resolveSymbolicLinks();
+    final scanRoot = await scanDirectory.resolveSymbolicLinks();
+    final scanParent = await Directory(scanRoot).parent.resolveSymbolicLinks();
+    return _sameManagedPath(scanParent, appRoot) ? scanRoot : null;
+  }
+
+  static Future<String?> _resolveManagedPageImagesRoot({
+    bool create = false,
+  }) async {
+    final scanRoot = await _resolveManagedScanRoot(create: create);
+    if (scanRoot == null) return null;
+    final pageDirectory = Directory(
+      '$scanRoot${Platform.pathSeparator}PageImages',
+    );
+    if (create) await pageDirectory.create(recursive: true);
+    if (!await pageDirectory.exists()) return null;
+    final pageRoot = await pageDirectory.resolveSymbolicLinks();
+    final pageParent = await Directory(pageRoot).parent.resolveSymbolicLinks();
+    return _sameManagedPath(pageParent, scanRoot) ? pageRoot : null;
+  }
+
   /// Resolves a Scan PDF only when it is a real PDF inside the managed
   /// OFFYNEXBD Scans directory. Used by open/share/print as well as deletion.
   static Future<File?> resolveManagedScanPdf(String? rawPath) async {
     if (rawPath == null || rawPath.trim().isEmpty) return null;
     try {
-      final documents = await getApplicationDocumentsDirectory();
-      final managedDirectory = Directory('${documents.path}/OFFYNEXBD/Scans');
-      if (!await managedDirectory.exists()) return null;
-      final root = await managedDirectory.resolveSymbolicLinks();
+      final root = await _resolveManagedScanRoot();
+      if (root == null) return null;
       final file = File(rawPath);
       if (!await file.exists()) return null;
       final canonical = await file.resolveSymbolicLinks();
@@ -398,12 +423,8 @@ class ScanDocumentService {
   static Future<File?> resolveManagedPageImageCopy(String? rawPath) async {
     if (rawPath == null || rawPath.trim().isEmpty) return null;
     try {
-      final documents = await getApplicationDocumentsDirectory();
-      final managedDirectory = Directory(
-        '${documents.path}/OFFYNEXBD/Scans/PageImages',
-      );
-      if (!await managedDirectory.exists()) return null;
-      final root = await managedDirectory.resolveSymbolicLinks();
+      final root = await _resolveManagedPageImagesRoot();
+      if (root == null) return null;
       final file = File(rawPath);
       if (!await file.exists()) return null;
       final canonical = await file.resolveSymbolicLinks();
@@ -422,12 +443,8 @@ class ScanDocumentService {
   /// Deletes only page-image copies inside OFFYNEXBD's managed Scan folder.
   /// Paths outside that folder (including symlinks escaping it) are never removed.
   static Future<void> deletePageImageCopies(Iterable<Object?> rawPaths) async {
-    final documents = await getApplicationDocumentsDirectory();
-    final managedDirectory = Directory(
-      '${documents.path}/OFFYNEXBD/Scans/PageImages',
-    );
-    if (!await managedDirectory.exists()) return;
-    final root = await managedDirectory.resolveSymbolicLinks();
+    final root = await _resolveManagedPageImagesRoot();
+    if (root == null) return;
     for (final rawPath in rawPaths) {
       if (rawPath is! String || rawPath.trim().isEmpty) continue;
       try {
@@ -458,14 +475,13 @@ class ScanDocumentService {
         !PdfToDocumentService.hasValidImageSignature(pngBytes, 'page.png')) {
       throw const FormatException('Invalid or oversized Scan page image.');
     }
-    final documents = await getApplicationDocumentsDirectory();
-    final directory = Directory(
-      '${documents.path}/OFFYNEXBD/Scans/PageImages',
-    );
-    await directory.create(recursive: true);
+    final root = await _resolveManagedPageImagesRoot(create: true);
+    if (root == null) {
+      throw const FileSystemException('Managed Scan PageImages directory is unsafe.');
+    }
     final stamp = DateTime.now().microsecondsSinceEpoch;
     final target = File(
-      '${directory.path}/page_${pageNumber}_$stamp.png',
+      '$root${Platform.pathSeparator}page_${pageNumber}_$stamp.png',
     );
     final pending = File('${target.path}.pending');
     try {
@@ -643,9 +659,10 @@ class ScanDocumentService {
     Uint8List bytes, {
     String? preferredName,
   }) async {
-    final documents = await getApplicationDocumentsDirectory();
-    final scansDirectory = Directory('${documents.path}/OFFYNEXBD/Scans');
-    await scansDirectory.create(recursive: true);
+    final scanRoot = await _resolveManagedScanRoot(create: true);
+    if (scanRoot == null) {
+      throw const FileSystemException('Managed Scan directory is unsafe.');
+    }
     final stamp = DateTime.now().microsecondsSinceEpoch;
     final requested = preferredName?.trim() ?? '';
     final baseName = requested
@@ -654,7 +671,7 @@ class ScanDocumentService {
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
     final safeName = baseName.isEmpty ? 'OFFYNEXBD_Scan' : baseName;
-    final savedFile = File('${scansDirectory.path}/${safeName}_$stamp.pdf');
+    final savedFile = File('$scanRoot${Platform.pathSeparator}${safeName}_$stamp.pdf');
     final pendingFile = File('${savedFile.path}.pending');
     try {
       await pendingFile.writeAsBytes(bytes, flush: true);
