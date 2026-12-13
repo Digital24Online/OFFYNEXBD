@@ -6,6 +6,7 @@ import 'package:archive/archive.dart';
 
 import 'workspace_backup_codec.dart';
 import 'zip_archive_guard.dart';
+import '../pdf/pdf_to_document_service.dart';
 
 /// Portable app backup that packages SharedPreferences plus local Writer
 /// images and scanned PDFs. Online sync is intentionally a separate feature.
@@ -82,23 +83,28 @@ class PortableWorkspaceBackupService {
     var assetNumber = 0;
 
     Future<String> packageAsset(String rawPath, String kind) async {
-      if (rawPath.startsWith('http://') || rawPath.startsWith('https://') ||
-          rawPath.startsWith('data:') || rawPath.startsWith(_assetPrefix)) {
+      if (kind == 'writer-images' &&
+          (rawPath.startsWith('http://') ||
+              rawPath.startsWith('https://') ||
+              rawPath.startsWith('data:'))) {
         return rawPath;
+      }
+      if (rawPath.startsWith(_assetPrefix)) {
+        throw const FormatException('A portable backup token cannot be re-exported without its source asset.');
       }
       final file = File(rawPath);
       final canonical = await file.resolveSymbolicLinks();
       final root = kind == 'writer-images' ? writerRoot : scanRoot;
-      if (!canonical.startsWith('$root${Platform.pathSeparator}')) {
+      final rootPrefix = root.endsWith(Platform.pathSeparator)
+          ? root
+          : '$root${Platform.pathSeparator}';
+      final isInside = Platform.isWindows || Platform.isMacOS
+          ? canonical.toLowerCase().startsWith(rootPrefix.toLowerCase())
+          : canonical.startsWith(rootPrefix);
+      if (!isInside) {
         throw StateError('A local OFFYNEXBD asset is outside its managed folder.');
       }
       if (packaged.containsKey(canonical)) return packaged[canonical]!;
-      final bytes = await File(canonical).readAsBytes();
-      if (bytes.isEmpty) throw StateError('An OFFYNEXBD asset is empty: $rawPath');
-      expandedBytes += bytes.length;
-      if (expandedBytes > maxExpandedBytes) {
-        throw const FormatException('Portable backup expands beyond 100 MB.');
-      }
       final extension = canonical.split('.').last.toLowerCase();
       final allowed = kind == 'writer-images'
           ? const {'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'}
@@ -108,6 +114,24 @@ class PortableWorkspaceBackupService {
       if (!allowed.contains(extension)) {
         throw FormatException('Unsupported $kind asset type: $extension');
       }
+      // Check size before readAsBytes so a single huge local file cannot force
+      // an unbounded allocation during backup creation.
+      final fileLength = await file.length();
+      if (fileLength <= 0 || fileLength > maxExpandedBytes - expandedBytes) {
+        throw const FormatException('Portable backup assets exceed the 100 MB expanded-size limit.');
+      }
+      final bytes = await File(canonical).readAsBytes();
+      if (bytes.isEmpty || bytes.length != fileLength) {
+        throw StateError('An OFFYNEXBD asset changed or became unreadable during backup: $rawPath');
+      }
+      final validContent = kind == 'scan-pdfs'
+          ? bytes.length >= 5 &&
+              String.fromCharCodes(bytes.sublist(0, 5)) == '%PDF-'
+          : PdfToDocumentService.hasValidImageSignature(bytes, extension);
+      if (!validContent) {
+        throw FormatException('The $kind asset content does not match its .$extension extension.');
+      }
+      expandedBytes += bytes.length;
       final archivePath = '$kind/asset_${++assetNumber}.$extension';
       archive.addFile(ArchiveFile(archivePath, bytes.length, bytes));
       final token = '$_assetPrefix$archivePath';
