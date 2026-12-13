@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
+import 'package:image/image.dart' as img;
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
@@ -45,6 +46,23 @@ class ScanDocumentService {
     final path = pdfPath?.trim();
     if (path == null || path.isEmpty) return false;
     return writerDocuments.any((document) => document['scanPdfPath'] == path);
+  }
+
+  /// Decodes supported image formats and normalizes them to JPEG for PDF pages.
+  static Uint8List normalizeImageToJpeg(Uint8List bytes) {
+    if (bytes.isEmpty || bytes.length > 30 * 1024 * 1024) {
+      throw const FormatException('Image must be between 1 byte and 30 MB.');
+    }
+    final decoded = img.decodeImage(bytes);
+    if (decoded == null ||
+        decoded.width < 1 ||
+        decoded.height < 1 ||
+        decoded.width > 20000 ||
+        decoded.height > 20000 ||
+        decoded.width * decoded.height > 100000000) {
+      throw const FormatException('Image is invalid or exceeds supported dimensions.');
+    }
+    return Uint8List.fromList(img.encodeJpg(decoded, quality: 90));
   }
 
   /// Rebuilds a scanned PDF from its retained page images in the supplied order.
@@ -99,16 +117,17 @@ class ScanDocumentService {
     if (!allowed.contains(extension)) {
       throw const FormatException('Unsupported scan image type.');
     }
+    final normalizedBytes = normalizeImageToJpeg(imageBytes);
     final documents = await getApplicationDocumentsDirectory();
     final scansDirectory = Directory('${documents.path}/OFFYNEXBD/Scans');
     await scansDirectory.create(recursive: true);
     final stamp = DateTime.now().microsecondsSinceEpoch;
     final baseName = 'OFFYNEXBD_Scan_$stamp';
-    final pageFile = File('${scansDirectory.path}/${baseName}_page.$extension');
-    await pageFile.writeAsBytes(imageBytes, flush: true);
+    final pageFile = File('${scansDirectory.path}/${baseName}_page.jpg');
+    await pageFile.writeAsBytes(normalizedBytes, flush: true);
 
     final pdf = pw.Document();
-    final image = pw.MemoryImage(imageBytes);
+    final image = pw.MemoryImage(normalizedBytes);
     pdf.addPage(pw.Page(
       pageFormat: PdfPageFormat.a4,
       margin: pw.EdgeInsets.zero,
@@ -128,8 +147,8 @@ class ScanDocumentService {
     var recognizedText = '';
     try {
       recognizedText = await PdfToDocumentService.recognizeImageBytes(
-        imageBytes,
-        sourceName: sourceName,
+        normalizedBytes,
+        sourceName: 'scan_page.jpg',
       );
     } catch (_) {
       // The original page and PDF remain available when platform OCR is absent.
