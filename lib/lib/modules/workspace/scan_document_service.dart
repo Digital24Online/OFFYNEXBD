@@ -212,7 +212,7 @@ class ScanDocumentService {
       throw const FormatException('Image must be between 1 byte and 30 MB.');
     }
     final extension = sourceName.split('.').last.toLowerCase();
-    const allowed = {'jpg', 'jpeg', 'png', 'webp', 'bmp'};
+    const allowed = {'jpg', 'jpeg', 'png', 'bmp'};
     if (!allowed.contains(extension)) {
       throw const FormatException('Unsupported scan image type.');
     }
