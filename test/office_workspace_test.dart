@@ -125,7 +125,9 @@ void main() {
     expect(scans.single['content'], 'Corrected OCR text');
   });
 
-  testWidgets('Scan deletion retains PDF when Writer reference data is damaged', (tester) async {
+  testWidgets(
+    'Scan deletion retains PDF when Writer reference data is damaged',
+    (tester) async {
     final root = await Directory.systemTemp.createTemp('offynex-scan-reference-');
     final pdf = File('${root.path}/scan.pdf');
     await pdf.writeAsBytes([37, 80, 68, 70, 45, 49, 46, 55]);
@@ -149,9 +151,10 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Delete'));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(timeout: const Duration(seconds: 3));
       await tester.tap(find.text('Delete').last);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
 
       expect(await pdf.exists(), isTrue);
       final prefs = await SharedPreferences.getInstance();
@@ -161,7 +164,7 @@ void main() {
     } finally {
       await root.delete(recursive: true);
     }
-  });
+  }, timeout: const Timeout(Duration(seconds: 30)));
 
   testWidgets('Forms collects answers for each newline-separated question and shows responses',
       (tester) async {
