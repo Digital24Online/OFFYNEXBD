@@ -28,6 +28,17 @@ class ScanDocumentService {
   static const int maxPages = 50;
   static const int maxPdfBytes = 50 * 1024 * 1024;
 
+  /// A scan PDF may also be linked from the Writer document created by OCR.
+  /// Removing its Scan history entry must not break that Writer document.
+  static bool isPdfReferencedByWriterDocuments(
+    String? pdfPath,
+    Iterable<Map<String, dynamic>> writerDocuments,
+  ) {
+    final path = pdfPath?.trim();
+    if (path == null || path.isEmpty) return false;
+    return writerDocuments.any((document) => document['scanPdfPath'] == path);
+  }
+
   static String combineRecognizedPages(Iterable<String> pages) => pages
       .map((page) => page.trim())
       .where((page) => page.isNotEmpty)
