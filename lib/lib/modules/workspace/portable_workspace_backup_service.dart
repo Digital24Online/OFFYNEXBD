@@ -92,7 +92,15 @@ class PortableWorkspaceBackupService {
       if (rawPath.startsWith(_assetPrefix)) {
         throw const FormatException('A portable backup token cannot be re-exported without its source asset.');
       }
-      final file = File(rawPath);
+      var localPath = rawPath;
+      if (rawPath.startsWith('file://')) {
+        try {
+          localPath = Uri.parse(rawPath).toFilePath();
+        } catch (_) {
+          throw const FormatException('A portable backup asset has an invalid file URI.');
+        }
+      }
+      final file = File(localPath);
       final canonical = await file.resolveSymbolicLinks();
       final root = kind == 'writer-images' ? writerRoot : scanRoot;
       final rootPrefix = root.endsWith(Platform.pathSeparator)
