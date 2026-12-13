@@ -79,6 +79,9 @@ class ScanDocumentService {
     if (bytes.isEmpty || bytes.length > 30 * 1024 * 1024) {
       throw const FormatException('Image must be between 1 byte and 30 MB.');
     }
+    if (!isWithinScanImageDimensions(bytes)) {
+      throw const FormatException('Image dimensions exceed the supported 20-megapixel limit.');
+    }
     final decoded = img.decodeImage(bytes);
     if (decoded == null ||
         decoded.width < 1 ||
@@ -93,6 +96,73 @@ class ScanDocumentService {
       throw const FormatException('Normalized scan page exceeds the 30 MB limit.');
     }
     return normalized;
+  }
+
+  /// Reads image dimensions from the file header before full decode/allocation.
+  static (int width, int height)? imageDimensions(Uint8List bytes) {
+    if (bytes.length >= 24 &&
+        bytes[0] == 0x89 && bytes[1] == 0x50 &&
+        bytes[2] == 0x4E && bytes[3] == 0x47 &&
+        bytes[4] == 0x0D && bytes[5] == 0x0A &&
+        bytes[6] == 0x1A && bytes[7] == 0x0A) {
+      final width = (bytes[16] << 24) | (bytes[17] << 16) |
+          (bytes[18] << 8) | bytes[19];
+      final height = (bytes[20] << 24) | (bytes[21] << 16) |
+          (bytes[22] << 8) | bytes[23];
+      return width > 0 && height > 0 ? (width, height) : null;
+    }
+    if (bytes.length >= 26 && bytes[0] == 0x42 && bytes[1] == 0x4D) {
+      final width = bytes[18] | (bytes[19] << 8) |
+          (bytes[20] << 16) | (bytes[21] << 24);
+      final rawHeight = bytes[22] | (bytes[23] << 8) |
+          (bytes[24] << 16) | (bytes[25] << 24);
+      final height = rawHeight > 0x7FFFFFFF ? 0x100000000 - rawHeight : rawHeight;
+      return width > 0 && height > 0 ? (width, height) : null;
+    }
+    if (bytes.length < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8) {
+      return null;
+    }
+    var offset = 2;
+    while (offset < bytes.length - 4) {
+      while (offset < bytes.length && bytes[offset] != 0xFF) {
+        offset++;
+      }
+      while (offset < bytes.length && bytes[offset] == 0xFF) {
+        offset++;
+      }
+      if (offset >= bytes.length) return null;
+      final marker = bytes[offset++];
+      if (marker == 0xD9 || marker == 0xDA) return null;
+      if (marker == 0xD8 || marker == 0x01 ||
+          (marker >= 0xD0 && marker <= 0xD7)) {
+        continue;
+      }
+      if (offset + 2 > bytes.length) return null;
+      final segmentLength = (bytes[offset] << 8) | bytes[offset + 1];
+      if (segmentLength < 2 || offset + segmentLength > bytes.length) {
+        return null;
+      }
+      const startOfFrameMarkers = {
+        0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
+        0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF,
+      };
+      if (startOfFrameMarkers.contains(marker)) {
+        if (segmentLength < 7) return null;
+        final height = (bytes[offset + 3] << 8) | bytes[offset + 4];
+        final width = (bytes[offset + 5] << 8) | bytes[offset + 6];
+        return width > 0 && height > 0 ? (width, height) : null;
+      }
+      offset += segmentLength;
+    }
+    return null;
+  }
+
+  static bool isWithinScanImageDimensions(Uint8List bytes) {
+    final dimensions = imageDimensions(bytes);
+    return dimensions != null &&
+        dimensions.$1 <= 20000 &&
+        dimensions.$2 <= 20000 &&
+        dimensions.$1 * dimensions.$2 <= 20000000;
   }
 
   static bool isPdfBytes(Uint8List bytes) =>
@@ -114,7 +184,9 @@ class ScanDocumentService {
     }
     var totalBytes = 0;
     for (final page in pages) {
-      if (page.length > 30 * 1024 * 1024 || !isJpegBytes(page)) {
+      if (page.length > 30 * 1024 * 1024 ||
+          !isJpegBytes(page) ||
+          !isWithinScanImageDimensions(page)) {
         throw const FormatException('A scan page image is not a valid JPEG or exceeds 30 MB.');
       }
       if (page.length > 50 * 1024 * 1024 - totalBytes) {
@@ -300,8 +372,8 @@ class ScanDocumentService {
         throw FormatException('A scan page image is empty or exceeds 30 MB: $path');
       }
       final bytes = await file.readAsBytes();
-      if (bytes.length != fileLength) {
-        throw FileSystemException('A scan page image changed while being read.', path);
+      if (bytes.length != fileLength || !isWithinScanImageDimensions(bytes)) {
+        throw FileSystemException('A scan page image changed or has unsupported dimensions.', path);
       }
       final image = pw.MemoryImage(bytes);
       pdf.addPage(pw.Page(
@@ -729,6 +801,7 @@ class ScanDocumentService {
         final imageBytes = await imageFile.readAsBytes();
         if (imageBytes.length != imageLength ||
             !isJpegBytes(imageBytes) ||
+            !isWithinScanImageDimensions(imageBytes) ||
             imageBytes.length > 30 * 1024 * 1024 ||
             imageBytes.length > 50 * 1024 * 1024 - retainedImageBytes) {
           recognizedPages.add('');
