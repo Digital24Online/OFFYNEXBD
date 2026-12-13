@@ -317,8 +317,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       for (final pagePath in pagePaths) {
         if (pagePath is String && pagePath.isNotEmpty) {
           try {
-            final pageFile = File(pagePath);
-            if (await pageFile.exists()) await pageFile.delete();
+            final isManaged = await ScanDocumentService.isManagedScanAsset(
+              pagePath,
+              allowedExtensions: const {'jpg', 'jpeg'},
+            );
+            if (isManaged) {
+              final pageFile = File(pagePath);
+              if (await pageFile.exists()) await pageFile.delete();
+            }
           } catch (_) {
             // Orphaned page images can be cleaned up later; never block history deletion.
           }
@@ -340,7 +346,11 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           path,
           writerDocuments,
         );
-        if (!isStillInUse) {
+        if (!isStillInUse &&
+            await ScanDocumentService.isManagedScanAsset(
+              path,
+              allowedExtensions: const {'pdf'},
+            )) {
           final file = File(path);
           if (await file.exists()) await file.delete();
         }
@@ -370,6 +380,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       return;
     }
     try {
+      if (!await ScanDocumentService.isManagedScanAsset(
+        path,
+        allowedExtensions: const {'pdf'},
+      )) {
+        throw const FileSystemException('Saved scan PDF is outside the managed Scan folder.');
+      }
       final file = File(path);
       if (!await file.exists()) throw const FileSystemException('Saved scan PDF was not found.');
       await Printing.sharePdf(
@@ -401,6 +417,19 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       return;
     }
     final paths = rawPaths.cast<String>().toList();
+    for (final path in paths) {
+      if (!await ScanDocumentService.isManagedScanAsset(
+        path,
+        allowedExtensions: const {'jpg', 'jpeg'},
+      )) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(_bn ? 'স্ক্যান পৃষ্ঠার ফাইল নিরাপদ Scan ফোল্ডারে নেই।' : 'A scan page is outside the managed Scan folder.'),
+          ));
+        }
+        return;
+      }
+    }
     final originalOcr = (item['ocrPages'] is List
             ? (item['ocrPages'] as List).map((value) => value.toString()).toList()
             : List<String>.filled(paths.length, ''))
