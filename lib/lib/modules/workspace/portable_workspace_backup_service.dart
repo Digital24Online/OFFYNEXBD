@@ -121,22 +121,39 @@ class PortableWorkspaceBackupService {
       }
       final file = File(localPath);
       final canonical = await file.resolveSymbolicLinks();
-      final String root;
-      if (kind == 'writer-images') {
-        root = writerRoot;
-      } else if (kind == 'scan-page-images') {
-        root = await Directory(
-          '${scanDirectory.path}/PageImages',
-        ).resolveSymbolicLinks();
+      String? pageImageRoot;
+      final pageDirectory = Directory(
+        '${scanRoot}${Platform.pathSeparator}PageImages',
+      );
+      if (await pageDirectory.exists()) {
+        pageImageRoot = await pageDirectory.resolveSymbolicLinks();
         final scanPrefix = scanRoot.endsWith(Platform.pathSeparator)
             ? scanRoot
             : '$scanRoot${Platform.pathSeparator}';
         final pageRootInsideScan = Platform.isWindows
-            ? root.toLowerCase().startsWith(scanPrefix.toLowerCase())
-            : root.startsWith(scanPrefix);
-        if (!pageRootInsideScan) {
+            ? pageImageRoot.toLowerCase().startsWith(scanPrefix.toLowerCase())
+            : pageImageRoot.startsWith(scanPrefix);
+        final pageParent = await Directory(pageImageRoot).parent.resolveSymbolicLinks();
+        if (!pageRootInsideScan || !_samePath(pageParent, scanRoot)) {
           throw StateError('The managed Scan PageImages folder resolves outside the Scan folder.');
         }
+      }
+      var assetKind = kind;
+      if (kind == 'writer-images' && pageImageRoot != null) {
+        final sourceParent = await file.parent.resolveSymbolicLinks();
+        final sourceExtension = canonical.split('.').last.toLowerCase();
+        if (_samePath(sourceParent, pageImageRoot) && sourceExtension == 'png') {
+          // Writer may embed a Scan page image. Package it once as a Scan
+          // page asset so both records restore to the same managed copy.
+          assetKind = 'scan-page-images';
+        }
+      }
+      final String root;
+      if (assetKind == 'writer-images') {
+        root = writerRoot;
+      } else if (assetKind == 'scan-page-images') {
+        root = pageImageRoot ??
+            (throw StateError('The managed Scan PageImages folder is missing.'));
       } else {
         root = scanRoot;
       }
@@ -149,21 +166,18 @@ class PortableWorkspaceBackupService {
       if (!isInside) {
         throw StateError('A local OFFYNEXBD asset is outside its managed folder.');
       }
-      if (kind != 'writer-images') {
+      if (assetKind != 'writer-images') {
         final parent = await file.parent.resolveSymbolicLinks();
-        final sameParent = Platform.isWindows
-            ? parent.toLowerCase() == root.toLowerCase()
-            : parent == root;
-        if (!sameParent) {
+        if (!_samePath(parent, root)) {
           throw StateError('A Scan PDF or page image must be stored directly in its managed folder.');
         }
       }
-      final assetKey = '$kind|$canonical';
+      final assetKey = '$assetKind|$canonical';
       if (packaged.containsKey(assetKey)) return packaged[assetKey]!;
       final extension = canonical.split('.').last.toLowerCase();
-      final allowed = kind == 'writer-images'
+      final allowed = assetKind == 'writer-images'
           ? const {'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'}
-          : kind == 'scan-page-images'
+          : assetKind == 'scan-page-images'
               ? const {'png'}
               : const {'pdf'};
       if (!allowed.contains(extension)) {
@@ -172,7 +186,7 @@ class PortableWorkspaceBackupService {
       // Check size before readAsBytes so a single huge local file cannot force
       // an unbounded allocation during backup creation.
       final fileLength = await file.length();
-      final perAssetLimit = kind == 'scan-pdfs'
+      final perAssetLimit = assetKind == 'scan-pdfs'
           ? 50 * 1024 * 1024
           : 30 * 1024 * 1024;
       if (fileLength <= 0 ||
@@ -184,15 +198,15 @@ class PortableWorkspaceBackupService {
       if (bytes.isEmpty || bytes.length != fileLength) {
         throw StateError('An OFFYNEXBD asset changed or became unreadable during backup: $rawPath');
       }
-      final validContent = kind == 'scan-pdfs'
+      final validContent = assetKind == 'scan-pdfs'
           ? bytes.length >= 5 &&
               String.fromCharCodes(bytes.sublist(0, 5)) == '%PDF-'
           : PdfToDocumentService.hasValidImageSignature(bytes, extension);
       if (!validContent) {
-        throw FormatException('The $kind asset content does not match its .$extension extension.');
+        throw FormatException('The $assetKind asset content does not match its .$extension extension.');
       }
       expandedBytes += bytes.length;
-      final archivePath = '$kind/asset_${++assetNumber}.$extension';
+      final archivePath = '$assetKind/asset_${++assetNumber}.$extension';
       archive.addFile(ArchiveFile(archivePath, bytes.length, bytes));
       final token = '$_assetPrefix$archivePath';
       packaged[assetKey] = token;
