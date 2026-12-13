@@ -86,7 +86,11 @@ class ScanDocumentService {
         decoded.width * decoded.height > 100000000) {
       throw const FormatException('Image is invalid or exceeds supported dimensions.');
     }
-    return Uint8List.fromList(img.encodeJpg(decoded, quality: 90));
+    final normalized = Uint8List.fromList(img.encodeJpg(decoded, quality: 90));
+    if (normalized.isEmpty || normalized.length > 30 * 1024 * 1024) {
+      throw const FormatException('Normalized scan page exceeds the 30 MB limit.');
+    }
+    return normalized;
   }
 
   /// Rebuilds a scanned PDF from its retained page images in the supplied order.
