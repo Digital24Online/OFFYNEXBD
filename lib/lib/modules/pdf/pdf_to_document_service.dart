@@ -258,13 +258,10 @@ class PdfToDocumentService {
       );
       if (result.exitCode != 0) {
         final details = result.stderr.toString().trim();
-        throw ProcessException(
-          'tesseract',
-          const [],
+        throw StateError(
           details.isEmpty
               ? 'Tesseract exited with code ${result.exitCode}.'
-              : details,
-          result.exitCode,
+              : 'Tesseract OCR failed: $details',
         );
       }
       final recognized = result.stdout.toString().trim();
