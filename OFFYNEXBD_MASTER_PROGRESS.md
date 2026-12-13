@@ -2730,3 +2730,4 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Scan PDF access (open/print/share/delete) now resolves and validates the canonical managed-folder path, rejecting symlink escapes and arbitrary external paths from malformed metadata.
 - Scan deletion now checks all remaining Scan records and linked Writer records before removing shared PDF/page-image assets, preserving files reused by another restored or duplicated record.
 - Desktop webcam scanning now includes optional continuous BGRA frame-stability auto-capture (24 consecutive low-motion frames), manual shutter/cancel fallback, and regression-test source for stability, motion reset, padded row stride and malformed frames. Captured stills continue through the existing perspective correction and manual-crop fallback. Physical webcam acceptance remains pending.
+- Desktop webcam capture now lets users choose among connected cameras instead of silently selecting the first device.
