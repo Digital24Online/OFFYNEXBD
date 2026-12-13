@@ -400,7 +400,6 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             ? (item['ocrPages'] as List).map((value) => value.toString()).toList()
             : List<String>.filled(paths.length, ''))
         .toList();
-    var changed = false;
     try {
       final result = await showDialog<List<String>>(
         context: context,
@@ -503,7 +502,6 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (result.isEmpty || result.length > ScanDocumentService.maxPages) {
         throw const FormatException('A scan must contain between 1 and 50 pages.');
       }
-      changed = result.length != originalPaths.length;
       final pageOcr = List<String>.from(originalOcr);
       final pdfBytes = await ScanDocumentService.buildPdfFromPageImages(result);
       final oldPdfPath = item['scanPdfPath'];
@@ -1630,7 +1628,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                   ? Wrap(spacing: 0, children: [
                                       IconButton(
                                         tooltip: _bn ? 'পৃষ্ঠা সাজান/সম্পাদনা' : 'Manage scan pages',
-                                        icon: const Icon(Icons.auto_awesome_mosaic_outlined),
+                                        icon: const Icon(Icons.photo_library_outlined),
                                         onPressed: () => _manageScanPages(item),
                                       ),
                                       IconButton(
