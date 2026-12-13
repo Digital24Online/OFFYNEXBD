@@ -63,6 +63,25 @@ void main() {
       );
     });
 
+
+    test('keeps shared Scan PDFs and page images while another record references them', () {
+      const pdf = '/OFFYNEXBD/Scans/shared.pdf';
+      const image = '/OFFYNEXBD/Scans/PageImages/shared.png';
+      final records = [
+        {
+          'id': 'scan-remaining',
+          'scanPdfPath': pdf,
+          'pageImagePaths': [image, null],
+        },
+      ];
+      expect(ScanDocumentService.isPdfReferencedByScanRecords(pdf, records), isTrue);
+      expect(ScanDocumentService.isPageImageReferencedByScanRecords(image, records), isTrue);
+      expect(ScanDocumentService.isPdfReferencedByScanRecords(pdf, const []), isFalse);
+      expect(ScanDocumentService.isPageImageReferencedByScanRecords(image, const []), isFalse);
+      expect(ScanDocumentService.isPdfReferencedByScanRecords(' ', records), isFalse);
+      expect(ScanDocumentService.isPageImageReferencedByScanRecords(' ', records), isFalse);
+    });
+
     test('removes only the final PDF extension from scan display titles', () {
       expect(ScanDocumentService.displayTitleFromPdfFileName('scan.pdf'), 'scan');
       expect(ScanDocumentService.displayTitleFromPdfFileName('SCAN.PDF'), 'SCAN');
