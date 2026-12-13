@@ -148,4 +148,29 @@ void main() {
     }
   });
 
+
+  test('portable backup rejects unsupported ZIP64 directory metadata before decoding', () async {
+    final root = await Directory.systemTemp.createTemp('offynex-portable-zip64-');
+    try {
+      final manifest = utf8.encode(WorkspaceBackupCodec.encode({}));
+      final archive = Archive()
+        ..addFile(ArchiveFile('manifest.json', manifest.length, manifest));
+      final bytes = Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+      // The generated archive has a standard 22-byte EOCD record and no comment.
+      final endRecord = ByteData.sublistView(bytes, bytes.length - 22);
+      endRecord.setUint16(8, 0xFFFF, Endian.little);
+      endRecord.setUint16(10, 0xFFFF, Endian.little);
+      await expectLater(
+        PortableWorkspaceBackupService.importArchive(
+          bytes,
+          writerImageDirectory: Directory('${root.path}/images'),
+          scanDirectory: Directory('${root.path}/scans'),
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
+
 }
