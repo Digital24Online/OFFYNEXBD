@@ -70,7 +70,7 @@ permission directly.
 - Native scanner PDF output is limited to 50 MB; the iOS native bridge enforces
   its output bounds before transferring image/PDF bytes to Flutter.
 - Each OCR page image is limited to 30 MB and retained native page images are
-  limited to 50 MB combined. Image editing is capped at 40 megapixels. Native PDF/JPEG signatures are checked before
+  limited to 50 MB combined. Image editing and webcam correction are capped at 20 megapixels. Native PDF/JPEG signatures are checked before
   retaining files. File sizes are checked before reading selected images, page
   files, PDFs and backup assets into memory.
 - Portable Scan page backups accept only JPG/JPEG/PNG/BMP page images supported
