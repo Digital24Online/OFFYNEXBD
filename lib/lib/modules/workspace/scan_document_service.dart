@@ -93,6 +93,24 @@ class ScanDocumentService {
     return normalized;
   }
 
+  /// Rotates a retained scan page clockwise and stores it as a normalized JPEG.
+  static Uint8List rotateJpeg(Uint8List bytes, {int degrees = 90}) {
+    if (![90, 180, 270].contains(degrees)) {
+      throw const FormatException('Rotation must be 90, 180 or 270 degrees.');
+    }
+    final normalized = normalizeImageToJpeg(bytes);
+    final decoded = img.decodeImage(normalized);
+    if (decoded == null) {
+      throw const FormatException('Scan page image could not be decoded.');
+    }
+    final rotated = img.copyRotate(decoded, angle: degrees);
+    final output = Uint8List.fromList(img.encodeJpg(rotated, quality: 90));
+    if (output.isEmpty || output.length > 30 * 1024 * 1024) {
+      throw const FormatException('Rotated scan page exceeds the 30 MB limit.');
+    }
+    return output;
+  }
+
   /// Rebuilds a scanned PDF from its retained page images in the supplied order.
   static Future<Uint8List> buildPdfFromPageImages(
     List<String> imagePaths,
