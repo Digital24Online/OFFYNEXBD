@@ -237,7 +237,12 @@ class ScanDocumentService {
     }
     final fileName = '$baseName.pdf';
     final pdfFile = File('${scansDirectory.path}/$fileName');
-    await pdfFile.writeAsBytes(pdfBytes, flush: true);
+    try {
+      await pdfFile.writeAsBytes(pdfBytes, flush: true);
+    } catch (_) {
+      if (await pageFile.exists()) await pageFile.delete();
+      rethrow;
+    }
 
     var recognizedText = '';
     try {
