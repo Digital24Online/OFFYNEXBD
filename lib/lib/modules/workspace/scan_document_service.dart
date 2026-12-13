@@ -166,7 +166,7 @@ class ScanDocumentService {
           sourceName: 'scan_page_${index + 1}.jpg',
         );
         recognizedPages.add(text.trim());
-        savedPageImages.add(retainedPagePath);
+        savedPageImages.add(retainedPagePath ?? '');
       } catch (_) {
         // Preserve the PDF and page alignment when any single page fails OCR.
         recognizedPages.add('');
