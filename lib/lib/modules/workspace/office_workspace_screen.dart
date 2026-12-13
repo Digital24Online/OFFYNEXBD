@@ -451,16 +451,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       return;
     }
     try {
-      if (!await ScanDocumentService.isManagedScanAsset(
-        path,
-        allowedExtensions: const {'pdf'},
-      )) {
-        throw const FileSystemException('Saved scan PDF is outside the managed Scan folder.');
-      }
-      final file = File(path);
-      if (!await file.exists()) throw const FileSystemException('Saved scan PDF was not found.');
+      final bytes = await _readManagedScanPdf(item);
       await Printing.sharePdf(
-        bytes: Uint8List.fromList(await file.readAsBytes()),
+        bytes: bytes,
         filename: '${item['title']?.toString().trim().isNotEmpty == true ? item['title'].toString().trim() : 'OFFYNEXBD-Scan'}.pdf',
       );
     } catch (error) {
