@@ -6,11 +6,13 @@ import 'dart:typed_data';
 class ScanWebcamStabilityAnalyzer {
   ScanWebcamStabilityAnalyzer({
     this.requiredStableFrames = 24,
+    this.minimumStableDuration = const Duration(milliseconds: 900),
     this.maximumMeanDifference = 4.5,
     this.sampleColumns = 12,
     this.sampleRows = 9,
   }) {
     if (requiredStableFrames < 2 ||
+        minimumStableDuration < Duration.zero ||
         !maximumMeanDifference.isFinite ||
         maximumMeanDifference <= 0 ||
         sampleColumns < 2 ||
@@ -20,17 +22,21 @@ class ScanWebcamStabilityAnalyzer {
   }
 
   final int requiredStableFrames;
+  final Duration minimumStableDuration;
   final double maximumMeanDifference;
   final int sampleColumns;
   final int sampleRows;
 
   List<int>? _previous;
+  Stopwatch? _stableStopwatch;
   int _stableFrames = 0;
 
   int get stableFrames => _stableFrames;
 
   void reset() {
     _previous = null;
+    _stableStopwatch?.stop();
+    _stableStopwatch = null;
     _stableFrames = 0;
   }
 
@@ -78,10 +84,14 @@ class ScanWebcamStabilityAnalyzer {
     }
     final meanDifference = difference / samples.length;
     if (meanDifference <= maximumMeanDifference) {
+      _stableStopwatch ??= Stopwatch()..start();
       _stableFrames++;
     } else {
+      _stableStopwatch?.stop();
+      _stableStopwatch = null;
       _stableFrames = 0;
     }
-    return _stableFrames >= requiredStableFrames;
+    return _stableFrames >= requiredStableFrames &&
+        (_stableStopwatch?.elapsed ?? Duration.zero) >= minimumStableDuration;
   }
 }
