@@ -1881,3 +1881,4 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] Added a valid JPEG-to-PDF generation regression test; all test sources remain unexecuted per the explicit exclusion of Tests.
 - [x] Newly captured PDF/page assets are cleaned up if Scan-history persistence fails, preventing orphan files from failed saves.
 - [x] Manual OCR corrections are stored separately from per-page machine OCR; page reorder/replace/delete no longer overwrites user corrections and marks the review stale when source pages change. The Scan card surfaces that review state.
+- [x] OCR review dialog can reload the latest per-page machine OCR after a page change, allowing the user to compare and correct refreshed recognition instead of being stuck with older reviewed text.
