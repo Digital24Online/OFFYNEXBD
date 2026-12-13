@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
@@ -36,6 +37,7 @@ class ScanCaptureResult {
 class ScanDocumentService {
   static const int maxPages = 50;
   static const int maxPdfBytes = 50 * 1024 * 1024;
+  static const int maxOcrImageBytes = 30 * 1024 * 1024;
 
   /// Confirms a local asset resolves inside the app-managed Scan folder.
   /// Resolving symlinks prevents imported paths from targeting unrelated files.
@@ -138,6 +140,146 @@ class ScanDocumentService {
       throw const FormatException('Rotated scan page exceeds the 30 MB limit.');
     }
     return output;
+  }
+
+  /// Applies page rotation, normalized crop margins and local image cleanup.
+  static Uint8List transformPageImage(
+    Uint8List sourceBytes, {
+    int rotationDegrees = 0,
+    double cropLeft = 0,
+    double cropTop = 0,
+    double cropRight = 0,
+    double cropBottom = 0,
+    double brightness = 1,
+    double contrast = 1,
+    bool blackAndWhite = false,
+    bool removeShadows = false,
+    bool reduceGlare = false,
+  }) {
+    if (sourceBytes.isEmpty || sourceBytes.length > maxOcrImageBytes) {
+      throw const FormatException('Scan page image is empty or oversized.');
+    }
+    if (rotationDegrees % 90 != 0 ||
+        [cropLeft, cropTop, cropRight, cropBottom]
+            .any((value) => !value.isFinite || value < 0 || value > 0.45) ||
+        cropLeft + cropRight >= 0.9 ||
+        cropTop + cropBottom >= 0.9 ||
+        !brightness.isFinite ||
+        brightness < 0.5 ||
+        brightness > 1.5 ||
+        !contrast.isFinite ||
+        contrast < 0.5 ||
+        contrast > 1.5) {
+      throw const FormatException('Invalid Scan crop, rotation or image adjustment settings.');
+    }
+    final decoded = img.decodeImage(sourceBytes);
+    if (decoded == null ||
+        decoded.width < 1 ||
+        decoded.height < 1 ||
+        decoded.width > 20000 ||
+        decoded.height > 20000 ||
+        decoded.width * decoded.height > 40000000) {
+      throw const FormatException('Scan page image is invalid or exceeds the 40-megapixel editing limit.');
+    }
+    final normalizedRotation = rotationDegrees % 360;
+    final rotated = normalizedRotation == 0
+        ? decoded
+        : img.copyRotate(decoded, angle: normalizedRotation);
+    final left = (rotated.width * cropLeft).round();
+    final top = (rotated.height * cropTop).round();
+    final right = (rotated.width * cropRight).round();
+    final bottom = (rotated.height * cropBottom).round();
+    final width = rotated.width - left - right;
+    final height = rotated.height - top - bottom;
+    if (width < 1 || height < 1) {
+      throw const FormatException('Crop margins remove the entire Scan page.');
+    }
+    final cropped = left == 0 && top == 0 && right == 0 && bottom == 0
+        ? rotated
+        : img.copyCrop(
+            rotated,
+            x: left,
+            y: top,
+            width: width,
+            height: height,
+          );
+    final shadowCorrected = removeShadows ? _flattenPageShadows(cropped) : cropped;
+    final glareReduced = reduceGlare ? _reduceSmallGlare(shadowCorrected) : shadowCorrected;
+    final adjusted = img.adjustColor(
+      glareReduced,
+      brightness: brightness,
+      contrast: contrast,
+      saturation: blackAndWhite || removeShadows ? 0 : 1,
+    );
+    final output = Uint8List.fromList(img.encodePng(adjusted));
+    if (output.isEmpty || output.length > maxOcrImageBytes) {
+      throw const FormatException('Edited Scan page image exceeds 30 MB.');
+    }
+    return output;
+  }
+
+  static img.Image _reduceSmallGlare(img.Image source) {
+    final output = img.Image.from(source);
+    const offsets = <(int, int)>[
+      (-2, -2), (0, -2), (2, -2), (-2, 0),
+      (2, 0), (-2, 2), (0, 2), (2, 2),
+    ];
+    for (var y = 2; y < source.height - 2; y++) {
+      for (var x = 2; x < source.width - 2; x++) {
+        final pixel = source.getPixel(x, y);
+        final red = pixel.r.toDouble();
+        final green = pixel.g.toDouble();
+        final blue = pixel.b.toDouble();
+        final luminance = 0.299 * red + 0.587 * green + 0.114 * blue;
+        if (luminance < 245) continue;
+        final chroma = math.max(red, math.max(green, blue)) -
+            math.min(red, math.min(green, blue));
+        if (chroma > 22) continue;
+        var count = 0;
+        var redSum = 0.0;
+        var greenSum = 0.0;
+        var blueSum = 0.0;
+        for (final (dx, dy) in offsets) {
+          final neighbor = source.getPixel(x + dx, y + dy);
+          final nr = neighbor.r.toDouble();
+          final ng = neighbor.g.toDouble();
+          final nb = neighbor.b.toDouble();
+          final neighborLuminance = 0.299 * nr + 0.587 * ng + 0.114 * nb;
+          if (neighborLuminance >= 220) continue;
+          count++;
+          redSum += nr;
+          greenSum += ng;
+          blueSum += nb;
+        }
+        if (count < 4) continue;
+        output.setPixelRgb(
+          x,
+          y,
+          (red * 0.25 + redSum / count * 0.75).round(),
+          (green * 0.25 + greenSum / count * 0.75).round(),
+          (blue * 0.25 + blueSum / count * 0.75).round(),
+        );
+      }
+    }
+    return output;
+  }
+
+  static img.Image _flattenPageShadows(img.Image source) {
+    final grayscale = img.grayscale(img.Image.from(source));
+    final radius = math.max(
+      4,
+      math.min(32, math.min(source.width, source.height) ~/ 12),
+    ).toInt();
+    final background = img.gaussianBlur(img.Image.from(grayscale), radius: radius);
+    for (var y = 0; y < grayscale.height; y++) {
+      for (var x = 0; x < grayscale.width; x++) {
+        final foreground = grayscale.getPixel(x, y).r.toDouble();
+        final illumination = background.getPixel(x, y).r.toDouble().clamp(48, 255);
+        final corrected = (foreground / illumination * 232).clamp(0, 255);
+        grayscale.setPixelRgb(x, y, corrected, corrected, corrected);
+      }
+    }
+    return grayscale;
   }
 
   /// Rebuilds a scanned PDF from its retained page images in the supplied order.
