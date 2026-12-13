@@ -102,11 +102,25 @@ class PortableWorkspaceBackupService {
       }
       final file = File(localPath);
       final canonical = await file.resolveSymbolicLinks();
-      final root = kind == 'writer-images'
-          ? writerRoot
-          : kind == 'scan-page-images'
-              ? await Directory('${scanDirectory.path}/PageImages').resolveSymbolicLinks()
-              : scanRoot;
+      final String root;
+      if (kind == 'writer-images') {
+        root = writerRoot;
+      } else if (kind == 'scan-page-images') {
+        root = await Directory(
+          '${scanDirectory.path}/PageImages',
+        ).resolveSymbolicLinks();
+        final scanPrefix = scanRoot.endsWith(Platform.pathSeparator)
+            ? scanRoot
+            : '$scanRoot${Platform.pathSeparator}';
+        final pageRootInsideScan = Platform.isWindows
+            ? root.toLowerCase().startsWith(scanPrefix.toLowerCase())
+            : root.startsWith(scanPrefix);
+        if (!pageRootInsideScan) {
+          throw StateError('The managed Scan PageImages folder resolves outside the Scan folder.');
+        }
+      } else {
+        root = scanRoot;
+      }
       final rootPrefix = root.endsWith(Platform.pathSeparator)
           ? root
           : '$root${Platform.pathSeparator}';
