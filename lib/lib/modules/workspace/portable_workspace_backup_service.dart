@@ -29,7 +29,8 @@ class PortableWorkspaceBackupService {
       }
       final isImage = name.startsWith('writer-images/asset_');
       final isPdf = name.startsWith('scan-pdfs/asset_');
-      if (!isImage && !isPdf) {
+      final isScanPage = name.startsWith('scan-pages/asset_');
+      if (!isImage && !isPdf && !isScanPage) {
         throw const FormatException('Portable backup contains an unsafe archive entry.');
       }
       if (name.contains(String.fromCharCode(92)) || name.contains('..')) {
