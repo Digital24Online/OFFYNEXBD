@@ -1894,6 +1894,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                     ? (_bn ? 'ছবি থেকে PDF Scan (macOS OCR সেটআপ-নির্ভর)' : 'Import image as PDF (macOS OCR setup required)')
                                     : (_bn ? 'ছবি নির্বাচন করে OCR স্ক্যান' : 'Select image and OCR scan')),
                   ),
+                if (widget.module == 'Scan' && (Platform.isAndroid || Platform.isIOS))
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : () => _importScanImage(),
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: Text(_bn ? 'গ্যালারি থেকে ছবি Scan' : 'Import image from gallery'),
+                  ),
                 if (widget.module == 'Cloud') _cloudPanel(),
                 if (widget.module == 'AI Assistant')
                   Card(
