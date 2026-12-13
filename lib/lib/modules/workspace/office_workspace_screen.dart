@@ -1072,6 +1072,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
   }
 
   Future<void> _importScanImage({bool busyAlreadySet = false}) async {
+    if (_workspaceDataBlocked) return;
     if (!busyAlreadySet) {
       if (_busy) return;
       setState(() => _busy = true);
@@ -2542,7 +2543,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                   ),
                 if (widget.module == 'Scan' && (Platform.isAndroid || Platform.isIOS))
                   OutlinedButton.icon(
-                    onPressed: _busy ? null : () => _importScanImage(),
+                    onPressed: _busy || _workspaceDataBlocked ? null : () => _importScanImage(),
                     icon: const Icon(Icons.photo_library_outlined),
                     label: Text(_bn ? 'গ্যালারি থেকে ছবি Scan' : 'Import image from gallery'),
                   ),
