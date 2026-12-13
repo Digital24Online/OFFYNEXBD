@@ -242,9 +242,11 @@ class PortableWorkspaceBackupService {
             }
           }
         }
-        final scanPath = document['scanPdfPath'];
-        if (scanPath is String && scanPath.trim().isNotEmpty) {
-          document['scanPdfPath'] = await packageAsset(scanPath, 'scan-pdfs');
+        for (final pathKey in ['scanPdfPath', 'sourceScanPdfPath']) {
+          final scanPath = document[pathKey];
+          if (scanPath is String && scanPath.trim().isNotEmpty) {
+            document[pathKey] = await packageAsset(scanPath, 'scan-pdfs');
+          }
         }
         decoded[documentIndex] = document;
       }
@@ -259,9 +261,11 @@ class PortableWorkspaceBackupService {
         final rawRecord = decoded[recordIndex];
         if (rawRecord is! Map) continue;
         final record = Map<String, dynamic>.from(rawRecord);
-        final scanPath = record['scanPdfPath'];
-        if (scanPath is String && scanPath.trim().isNotEmpty) {
-          record['scanPdfPath'] = await packageAsset(scanPath, 'scan-pdfs');
+        for (final pathKey in ['scanPdfPath', 'sourceScanPdfPath']) {
+          final scanPath = record[pathKey];
+          if (scanPath is String && scanPath.trim().isNotEmpty) {
+            record[pathKey] = await packageAsset(scanPath, 'scan-pdfs');
+          }
         }
         final pagePaths = record['pageImagePaths'];
         if (pagePaths is List) {
@@ -452,9 +456,11 @@ class PortableWorkspaceBackupService {
             }
           }
         }
-        final scanPath = document['scanPdfPath'];
-        if (scanPath is String && scanPath.trim().isNotEmpty) {
-          document['scanPdfPath'] = await restoreManagedScanAsset(scanPath);
+        for (final pathKey in ['scanPdfPath', 'sourceScanPdfPath']) {
+          final scanPath = document[pathKey];
+          if (scanPath is String && scanPath.trim().isNotEmpty) {
+            document[pathKey] = await restoreManagedScanAsset(scanPath);
+          }
         }
         decoded[documentIndex] = document;
       }
@@ -471,9 +477,11 @@ class PortableWorkspaceBackupService {
           final rawRecord = decoded[recordIndex];
           if (rawRecord is! Map) continue;
           final record = Map<String, dynamic>.from(rawRecord);
-          final path = record['scanPdfPath'];
-          if (path is String && path.trim().isNotEmpty) {
-            record['scanPdfPath'] = await restoreManagedScanAsset(path);
+          for (final pathKey in ['scanPdfPath', 'sourceScanPdfPath']) {
+            final path = record[pathKey];
+            if (path is String && path.trim().isNotEmpty) {
+              record[pathKey] = await restoreManagedScanAsset(path);
+            }
           }
           final pagePaths = record['pageImagePaths'];
           if (pagePaths is List) {
