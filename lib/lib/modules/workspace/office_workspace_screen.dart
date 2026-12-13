@@ -844,7 +844,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       final now = DateTime.now().toIso8601String();
       final scanRecord = <String, dynamic>{
         'id': DateTime.now().microsecondsSinceEpoch.toString(),
-        'title': captured.fileName.replaceFirst(RegExp(r'\\.pdf$', caseSensitive: false), ''),
+        'title': captured.fileName.replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), ''),
         'content': captured.recognizedText,
         'ocrPages': captured.recognizedPages,
         'scanPageImagePaths': captured.pageImagePaths,
