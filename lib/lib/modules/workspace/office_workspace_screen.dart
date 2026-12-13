@@ -2441,6 +2441,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                 ? (_bn ? 'Webcam / Physical Scanner / ছবি Import' : 'Webcam / Physical scanner / Import images')
                                 : (_bn ? 'ছবি নির্বাচন করে OCR স্ক্যান' : 'Select image and OCR scan')),
                   ),
+                if (widget.module == 'Scan')
+                  OutlinedButton.icon(
+                    onPressed: _busy || _workspaceDataBlocked ? null : _importScanPdf,
+                    icon: const Icon(Icons.picture_as_pdf_outlined),
+                    label: Text(_bn ? 'বিদ্যমান PDF Import ও OCR' : 'Import existing PDF and OCR'),
+                  ),
                 if (widget.module == 'Scan' && (Platform.isAndroid || Platform.isIOS))
                   OutlinedButton.icon(
                     onPressed: _busy ? null : () => _importScanImage(),
