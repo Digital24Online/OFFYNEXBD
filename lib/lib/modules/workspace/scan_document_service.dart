@@ -8,6 +8,7 @@ import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 
 import '../pdf/pdf_to_document_service.dart';
 
@@ -20,6 +21,7 @@ class ScanCaptureResult {
     required this.recognizedText,
     required this.recognizedPages,
     required this.pageImagePaths,
+    this.pageSizes = const [],
   });
 
   final Uint8List pdfBytes;
@@ -30,6 +32,8 @@ class ScanCaptureResult {
   /// OCR text in capture order; an empty entry preserves a page with failed OCR.
   final List<String> recognizedPages;
   final List<String> pageImagePaths;
+  /// Original PDF page sizes in points, aligned with pageImagePaths when set.
+  final List<Map<String, double>> pageSizes;
 }
 
 /// Android's native ML Kit document scanner: auto capture, edge detection,
@@ -359,14 +363,19 @@ class ScanDocumentService {
 
   /// Rebuilds a scanned PDF from its retained page images in the supplied order.
   static Future<Uint8List> buildPdfFromPageImages(
-    List<String> imagePaths,
-  ) async {
+    List<String> imagePaths, {
+    List<Map<String, double>>? pageSizes,
+  }) async {
     if (imagePaths.isEmpty || imagePaths.length > maxPages) {
       throw FormatException('A scan must contain 1 to $maxPages pages.');
     }
+    if (pageSizes != null && pageSizes.length != imagePaths.length) {
+      throw const FormatException('Scan page size metadata does not match the page count.');
+    }
     final pdf = pw.Document();
     var totalImageBytes = 0;
-    for (final path in imagePaths) {
+    for (var index = 0; index < imagePaths.length; index++) {
+      final path = imagePaths[index];
       final file = File(path);
       if (!await file.exists()) {
         throw FileSystemException('A scan page image is missing.', path);
@@ -383,9 +392,20 @@ class ScanDocumentService {
       if (bytes.length != fileLength || !isWithinScanImageDimensions(bytes)) {
         throw FileSystemException('A scan page image changed or has unsupported dimensions.', path);
       }
+      final rawSize = pageSizes == null ? null : pageSizes[index];
+      final width = rawSize?['width'] ?? PdfPageFormat.a4.width;
+      final height = rawSize?['height'] ?? PdfPageFormat.a4.height;
+      if (!width.isFinite ||
+          !height.isFinite ||
+          width < 72 ||
+          height < 72 ||
+          width > 1440 ||
+          height > 1440) {
+        throw const FormatException('Scan page size is outside the supported 1–20 inch range.');
+      }
       final image = pw.MemoryImage(bytes);
       pdf.addPage(pw.Page(
-        pageFormat: PdfPageFormat.a4,
+        pageFormat: PdfPageFormat(width, height),
         margin: pw.EdgeInsets.zero,
         build: (_) => pw.Center(
           child: pw.Image(image, fit: pw.BoxFit.contain),
@@ -546,7 +566,7 @@ class ScanDocumentService {
     if (conversion.pageCount != pageCount) {
       throw const FormatException('Imported PDF page count changed during processing.');
     }
-    final recognizedText = conversion.writerDelta
+    final extractedText = conversion.writerDelta
         .map((operation) => operation['insert'])
         .whereType<String>()
         .join()
@@ -573,14 +593,89 @@ class ScanDocumentService {
       rethrow;
     }
 
+    final pageImagePaths = List<String>.filled(pageCount, '');
+    final recognizedPages = List<String>.filled(pageCount, '');
+    final pageSizes = <Map<String, double>>[];
+    final createdPageFiles = <File>[];
+    final shouldRasterizePages =
+        conversion.imageCount > 0 && (conversion.ocrUsed || extractedText.isEmpty);
+    if (shouldRasterizePages) {
+      var totalImageBytes = 0;
+      var pageIndex = 0;
+      try {
+        await for (final rasterPage in Printing.raster(bytes, dpi: 96)) {
+          if (pageIndex >= pageCount) {
+            throw const FormatException('PDF rasterizer returned more pages than the PDF contains.');
+          }
+          final pixelCount = rasterPage.width * rasterPage.height;
+          if (rasterPage.width < 1 ||
+              rasterPage.height < 1 ||
+              rasterPage.width > 20000 ||
+              rasterPage.height > 20000 ||
+              pixelCount > 20000000) {
+            throw const FormatException('Imported PDF page exceeds the 20-megapixel editing limit.');
+          }
+          final pngBytes = await rasterPage.toPng();
+          if (pngBytes.isEmpty || pngBytes.length > 30 * 1024 * 1024) {
+            throw const FormatException('Rasterized PDF page exceeds the 30 MB image limit.');
+          }
+          final jpegBytes = normalizeImageToJpeg(pngBytes);
+          if (jpegBytes.length > 50 * 1024 * 1024 - totalImageBytes) {
+            throw const FormatException('Rasterized PDF pages exceed the combined 50 MB image limit.');
+          }
+          totalImageBytes += jpegBytes.length;
+          final pageFile = File(
+            '${scansDirectory.path}/OFFYNEXBD_Imported_Scan_$stamp_page_${pageIndex + 1}.jpg',
+          );
+          final pendingPage = File('${pageFile.path}.pending');
+          await pendingPage.writeAsBytes(jpegBytes, flush: true);
+          if (await pendingPage.length() != jpegBytes.length) {
+            throw FileSystemException('Rasterized PDF page was not fully written.', pageFile.path);
+          }
+          await pendingPage.rename(pageFile.path);
+          createdPageFiles.add(pageFile);
+          pageImagePaths[pageIndex] = pageFile.path;
+          pageSizes.add({
+            'width': rasterPage.width * 72 / 96,
+            'height': rasterPage.height * 72 / 96,
+          });
+          try {
+            recognizedPages[pageIndex] = (await PdfToDocumentService.recognizeImageBytes(
+              jpegBytes,
+              sourceName: 'imported_pdf_page_${pageIndex + 1}.jpg',
+              language: ocrLanguage,
+            )).trim();
+          } catch (_) {
+            // Retain the rendered page even when the local OCR engine is unavailable.
+          }
+          pageIndex++;
+        }
+        if (pageIndex != pageCount) {
+          throw const FormatException('PDF rasterizer did not return every page.');
+        }
+      } catch (_) {
+        for (final file in createdPageFiles) {
+          try {
+            if (await file.exists()) await file.delete();
+          } catch (_) {}
+        }
+        pageImagePaths.fillRange(0, pageCount, '');
+        recognizedPages.fillRange(0, pageCount, '');
+        pageSizes.clear();
+      }
+    }
+
+    final pageText = combineRecognizedPages(recognizedPages);
+    final recognizedText = extractedText.isNotEmpty ? extractedText : pageText;
     return ScanCaptureResult(
       pdfBytes: bytes,
       pdfPath: pdfFile.path,
       fileName: fileName,
       pageCount: pageCount,
       recognizedText: recognizedText,
-      recognizedPages: List<String>.filled(pageCount, ''),
-      pageImagePaths: List<String>.filled(pageCount, ''),
+      recognizedPages: List<String>.unmodifiable(recognizedPages),
+      pageImagePaths: List<String>.unmodifiable(pageImagePaths),
+      pageSizes: List<Map<String, double>>.unmodifiable(pageSizes),
     );
   }
 
