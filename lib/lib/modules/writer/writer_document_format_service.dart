@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -536,8 +535,7 @@ class WriterDocumentFormatService {
       'showPageBorder': false,
     };
     if (stylesFile == null) return defaults;
-    try {
-      final doc = XmlDocument.parse(utf8.decode(_fileBytes(stylesFile)));
+    final doc = XmlDocument.parse(utf8.decode(_fileBytes(stylesFile)));
       final props = _firstDescendant(doc, 'page-layout-properties');
       if (props == null) return defaults;
       final pageBackground = _parseOdtHexColor(
@@ -600,7 +598,6 @@ class WriterDocumentFormatService {
           defaults[pair.key] = value;
         }
       }
-    }
     return defaults;
   }
 
@@ -1773,11 +1770,6 @@ ${manifestImages.join('\n')}
       return 'webp';
     }
     return null;
-  }
-
-  static String _safeImageExtension(String path) {
-    final ext = path.split('.').last.toLowerCase().split('?').first;
-    return const {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'}.contains(ext) ? ext : 'png';
   }
 
   static String _imageMime(String ext) => switch (ext) {
