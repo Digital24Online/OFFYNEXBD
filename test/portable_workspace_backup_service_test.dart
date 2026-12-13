@@ -173,4 +173,35 @@ void main() {
     }
   });
 
+
+  test('portable backup rejects unmanaged Scan paths instead of restoring external file references', () async {
+    final root = await Directory.systemTemp.createTemp('offynex-portable-scan-path-');
+    try {
+      final outside = File('${root.path}/outside.pdf');
+      await outside.writeAsBytes([37, 80, 68, 70, 45, 49, 1]);
+      final manifest = utf8.encode(WorkspaceBackupCodec.encode({
+        'offynex_workspace_scan_v1': jsonEncode([
+          {
+            'id': 'unsafe-scan',
+            'scanPdfPath': outside.path,
+            'pageImagePaths': [outside.path],
+          },
+        ]),
+      }));
+      final archive = Archive()
+        ..addFile(ArchiveFile('manifest.json', manifest.length, manifest));
+      await expectLater(
+        PortableWorkspaceBackupService.importArchive(
+          Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+          writerImageDirectory: Directory('${root.path}/images'),
+          scanDirectory: Directory('${root.path}/scans'),
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      expect(await outside.exists(), isTrue);
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
+
 }
