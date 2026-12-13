@@ -2746,3 +2746,4 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Portable backup export/restore now requires Scan PDFs to reside directly in Scans and page images directly in Scans/PageImages; both sides reject symlinked PageImages directories that resolve outside the managed Scan folder.
 - Managed Scan file resolvers and cleanup now require direct child files with the expected extension (PDF in Scans, PNG in PageImages), not merely any nested file beneath those folders.
 - Portable backup asset deduplication is scoped by canonical path and asset role; when Writer embeds a Scan page image, both records restore to the same managed PageImages copy without duplicate files.
+- Writer handoff now validates both the canonical managed Scan PDF path and the actual PDF bytes before creating or updating the linked Writer record.
