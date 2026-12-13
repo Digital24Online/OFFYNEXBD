@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
 
 import '../pdf/pdf_to_document_service.dart';
 
@@ -15,6 +17,7 @@ class ScanCaptureResult {
     required this.pageCount,
     required this.recognizedText,
     required this.recognizedPages,
+    required this.pageImagePaths,
   });
 
   final Uint8List pdfBytes;
@@ -24,6 +27,7 @@ class ScanCaptureResult {
   final String recognizedText;
   /// OCR text in capture order; an empty entry preserves a page with failed OCR.
   final List<String> recognizedPages;
+  final List<String> pageImagePaths;
 }
 
 /// Android's native ML Kit document scanner: auto capture, edge detection,
@@ -41,6 +45,39 @@ class ScanDocumentService {
     final path = pdfPath?.trim();
     if (path == null || path.isEmpty) return false;
     return writerDocuments.any((document) => document['scanPdfPath'] == path);
+  }
+
+  /// Rebuilds a scanned PDF from its retained page images in the supplied order.
+  static Future<Uint8List> buildPdfFromPageImages(
+    List<String> imagePaths,
+  ) async {
+    if (imagePaths.isEmpty || imagePaths.length > maxPages) {
+      throw FormatException('A scan must contain 1 to $maxPages pages.');
+    }
+    final pdf = pw.Document();
+    for (final path in imagePaths) {
+      final file = File(path);
+      if (!await file.exists()) {
+        throw FileSystemException('A scan page image is missing.', path);
+      }
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty || bytes.length > 30 * 1024 * 1024) {
+        throw FormatException('A scan page image is empty or exceeds 30 MB: $path');
+      }
+      final image = pw.MemoryImage(bytes);
+      pdf.addPage(pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: pw.EdgeInsets.zero,
+        build: (_) => pw.Center(
+          child: pw.Image(image, fit: pw.BoxFit.contain),
+        ),
+      ));
+    }
+    final bytes = Uint8List.fromList(await pdf.save());
+    if (bytes.isEmpty || bytes.length > maxPdfBytes) {
+      throw const FormatException('Rebuilt scan PDF is empty or exceeds 50 MB.');
+    }
+    return bytes;
   }
 
   static String combineRecognizedPages(Iterable<String> pages) => pages
@@ -104,6 +141,7 @@ class ScanDocumentService {
     await savedFile.writeAsBytes(pdfBytes, flush: true);
 
     final recognizedPages = <String>[];
+    final savedPageImages = <String>[];
     final imagePaths = (result.images ?? const <String>[]).take(pdf.pageCount);
     for (var index = 0; index < imagePaths.length; index++) {
       try {
@@ -115,8 +153,12 @@ class ScanDocumentService {
         final imageBytes = await imageFile.readAsBytes();
         if (imageBytes.isEmpty || imageBytes.length > 30 * 1024 * 1024) {
           recognizedPages.add('');
+          savedPageImages.add('');
           continue;
         }
+        final pageCopy = File('${scansDirectory.path}/${fileName.replaceFirst('.pdf', '')}_page_${index + 1}.jpg');
+        await pageCopy.writeAsBytes(imageBytes, flush: true);
+        savedPageImages.add(pageCopy.path);
         final text = await PdfToDocumentService.recognizeImageBytes(
           imageBytes,
           sourceName: 'scan_page_${index + 1}.jpg',
@@ -125,11 +167,13 @@ class ScanDocumentService {
       } catch (_) {
         // Preserve the PDF and page alignment when any single page fails OCR.
         recognizedPages.add('');
+        savedPageImages.add('');
       }
     }
 
     while (recognizedPages.length < pdf.pageCount) {
       recognizedPages.add('');
+      savedPageImages.add('');
     }
 
     return ScanCaptureResult(
@@ -139,6 +183,7 @@ class ScanDocumentService {
       pageCount: pdf.pageCount,
       recognizedText: combineRecognizedPages(recognizedPages),
       recognizedPages: List<String>.unmodifiable(recognizedPages),
+      pageImagePaths: List<String>.unmodifiable(savedPageImages),
     );
   }
 }
