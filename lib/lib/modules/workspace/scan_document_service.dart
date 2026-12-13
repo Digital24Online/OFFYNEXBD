@@ -100,9 +100,9 @@ class ScanDocumentService {
       final currentPath = record['scanPdfPath'];
       final originalPath = record['sourceScanPdfPath'];
       return (currentPath is String &&
-              _sameManagedPath(currentPath, normalizedPath)) ||
+              _sameManagedPath(currentPath.trim(), normalizedPath)) ||
           (originalPath is String &&
-              _sameManagedPath(originalPath, normalizedPath));
+              _sameManagedPath(originalPath.trim(), normalizedPath));
     });
   }
 
@@ -115,7 +115,7 @@ class ScanDocumentService {
     return scanRecords.any((record) {
       final paths = record['pageImagePaths'];
       return paths is List && paths.any((path) => path is String &&
-          _sameManagedPath(path, normalizedPath));
+          _sameManagedPath(path.trim(), normalizedPath));
     });
   }
 
