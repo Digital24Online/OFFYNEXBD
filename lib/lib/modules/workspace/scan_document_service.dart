@@ -93,6 +93,24 @@ class ScanDocumentService {
     return normalized;
   }
 
+  /// Validates retained native-scan page bytes before they are written to disk.
+  /// The aggregate cap prevents a multi-page scan from exhausting app memory/storage.
+  static void validateNativePageImages(List<Uint8List> pages) {
+    if (pages.isEmpty || pages.length > maxPages) {
+      throw FormatException('A scan must contain 1 to $maxPages page images.');
+    }
+    var totalBytes = 0;
+    for (final page in pages) {
+      if (page.isEmpty || page.length > 30 * 1024 * 1024) {
+        throw const FormatException('A scan page image is empty or exceeds 30 MB.');
+      }
+      if (page.length > 50 * 1024 * 1024 - totalBytes) {
+        throw const FormatException('Scan page images exceed the 50 MB combined limit.');
+      }
+      totalBytes += page.length;
+    }
+  }
+
   /// Rotates a retained scan page clockwise and stores it as a normalized JPEG.
   static Uint8List rotateJpeg(Uint8List bytes, {int degrees = 90}) {
     if (![90, 180, 270].contains(degrees)) {
@@ -179,6 +197,7 @@ class ScanDocumentService {
     if (imageBytes.length != rawImages.length || imageBytes.length > maxPages) {
       throw const FormatException('iOS scanner returned an invalid page image.');
     }
+    validateNativePageImages(imageBytes);
     final documents = await getApplicationDocumentsDirectory();
     final scansDirectory = Directory('${documents.path}/OFFYNEXBD/Scans');
     await scansDirectory.create(recursive: true);
@@ -245,28 +264,27 @@ class ScanDocumentService {
     final stamp = DateTime.now().microsecondsSinceEpoch;
     final baseName = 'OFFYNEXBD_Scan_$stamp';
     final pageFile = File('${scansDirectory.path}/${baseName}_page.jpg');
-    await pageFile.writeAsBytes(normalizedBytes, flush: true);
-
-    final pdf = pw.Document();
-    final image = pw.MemoryImage(normalizedBytes);
-    pdf.addPage(pw.Page(
-      pageFormat: PdfPageFormat.a4,
-      margin: pw.EdgeInsets.zero,
-      build: (_) => pw.Center(
-        child: pw.Image(image, fit: pw.BoxFit.contain),
-      ),
-    ));
-    final pdfBytes = Uint8List.fromList(await pdf.save());
-    if (pdfBytes.isEmpty || pdfBytes.length > maxPdfBytes) {
-      await pageFile.delete();
-      throw const FormatException('Generated scan PDF is empty or exceeds 50 MB.');
-    }
     final fileName = '$baseName.pdf';
     final pdfFile = File('${scansDirectory.path}/$fileName');
     try {
+      final pdf = pw.Document();
+      final image = pw.MemoryImage(normalizedBytes);
+      pdf.addPage(pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: pw.EdgeInsets.zero,
+        build: (_) => pw.Center(
+          child: pw.Image(image, fit: pw.BoxFit.contain),
+        ),
+      ));
+      final pdfBytes = Uint8List.fromList(await pdf.save());
+      if (pdfBytes.isEmpty || pdfBytes.length > maxPdfBytes) {
+        throw const FormatException('Generated scan PDF is empty or exceeds 50 MB.');
+      }
+      await pageFile.writeAsBytes(normalizedBytes, flush: true);
       await pdfFile.writeAsBytes(pdfBytes, flush: true);
     } catch (_) {
       if (await pageFile.exists()) await pageFile.delete();
+      if (await pdfFile.exists()) await pdfFile.delete();
       rethrow;
     }
 
@@ -351,6 +369,7 @@ class ScanDocumentService {
 
     final recognizedPages = <String>[];
     final savedPageImages = <String>[];
+    var retainedImageBytes = 0;
     final imagePaths = (result.images ?? const <String>[]).take(pdf.pageCount);
     for (var index = 0; index < imagePaths.length; index++) {
       String? retainedPagePath;
@@ -362,17 +381,23 @@ class ScanDocumentService {
           continue;
         }
         final imageLength = await imageFile.length();
-        if (imageLength <= 0 || imageLength > 30 * 1024 * 1024) {
+        if (imageLength <= 0 ||
+            imageLength > 30 * 1024 * 1024 ||
+            imageLength > 50 * 1024 * 1024 - retainedImageBytes) {
           recognizedPages.add('');
           savedPageImages.add('');
           continue;
         }
         final imageBytes = await imageFile.readAsBytes();
-        if (imageBytes.length != imageLength || imageBytes.isEmpty || imageBytes.length > 30 * 1024 * 1024) {
+        if (imageBytes.length != imageLength ||
+            imageBytes.isEmpty ||
+            imageBytes.length > 30 * 1024 * 1024 ||
+            imageBytes.length > 50 * 1024 * 1024 - retainedImageBytes) {
           recognizedPages.add('');
           savedPageImages.add('');
           continue;
         }
+        retainedImageBytes += imageBytes.length;
         final pageCopy = File('${scansDirectory.path}/${fileName.replaceFirst('.pdf', '')}_page_${index + 1}.jpg');
         await pageCopy.writeAsBytes(imageBytes, flush: true);
         retainedPagePath = pageCopy.path;
