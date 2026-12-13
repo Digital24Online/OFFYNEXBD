@@ -869,10 +869,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       }
       final now = DateTime.now().toIso8601String();
       final machineRecognizedText = ScanDocumentService.combineRecognizedPages(pageOcr);
-      final hasReviewedText = item['ocrReviewedText'] is String;
-      final combined = hasReviewedText
+      final hasReviewedText =
+          item['ocrReviewedText'] is String || item['ocrReviewedAt'] is String;
+      final reviewedText = item['ocrReviewedText'] is String
           ? item['ocrReviewedText'] as String
-          : machineRecognizedText;
+          : item['content']?.toString() ?? machineRecognizedText;
+      final combined = hasReviewedText ? reviewedText : machineRecognizedText;
       final updated = _items.map((entry) {
         if (entry['id'] != item['id']) return entry;
         return <String, dynamic>{
