@@ -1871,3 +1871,5 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] Scan JSON import now strips every device-local PDF/page-image path, even if the supplied path exists, because JSON export contains metadata only.
 - [x] Scan share/edit/delete operations validate that local assets resolve inside the app-managed Scan folder and reject symlink/path escapes.
 - [ ] Remaining Scan implementation gaps: native camera capture on Windows/macOS, Windows OCR support, and online synchronization. Android/iOS physical-device acceptance and Google Play services acceptance remain separate.
+
+- [x] Scan OCR/page synchronization now compares existing Writer text with the prior Scan OCR text before updating; independent Writer edits are preserved and flagged as OCR-out-of-date. Added regression coverage for this data-preservation path.
