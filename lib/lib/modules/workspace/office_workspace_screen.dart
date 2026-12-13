@@ -492,6 +492,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       return;
     }
     final paths = rawPaths.cast<String>().toList();
+    final createdPagePaths = <String>[];
     for (final path in paths) {
       if (!await ScanDocumentService.isManagedScanAsset(
         path,
@@ -544,6 +545,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                               final scanDir = File(paths.first).parent;
                               final addedPage = File('${scanDir.path}/${DateTime.now().microsecondsSinceEpoch}_added.jpg');
                               await addedPage.writeAsBytes(normalized, flush: true);
+                              createdPagePaths.add(addedPage.path);
                               var recognized = '';
                               try {
                                 recognized = await PdfToDocumentService.recognizeImageBytes(
@@ -605,6 +607,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                 final scanDir = File(paths[index]).parent;
                                 final replacement = File('${scanDir.path}/${DateTime.now().microsecondsSinceEpoch}_replacement.jpg');
                                 await replacement.writeAsBytes(normalized, flush: true);
+                                createdPagePaths.add(replacement.path);
                                 var recognized = '';
                                 try {
                                   recognized = await PdfToDocumentService.recognizeImageBytes(
@@ -651,7 +654,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           ),
         ),
       );
-      if (result == null || !mounted) return;
+      if (result == null || !mounted) {
+        for (final path in createdPagePaths) {
+          try { final file = File(path); if (await file.exists()) await file.delete(); } catch (_) {}
+        }
+        return;
+      }
       if (result.isEmpty || result.length > ScanDocumentService.maxPages) {
         throw const FormatException('A scan must contain between 1 and 50 pages.');
       }
@@ -741,6 +749,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         ));
       }
     } catch (error) {
+      for (final path in createdPagePaths) {
+        try { final file = File(path); if (await file.exists()) await file.delete(); } catch (_) {}
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text((_bn ? 'পৃষ্ঠা সম্পাদনা ব্যর্থ: ' : 'Page editing failed: ') + error.toString()),
