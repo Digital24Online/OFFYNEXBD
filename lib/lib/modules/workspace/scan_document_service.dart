@@ -1007,15 +1007,18 @@ class ScanDocumentService {
 
     final recognizedPages = <String>[];
     final savedPageImages = <String>[];
+    final savedPageSizes = <Map<String, double>>[];
     var retainedImageBytes = 0;
     final imagePaths = (result.images ?? const <String>[]).take(pdf.pageCount);
     for (var index = 0; index < imagePaths.length; index++) {
       String? retainedPagePath;
+      var retainedPageSize = Map<String, double>.from(a4PortraitPageSize);
       try {
         final imageFile = File(imagePaths.elementAt(index));
         if (!await imageFile.exists()) {
           recognizedPages.add('');
           savedPageImages.add('');
+          savedPageSizes.add(retainedPageSize);
           continue;
         }
         final imageLength = await imageFile.length();
@@ -1037,6 +1040,7 @@ class ScanDocumentService {
           continue;
         }
         retainedImageBytes += imageBytes.length;
+        retainedPageSize = pageSizeForImageBytes(imageBytes);
         final pageCopy = File('${scansDirectory.path}/${fileName.replaceFirst('.pdf', '')}_page_${index + 1}.jpg');
         final pendingPage = File('${pageCopy.path}.pending');
         try {
@@ -1058,16 +1062,19 @@ class ScanDocumentService {
         );
         recognizedPages.add(text.trim());
         savedPageImages.add(retainedPagePath ?? '');
+        savedPageSizes.add(retainedPageSize);
       } catch (_) {
         // Preserve the PDF and page alignment when any single page fails OCR.
         recognizedPages.add('');
         savedPageImages.add(retainedPagePath ?? '');
+        savedPageSizes.add(retainedPageSize);
       }
     }
 
     while (recognizedPages.length < pdf.pageCount) {
       recognizedPages.add('');
       savedPageImages.add('');
+      savedPageSizes.add(Map<String, double>.from(a4PortraitPageSize));
     }
 
     return ScanCaptureResult(
@@ -1078,6 +1085,7 @@ class ScanDocumentService {
       recognizedText: combineRecognizedPages(recognizedPages),
       recognizedPages: List<String>.unmodifiable(recognizedPages),
       pageImagePaths: List<String>.unmodifiable(savedPageImages),
+      pageSizes: List<Map<String, double>>.unmodifiable(savedPageSizes),
     );
   }
 }
