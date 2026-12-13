@@ -45,7 +45,7 @@ permission directly.
 ## Local history, files and backup
 
 - Scan records are stored in the Scan workspace's versioned local preferences.
-- Records can be searched, exported/imported as JSON, previewed, printed, shared, and deleted. JSON interchange carries history metadata only; all device-local file paths supplied by an imported JSON are discarded and never trusted as attachments.
+- Records can be searched, exported/imported as JSON, previewed, printed, shared, and deleted. JSON interchange carries history metadata only; local PDF/page-image paths are omitted from exports and any device-local paths supplied by an imported JSON are discarded.
 - Use the Cloud workspace's portable .offynex backup to transfer Scan PDFs, editable page images, Scan history and Writer references. The current portable archive limit is 25 MB; larger archives fail explicitly rather than silently omitting scan assets.
 - Captured PDFs and retained page images are included by the portable workspace backup service.
 - OCR-created Writer documents can reference the same saved scan PDF. Removing
