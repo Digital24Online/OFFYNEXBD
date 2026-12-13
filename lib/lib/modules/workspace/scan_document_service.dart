@@ -93,6 +93,21 @@ class ScanDocumentService {
     return normalized;
   }
 
+  static bool isPdfBytes(Uint8List bytes) =>
+      bytes.length >= 5 &&
+      bytes[0] == 0x25 &&
+      bytes[1] == 0x50 &&
+      bytes[2] == 0x44 &&
+      bytes[3] == 0x46 &&
+      bytes[4] == 0x2D;
+
+  static bool isJpegBytes(Uint8List bytes) =>
+      bytes.length >= 4 &&
+      bytes[0] == 0xFF &&
+      bytes[1] == 0xD8 &&
+      bytes[bytes.length - 2] == 0xFF &&
+      bytes.last == 0xD9;
+
   /// Validates retained native-scan page bytes before they are written to disk.
   /// The aggregate cap prevents a multi-page scan from exhausting app memory/storage.
   static void validateNativePageImages(List<Uint8List> pages) {
@@ -101,8 +116,8 @@ class ScanDocumentService {
     }
     var totalBytes = 0;
     for (final page in pages) {
-      if (page.isEmpty || page.length > 30 * 1024 * 1024) {
-        throw const FormatException('A scan page image is empty or exceeds 30 MB.');
+      if (page.length > 30 * 1024 * 1024 || !isJpegBytes(page)) {
+        throw const FormatException('A scan page image is not a valid JPEG or exceeds 30 MB.');
       }
       if (page.length > 50 * 1024 * 1024 - totalBytes) {
         throw const FormatException('Scan page images exceed the 50 MB combined limit.');
@@ -185,7 +200,10 @@ class ScanDocumentService {
     if (result == null) return null;
     final pdfValue = result['pdf'];
     final rawImages = result['images'];
-    if (pdfValue is! Uint8List || rawImages is! List || rawImages.isEmpty) {
+    if (pdfValue is! Uint8List ||
+        !isPdfBytes(pdfValue) ||
+        rawImages is! List ||
+        rawImages.isEmpty) {
       throw const FormatException('iOS scanner returned an invalid document.');
     }
     if (rawImages.length > maxPages ||
@@ -354,7 +372,9 @@ class ScanDocumentService {
       throw const FormatException('স্ক্যান PDF খালি অথবা ৫০ MB-এর বেশি।');
     }
     final pdfBytes = await sourcePdf.readAsBytes();
-    if (pdfBytes.length != pdfLength || pdfBytes.isEmpty || pdfBytes.length > maxPdfBytes) {
+    if (pdfBytes.length != pdfLength ||
+        !isPdfBytes(pdfBytes) ||
+        pdfBytes.length > maxPdfBytes) {
       throw const FormatException('স্ক্যান PDF খালি অথবা ৫০ MB-এর বেশি।');
     }
 
@@ -381,7 +401,7 @@ class ScanDocumentService {
           continue;
         }
         final imageLength = await imageFile.length();
-        if (imageLength <= 0 ||
+        if (imageLength < 4 ||
             imageLength > 30 * 1024 * 1024 ||
             imageLength > 50 * 1024 * 1024 - retainedImageBytes) {
           recognizedPages.add('');
@@ -390,7 +410,7 @@ class ScanDocumentService {
         }
         final imageBytes = await imageFile.readAsBytes();
         if (imageBytes.length != imageLength ||
-            imageBytes.isEmpty ||
+            !isJpegBytes(imageBytes) ||
             imageBytes.length > 30 * 1024 * 1024 ||
             imageBytes.length > 50 * 1024 * 1024 - retainedImageBytes) {
           recognizedPages.add('');
