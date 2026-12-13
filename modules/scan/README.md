@@ -86,3 +86,4 @@ Desktop webcam edge detection, perspective rectification, manual fallback and op
 - Unsupported image-stream formats or stream-start failures leave the manual shutter available. Captured stills continue through perspective correction and the manual-crop fallback.
 - Frame analysis samples a fixed 12×9 grid with row-stride handling, keeping per-frame work bounded. Source regression tests cover stable frames, movement reset, padded row stride, truncated frames and reset behavior.
 - This is source-level implementation. Real Windows/macOS webcam stream behavior and auto-capture quality still need physical-device acceptance.
+- Desktop webcam capture now lets users choose among connected cameras instead of silently selecting the first device.
