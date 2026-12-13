@@ -488,7 +488,7 @@ class WriterTableEmbedBuilder extends EmbedBuilder {
             ),
           ),
           if (tableError != null)
-            Text(tableError!)
+            Text(tableError)
           else if (rows.isEmpty)
             Text(_t('টেবিল খালি', 'Empty table'))
           else
