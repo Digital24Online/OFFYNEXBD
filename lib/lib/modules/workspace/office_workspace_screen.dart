@@ -1279,7 +1279,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             edit.brightness != 1 ||
             edit.contrast != 1 ||
             edit.blackAndWhite ||
-            edit.removeShadows;
+            edit.removeShadows ||
+            edit.reduceGlare;
         if (!changed) continue;
 
         final sourceFile = File(sourcePath);
@@ -2385,7 +2386,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         );
       }
       if (!mounted) return;
-      await _restoreBackupData(data);
+      await _restoreBackupData(data, alreadyConfirmed: !isJsonBackup);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
