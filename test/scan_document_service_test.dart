@@ -80,6 +80,20 @@ void main() {
       expect(ScanDocumentService.isPageImageReferencedByScanRecords(image, const []), isFalse);
       expect(ScanDocumentService.isPdfReferencedByScanRecords(' ', records), isFalse);
       expect(ScanDocumentService.isPageImageReferencedByScanRecords(' ', records), isFalse);
+      expect(
+        ScanDocumentService.isPageImageReferencedByWriterDocuments(image, [
+          {
+            'content': [
+              {'insert': {'image': image}},
+            ],
+          },
+        ]),
+        isTrue,
+      );
+      expect(
+        ScanDocumentService.isPageImageReferencedByWriterDocuments(image, const []),
+        isFalse,
+      );
     });
 
     test('removes only the final PDF extension from scan display titles', () {
