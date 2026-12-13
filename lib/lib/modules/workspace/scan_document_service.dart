@@ -559,7 +559,7 @@ class ScanDocumentService {
     final conversion = await PdfToDocumentService.convert(
       bytes,
       sourceName: sourceName,
-      runOcr: true,
+      runOcr: false,
       ocrLanguage: ocrLanguage,
       allowEmptyText: true,
     );
@@ -599,7 +599,7 @@ class ScanDocumentService {
     final createdPageFiles = <File>[];
     final pendingPageFiles = <File>[];
     final shouldRasterizePages =
-        conversion.imageCount > 0 && (conversion.ocrUsed || extractedText.isEmpty);
+        conversion.imageCount > 0 && extractedText.isEmpty;
     if (shouldRasterizePages) {
       var totalImageBytes = 0;
       var pageIndex = 0;
