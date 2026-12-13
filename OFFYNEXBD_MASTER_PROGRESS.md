@@ -2676,3 +2676,11 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Android/iOS native cropper output now enters the same final page-image adjustment stage as desktop webcam/imported images. Brightness, contrast, monochrome and shadow correction are therefore available through one shared transform across supported platforms.
 
 - Desktop webcam and physical-scanner temporary files are now registered for cleanup immediately when each page is captured/created, before later file I/O or OCR can fail. A mid-session scanner/webcam error no longer loses the cleanup list for already captured pages.
+
+## Desktop webcam automatic document correction — 2026-12-13
+
+- Added a bounded desktop webcam image processor that downsamples frames for edge analysis, finds a conservative convex four-corner document boundary, and applies a perspective homography to produce a flattened page image.
+- Integrated the processor into the existing Windows/macOS webcam capture path. Corrected images are staged as temporary derivatives; the original capture is retained for cleanup, and ambiguous/low-contrast frames fall back unchanged to the existing manual crop/rotation editor.
+- Added regression-test source for a synthetic skewed paper quadrilateral, a no-document fallback frame, and invalid input handling. Tests were not executed because the user explicitly excluded Tests, Analyze, Signing Key verification, CI, Android Release Build, APK Signature verification and APK Package verification during this implementation phase.
+- Remaining Scan acceptance requires real Windows/macOS webcam and WIA/ImageCaptureCore hardware checks, first-run permissions/cancellation/disconnection checks, and physical-device Bengali/English OCR quality evaluation. Glare reconstruction beyond the existing manual shadow flattening remains an identified limitation; source inspection cannot substitute for those hardware/quality acceptance steps.
+- Implementation commits: `ce94108` (processor), `2fff2cb` and `efa1a51` (webcam integration), `4098c8f` (regression tests), `9ae67ad` and `c139ac7` (Scan documentation), with follow-up source hardening commits `b6d4178`, `a8dce7b`, `d12f298`, and `84a9dde`.
