@@ -491,7 +491,11 @@ class PortableWorkspaceBackupService {
       return data;
     } catch (_) {
       for (final file in createdFiles) {
-        if (await file.exists()) await file.delete();
+        try {
+          if (await file.exists()) await file.delete();
+        } catch (_) {
+          // Continue rollback for remaining assets; preserve the original error.
+        }
       }
       rethrow;
     }
