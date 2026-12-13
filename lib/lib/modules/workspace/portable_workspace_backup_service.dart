@@ -350,7 +350,27 @@ class PortableWorkspaceBackupService {
               ? Directory('${scanDirectory.path}/PageImages')
               : scanDirectory;
       await directory.create(recursive: true);
-      final target = File('${directory.path}/offynex_restore_${stamp}_${restored.length}.$extension');
+      final canonicalDirectory = await directory.resolveSymbolicLinks();
+      if (!isImage) {
+        final canonicalScanRoot = await scanDirectory.resolveSymbolicLinks();
+        bool samePath(String first, String second) => Platform.isWindows
+            ? first.toLowerCase() == second.toLowerCase()
+            : first == second;
+        if (isPdf && !samePath(canonicalDirectory, canonicalScanRoot)) {
+          throw const FormatException('Portable Scan PDF restore folder is not the managed Scans directory.');
+        }
+        if (isScanPageImage) {
+          final pageParent = await Directory(canonicalDirectory)
+              .parent
+              .resolveSymbolicLinks();
+          if (!samePath(pageParent, canonicalScanRoot)) {
+            throw const FormatException('Portable Scan page-image restore folder escapes the managed Scans directory.');
+          }
+        }
+      }
+      final target = File(
+        '$canonicalDirectory${Platform.pathSeparator}offynex_restore_${stamp}_${restored.length}.$extension',
+      );
       // Register the target before writing so a partial disk write is also
       // removed by the rollback path if the filesystem runs out of space.
       createdFiles.add(target);
