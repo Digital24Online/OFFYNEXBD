@@ -32,7 +32,8 @@ permission directly.
   picker workflow; this is image-to-text OCR, not live camera document capture.
 - OCR is performed by the bundled Tesseract Bengali and English language data
   where the platform OCR plugin is supported. Windows OCR is explicitly
-  unsupported by the current PDF/OCR service.
+  unsupported by the current PDF/OCR service; the app reports this limitation
+  instead of silently creating an empty Writer document.
 - Native automatic edge detection and perspective correction are Android-only
   in the current dependency integration.
 
