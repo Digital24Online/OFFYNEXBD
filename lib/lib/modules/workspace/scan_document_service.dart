@@ -371,6 +371,7 @@ class ScanDocumentService {
     double contrast = 1,
     bool blackAndWhite = false,
     bool removeShadows = false,
+    bool reduceGlare = false,
   }) {
     if (sourceBytes.isEmpty || sourceBytes.length > maxOcrImageBytes) {
       throw const FormatException('Scan page image is empty or oversized.');
@@ -427,8 +428,11 @@ class ScanDocumentService {
     final shadowCorrected = removeShadows
         ? _flattenPageShadows(cropped)
         : cropped;
+    final glareReduced = reduceGlare
+        ? _reduceSmallGlare(shadowCorrected)
+        : shadowCorrected;
     final adjusted = img.adjustColor(
-      shadowCorrected,
+      glareReduced,
       brightness: brightness,
       contrast: contrast,
       saturation: blackAndWhite || removeShadows ? 0 : 1,
@@ -436,6 +440,51 @@ class ScanDocumentService {
     final output = Uint8List.fromList(img.encodePng(adjusted));
     if (output.isEmpty || output.length > maxOcrImageBytes) {
       throw const FormatException('Edited Scan page image exceeds 30 MB.');
+    }
+    return output;
+  }
+
+  /// Reduces isolated clipped highlights when nearby darker samples can
+  /// provide a conservative local estimate. Large, fully clipped glare areas
+  /// cannot be reconstructed and are intentionally left unchanged.
+  static img.Image _reduceSmallGlare(img.Image source) {
+    final output = img.Image.from(source);
+    for (var y = 2; y < source.height - 2; y++) {
+      for (var x = 2; x < source.width - 2; x++) {
+        final pixel = source.getPixel(x, y);
+        final red = pixel.r.toDouble();
+        final green = pixel.g.toDouble();
+        final blue = pixel.b.toDouble();
+        final luminance = 0.299 * red + 0.587 * green + 0.114 * blue;
+        final chroma = math.max(red, math.max(green, blue)) -
+            math.min(red, math.min(green, blue));
+        if (luminance < 245 || chroma > 22) continue;
+
+        final darker = <(double, double, double)>[];
+        for (final dy in const [-2, 0, 2]) {
+          for (final dx in const [-2, 0, 2]) {
+            if (dx == 0 && dy == 0) continue;
+            final neighbor = source.getPixel(x + dx, y + dy);
+            final nr = neighbor.r.toDouble();
+            final ng = neighbor.g.toDouble();
+            final nb = neighbor.b.toDouble();
+            final nl = 0.299 * nr + 0.587 * ng + 0.114 * nb;
+            if (nl < 220) darker.add((nr, ng, nb));
+          }
+        }
+        if (darker.length < 4) continue;
+        final rs = darker.map((p) => p.$1).toList()..sort();
+        final gs = darker.map((p) => p.$2).toList()..sort();
+        final bs = darker.map((p) => p.$3).toList()..sort();
+        final middle = darker.length ~/ 2;
+        output.setPixelRgb(
+          x,
+          y,
+          (red * 0.25 + rs[middle] * 0.75).round(),
+          (green * 0.25 + gs[middle] * 0.75).round(),
+          (blue * 0.25 + bs[middle] * 0.75).round(),
+        );
+      }
     }
     return output;
   }
