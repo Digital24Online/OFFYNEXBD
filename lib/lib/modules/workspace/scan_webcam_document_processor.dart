@@ -136,10 +136,10 @@ class ScanWebcamDocumentProcessor {
 
     final sums = hull.map((p) => p.x + p.y).toList();
     final differences = hull.map((p) => p.x - p.y).toList();
-    final tl = hull[sums.indexOf(sums.reduce(math.min))];
-    final br = hull[sums.indexOf(sums.reduce(math.max))];
-    final tr = hull[differences.indexOf(differences.reduce(math.max))];
-    final bl = hull[differences.indexOf(differences.reduce(math.min))];
+    final tl = hull[sums.indexOf(sums.reduce((a, b) => math.min(a, b).toDouble()))];
+    final br = hull[sums.indexOf(sums.reduce((a, b) => math.max(a, b).toDouble()))];
+    final tr = hull[differences.indexOf(differences.reduce((a, b) => math.max(a, b).toDouble()))];
+    final bl = hull[differences.indexOf(differences.reduce((a, b) => math.min(a, b).toDouble()))];
     final ordered = <_Point>[tl, tr, br, bl];
     if (ordered.toSet().length != 4) return null;
 
