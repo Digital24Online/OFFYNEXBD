@@ -2713,3 +2713,10 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - The original captured PDF remains the canonical saved document; OCR continues from the original input image bytes. Missing, invalid, or oversized derivatives leave a null page-image slot and do not discard the PDF/OCR result.
 - This closes a source-level gap where a successfully saved Scan PDF could lack editable page images after image-based capture. Analyze and Tests remain excluded and were not run.
 - Commits: `bfa5181` (shared capture preservation), `7967313` (Scan specification).
+
+## Scan remaining-scope accuracy update — 2026-12-13
+
+- Updated Scan specification to distinguish implemented desktop webcam edge detection/perspective correction from still-unimplemented continuous frame-stability auto-capture. Desktop webcam capture currently uses a user-triggered shutter.
+- Confirmed remaining source-external acceptance is real Windows WIA/macOS ImageCaptureCore and webcam hardware behavior, permissions/cancellation/disconnection, physical-device OCR quality, and large/fully clipped glare reconstruction.
+- No Analyze, Tests, Signing Key, CI, Android Release Build, APK Signature, or APK Package checks were run.
+- Commit: `5fb8fbe`.
