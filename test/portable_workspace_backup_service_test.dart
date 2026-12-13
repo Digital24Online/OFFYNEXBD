@@ -422,4 +422,35 @@ void main() {
   });
 
 
+
+  test('portable restore rejects asset tokens assigned to the wrong Scan field', () async {
+    final root = await Directory.systemTemp.createTemp('offynex-portable-asset-role-');
+    try {
+      final manifest = utf8.encode(WorkspaceBackupCodec.encode({
+        'offynex_workspace_scan_v1': jsonEncode([
+          {
+            'id': 'wrong-pdf-kind',
+            'scanPdfPath': 'offynex-asset://scan-page-images/asset_1.png',
+          },
+        ]),
+      }));
+      final archive = Archive()
+        ..addFile(ArchiveFile('manifest.json', manifest.length, manifest))
+        ..addFile(ArchiveFile('scan-page-images/asset_1.png', 10, [
+          0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2,
+        ]));
+      await expectLater(
+        PortableWorkspaceBackupService.importArchive(
+          Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+          writerImageDirectory: Directory('${root.path}/images'),
+          scanDirectory: Directory('${root.path}/scans'),
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
+
+
 }
