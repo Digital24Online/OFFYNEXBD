@@ -358,6 +358,7 @@ class ScanDocumentService {
     final pageFiles = <File>[];
     final normalizedPages = <Uint8List>[];
     final pdf = pw.Document();
+    late final Uint8List pdfBytes;
     var totalNormalizedBytes = 0;
 
     try {
@@ -384,7 +385,7 @@ class ScanDocumentService {
         ));
       }
 
-      final pdfBytes = Uint8List.fromList(await pdf.save());
+      pdfBytes = Uint8List.fromList(await pdf.save());
       if (!isPdfBytes(pdfBytes) || pdfBytes.length > maxPdfBytes) {
         throw const FormatException('Generated multi-page scan PDF is invalid or exceeds 50 MB.');
       }
@@ -414,7 +415,7 @@ class ScanDocumentService {
       }
     }
     return ScanCaptureResult(
-      pdfBytes: Uint8List.fromList(await pdfFile.readAsBytes()),
+      pdfBytes: pdfBytes,
       pdfPath: pdfFile.path,
       fileName: '$baseName.pdf',
       pageCount: pageFiles.length,
