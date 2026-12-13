@@ -306,21 +306,35 @@ class ScanDocumentService {
   /// Deletes a saved scan PDF only when its canonical path remains inside
   /// OFFYNEXBD's managed Scans directory. Symlink escapes and external files
   /// are deliberately left untouched.
-  static Future<void> deleteManagedScanPdf(String? rawPath) async {
-    if (rawPath == null || rawPath.trim().isEmpty) return;
-    final documents = await getApplicationDocumentsDirectory();
-    final managedDirectory = Directory('${documents.path}/OFFYNEXBD/Scans');
-    if (!await managedDirectory.exists()) return;
+  /// Resolves a Scan PDF only when it is a real PDF inside the managed
+  /// OFFYNEXBD Scans directory. Used by open/share/print as well as deletion.
+  static Future<File?> resolveManagedScanPdf(String? rawPath) async {
+    if (rawPath == null || rawPath.trim().isEmpty) return null;
     try {
+      final documents = await getApplicationDocumentsDirectory();
+      final managedDirectory = Directory('${documents.path}/OFFYNEXBD/Scans');
+      if (!await managedDirectory.exists()) return null;
       final root = await managedDirectory.resolveSymbolicLinks();
       final file = File(rawPath);
-      if (!await file.exists()) return;
+      if (!await file.exists()) return null;
       final canonical = await file.resolveSymbolicLinks();
-      if (!canonical.startsWith('$root${Platform.pathSeparator}')) return;
-      if (!canonical.toLowerCase().endsWith('.pdf')) return;
-      await File(canonical).delete();
+      if (!canonical.startsWith('$root${Platform.pathSeparator}') ||
+          !canonical.toLowerCase().endsWith('.pdf')) {
+        return null;
+      }
+      return File(canonical);
     } catch (_) {
-      // Cleanup must never remove an unverified path or hide the primary error.
+      return null;
+    }
+  }
+
+  static Future<void> deleteManagedScanPdf(String? rawPath) async {
+    final file = await resolveManagedScanPdf(rawPath);
+    if (file == null) return;
+    try {
+      await file.delete();
+    } catch (_) {
+      // Cleanup must never hide the primary error.
     }
   }
 
