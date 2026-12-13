@@ -70,6 +70,31 @@ class ScanDocumentService {
     );
   }
 
+  /// Shared archive assets may be referenced by more than one Scan record.
+  /// Keep their canonical PDF and page images until the final record is removed.
+  static bool isPdfReferencedByScanRecords(
+    String pdfPath,
+    Iterable<Map<String, dynamic>> scanRecords,
+  ) {
+    final normalizedPath = pdfPath.trim();
+    if (normalizedPath.isEmpty) return false;
+    return scanRecords.any(
+      (record) => record['scanPdfPath'] == normalizedPath,
+    );
+  }
+
+  static bool isPageImageReferencedByScanRecords(
+    String imagePath,
+    Iterable<Map<String, dynamic>> scanRecords,
+  ) {
+    final normalizedPath = imagePath.trim();
+    if (normalizedPath.isEmpty) return false;
+    return scanRecords.any((record) {
+      final paths = record['pageImagePaths'];
+      return paths is List && paths.any((path) => path == normalizedPath);
+    });
+  }
+
   /// Writer records may store a scan PDF path in legacy metadata or inside a
   /// Quill Delta embed (for example, an image/file source). Walk the complete
   /// JSON-compatible record instead of checking only one metadata key.
