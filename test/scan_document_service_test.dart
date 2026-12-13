@@ -96,6 +96,28 @@ void main() {
       );
     });
 
+    test('rebuilds a multi-page PDF from edited page images in page order', () async {
+      final first = img.Image(width: 8, height: 4);
+      first.setPixelRgb(1, 1, 20, 40, 60);
+      final second = img.Image(width: 4, height: 8);
+      second.setPixelRgb(1, 1, 80, 100, 120);
+      final firstBytes = Uint8List.fromList(img.encodePng(first));
+      final secondBytes = Uint8List.fromList(img.encodePng(second));
+      final pdf = await ScanDocumentService.buildPdfFromPageImages([
+        firstBytes,
+        secondBytes,
+      ]);
+      expect(await PdfToDocumentService.readPageCount(pdf), 2);
+      expect(
+        () => ScanDocumentService.validateCapturedPdf(pdf, 2),
+        returnsNormally,
+      );
+      expect(
+        () => ScanDocumentService.buildPdfFromPageImages(const []),
+        throwsFormatException,
+      );
+    });
+
     test('removes only the final PDF extension from scan display titles', () {
       expect(ScanDocumentService.displayTitleFromPdfFileName('scan.pdf'), 'scan');
       expect(ScanDocumentService.displayTitleFromPdfFileName('SCAN.PDF'), 'SCAN');
