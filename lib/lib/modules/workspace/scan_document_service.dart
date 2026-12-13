@@ -658,6 +658,54 @@ class ScanDocumentService {
     return grayscale;
   }
 
+  /// Rebuilds a scan PDF from the current ordered page-image copies.
+  /// The caller must only use this when every page image is available.
+  static Future<Uint8List> buildPdfFromPageImages(
+    List<Uint8List> pageImages,
+  ) async {
+    if (pageImages.isEmpty || pageImages.length > maxPages) {
+      throw FormatException('A rebuilt Scan PDF must contain 1 to $maxPages pages.');
+    }
+    final document = pw.Document();
+    for (var index = 0; index < pageImages.length; index++) {
+      final bytes = pageImages[index];
+      if (bytes.isEmpty ||
+          bytes.length > maxOcrImageBytes ||
+          !PdfToDocumentService.hasValidImageSignature(bytes, 'page.png')) {
+        throw FormatException('Edited Scan page ${index + 1} is invalid or oversized.');
+      }
+      final decoded = img.decodeImage(bytes);
+      if (decoded == null ||
+          decoded.width < 1 ||
+          decoded.height < 1 ||
+          decoded.width > 20000 ||
+          decoded.height > 20000 ||
+          decoded.width * decoded.height > 40000000) {
+        throw FormatException('Edited Scan page ${index + 1} has invalid dimensions.');
+      }
+      document.addPage(pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(24),
+        build: (_) => pw.Center(
+          child: pw.Image(pw.MemoryImage(bytes), fit: pw.BoxFit.contain),
+        ),
+      ));
+    }
+    final pdfBytes = Uint8List.fromList(await document.save());
+    validateCapturedPdf(pdfBytes, pageImages.length);
+    return pdfBytes;
+  }
+
+  static Future<String> saveEditedScanPdf(
+    Uint8List bytes, {
+    required String sourceName,
+  }) async {
+    final pageCount = await PdfToDocumentService.readPageCount(bytes);
+    validateCapturedPdf(bytes, pageCount);
+    final saved = await _savePdf(bytes, preferredName: sourceName);
+    return saved.path;
+  }
+
   static Future<File> _savePdf(
     Uint8List bytes, {
     String? preferredName,
