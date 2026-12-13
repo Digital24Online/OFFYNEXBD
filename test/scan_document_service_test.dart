@@ -63,6 +63,21 @@ void main() {
       }
     });
 
+    test('rotates a supported scan page and rejects unsupported angles', () {
+      const jpegBase64 = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAACAAIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3/9oADAMBAAIRAxEAPwD9U6KKKAP/2Q==';
+      final rotated = ScanDocumentService.rotateJpeg(
+        Uint8List.fromList(base64Decode(jpegBase64)),
+      );
+      expect(rotated.sublist(0, 2), [0xFF, 0xD8]);
+      expect(
+        () => ScanDocumentService.rotateJpeg(
+          Uint8List.fromList(base64Decode(jpegBase64)),
+          degrees: 45,
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
     test('rejects empty or oversized image bytes before image decoding', () {
       expect(
         () => ScanDocumentService.normalizeImageToJpeg(Uint8List(0)),
