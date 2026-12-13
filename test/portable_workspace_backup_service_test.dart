@@ -380,4 +380,46 @@ void main() {
   });
 
 
+
+  test('portable backup preserves both active and original Scan PDF files', () async {
+    final root = await Directory.systemTemp.createTemp('offynex-portable-source-pdf-');
+    final scans = Directory('${root.path}/scans');
+    try {
+      await scans.create(recursive: true);
+      final activeBytes = Uint8List.fromList([37, 80, 68, 70, 45, 49, 46, 55, 10, 65]);
+      final sourceBytes = Uint8List.fromList([37, 80, 68, 70, 45, 49, 46, 54, 10, 66]);
+      final active = File('${scans.path}/active.pdf');
+      final original = File('${scans.path}/original.pdf');
+      await active.writeAsBytes(activeBytes);
+      await original.writeAsBytes(sourceBytes);
+      final archive = await PortableWorkspaceBackupService.exportArchive({
+        'offynex_workspace_scan_v1': jsonEncode([
+          {
+            'id': 'scan-with-original',
+            'scanPdfPath': active.path,
+            'sourceScanPdfPath': original.path,
+          },
+        ]),
+      },
+        writerImageDirectory: Directory('${root.path}/images'),
+        scanDirectory: scans,
+      );
+      final restored = await PortableWorkspaceBackupService.importArchive(
+        archive,
+        writerImageDirectory: Directory('${root.path}/restored-images'),
+        scanDirectory: Directory('${root.path}/restored-scans'),
+      );
+      final records = jsonDecode(restored['offynex_workspace_scan_v1']! as String) as List;
+      final record = records.single as Map;
+      final restoredActive = File(record['scanPdfPath'] as String);
+      final restoredOriginal = File(record['sourceScanPdfPath'] as String);
+      expect(await restoredActive.readAsBytes(), activeBytes);
+      expect(await restoredOriginal.readAsBytes(), sourceBytes);
+      expect(restoredActive.path, isNot(restoredOriginal.path));
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
+
+
 }
