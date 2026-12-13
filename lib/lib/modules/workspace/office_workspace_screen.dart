@@ -611,11 +611,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                   allowedExtensions: const ['jpg', 'jpeg', 'png', 'bmp'],
                                 );
                                 if (picked == null) return;
-                                if (picked.size <= 0 || picked.size > 30 * 1024 * 1024) {
+                                final pickedLength = await picked.length();
+                                if (pickedLength == null || pickedLength <= 0 || pickedLength > 30 * 1024 * 1024) {
                                   throw const FormatException('Image must be between 1 byte and 30 MB.');
                                 }
                                 final bytes = await picked.readAsBytes();
-                                if (bytes.length != picked.size) {
+                                if (bytes.length != pickedLength) {
                                   throw FileSystemException('Selected image changed while being read.', picked.name);
                                 }
                                 final normalized = ScanDocumentService.normalizeImageToJpeg(bytes);
@@ -694,7 +695,6 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                             : originalOcr[index],
                             maxLines: 1, overflow: TextOverflow.ellipsis),
                         trailing: Wrap(
-                          mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
                               tooltip: _bn ? 'Crop ও Image Adjust' : 'Crop and adjust image',
@@ -829,11 +829,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                     allowedExtensions: const ['jpg', 'jpeg', 'png', 'bmp'],
                                   );
                                   if (picked == null) return;
-                                  if (picked.size <= 0 || picked.size > 30 * 1024 * 1024) {
+                                  final pickedLength = await picked.length();
+                                  if (pickedLength == null || pickedLength <= 0 || pickedLength > 30 * 1024 * 1024) {
                                     throw const FormatException('Image must be between 1 byte and 30 MB.');
                                   }
                                   final bytes = await picked.readAsBytes();
-                                  if (bytes.length != picked.size) {
+                                  if (bytes.length != pickedLength) {
                                     throw FileSystemException('Selected image changed while being read.', picked.name);
                                   }
                                   final normalized = ScanDocumentService.normalizeImageToJpeg(bytes);
@@ -1185,11 +1186,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         allowedExtensions: const ['jpg', 'jpeg', 'png', 'bmp'],
       );
       if (file == null) return;
-      if (file.size <= 0 || file.size > 30 * 1024 * 1024) {
+      final fileLength = await file.length();
+      if (fileLength == null || fileLength <= 0 || fileLength > 30 * 1024 * 1024) {
         throw const FormatException('Image must be between 1 byte and 30 MB.');
       }
       final bytes = await file.readAsBytes();
-      if (bytes.length != file.size) {
+      if (bytes.length != fileLength) {
         throw const FileSystemException('Selected image changed while being read.');
       }
       final captured = await ScanDocumentService.captureImageBytes(
@@ -1280,11 +1282,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         allowedExtensions: const ['pdf'],
       );
       if (picked == null) return;
-      if (picked.size <= 0 || picked.size > ScanDocumentService.maxPdfBytes) {
+      final pickedLength = await picked.length();
+      if (pickedLength == null || pickedLength <= 0 || pickedLength > ScanDocumentService.maxPdfBytes) {
         throw const FormatException('PDF must be between 1 byte and 50 MB.');
       }
       final bytes = await picked.readAsBytes();
-      if (bytes.length != picked.size) {
+      if (bytes.length != pickedLength) {
         throw const FileSystemException('Selected PDF changed while being read.');
       }
       captured = await ScanDocumentService.captureImportedPdf(
@@ -1426,7 +1429,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         final picture = await controller.takePicture();
         final bytes = await picture.readAsBytes();
         try {
-          await picture.delete();
+          final temporaryPicture = File(picture.path);
+          if (await temporaryPicture.exists()) await temporaryPicture.delete();
         } catch (_) {}
         final corrected = ScanWebcamDocumentProcessor.process(bytes);
         if (requireDocumentBoundary && !corrected.detected) {
@@ -1698,21 +1702,21 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     final selected = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['jpg', 'jpeg', 'png', 'bmp'],
-      allowMultiple: true,
     );
-    if (selected == null || selected.files.isEmpty) return const [];
-    if (selected.files.length > ScanDocumentService.maxPages) {
+    if (selected.isEmpty) return const [];
+    if (selected.length > ScanDocumentService.maxPages) {
       throw FormatException('You can import up to ${ScanDocumentService.maxPages} images.');
     }
     final images = <({String name, Uint8List bytes})>[];
     var totalBytes = 0;
-    for (final file in selected.files) {
-      if (file.size <= 0 || file.size > 30 * 1024 * 1024 ||
-          file.size > 50 * 1024 * 1024 - totalBytes) {
+    for (final file in selected) {
+      final fileLength = await file.length();
+      if (fileLength == null || fileLength <= 0 || fileLength > 30 * 1024 * 1024 ||
+          fileLength > 50 * 1024 * 1024 - totalBytes) {
         throw const FormatException('Each image must be at most 30 MB and all images together at most 50 MB.');
       }
       final bytes = await file.readAsBytes();
-      if (bytes.length != file.size) {
+      if (bytes.length != fileLength) {
         throw FileSystemException('Selected image changed while being read.', file.name);
       }
       totalBytes += bytes.length;
