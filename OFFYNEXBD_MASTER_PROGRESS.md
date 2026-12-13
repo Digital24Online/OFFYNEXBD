@@ -1842,7 +1842,7 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] Added a widget regression case covering Bengali OCR correction and Scan-to-Writer synchronization.
 - [x] Scan PDF deletion now retains files when Writer reference inspection is blocked by a damaged Writer library; added a widget regression case for this recovery-safe path.
 - [x] Scan JSON import drops unavailable device-local PDF paths and clearly distinguishes metadata-only JSON export from the portable .offynex backup that carries PDF assets.
-- [x] Updated the Scan module README to describe the actual Android ML Kit workflow, non-Android image-picker route, platform OCR limitations, local history/export/import/share/delete, portable backup coverage and the explicit absence of online Scan cloud sync.
+- [x] Updated the Scan module README to describe the Android ML Kit and iOS VisionKit workflows, desktop image-import route, platform OCR limitations, local history/export/import/share/delete, portable backup coverage and the explicit absence of online Scan cloud sync.
 - [x] Scan PDF and Writer attachment paths continue to be included in the existing portable .offynex backup/restore workflow.
 - [x] Added post-capture Android page reorder, image replacement and page deletion; edited page images regenerate the scan PDF and update the linked Writer copy. Editable page images are included in portable backup/restore.
 - [x] Page-edit persistence now uses a rollback copy of the original PDF and restores Scan/Writer records if the multi-store save fails; Writer reference data is preflighted before page mutation.
@@ -1850,7 +1850,7 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] Scan library cards now use the document-scanner icon instead of the generic AI icon; Windows OCR unsupported behavior is documented as an explicit platform limitation.
 - [x] Non-Android image import now creates a real one-page PDF and Scan-history record with a retained editable page image; OCR text is handed to Writer where the platform engine is available. Windows still retains PDF/page data with OCR marked unavailable.
 - [x] Image import and replacement normalize supported formats to bounded JPEG data before PDF generation, with image dimension guards.
-- [ ] Remaining Scan implementation gaps: native camera capture parity on iOS/Windows/macOS, Windows OCR support, and online synchronization. Physical-device and Play-services acceptance also remains separate.
+- [ ] Remaining Scan implementation gaps: native camera capture on Windows/macOS, Windows OCR support, and online synchronization. Physical-device and Play-services acceptance also remains separate.
 - [ ] Analyze, automated tests, signing-key checks, CI, Android release build, APK signature verification and APK package verification were intentionally excluded from this source batch as directed.
 - Source commits: 30165725b94ce884b7e3ce10b35c31862da3b92a, 66291224abea4d3bdf6ba98276bba4d022f0e022, 505ba0f6852459c29011c186c386f07a200400f8, ec429cdadcac515efd60c8d7a41af0de5b21b6a7.
 
@@ -1858,8 +1858,8 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 ### Scan follow-up implementation — 2026-12-13 (continued)
 - [x] Retained OCR text per page in capture order, including empty slots for pages whose image is missing, oversized or fails OCR; page processing is isolated so one failed page does not discard the saved PDF.
 - [x] Enforced the native scanner's 1–50 page output bound and aligned OCR image processing to the PDF page count.
-- [x] Scan workspace now distinguishes Android native document capture from non-Android image-picker OCR in its action label and displays page count/OCR status in saved records.
-- [x] Scan JSON export is explicitly metadata-only. Import removes stale device-local PDF paths when the referenced file is unavailable; the portable .offynex backup remains the PDF-preserving cross-device transfer route.
+- [x] Scan workspace distinguishes Android/iOS native document capture from desktop image import and displays page count/OCR status in saved records.
+- [x] Scan JSON export is explicitly metadata-only. Scan JSON import strips all device-local PDF and page-image paths; the portable .offynex backup remains the PDF-preserving cross-device transfer route.
 - [x] Portable backup regression coverage now verifies that a PDF shared by a Scan history record and a Writer document is restored to one common path.
 - [ ] The added/updated regression sources remain unexecuted because Analyze and Tests were explicitly excluded from this batch.
 - Latest Scan source commit: b7b23aa8a24380eb23ea9d5b00aaa07791786c75.
