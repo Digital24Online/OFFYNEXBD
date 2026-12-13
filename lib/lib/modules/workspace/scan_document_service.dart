@@ -70,6 +70,17 @@ class ScanDocumentService {
     );
   }
 
+  static bool isPageImageReferencedByWriterDocuments(
+    String imagePath,
+    Iterable<Map<String, dynamic>> writerDocuments,
+  ) {
+    final normalizedPath = imagePath.trim();
+    if (normalizedPath.isEmpty) return false;
+    return writerDocuments.any(
+      (document) => _containsPathReference(document, normalizedPath),
+    );
+  }
+
   /// Shared archive assets may be referenced by more than one Scan record.
   /// Keep their canonical PDF and page images until the final record is removed.
   static bool isPdfReferencedByScanRecords(
