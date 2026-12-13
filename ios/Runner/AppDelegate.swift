@@ -40,7 +40,9 @@ import VisionKit
         ))
         return
       }
-      let coordinator = DocumentScannerCoordinator(result: result)
+      let coordinator = DocumentScannerCoordinator(result: result) { [weak self] in
+        self?.documentScanner = nil
+      }
       self?.documentScanner = coordinator
       coordinator.present(from: presenter)
     }
@@ -68,9 +70,11 @@ import VisionKit
 private final class DocumentScannerCoordinator: NSObject, VNDocumentCameraViewControllerDelegate {
   private var result: FlutterResult?
   private weak var presenter: UIViewController?
+  private let onFinish: () -> Void
 
-  init(result: @escaping FlutterResult) {
+  init(result: @escaping FlutterResult, onFinish: @escaping () -> Void) {
     self.result = result
+    self.onFinish = onFinish
   }
 
   func present(from presenter: UIViewController) {
@@ -153,5 +157,6 @@ private final class DocumentScannerCoordinator: NSObject, VNDocumentCameraViewCo
     let callback = result
     result = nil
     callback?(value)
+    onFinish()
   }
 }
