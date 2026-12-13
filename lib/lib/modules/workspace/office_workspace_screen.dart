@@ -300,15 +300,27 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     }
     final path = item['scanPdfPath'];
     if (widget.module == 'Scan' && path is String && path.isNotEmpty) {
+      // OCR-created Writer documents reuse this exact PDF path. Keep the file
+      // when any Writer record still points to it; otherwise deleting a Scan
+      // history entry would leave a broken attachment in Writer.
       try {
-        final file = File(path);
-        if (await file.exists()) {
-          await file.delete();
+        final writerDocuments = await loadDocuments();
+        final isStillInUse =
+            ScanDocumentService.isPdfReferencedByWriterDocuments(
+          path,
+          writerDocuments,
+        );
+        if (!isStillInUse) {
+          final file = File(path);
+          if (await file.exists()) await file.delete();
         }
       } catch (error) {
+        // If reference inspection fails, prefer retaining the file to data loss.
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text((_bn ? 'তালিকা থেকে সরানো হয়েছে; PDF মুছতে পারেনি: ' : 'Removed from list; PDF delete failed: ') + error.toString()),
+            content: Text((_bn
+                ? 'Scan ইতিহাস থেকে সরানো হয়েছে; Writer-এর সংযুক্তি নিরাপদ রাখতে PDF ফাইল রাখা হয়েছে: '
+                : 'Removed from Scan history; kept the PDF because Writer references could not be checked safely: ') + error.toString()),
           ));
         }
       }
