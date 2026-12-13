@@ -1637,6 +1637,26 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
 
   Future<void> _restoreOriginalScanPdf(Map<String, dynamic> item) async {
     if (_workspaceDataBlocked) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_bn ? 'মূল PDF ফিরিয়ে আনবেন?' : 'Restore original PDF?'),
+        content: Text(_bn
+            ? 'সক্রিয় PDF মূল সংস্করণে ফিরে যাবে। অন্য কোনো Writer/Scan রেকর্ড ব্যবহার না করলে সম্পাদিত PDF মুছে যেতে পারে।'
+            : 'The original becomes the active PDF. The edited PDF may be deleted if no other Writer or Scan record references it.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(_bn ? 'বাতিল' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(_bn ? 'পুনরুদ্ধার' : 'Restore'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     final originalPath = item['sourceScanPdfPath']?.toString();
     final originalFile =
         await ScanDocumentService.resolveManagedScanPdf(originalPath);
