@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_localizations/flutter_localizations.dart' hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_quill/flutter_quill.dart';
@@ -178,7 +177,6 @@ void main() {
     final delta = editor.controller.document.toDelta().toJson();
     expect(
       delta.any((operation) =>
-          operation is Map &&
           operation['insert'] is Map &&
           (operation['insert'] as Map).containsKey('offynexbd-writer-page-break')),
       isTrue,
