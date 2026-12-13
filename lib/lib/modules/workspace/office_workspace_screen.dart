@@ -528,18 +528,31 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           : null;
       final width = rawSize is Map ? (rawSize['width'] as num?)?.toDouble() : null;
       final height = rawSize is Map ? (rawSize['height'] as num?)?.toDouble() : null;
-      pageSizes.add(
-        width != null &&
-                height != null &&
-                width.isFinite &&
-                height.isFinite &&
-                width >= 72 &&
-                height >= 72 &&
-                width <= 1440 &&
-                height <= 1440
-            ? {'width': width, 'height': height}
-            : {'width': 595.28, 'height': 841.89},
-      );
+      if (width != null &&
+          height != null &&
+          width.isFinite &&
+          height.isFinite &&
+          width >= 72 &&
+          height >= 72 &&
+          width <= 1440 &&
+          height <= 1440) {
+        pageSizes.add({'width': width, 'height': height});
+      } else {
+        var inferredSize = Map<String, double>.from(
+          ScanDocumentService.a4PortraitPageSize,
+        );
+        try {
+          final imageFile = File(paths[index]);
+          final imageLength = await imageFile.length();
+          if (imageLength > 0 && imageLength <= 30 * 1024 * 1024) {
+            final imageBytes = await imageFile.readAsBytes();
+            if (imageBytes.length == imageLength) {
+              inferredSize = ScanDocumentService.pageSizeForImageBytes(imageBytes);
+            }
+          }
+        } catch (_) {}
+        pageSizes.add(inferredSize);
+      }
     }
     if (item['source'] == 'imported_pdf_scan' && pageSizes.isNotEmpty) {
       final confirmed = await showDialog<bool>(
