@@ -22,6 +22,7 @@ class ScanCaptureResult {
     required this.recognizedPages,
     required this.pageImagePaths,
     this.pageSizes = const [],
+    this.hasSelectableText = false,
   });
 
   final Uint8List pdfBytes;
@@ -34,6 +35,7 @@ class ScanCaptureResult {
   final List<String> pageImagePaths;
   /// Original PDF page sizes in points, aligned with pageImagePaths when set.
   final List<Map<String, double>> pageSizes;
+  final bool hasSelectableText;
 }
 
 /// Android's native ML Kit document scanner: auto capture, edge detection,
@@ -598,8 +600,7 @@ class ScanDocumentService {
     final pageSizes = <Map<String, double>>[];
     final createdPageFiles = <File>[];
     final pendingPageFiles = <File>[];
-    final shouldRasterizePages =
-        conversion.imageCount > 0 && extractedText.isEmpty;
+    const shouldRasterizePages = true;
     if (shouldRasterizePages) {
       var totalImageBytes = 0;
       var pageIndex = 0;
@@ -648,14 +649,16 @@ class ScanDocumentService {
             'width': pageWidthPoints,
             'height': pageHeightPoints,
           });
-          try {
-            recognizedPages[pageIndex] = (await PdfToDocumentService.recognizeImageBytes(
-              jpegBytes,
-              sourceName: 'imported_pdf_page_${pageIndex + 1}.jpg',
-              language: ocrLanguage,
-            )).trim();
-          } catch (_) {
-            // Retain the rendered page even when the local OCR engine is unavailable.
+          if (extractedText.isEmpty) {
+            try {
+              recognizedPages[pageIndex] = (await PdfToDocumentService.recognizeImageBytes(
+                jpegBytes,
+                sourceName: 'imported_pdf_page_${pageIndex + 1}.jpg',
+                language: ocrLanguage,
+              )).trim();
+            } catch (_) {
+              // Retain the rendered page even when the local OCR engine is unavailable.
+            }
           }
           pageIndex++;
         }
@@ -690,6 +693,7 @@ class ScanDocumentService {
       recognizedPages: List<String>.unmodifiable(recognizedPages),
       pageImagePaths: List<String>.unmodifiable(pageImagePaths),
       pageSizes: List<Map<String, double>>.unmodifiable(pageSizes),
+      hasSelectableText: extractedText.isNotEmpty,
     );
   }
 
