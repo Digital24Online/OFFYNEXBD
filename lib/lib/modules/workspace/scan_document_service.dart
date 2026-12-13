@@ -373,7 +373,9 @@ class ScanDocumentService {
       final file = File(rawPath);
       if (!await file.exists()) return null;
       final canonical = await file.resolveSymbolicLinks();
+      final parent = await File(canonical).parent.resolveSymbolicLinks();
       if (!_isPathInsideManagedDirectory(canonical, root) ||
+          !_sameManagedPath(parent, root) ||
           !canonical.toLowerCase().endsWith('.pdf')) {
         return null;
       }
@@ -405,7 +407,9 @@ class ScanDocumentService {
       final file = File(rawPath);
       if (!await file.exists()) return null;
       final canonical = await file.resolveSymbolicLinks();
+      final parent = await File(canonical).parent.resolveSymbolicLinks();
       if (!_isPathInsideManagedDirectory(canonical, root) ||
+          !_sameManagedPath(parent, root) ||
           !canonical.toLowerCase().endsWith('.png')) {
         return null;
       }
@@ -430,7 +434,12 @@ class ScanDocumentService {
         final file = File(rawPath);
         if (!await file.exists()) continue;
         final canonical = await file.resolveSymbolicLinks();
-        if (!_isPathInsideManagedDirectory(canonical, root)) continue;
+        final parent = await File(canonical).parent.resolveSymbolicLinks();
+        if (!_isPathInsideManagedDirectory(canonical, root) ||
+            !_sameManagedPath(parent, root) ||
+            !canonical.toLowerCase().endsWith('.png')) {
+          continue;
+        }
         await File(canonical).delete();
       } catch (_) {
         // Cleanup is best-effort; never compromise the original PDF or record.
