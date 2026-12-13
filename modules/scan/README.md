@@ -17,7 +17,7 @@ Android uses Google's ML Kit Document Scanner through
 - Bengali + English OCR on captured page images
 - Recognized text saved as a Writer document when OCR returns text
 - OCR text can be reviewed/corrected in Scan history; reviewed text is synchronized to its linked Writer document
-- Android page images are retained locally to support page reorder, replace and delete, with PDF regeneration after edits
+- Android/iOS page images are retained locally to support page add, reorder, replace and delete, with PDF regeneration after edits
 - Per-page OCR text is retained in capture order, including empty entries for pages whose OCR failed
 - In-app PDF preview, system print dialog, PDF sharing and local Scan-history entries
 
