@@ -194,7 +194,11 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       );
       if (saved != null && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(_bn ? 'ডেটা Export সম্পন্ন হয়েছে।' : 'Workspace export completed.'),
+          content: Text(widget.module == 'Scan'
+              ? (_bn
+                  ? 'Scan ইতিহাস Export হয়েছে। PDF ফাইলও নিতে Cloud-এর Portable Backup ব্যবহার করুন।'
+                  : 'Scan history exported. Use Cloud Portable Backup to include the PDF files.')
+              : (_bn ? 'ডেটা Export সম্পন্ন হয়েছে।' : 'Workspace export completed.')),
         ));
       }
     } catch (e) {
@@ -219,10 +223,27 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (bytes.isEmpty || bytes.length > 10 * 1024 * 1024) {
         throw const FormatException('Workspace file must be between 1 byte and 10 MB.');
       }
-      final imported = WorkspaceRecordCodec.decode(
+      var imported = WorkspaceRecordCodec.decode(
         utf8.decode(bytes, allowMalformed: false),
         expectedModule: widget.module,
       );
+      if (widget.module == 'Scan') {
+        // A Scan JSON export contains history metadata, not the PDF bytes.
+        // Never import a foreign device's local path as a working attachment.
+        final safeRecords = <Map<String, dynamic>>[];
+        for (final record in imported) {
+          final path = record['scanPdfPath'];
+          if (path is String && path.isNotEmpty && !await File(path).exists()) {
+            safeRecords.add({
+              ...record,
+              'pdfUnavailable': true,
+            }..remove('scanPdfPath'));
+          } else {
+            safeRecords.add(record);
+          }
+        }
+        imported = safeRecords;
+      }
       final yes = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -332,7 +353,16 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
 
   Future<void> _shareScan(Map<String, dynamic> item) async {
     final path = item['scanPdfPath'];
-    if (path is! String || path.isEmpty) return;
+    if (path is! String || path.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_bn
+              ? 'এই ইতিহাসে PDF ফাইল নেই। PDF-সহ স্থানান্তরের জন্য Cloud Portable Backup ব্যবহার করুন।'
+              : 'This history record has no local PDF. Use Cloud Portable Backup to transfer the PDF file.'),
+        ));
+      }
+      return;
+    }
     try {
       final file = File(path);
       if (!await file.exists()) throw const FileSystemException('Saved scan PDF was not found.');
