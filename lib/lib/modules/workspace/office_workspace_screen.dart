@@ -528,13 +528,16 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         throw const FileSystemException('The original scan PDF is missing.');
       }
       final writerDocuments = await loadDocuments();
+      final originalWriterDocuments = writerDocuments
+          .map((document) => Map<String, dynamic>.from(document)).toList();
+      final previousItems = List<Map<String, dynamic>>.from(_items);
       if (writerLibraryDataBlocked) {
         throw StateError('Writer library could not be verified; page editing is blocked to protect linked documents.');
       }
       final pdfBytes = await ScanDocumentService.buildPdfFromPageImages(result);
-      final originalPdfBytes = await target.readAsBytes();
       final temp = File('${target.path}.new');
       final rollback = File('${target.path}.rollback');
+      if (await rollback.exists()) await rollback.delete();
       await temp.writeAsBytes(pdfBytes, flush: true);
       await target.rename(rollback.path);
       try {
@@ -576,7 +579,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         if (await target.exists()) await target.delete();
         if (await rollback.exists()) await rollback.rename(target.path);
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(_key, jsonEncode(_items));
+        await prefs.setString(_key, jsonEncode(previousItems));
+        try { await storeDocuments(originalWriterDocuments); } catch (_) {}
+        if (mounted) setState(() => _items = previousItems);
         rethrow;
       }
       for (final oldPath in (item['scanPageImagePaths'] as List).whereType<String>()) {
