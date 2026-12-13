@@ -11,6 +11,8 @@ import 'slides_pdf_export_service.dart';
 import 'slides_preview_screen.dart';
 import 'scan_document_service.dart';
 import 'scan_desktop_capture_service.dart';
+import 'scan_webcam_document_processor.dart';
+import 'scan_webcam_stability_analyzer.dart';
 import 'database_rows_dialog.dart';
 import 'database_field_codec.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1111,9 +1113,56 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       selectedCamera,
       ResolutionPreset.high,
       enableAudio: false,
+      imageFormatGroup: ImageFormatGroup.bgra8888,
     );
     final pages = <({String name, Uint8List bytes})>[];
+    final stabilityAnalyzer = ScanWebcamStabilityAnalyzer();
     var totalBytes = 0;
+    var captureBusy = false;
+    var autoCaptureEnabled = false;
+    var autoStatus = _bn
+        ? 'কাগজ স্থির রাখলে Auto Capture হবে; চাইলে Manual Capture করুন।'
+        : 'Hold the page steady for Auto Capture, or use Manual Capture.';
+    String? captureError;
+
+    Future<void> capturePage(StateSetter refresh) async {
+      if (captureBusy || pages.length >= ScanDocumentService.maxPages) return;
+      captureBusy = true;
+      refresh(() {
+        captureError = null;
+        autoStatus = _bn ? 'ছবি প্রক্রিয়াকরণ হচ্ছে…' : 'Processing captured page…';
+      });
+      try {
+        final picture = await controller.takePicture();
+        final bytes = await picture.readAsBytes();
+        try {
+          await picture.delete();
+        } catch (_) {}
+        final corrected = ScanWebcamDocumentProcessor.process(bytes);
+        final output = corrected.bytes;
+        if (output.isEmpty || output.length > 30 * 1024 * 1024) {
+          throw const FormatException('Corrected webcam page must be at most 30 MB.');
+        }
+        if (output.length > 50 * 1024 * 1024 - totalBytes) {
+          throw const FormatException('Combined webcam pages exceed 50 MB.');
+        }
+        totalBytes += output.length;
+        pages.add((
+          name: 'webcam_page_${pages.length + 1}.${corrected.extension}',
+          bytes: output,
+        ));
+        autoStatus = corrected.detected
+            ? (_bn ? 'কাগজের প্রান্ত শনাক্ত করে Perspective Correction করা হয়েছে।' : 'Document edges detected and perspective corrected.')
+            : (_bn ? 'পৃষ্ঠা তোলা হয়েছে; প্রান্ত নির্ভরযোগ্যভাবে শনাক্ত হয়নি।' : 'Page captured; no reliable document boundary was detected.');
+      } catch (error) {
+        captureError = error.toString();
+        autoStatus = _bn ? 'Capture ব্যর্থ হয়েছে।' : 'Capture failed.';
+      } finally {
+        captureBusy = false;
+        if (refresh != null) refresh(() {});
+      }
+    }
+
     try {
       await controller.initialize();
       if (!mounted) return const [];
@@ -1121,82 +1170,162 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) => StatefulBuilder(
-          builder: (dialogContext, refresh) {
-            var captureBusy = false;
-            String? captureError;
-            return AlertDialog(
-              title: Text(_bn ? 'Webcam দিয়ে পৃষ্ঠা Scan' : 'Scan pages with webcam'),
-              content: SizedBox(
-                width: MediaQuery.of(dialogContext).size.width * 0.86,
-                height: MediaQuery.of(dialogContext).size.height * 0.58,
-                child: Column(
-                  children: [
-                    Expanded(child: CameraPreview(controller)),
-                    const SizedBox(height: 8),
-                    Text(
-                      _bn ? 'সংরক্ষিত পৃষ্ঠা: ${pages.length} / 50' : 'Captured pages: ${pages.length} / 50',
-                    ),
-                    if (captureError != null)
-                      Text(captureError!, style: const TextStyle(color: Colors.red)),
-                  ],
-                ),
+          builder: (dialogContext, refresh) => AlertDialog(
+            title: Text(_bn ? 'Webcam দিয়ে পৃষ্ঠা Scan' : 'Scan pages with webcam'),
+            content: SizedBox(
+              width: MediaQuery.of(dialogContext).size.width * 0.86,
+              height: MediaQuery.of(dialogContext).size.height * 0.58,
+              child: Column(
+                children: [
+                  Expanded(child: CameraPreview(controller)),
+                  const SizedBox(height: 8),
+                  Text(
+                    _bn
+                        ? 'সংরক্ষিত পৃষ্ঠা: ${pages.length} / 50'
+                        : 'Captured pages: ${pages.length} / 50',
+                  ),
+                  Text(autoStatus, textAlign: TextAlign.center),
+                  if (captureError != null)
+                    Text(captureError!, style: const TextStyle(color: Colors.red)),
+                ],
               ),
-              actions: [
-                TextButton(
-                  onPressed: captureBusy
-                      ? null
-                      : () => Navigator.pop(dialogContext, false),
-                  child: Text(_bn ? 'বাতিল' : 'Cancel'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: captureBusy || pages.length >= ScanDocumentService.maxPages
-                      ? null
-                      : () async {
-                          refresh(() {
-                            captureBusy = true;
-                            captureError = null;
-                          });
-                          try {
-                            final picture = await controller.takePicture();
-                            final bytes = await picture.readAsBytes();
-                            try {
-                              await picture.delete();
-                            } catch (_) {}
-                            if (bytes.isEmpty || bytes.length > 30 * 1024 * 1024) {
-                              throw const FormatException('Webcam image must be between 1 byte and 30 MB.');
-                            }
-                            if (bytes.length > 50 * 1024 * 1024 - totalBytes) {
-                              throw const FormatException('Combined webcam pages exceed 50 MB.');
-                            }
-                            totalBytes += bytes.length;
-                            pages.add((
-                              name: 'webcam_page_${pages.length + 1}.jpg',
-                              bytes: bytes,
-                            ));
-                          } catch (error) {
-                            captureError = error.toString();
-                          } finally {
-                            if (dialogContext.mounted) {
-                              refresh(() => captureBusy = false);
-                            }
+            ),
+            actions: [
+              TextButton(
+                onPressed: captureBusy
+                    ? null
+                    : () async {
+                        autoCaptureEnabled = false;
+                        stabilityAnalyzer.reset();
+                        if (controller.value.isStreamingImages) {
+                          await controller.stopImageStream();
+                        }
+                        if (dialogContext.mounted) Navigator.pop(dialogContext, false);
+                      },
+                child: Text(_bn ? 'বাতিল' : 'Cancel'),
+              ),
+              OutlinedButton.icon(
+                onPressed: captureBusy || pages.length >= ScanDocumentService.maxPages
+                    ? null
+                    : () async {
+                        autoCaptureEnabled = false;
+                        stabilityAnalyzer.reset();
+                        if (controller.value.isStreamingImages) {
+                          await controller.stopImageStream();
+                        }
+                        await capturePage(refresh);
+                      },
+                icon: const Icon(Icons.camera_alt_outlined),
+                label: Text(_bn ? 'Manual Capture' : 'Manual capture'),
+              ),
+              OutlinedButton.icon(
+                onPressed: captureBusy || pages.length >= ScanDocumentService.maxPages
+                    ? null
+                    : () async {
+                        if (autoCaptureEnabled) {
+                          autoCaptureEnabled = false;
+                          stabilityAnalyzer.reset();
+                          if (controller.value.isStreamingImages) {
+                            await controller.stopImageStream();
                           }
-                        },
-                  icon: const Icon(Icons.camera_alt_outlined),
-                  label: Text(_bn ? 'পৃষ্ঠা Capture' : 'Capture page'),
-                ),
-                FilledButton(
-                  onPressed: captureBusy || pages.isEmpty
-                      ? null
-                      : () => Navigator.pop(dialogContext, true),
-                  child: Text(_bn ? 'সম্পন্ন' : 'Finish'),
-                ),
-              ],
-            );
-          },
+                          refresh(() {
+                            autoStatus = _bn
+                                ? 'Auto Capture বন্ধ।'
+                                : 'Automatic capture is off.';
+                          });
+                          return;
+                        }
+                        try {
+                          stabilityAnalyzer.reset();
+                          await controller.startImageStream((CameraImage frame) async {
+                            if (!autoCaptureEnabled || captureBusy) return;
+                            if (!frame.format.raw.toString().toUpperCase().contains('BGRA') ||
+                                frame.planes.isEmpty) {
+                              autoCaptureEnabled = false;
+                              if (controller.value.isStreamingImages) {
+                                await controller.stopImageStream();
+                              }
+                              if (dialogContext.mounted) {
+                                refresh(() {
+                                  autoStatus = _bn
+                                      ? 'এই Webcam-এ Auto Capture সমর্থিত নয়; Manual Capture ব্যবহার করুন।'
+                                      : 'Auto capture is not supported by this webcam; use Manual Capture.';
+                                });
+                              }
+                              return;
+                            }
+                            final plane = frame.planes.first;
+                            final stable = stabilityAnalyzer.addBgraFrame(
+                              bytes: plane.bytes,
+                              width: frame.width,
+                              height: frame.height,
+                              bytesPerRow: plane.bytesPerRow,
+                              bytesPerPixel: plane.bytesPerPixel ?? 4,
+                            );
+                            if (!stable) {
+                              if (dialogContext.mounted &&
+                                  stabilityAnalyzer.stableFrames > 0 &&
+                                  stabilityAnalyzer.stableFrames % 6 == 0) {
+                                refresh(() {
+                                  autoStatus = _bn
+                                      ? 'কাগজ ও ক্যামেরা স্থির রাখুন…'
+                                      : 'Keep the page and camera steady…';
+                                });
+                              }
+                              return;
+                            }
+                            autoCaptureEnabled = false;
+                            try {
+                              await controller.stopImageStream();
+                            } catch (_) {}
+                            if (dialogContext.mounted) {
+                              await capturePage(refresh);
+                            }
+                          });
+                          autoCaptureEnabled = true;
+                          refresh(() {
+                            autoStatus = _bn
+                                ? 'ডকুমেন্ট স্থির হলে স্বয়ংক্রিয় ছবি উঠবে।'
+                                : 'Automatic capture is armed; hold the document steady.';
+                          });
+                        } catch (error) {
+                          autoCaptureEnabled = false;
+                          refresh(() {
+                            autoStatus = (_bn ? 'Auto Capture চালু হয়নি: ' : 'Could not start Auto Capture: ') + error.toString();
+                          });
+                        }
+                      },
+                icon: Icon(autoCaptureEnabled
+                    ? Icons.pause_circle_outline
+                    : Icons.auto_awesome_outlined),
+                label: Text(autoCaptureEnabled
+                    ? (_bn ? 'Auto বন্ধ' : 'Stop Auto')
+                    : (_bn ? 'Auto Capture' : 'Auto capture')),
+              ),
+              FilledButton(
+                onPressed: captureBusy || pages.isEmpty
+                    ? null
+                    : () async {
+                        autoCaptureEnabled = false;
+                        if (controller.value.isStreamingImages) {
+                          await controller.stopImageStream();
+                        }
+                        if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+                      },
+                child: Text(_bn ? 'সম্পন্ন' : 'Finish'),
+              ),
+            ],
+          ),
         ),
       );
       return completed == true ? pages : const [];
     } finally {
+      autoCaptureEnabled = false;
+      if (controller.value.isStreamingImages) {
+        try {
+          await controller.stopImageStream();
+        } catch (_) {}
+      }
       await controller.dispose();
     }
   }
