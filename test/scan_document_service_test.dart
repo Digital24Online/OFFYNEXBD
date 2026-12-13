@@ -43,6 +43,20 @@ void main() {
       );
     });
 
+    test('rejects rebuilding a scan with no pages', () async {
+      await expectLater(
+        ScanDocumentService.buildPdfFromPageImages(const []),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('rejects a missing retained page image without changing the source PDF', () async {
+      await expectLater(
+        ScanDocumentService.buildPdfFromPageImages(['/missing/OFFYNEXBD/page.jpg']),
+        throwsA(isA<FileSystemException>()),
+      );
+    });
+
     test('returns empty text when every page has no recognized text', () {
       expect(
         ScanDocumentService.combineRecognizedPages(['', '  ', '\n']),
