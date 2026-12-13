@@ -15,8 +15,9 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'lib/lib/modules/workspace/office_workspace_screen.dart'
       - 'lib/lib/modules/workspace/scan_*.dart'
-      - 'lib/lib/modules/workspace/scan_document_service.dart'
+      - 'test/office_workspace_test.dart'
       - 'test/scan_*_test.dart'
       - 'pubspec.yaml'
       - 'modules/scan/**'
@@ -74,7 +75,8 @@ jobs:
 
       - name: Run Scan Regression Tests
         run: |
-          flutter test \
+          flutter test --timeout 60s \
+            test/office_workspace_test.dart \
             test/scan_document_service_test.dart \
             test/scan_webcam_document_processor_test.dart \
             test/scan_webcam_stability_analyzer_test.dart
