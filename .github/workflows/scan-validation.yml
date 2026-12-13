@@ -1,0 +1,76 @@
+name: OFFYNEXBD Scan Validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'lib/lib/modules/workspace/scan_*.dart'
+      - 'lib/lib/modules/workspace/scan_document_service.dart'
+      - 'test/scan_*_test.dart'
+      - 'pubspec.yaml'
+      - 'modules/scan/**'
+      - '.github/workflows/scan-validation.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'lib/lib/modules/workspace/scan_*.dart'
+      - 'lib/lib/modules/workspace/scan_document_service.dart'
+      - 'test/scan_*_test.dart'
+      - 'pubspec.yaml'
+      - 'modules/scan/**'
+      - '.github/workflows/scan-validation.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: offynexbd-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Get Dependencies
+        run: flutter pub get
+
+      - name: Format Scan Sources and Tests
+        run: |
+          dart format --output=none --set-exit-if-changed \
+            lib/lib/modules/workspace/scan_document_service.dart \
+            lib/lib/modules/workspace/scan_desktop_capture_service.dart \
+            lib/lib/modules/workspace/scan_page_image_editor_dialog.dart \
+            lib/lib/modules/workspace/scan_webcam_document_processor.dart \
+            lib/lib/modules/workspace/scan_webcam_stability_analyzer.dart \
+            test/scan_document_service_test.dart \
+            test/scan_webcam_document_processor_test.dart \
+            test/scan_webcam_stability_analyzer_test.dart
+
+      - name: Analyze Scan Services
+        run: |
+          flutter analyze \
+            lib/lib/modules/workspace/scan_document_service.dart \
+            lib/lib/modules/workspace/scan_desktop_capture_service.dart \
+            lib/lib/modules/workspace/scan_webcam_document_processor.dart \
+            lib/lib/modules/workspace/scan_webcam_stability_analyzer.dart \
+            test/scan_document_service_test.dart \
+            test/scan_webcam_document_processor_test.dart \
+            test/scan_webcam_stability_analyzer_test.dart
+
+      - name: Run Scan Regression Tests
+        run: |
+          flutter test \
+            test/scan_document_service_test.dart \
+            test/scan_webcam_document_processor_test.dart \
+            test/scan_webcam_stability_analyzer_test.dart
