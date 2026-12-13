@@ -734,7 +734,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             'pageCount': result.length,
             'updated': now,
             'pagesEditedAt': now,
-            'scanOcrOutOfDate': !writerStillMatchesScan,
+            'scanOcrOutOfDate': hasReviewedText || !writerStillMatchesScan,
           };
           await storeDocuments(writerDocuments);
         }
