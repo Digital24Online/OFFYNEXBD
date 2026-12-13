@@ -2699,3 +2699,10 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - The feature remains intentionally conservative and does not claim to reconstruct large or fully clipped glare. Existing page geometry and source PDF preservation behavior remain unchanged.
 - Regression coverage for glare reduction already exists in `test/scan_document_service_test.dart`; it was not executed because Tests are explicitly excluded.
 - Commit: `bed2703`.
+
+## Android native Scan page-edit preservation — 2026-12-13
+
+- Android ML Kit native scan already produced page JPEGs for OCR, but those images were not archived into the managed Scan page-image folder. This meant a captured native PDF could be saved while its individual page images were unavailable to the later page-image editor.
+- The Android capture path now converts each valid available native page image to a managed PNG derivative, records the path at the matching PDF page index, and returns a page-image-path list aligned to the actual PDF page count. Missing/invalid/oversized derivatives remain null; the native PDF and OCR flow remain available.
+- Scan documentation updated. Analyze and test execution remain explicitly excluded and were not run.
+- Commits: `47b98a3` (Android page-image preservation), `4d1bac7` (Scan specification).
