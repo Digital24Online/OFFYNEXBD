@@ -3390,6 +3390,7 @@ Future<void> importPdfAsText() async {
       _showMessage(_t('PDF খালি অথবা ২৫ MB-এর বেশি।', 'PDF is empty or exceeds 25 MB.'));
       return;
     }
+    if (!mounted) return;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
