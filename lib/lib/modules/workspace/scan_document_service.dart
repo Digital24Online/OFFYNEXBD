@@ -102,11 +102,7 @@ class ScanDocumentService {
       bytes[4] == 0x2D;
 
   static bool isJpegBytes(Uint8List bytes) =>
-      bytes.length >= 4 &&
-      bytes[0] == 0xFF &&
-      bytes[1] == 0xD8 &&
-      bytes[bytes.length - 2] == 0xFF &&
-      bytes.last == 0xD9;
+      bytes.length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xD8;
 
   /// Validates retained native-scan page bytes before they are written to disk.
   /// The aggregate cap prevents a multi-page scan from exhausting app memory/storage.
