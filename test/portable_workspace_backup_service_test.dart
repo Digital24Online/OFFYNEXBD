@@ -204,4 +204,54 @@ void main() {
     }
   });
 
+
+  test('portable backup rejects a corrupt managed Scan PDF before packaging it', () async {
+    final root = await Directory.systemTemp.createTemp('offynex-portable-corrupt-pdf-');
+    final scans = Directory('${root.path}/scans');
+    try {
+      await scans.create(recursive: true);
+      final invalidPdf = File('${scans.path}/broken.pdf');
+      await invalidPdf.writeAsBytes([1, 2, 3, 4, 5, 6]);
+      await expectLater(
+        PortableWorkspaceBackupService.exportArchive({
+          'offynex_workspace_scan_v1': jsonEncode([
+            {'id': 'broken', 'scanPdfPath': invalidPdf.path},
+          ]),
+        }, writerImageDirectory: Directory('${root.path}/images'), scanDirectory: scans),
+        throwsA(isA<FormatException>()),
+      );
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
+
+  test('portable restore rejects image bytes that do not match Scan page PNG metadata', () async {
+    final root = await Directory.systemTemp.createTemp('offynex-portable-corrupt-page-');
+    try {
+      final manifest = utf8.encode(WorkspaceBackupCodec.encode({
+        'offynex_workspace_scan_v1': jsonEncode([
+          {
+            'id': 'scan-bad-page',
+            'pageImagePaths': ['offynex-asset://scan-page-images/asset_1.png'],
+          },
+        ]),
+      }));
+      final archive = Archive()
+        ..addFile(ArchiveFile('manifest.json', manifest.length, manifest))
+        ..addFile(ArchiveFile('scan-page-images/asset_1.png', 4, [1, 2, 3, 4]));
+      await expectLater(
+        PortableWorkspaceBackupService.importArchive(
+          Uint8List.fromList(ZipEncoder().encodeBytes(archive)),
+          writerImageDirectory: Directory('${root.path}/images'),
+          scanDirectory: Directory('${root.path}/scans'),
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      expect(await Directory('${root.path}/scans/PageImages').exists(), isFalse);
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
+
+
 }
