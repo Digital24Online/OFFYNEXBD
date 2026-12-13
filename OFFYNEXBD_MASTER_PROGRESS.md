@@ -2754,3 +2754,4 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - New PDFs generated from gallery/scanner images or edited page copies now select portrait/landscape A4 orientation per page based on the image dimensions instead of forcing every page to portrait.
 - Portable restore validates the asset role as well as the token prefix: Scan PDF fields can only resolve `scan-pdfs` entries, and page-image slots can only resolve `scan-page-images` entries.
 - The Scan card provides both View Original PDF and Restore Original PDF actions. Restoring switches the active Scan/linked Writer reference back to the preserved source and only removes the previous edited PDF after remaining references are checked.
+- Restoring the original PDF requires explicit in-app confirmation and synchronizes the active PDF path back to the linked Writer document; the edited PDF is removed only after reference checks.
