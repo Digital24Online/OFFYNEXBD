@@ -13,7 +13,7 @@
 
 ## Desktop webcam implementation and remaining acceptance
 - Desktop webcam capture now attempts conservative document-edge detection and four-corner perspective rectification before the shared page editor. Low-contrast, incomplete or ambiguous frames are preserved unchanged and continue through the existing manual crop/rotation path.
-- Desktop webcam capture still uses a user-triggered shutter; continuous frame-stability-based automatic capture is not implemented. Verify scanner discovery, first-run permissions, cancellation, device disconnection and failure behavior on real Windows WIA and macOS ImageCaptureCore scanners, plus real desktop webcams.
+- Desktop webcam capture now offers both a manual shutter and optional continuous BGRA frame-stability auto-capture. Auto mode waits for 24 consecutive low-motion frames before taking a still; the still then enters the existing edge-detection/perspective-correction path and falls back to manual crop when no reliable page boundary is found. Camera backends without BGRA image-stream support retain the manual shutter. Verify this behavior on real Windows/macOS webcams.
 - Confirm FFI OCR initialization and Bengali/English quality on physical Android, iOS, Windows and macOS devices. The fallback OCR path may return text without a confidence score.
 - Benchmark Bengali/English OCR for clean, skewed, low-light, multi-column and small-print samples on physical devices; tune confidence display and image processing from measured samples.
 - Ensure source images/PDFs are preserved until user confirms deletion; test interrupted writes, storage-full errors, large files and cleanup of derived page images. Scan PDF writes use staged files and atomic rename, and Writer-linked PDFs are retained when a scan record is deleted.
@@ -44,7 +44,7 @@ The in-process Flusseract engine uses bundled Bengali and English traineddata in
 
 ## Remaining device acceptance
 
-Automatic desktop webcam edge detection and perspective rectification are implemented with a safe manual-crop fallback. Real Windows WIA and macOS ImageCaptureCore device discovery, disconnect/cancel handling, permissions, webcam quality across camera models, physical image quality, and Bengali/English OCR accuracy still require hardware acceptance. These cannot be truthfully marked complete by source inspection alone.
+Desktop webcam edge detection, perspective rectification, manual fallback and optional frame-stability auto-capture are implemented. Real Windows WIA and macOS ImageCaptureCore device discovery, disconnect/cancel handling, permissions, auto-capture behavior across webcam models, physical image quality, and Bengali/English OCR accuracy still require hardware acceptance. These cannot be truthfully marked complete by source inspection alone.
 
 - Camera/image Scan and imported-PDF Scan now sequence linked Writer persistence before committing the Scan record. If the Scan metadata commit fails, the previous Writer records are restored where possible and newly created managed PDF/page-image files are cleaned safely.
 - Page-image edit rollback removes only uncommitted replacement images; once the Scan record references the new image paths, those files are retained even if a later linked Writer update reports an error.
@@ -79,3 +79,10 @@ Automatic desktop webcam edge detection and perspective rectification are implem
 - Portable restore rejects raw/unmanaged Scan PDF and page-image paths from archive manifests, and Scan library deletion uses a managed-directory guard so malformed metadata cannot delete arbitrary device files.
 - Scan PDF open, print, share and delete operations resolve the canonical file path and reject files outside the managed Scans folder (including symlink escapes); malformed record paths cannot read or remove unrelated local files.
 - Scan deletion now checks all remaining Scan records and linked Writer records before removing shared PDF/page-image assets, preserving files reused by another restored or duplicated record.
+
+## Desktop webcam auto-capture follow-up — 2026-12-13
+
+- The webcam preview can start a BGRA frame stream and arm a bounded stability analyzer. It triggers a still capture only after 24 consecutive low-motion frames; users can stop auto mode, cancel, or use the manual shutter at any time.
+- Unsupported image-stream formats or stream-start failures leave the manual shutter available. Captured stills continue through perspective correction and the manual-crop fallback.
+- Frame analysis samples a fixed 12×9 grid with row-stride handling, keeping per-frame work bounded. Source regression tests cover stable frames, movement reset, padded row stride, truncated frames and reset behavior.
+- This is source-level implementation. Real Windows/macOS webcam stream behavior and auto-capture quality still need physical-device acceptance.
