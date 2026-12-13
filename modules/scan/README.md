@@ -21,7 +21,7 @@ Android uses Google's ML Kit Document Scanner through
 - Per-page OCR text is retained in capture order, including empty entries for pages whose OCR failed
 - In-app PDF preview, system print dialog, PDF sharing and local Scan-history entries
 - Selectable Bengali + English, Bengali-only or English-only OCR
-- Import an existing PDF into Scan history with selectable-text extraction and best-effort OCR; the original PDF bytes are retained unchanged. Image-only/scanned PDFs are rasterized into editable page images with their original page dimensions retained. Text/vector PDFs remain original and are not silently flattened.
+- Import any existing PDF into Scan history with selectable-text extraction and best-effort Bengali/English OCR. All pages are locally rasterized at 120 DPI into bounded editable page images, with original page dimensions retained. The original PDF bytes remain unchanged until the user explicitly saves page edits; a confirmation warns that saving image-based edits can flatten selectable text/vector details.
 
 The native scanner UI and image-processing resources are provided by Google
 Play services. First use may require an internet connection to download scanner
@@ -88,7 +88,7 @@ cross-platform multi-image imports, local PDF persistence, selectable Bengali/
 English OCR where supported, per-page OCR
 retention, OCR review/correction, Writer handoff, Scan-history
 search/export/import/share/delete, page add/reorder/rotate/crop/replace/delete, local brightness/contrast and
-shadow/glare cleanup, existing-PDF import with scanned-page rasterization and
+shadow/glare cleanup, existing-PDF import with full-page rasterization and
 page-size preservation, and portable backup integration are
 implemented in source. Edited pages are re-encoded as bounded JPEG files to keep
 storage and OCR input sizes controlled. Windows OCR requires an
