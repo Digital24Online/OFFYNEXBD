@@ -75,3 +75,4 @@ Automatic desktop webcam edge detection and perspective rectification are implem
 - The per-page editor now treats a glare-reduction-only change as a real edit, so selecting only the small-glare option still creates and saves the corrected derivative and refreshes OCR.
 - Portable archive restore asks for confirmation before extracting any asset files, avoiding orphaned restored images/PDFs when the user cancels the restore confirmation. The preference restore itself remains rollback-protected.
 - These are source-level corrections; they have not been executed or hardware-verified. Continuous desktop webcam auto-capture and physical-device acceptance remain outstanding.
+- Portable backup ZIP input is preflighted from central-directory metadata before decompression, with entry-count, per-entry and total expanded-size limits; partially written restore assets are included in rollback cleanup.
