@@ -244,8 +244,6 @@ class PdfToDocumentService {
     }
   }
 
-  /// Uses an installed Windows Tesseract CLI with the Bengali/English
-  /// language data bundled in OFFYNEXBD. The executable itself is not bundled.
   /// Uses a locally installed Tesseract executable with bundled Bengali/English
   /// language data. Windows and macOS never upload scan images to a remote OCR service.
   static Future<String> _recognizeWithLocalTesseractCli(
@@ -255,21 +253,21 @@ class PdfToDocumentService {
   }) async {
     final temp = await getTemporaryDirectory();
     final work = Directory(
-      '\${temp.path}/offynex_local_ocr_\${DateTime.now().microsecondsSinceEpoch}',
+      '${temp.path}/offynex_local_ocr_${DateTime.now().microsecondsSinceEpoch}',
     );
-    final tessdata = Directory('\${work.path}/tessdata');
+    final tessdata = Directory('${work.path}/tessdata');
     const supportedExtensions = {'jpg', 'jpeg', 'png', 'bmp', 'tif', 'tiff', 'webp'};
     final suppliedExtension = sourceName.split('.').last.toLowerCase();
     final extension = supportedExtensions.contains(suppliedExtension)
         ? suppliedExtension
         : 'png';
-    final imageFile = File('\${work.path}/scan.$extension');
+    final imageFile = File('${work.path}/scan.$extension');
     try {
       await tessdata.create(recursive: true);
       await imageFile.writeAsBytes(imageBytes, flush: true);
       for (final trainedLanguage in const ['ben', 'eng']) {
         final data = await rootBundle.load('assets/tessdata/$trainedLanguage.traineddata');
-        await File('\${tessdata.path}/$trainedLanguage.traineddata').writeAsBytes(
+        await File('${tessdata.path}/$trainedLanguage.traineddata').writeAsBytes(
           data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
           flush: true,
         );
@@ -313,14 +311,14 @@ class PdfToDocumentService {
       if (result == null) {
         throw UnsupportedError(
           'Local OCR requires Tesseract to be installed. Add it to PATH or install it in a supported standard location. '
-          '\${lastProcessError?.message ?? ''}',
+          '${lastProcessError?.message ?? ''}',
         );
       }
       if (result.exitCode != 0) {
         final details = result.stderr.toString().trim();
         throw StateError(
           details.isEmpty
-              ? 'Tesseract exited with code \${result.exitCode}.'
+              ? 'Tesseract exited with code ${result.exitCode}.'
               : 'Tesseract OCR failed: $details',
         );
       }
@@ -356,7 +354,7 @@ class PdfToDocumentService {
       if (bytes.length > 30 * 1024 * 1024) {
         throw const FormatException('OCR page image exceeds the 30 MB limit.');
       }
-      if (Platform.isWindows) {
+      if (Platform.isWindows || Platform.isMacOS) {
         final text = await recognizeImageBytes(
           bytes,
           sourceName: 'scan_page_$i.png',
