@@ -707,16 +707,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             : null;
     if (widget.module == 'Scan' && item['pageImagePaths'] is List) {
       try {
-        final stillReferenced = <String>{};
-        for (final remaining in updated) {
-          final paths = remaining['pageImagePaths'];
-          if (paths is List) {
-            stillReferenced.addAll(paths.whereType<String>().where((value) => value.isNotEmpty));
-          }
-        }
         final removedPaths = (item['pageImagePaths'] as List)
             .whereType<String>()
-            .where((value) => value.isNotEmpty && !stillReferenced.contains(value))
+            .where((value) =>
+                value.isNotEmpty &&
+                !ScanDocumentService.isPageImageReferencedByScanRecords(
+                  value,
+                  updated,
+                ))
             .toList(growable: false);
         await ScanDocumentService.deletePageImageCopies(removedPaths);
       } catch (_) {
@@ -732,9 +730,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           // break the Writer document's linked source PDF.
           try {
             final writerDocuments = await loadDocuments();
-            keepScanPdf = updated.any(
-                  (remaining) => remaining['scanPdfPath'] == path,
-                ) ||
+            keepScanPdf =
+                ScanDocumentService.isPdfReferencedByScanRecords(path, updated) ||
                 writerLibraryDataBlocked ||
                 ScanDocumentService.isPdfReferencedByWriterDocuments(
                   path,
