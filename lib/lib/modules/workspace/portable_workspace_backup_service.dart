@@ -286,7 +286,20 @@ class PortableWorkspaceBackupService {
       if (restored.containsKey(archivePath)) return restored[archivePath]!;
       final entry = archive.findFile(archivePath);
       final content = entry?.readBytes();
-      if (content == null || content.isEmpty) throw const FormatException('A backup asset is missing.');
+      if (content == null || content.isEmpty) {
+        throw const FormatException('A backup asset is missing.');
+      }
+      if ((isPdf && content.length > 50 * 1024 * 1024) ||
+          ((isImage || isScanPageImage) && content.length > 30 * 1024 * 1024)) {
+        throw const FormatException('A backup asset exceeds its supported file-size limit.');
+      }
+      final validContent = isPdf
+          ? content.length >= 5 &&
+              String.fromCharCodes(content.sublist(0, 5)) == '%PDF-'
+          : PdfToDocumentService.hasValidImageSignature(content, extension);
+      if (!validContent) {
+        throw const FormatException('A backup asset does not match its declared file type.');
+      }
       final directory = isImage
           ? writerImageDirectory
           : isScanPageImage
