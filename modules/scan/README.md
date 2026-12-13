@@ -8,6 +8,7 @@
 - Imported PDFs are preserved byte-for-byte as the archived source. Selectable text is retained, and the first 50 pages are rasterized independently for page-aligned Bengali/English OCR and separate editable page-image copies. Each available page image can be rotated and cropped independently; edited images are stored as derived copies and OCR is refreshed without rewriting the original PDF. Remaining page slots stay aligned when OCR or rasterization is unavailable.
 - Saved PDF validation and staged/atomic storage, PDF Reader handoff, native PDF sharing and system print-dialog handoff (printing the original saved PDF bytes), and confirmed deletion exist.
 - Bengali/English OCR, scan history, Writer handoff, whole-document OCR correction and page-by-page OCR correction are available. Page indexes remain aligned to the captured PDF page count even when OCR fails or a scanner page image is unavailable.
+- The page editor provides optional small specular-highlight reduction when nearby darker pixels allow a conservative local estimate; large or fully clipped glare regions cannot be reconstructed.
 - OCR language can be selected as Bengali + English, Bengali only or English only. Scan records support editable names, up to 20 tags, and search across tags, title and OCR text.
 
 ## Remaining implementation
@@ -52,7 +53,7 @@ Automatic desktop webcam edge detection and perspective rectification are implem
 - Scan correction dialogs validate stored page counts against the 1–50 page limit and normalize confidence values, preventing corrupt workspace metadata from allocating unbounded page-editor state or showing invalid confidence.
 
 - Desktop webcam and imported PDF page-image editing now expose per-page brightness, contrast and monochrome document enhancement alongside crop and rotation. Values are range-checked and applied before the edited PNG is archived and OCR is refreshed. Android/iOS native capture retains platform document-scanner filters/crop behavior.
-- Manual broad-shadow flattening is available using a blurred paper-background estimate; it is not a substitute for glare reconstruction or robust uneven-light correction. Desktop webcam edge detection and perspective correction now have a conservative automatic path with manual-crop fallback.
+- Manual broad-shadow flattening is available using a blurred paper-background estimate, and isolated small glare spots can be reduced when nearby detail is available. Large/fully clipped glare reconstruction and robust uneven-light correction remain limitations. Desktop webcam edge detection and perspective correction have a conservative automatic path with manual-crop fallback.
 
 - The manual shadow correction keeps the original page dimensions and is applied only to the derived edited image; the archived source PDF remains byte-for-byte unchanged.
 
