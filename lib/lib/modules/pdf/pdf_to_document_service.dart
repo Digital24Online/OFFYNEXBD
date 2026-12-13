@@ -70,9 +70,7 @@ class PdfToDocumentService {
     var ocrUsed = false;
     String? warning;
     if (text.isEmpty && runOcr) {
-      if (Platform.isWindows) {
-        warning = 'এই Windows সংস্করণে OCR ইঞ্জিন এখনো যুক্ত হয়নি।';
-      } else if (images.isEmpty) {
+      if (images.isEmpty) {
         warning = 'স্ক্যান পৃষ্ঠা-ছবি পাওয়া যায়নি; OCR করা সম্ভব হয়নি।';
       } else {
         try {
@@ -191,9 +189,7 @@ class PdfToDocumentService {
       throw const FormatException('ছবির সর্বোচ্চ সাইজ ৩০ MB।');
     }
     if (Platform.isWindows) {
-      throw UnsupportedError(
-        'এই Windows সংস্করণে OCR ইঞ্জিন এখনো যুক্ত হয়নি।',
-      );
+      return _recognizeWithWindowsTesseract(imageBytes, sourceName: sourceName);
     }
     final temp = await getTemporaryDirectory();
     final extension = sourceName.split('.').last.toLowerCase();
@@ -221,6 +217,72 @@ class PdfToDocumentService {
     }
   }
 
+  /// Uses an installed Windows Tesseract CLI with the Bengali/English
+  /// language data bundled in OFFYNEXBD. The executable itself is not bundled.
+  static Future<String> _recognizeWithWindowsTesseract(
+    Uint8List imageBytes, {
+    required String sourceName,
+  }) async {
+    final temp = await getTemporaryDirectory();
+    final work = Directory(
+      '${temp.path}/offynex_windows_ocr_${DateTime.now().microsecondsSinceEpoch}',
+    );
+    final tessdata = Directory('${work.path}/tessdata');
+    await tessdata.create(recursive: true);
+    final extension = sourceName.split('.').last.toLowerCase();
+    final imageFile = File('${work.path}/scan.$extension');
+    try {
+      await imageFile.writeAsBytes(imageBytes, flush: true);
+      for (final language in const ['ben', 'eng']) {
+        final data = await rootBundle.load('assets/tessdata/$language.traineddata');
+        await File('${tessdata.path}/$language.traineddata').writeAsBytes(
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+          flush: true,
+        );
+      }
+      final result = await Process.run(
+        'tesseract',
+        [
+          imageFile.path,
+          'stdout',
+          '-l',
+          'ben+eng',
+          '--tessdata-dir',
+          tessdata.path,
+          '--psm',
+          '3',
+          '-c',
+          'preserve_interword_spaces=1',
+        ],
+        runInShell: false,
+      );
+      if (result.exitCode != 0) {
+        final details = result.stderr.toString().trim();
+        throw ProcessException(
+          'tesseract',
+          const [],
+          details.isEmpty
+              ? 'Tesseract exited with code ${result.exitCode}.'
+              : details,
+          result.exitCode,
+        );
+      }
+      final recognized = result.stdout.toString().trim();
+      if (recognized.isEmpty) {
+        throw const FormatException(
+          'ছবি থেকে কোনো লেখা শনাক্ত হয়নি। পরিষ্কার ও সোজা ছবি ব্যবহার করুন।',
+        );
+      }
+      return recognized;
+    } on ProcessException catch (error) {
+      throw UnsupportedError(
+        'Windows OCR requires the Tesseract executable on PATH. Install Tesseract OCR and retry. ${error.message}',
+      );
+    } finally {
+      if (await work.exists()) await work.delete(recursive: true);
+    }
+  }
+
   static bool _isEmpty(List<Map<String, dynamic>> delta) =>
       delta.every((op) =>
           op['insert'] is String && (op['insert'] as String).trim().isEmpty);
@@ -231,6 +293,14 @@ class PdfToDocumentService {
     for (var i = 0; i < images.length; i++) {
       final bytes = Uint8List.fromList(List<int>.from(images[i].bytes as List));
       if (bytes.isEmpty) continue;
+      if (Platform.isWindows) {
+        final text = await recognizeImageBytes(
+          bytes,
+          sourceName: 'scan_page_$i.png',
+        );
+        if (text.trim().isNotEmpty) results.add(text.trim());
+        continue;
+      }
       final file = File(
         '${temp.path}/offynex_ocr_${DateTime.now().microsecondsSinceEpoch}_$i.png',
       );
