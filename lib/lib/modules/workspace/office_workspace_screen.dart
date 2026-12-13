@@ -558,6 +558,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                   throw const FormatException('Image must be between 1 byte and 30 MB.');
                                 }
                                 final bytes = await picked.readAsBytes();
+                                if (bytes.length != picked.size) {
+                                  throw FileSystemException('Selected image changed while being read.', picked.name);
+                                }
                                 final normalized = ScanDocumentService.normalizeImageToJpeg(bytes);
                                 final scanDir = File(paths.first).parent;
                                 final addedPage = File('${scanDir.path}/${DateTime.now().microsecondsSinceEpoch}_added.jpg');
@@ -612,6 +615,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                               File(paths[index]),
                               width: 48,
                               height: 60,
+                              cacheWidth: 120,
+                              cacheHeight: 150,
                               fit: BoxFit.cover,
                               errorBuilder: (_, __, ___) =>
                                   const Icon(Icons.broken_image_outlined),
@@ -662,7 +667,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                     reduceGlare: edit.reduceGlare,
                                   );
                                   final editedFile = File(
-                                    '${source.parent.path}/${DateTime.now().microsecondsSinceEpoch}_edited.png',
+                                    '${source.parent.path}/${DateTime.now().microsecondsSinceEpoch}_edited.jpg',
                                   );
                                   await editedFile.writeAsBytes(transformed, flush: true);
                                   createdPagePaths.add(editedFile.path);
@@ -670,7 +675,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                   try {
                                     recognized = await PdfToDocumentService.recognizeImageBytes(
                                       transformed,
-                                      sourceName: 'edited_page.png',
+                                      sourceName: 'edited_page.jpg',
                                       language: (item['ocrLanguage']?.toString() ?? 'ben+eng'),
                                     );
                                   } catch (_) {
@@ -745,6 +750,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                     throw const FormatException('Image must be between 1 byte and 30 MB.');
                                   }
                                   final bytes = await picked.readAsBytes();
+                                  if (bytes.length != picked.size) {
+                                    throw FileSystemException('Selected image changed while being read.', picked.name);
+                                  }
                                   final normalized = ScanDocumentService.normalizeImageToJpeg(bytes);
                                   final scanDir = File(paths[index]).parent;
                                   final replacement = File('${scanDir.path}/${DateTime.now().microsecondsSinceEpoch}_replacement.jpg');
@@ -1127,7 +1135,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
               'source': 'image_import_scan',
               'scanPdfPath': captured.pdfPath,
               'pageCount': captured.pageCount,
-              'ocrLanguage': 'ben+eng',
+              'ocrLanguage': _scanOcrLanguage,
             });
             await storeDocuments(documents);
             writerSaved = true;
@@ -1157,6 +1165,109 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (!busyAlreadySet && mounted) setState(() => _busy = false);
     }
   }
+  Future<void> _importScanPdf() async {
+    if (_busy || _workspaceDataBlocked) return;
+    setState(() => _busy = true);
+    ScanCaptureResult? captured;
+    var recordSaved = false;
+    try {
+      final picked = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+      );
+      if (picked == null) return;
+      if (picked.size <= 0 || picked.size > ScanDocumentService.maxPdfBytes) {
+        throw const FormatException('PDF must be between 1 byte and 50 MB.');
+      }
+      final bytes = await picked.readAsBytes();
+      if (bytes.length != picked.size) {
+        throw const FileSystemException('Selected PDF changed while being read.');
+      }
+      captured = await ScanDocumentService.captureImportedPdf(
+        bytes,
+        sourceName: picked.name,
+        ocrLanguage: _scanOcrLanguage,
+      );
+      final rawTitle = picked.name.replaceFirst(
+        RegExp(r'\.pdf$', caseSensitive: false),
+        '',
+      );
+      final title = rawTitle.trim().isEmpty ? 'Imported PDF Scan' : rawTitle;
+      final now = DateTime.now().toIso8601String();
+      final scanRecord = <String, dynamic>{
+        'id': DateTime.now().microsecondsSinceEpoch.toString(),
+        'title': title,
+        'content': captured.recognizedText,
+        'ocrPages': captured.recognizedPages,
+        'scanPageImagePaths': captured.pageImagePaths,
+        'updatedAt': now,
+        'source': 'imported_pdf_scan',
+        'scanPdfPath': captured.pdfPath,
+        'pageCount': captured.pageCount,
+        'ocrLanguage': _scanOcrLanguage,
+        'ocrAvailable': captured.recognizedText.trim().isNotEmpty,
+      };
+      await _save([scanRecord, ..._items]);
+      recordSaved = true;
+      if (!mounted) return;
+      setState(() => _items = [scanRecord, ..._items]);
+
+      var writerSaved = false;
+      if (captured.recognizedText.trim().isNotEmpty && !writerLibraryDataBlocked) {
+        try {
+          final documents = await loadDocuments();
+          documents.add({
+            'id': DateTime.now().microsecondsSinceEpoch.toString(),
+            'title': title,
+            'content': PdfToDocumentService.plainTextToDelta(captured.recognizedText),
+            'updated': now,
+            'source': 'imported_pdf_scan',
+            'scanPdfPath': captured.pdfPath,
+            'pageCount': captured.pageCount,
+            'ocrLanguage': _scanOcrLanguage,
+          });
+          await storeDocuments(documents);
+          writerSaved = true;
+        } catch (_) {
+          // Keep the imported PDF and Scan history if Writer handoff fails.
+        }
+      }
+      if (!mounted) return;
+      final status = captured.recognizedText.trim().isEmpty
+          ? (_bn ? 'OCR লেখা পাওয়া যায়নি। মূল PDF সংরক্ষিত আছে।' : 'No OCR text was detected. The original PDF is saved.')
+          : writerSaved
+              ? (_bn ? 'OCR লেখা Writer-এও সংরক্ষিত হয়েছে।' : 'OCR text was also saved to Writer.')
+              : (_bn ? 'Writer আপডেট হয়নি; মূল PDF নিরাপদ আছে।' : 'Writer was not updated; the original PDF is safe.');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text((_bn ? 'PDF Scan সংরক্ষিত। ' : 'PDF Scan saved. ') + status),
+        action: SnackBarAction(
+          label: _bn ? 'PDF দেখুন' : 'View PDF',
+          onPressed: () => _previewScan(scanRecord),
+        ),
+        duration: const Duration(seconds: 8),
+      ));
+    } catch (error) {
+      if (captured != null && !recordSaved) {
+        try {
+          if (await ScanDocumentService.isManagedScanAsset(
+            captured.pdfPath,
+            allowedExtensions: const {'pdf'},
+          )) {
+            final file = File(captured.pdfPath);
+            if (await file.exists()) await file.delete();
+          }
+        } catch (_) {}
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text((_bn ? 'PDF Import ব্যর্থ: ' : 'PDF import failed: ') + error.toString()),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<List<({String name, Uint8List bytes})>> _captureDesktopWebcamPages() async {
     final cameras = await availableCameras();
     if (cameras.isEmpty) {
@@ -2416,6 +2527,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                             : (Platform.isWindows || Platform.isMacOS)
                                 ? (_bn ? 'Webcam / Physical Scanner / ছবি Import' : 'Webcam / Physical scanner / Import images')
                                 : (_bn ? 'ছবি নির্বাচন করে OCR স্ক্যান' : 'Select image and OCR scan')),
+                  ),
+                if (widget.module == 'Scan')
+                  OutlinedButton.icon(
+                    onPressed: _busy || _workspaceDataBlocked ? null : _importScanPdf,
+                    icon: const Icon(Icons.picture_as_pdf_outlined),
+                    label: Text(_bn ? 'বিদ্যমান PDF Import ও OCR' : 'Import existing PDF and OCR'),
                   ),
                 if (widget.module == 'Scan' && (Platform.isAndroid || Platform.isIOS))
                   OutlinedButton.icon(
