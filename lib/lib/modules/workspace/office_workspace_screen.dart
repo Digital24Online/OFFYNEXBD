@@ -1009,7 +1009,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         return <String, dynamic>{
           ...entry,
           'ocrOriginalText': entry['ocrOriginalText'] ?? entry['content'] ?? '',
+          'ocrReviewedText': reviewedText,
           'content': reviewedText,
+          'ocrReviewOutOfDate': false,
           'ocrReviewedAt': now,
           'updatedAt': now,
         };
