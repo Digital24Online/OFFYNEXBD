@@ -17,6 +17,7 @@ Android uses Google's ML Kit Document Scanner through
 - Bengali + English OCR on captured page images
 - Recognized text saved as a Writer document when OCR returns text
 - OCR text can be reviewed/corrected in Scan history; reviewed text is synchronized to its linked Writer document
+- Android page images are retained locally to support page reorder, replace and delete, with PDF regeneration after edits
 - Per-page OCR text is retained in capture order, including empty entries for pages whose OCR failed
 - PDF sharing and local Scan-history entries
 
@@ -39,7 +40,7 @@ permission directly.
 
 - Scan records are stored in the Scan workspace's versioned local preferences.
 - Records can be searched, exported/imported as JSON, shared, and deleted. JSON interchange carries history metadata only; a local PDF path from another device is discarded rather than treated as a valid attachment.
-- Use the Cloud workspace's portable .offynex backup to transfer Scan PDFs together with Scan history and Writer references.
+- Use the Cloud workspace's portable .offynex backup to transfer Scan PDFs, editable page images, Scan history and Writer references.
 - Captured PDFs are included by the portable workspace backup service.
 - OCR-created Writer documents can reference the same saved scan PDF. Removing
   a Scan history entry must not delete a PDF that remains referenced by Writer.
@@ -59,6 +60,6 @@ permission directly.
 
 Android native multi-page scanning, local PDF persistence, Bengali/English OCR,
 per-page OCR retention, OCR review/correction, Writer handoff, Scan-history
-search/export/import/share/delete, and portable backup integration are implemented in source. Post-capture page reorder/delete/replace, cross-platform live camera capture,
-Windows OCR, and online cloud synchronization remain unimplemented.
+search/export/import/share/delete, and portable backup integration are implemented in source. Cross-platform live camera capture, Windows OCR, and online cloud synchronization
+remain unimplemented.
 Manual physical-device validation is separate from source implementation.
