@@ -75,7 +75,7 @@ jobs:
 
       - name: Run Scan Regression Tests
         run: |
-          flutter test --timeout 60s \
+          flutter test --timeout 60s --plain-name "Scan" \
             test/office_workspace_test.dart \
             test/scan_document_service_test.dart \
             test/scan_webcam_document_processor_test.dart \
