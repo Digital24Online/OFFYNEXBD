@@ -16,6 +16,8 @@ Android uses Google's ML Kit Document Scanner through
 - PDF saved under the app's private `OFFYNEXBD/Scans` documents directory
 - Bengali + English OCR on captured page images
 - Recognized text saved as a Writer document when OCR returns text
+- OCR text can be reviewed/corrected in Scan history; reviewed text is synchronized to its linked Writer document
+- Per-page OCR text is retained in capture order, including empty entries for pages whose OCR failed
 - PDF sharing and local Scan-history entries
 
 The native scanner UI and image-processing resources are provided by Google
@@ -55,7 +57,7 @@ permission directly.
 ## Implementation status
 
 Android native multi-page scanning, local PDF persistence, Bengali/English OCR,
-Writer handoff, Scan-history search/export/import/share/delete, and portable
-backup integration are implemented in source. Cross-platform live camera
+per-page OCR retention, OCR review/correction, Writer handoff, Scan-history
+search/export/import/share/delete, and portable backup integration are implemented in source. Cross-platform live camera
 capture, Windows OCR, and cloud synchronization remain unimplemented.
 Manual physical-device validation is separate from source implementation.
