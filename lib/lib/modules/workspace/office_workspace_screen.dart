@@ -1294,6 +1294,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     var writerDocumentsWriteAttempted = false;
     final supersededPageImages = <String>[];
     final newlyCreatedPageImages = <String>[];
+    String? newlyCreatedPdfPath;
     try {
       for (var index = 0; index < pageCount; index++) {
         final sourcePath = paths[index];
@@ -1360,8 +1361,29 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
 
       if (editedCount == 0) return;
       final combined = ScanDocumentService.combineRecognizedPages(pageTexts);
+      final allPageImagesAvailable =
+          paths.length == pageCount && paths.every((path) => path != null);
+      if (allPageImagesAvailable) {
+        final pageBytes = <Uint8List>[];
+        for (final path in paths) {
+          final managedPage = await ScanDocumentService.resolveManagedPageImageCopy(path);
+          if (managedPage == null) {
+            throw const FileSystemException('A Scan page image disappeared before PDF regeneration.');
+          }
+          pageBytes.add(await managedPage.readAsBytes());
+        }
+        final rebuiltPdf = await Isolate.run(
+          () => ScanDocumentService.buildPdfFromPageImages(pageBytes),
+        );
+        newlyCreatedPdfPath = await ScanDocumentService.saveEditedScanPdf(
+          rebuiltPdf,
+          sourceName: item['title']?.toString() ?? 'OFFYNEXBD_Scan',
+        );
+      }
+      final oldPdfPath = item['scanPdfPath']?.toString();
       final updatedItem = <String, dynamic>{
         ...item,
+        if (newlyCreatedPdfPath != null) 'scanPdfPath': newlyCreatedPdfPath,
         'pageImagePaths': paths,
         'pageTexts': pageTexts,
         'pageConfidence': pageConfidence,
@@ -1386,6 +1408,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         if (writerIndex >= 0) {
           documents[writerIndex] = {
             ...documents[writerIndex],
+            if (newlyCreatedPdfPath != null) 'scanPdfPath': newlyCreatedPdfPath,
             'content': PdfToDocumentService.plainTextToDelta(combined),
             'updated': DateTime.now().toIso8601String(),
             'ocrLanguage': item['ocrLanguage']?.toString() ?? 'ben+eng',
@@ -1419,11 +1442,39 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           // Preserve superseded assets when reference inspection is unavailable.
         }
       }
+      if (newlyCreatedPdfPath != null &&
+          oldPdfPath != null &&
+          oldPdfPath.isNotEmpty &&
+          oldPdfPath != newlyCreatedPdfPath) {
+        try {
+          final currentWriterDocuments =
+              writerLibraryDataBlocked ? null : await loadDocuments();
+          final keepOldPdf = writerLibraryDataBlocked ||
+              currentWriterDocuments == null ||
+              ScanDocumentService.isPdfReferencedByScanRecords(
+                oldPdfPath,
+                updatedItems,
+              ) ||
+              ScanDocumentService.isPdfReferencedByWriterDocuments(
+                oldPdfPath,
+                currentWriterDocuments,
+              );
+          if (!keepOldPdf) {
+            await ScanDocumentService.deleteManagedScanPdf(oldPdfPath);
+          }
+        } catch (_) {
+          // Keep the old PDF if references cannot be inspected safely.
+        }
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(_bn
-              ? '$editedCountটি পৃষ্ঠা-ছবি আলাদাভাবে সম্পাদনা ও সংরক্ষণ হয়েছে। মূল PDF অপরিবর্তিত আছে।'
-              : '$editedCount page images were edited and saved separately. The original PDF remains unchanged.'),
+          content: Text(newlyCreatedPdfPath != null
+              ? (_bn
+                  ? '$editedCountটি পৃষ্ঠা সম্পাদনা করে নতুন PDF তৈরি ও সংরক্ষণ হয়েছে।'
+                  : '$editedCount pages were edited and a new PDF was saved.')
+              : (_bn
+                  ? '$editedCountটি পৃষ্ঠা-ছবি সম্পাদনা হয়েছে; কিছু পৃষ্ঠা-ছবি অনুপস্থিত থাকায় মূল PDF অপরিবর্তিত আছে।'
+                  : '$editedCount page images were edited; the original PDF remains unchanged because one or more page images are unavailable.')),
         ));
       }
     } catch (error) {
@@ -1431,14 +1482,20 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       // unreferenced temporary derivatives and must not accumulate. Once the
       // record is committed, keep them because it may already reference them.
       if (!scanRecordCommitted) {
+        var writerRollbackFailed = false;
         if (writerDocumentsWriteAttempted && previousWriterDocuments != null) {
           try {
             await storeDocuments(previousWriterDocuments!);
           } catch (_) {
-            // Keep the primary error; the old Scan page files remain untouched.
+            writerRollbackFailed = true;
+            // If Writer rollback fails, keep the new PDF because Writer may
+            // already have committed a reference to it.
           }
         }
         await ScanDocumentService.deletePageImageCopies(newlyCreatedPageImages);
+        if (!writerRollbackFailed && newlyCreatedPdfPath != null) {
+          await ScanDocumentService.deleteManagedScanPdf(newlyCreatedPdfPath);
+        }
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
