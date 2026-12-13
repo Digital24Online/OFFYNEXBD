@@ -106,7 +106,7 @@ class PortableWorkspaceBackupService {
       final rootPrefix = root.endsWith(Platform.pathSeparator)
           ? root
           : '$root${Platform.pathSeparator}';
-      final isInside = Platform.isWindows || Platform.isMacOS
+      final isInside = Platform.isWindows
           ? canonical.toLowerCase().startsWith(rootPrefix.toLowerCase())
           : canonical.startsWith(rootPrefix);
       if (!isInside) {
