@@ -152,7 +152,7 @@ class ScanDocumentService {
       throw const FormatException('iOS scan exceeds the supported page or PDF size limit.');
     }
     final imageBytes = rawImages.whereType<Uint8List>().toList(growable: false);
-    if (imageBytes.length != rawImages.length) {
+    if (imageBytes.length != rawImages.length || imageBytes.length > maxPages) {
       throw const FormatException('iOS scanner returned an invalid page image.');
     }
     final documents = await getApplicationDocumentsDirectory();
