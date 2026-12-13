@@ -2753,3 +2753,4 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - PDF regeneration preflights every page-image file and the aggregate image payload before reading all pages into memory; the combined page-image input is capped at the Scan PDF size limit.
 - New PDFs generated from gallery/scanner images or edited page copies now select portrait/landscape A4 orientation per page based on the image dimensions instead of forcing every page to portrait.
 - Portable restore validates the asset role as well as the token prefix: Scan PDF fields can only resolve `scan-pdfs` entries, and page-image slots can only resolve `scan-page-images` entries.
+- The Scan card provides both View Original PDF and Restore Original PDF actions. Restoring switches the active Scan/linked Writer reference back to the preserved source and only removes the previous edited PDF after remaining references are checked.
