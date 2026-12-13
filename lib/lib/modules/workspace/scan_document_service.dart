@@ -342,6 +342,16 @@ class ScanDocumentService {
   /// Deletes a saved scan PDF only when its canonical path remains inside
   /// OFFYNEXBD's managed Scans directory. Symlink escapes and external files
   /// are deliberately left untouched.
+  static bool _isPathInsideManagedDirectory(String candidate, String root) {
+    final prefix = root.endsWith(Platform.pathSeparator)
+        ? root
+        : '$root${Platform.pathSeparator}';
+    if (Platform.isWindows || Platform.isMacOS) {
+      return candidate.toLowerCase().startsWith(prefix.toLowerCase());
+    }
+    return candidate.startsWith(prefix);
+  }
+
   /// Resolves a Scan PDF only when it is a real PDF inside the managed
   /// OFFYNEXBD Scans directory. Used by open/share/print as well as deletion.
   static Future<File?> resolveManagedScanPdf(String? rawPath) async {
@@ -354,7 +364,7 @@ class ScanDocumentService {
       final file = File(rawPath);
       if (!await file.exists()) return null;
       final canonical = await file.resolveSymbolicLinks();
-      if (!canonical.startsWith('$root${Platform.pathSeparator}') ||
+      if (!_isPathInsideManagedDirectory(canonical, root) ||
           !canonical.toLowerCase().endsWith('.pdf')) {
         return null;
       }
@@ -389,7 +399,7 @@ class ScanDocumentService {
         final file = File(rawPath);
         if (!await file.exists()) continue;
         final canonical = await file.resolveSymbolicLinks();
-        if (!canonical.startsWith('$root${Platform.pathSeparator}')) continue;
+        if (!_isPathInsideManagedDirectory(canonical, root)) continue;
         await File(canonical).delete();
       } catch (_) {
         // Cleanup is best-effort; never compromise the original PDF or record.
