@@ -1947,8 +1947,32 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     if (cameras.isEmpty) {
       throw StateError(_bn ? 'কোনো Webcam পাওয়া যায়নি।' : 'No webcam was found.');
     }
+    final selectedCamera = cameras.length == 1
+        ? cameras.first
+        : await showDialog<CameraDescription>(
+            context: context,
+            builder: (dialogContext) => SimpleDialog(
+              title: Text(_bn ? 'Webcam নির্বাচন করুন' : 'Choose a webcam'),
+              children: cameras.map((camera) => SimpleDialogOption(
+                onPressed: () => Navigator.pop(dialogContext, camera),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(camera.name,
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      Text(camera.lensDirection.name,
+                          style: const TextStyle(fontSize: 12)),
+                    ],
+                  ),
+                ),
+              )).toList(growable: false),
+            ),
+          );
+    if (!mounted || selectedCamera == null) return const [];
     final controller = CameraController(
-      cameras.first,
+      selectedCamera,
       ResolutionPreset.high,
       enableAudio: false,
       imageFormatGroup: ImageFormatGroup.bgra8888,
