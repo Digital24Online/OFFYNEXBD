@@ -427,6 +427,70 @@ class ScanDocumentService {
     );
   }
 
+  /// Imports an existing PDF as a Scan record while preserving the
+  /// original PDF bytes. Selectable text and image OCR are extracted best-effort.
+  static Future<ScanCaptureResult> captureImportedPdf(
+    Uint8List bytes, {
+    required String sourceName,
+    String ocrLanguage = 'ben+eng',
+  }) async {
+    if (bytes.length < 8 ||
+        bytes.length > maxPdfBytes ||
+        !isPdfBytes(bytes)) {
+      throw const FormatException('Selected PDF is invalid or exceeds 50 MB.');
+    }
+    final pageCount = await PdfToDocumentService.readPageCount(bytes);
+    if (pageCount > maxPages) {
+      throw FormatException('A Scan PDF can contain at most $maxPages pages.');
+    }
+    final conversion = await PdfToDocumentService.convert(
+      bytes,
+      sourceName: sourceName,
+      runOcr: true,
+      ocrLanguage: ocrLanguage,
+      allowEmptyText: true,
+    );
+    if (conversion.pageCount != pageCount) {
+      throw const FormatException('Imported PDF page count changed during processing.');
+    }
+    final recognizedText = conversion.writerDelta
+        .map((operation) => operation['insert'])
+        .whereType<String>()
+        .join()
+        .replaceAll('\r\n', '\n')
+        .replaceAll('\r', '\n')
+        .trim();
+
+    final documents = await getApplicationDocumentsDirectory();
+    final scansDirectory = Directory('${documents.path}/OFFYNEXBD/Scans');
+    await scansDirectory.create(recursive: true);
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final fileName = 'OFFYNEXBD_Imported_Scan_$stamp.pdf';
+    final pdfFile = File('${scansDirectory.path}/$fileName');
+    final pending = File('${pdfFile.path}.pending');
+    try {
+      await pending.writeAsBytes(bytes, flush: true);
+      if (await pending.length() != bytes.length) {
+        throw const FileSystemException('Imported Scan PDF was not fully written.');
+      }
+      await pending.rename(pdfFile.path);
+    } catch (_) {
+      if (await pending.exists()) await pending.delete();
+      if (await pdfFile.exists()) await pdfFile.delete();
+      rethrow;
+    }
+
+    return ScanCaptureResult(
+      pdfBytes: bytes,
+      pdfPath: pdfFile.path,
+      fileName: fileName,
+      pageCount: pageCount,
+      recognizedText: recognizedText,
+      recognizedPages: List<String>.filled(pageCount, ''),
+      pageImagePaths: List<String>.filled(pageCount, ''),
+    );
+  }
+
   static String combineRecognizedPages(Iterable<String> pages) => pages
       .map((page) => page.trim())
       .where((page) => page.isNotEmpty)
