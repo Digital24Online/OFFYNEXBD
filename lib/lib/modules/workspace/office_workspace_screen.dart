@@ -1786,7 +1786,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           edit.brightness != 1 ||
           edit.contrast != 1 ||
           edit.blackAndWhite ||
-          edit.removeShadows;
+          edit.removeShadows ||
+          edit.reduceGlare;
       if (!changed) {
         if (!nativeCropCreatedFile) return source;
         return _ScanImagePage(
@@ -2363,8 +2364,13 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (bytes.isEmpty || bytes.length > WorkspaceBackupCodec.maxBackupBytes) {
         throw const FormatException('Backup file must be between 1 byte and 25 MB.');
       }
+      final isJsonBackup = picked.extension?.toLowerCase() == 'json';
+      if (!isJsonBackup) {
+        final confirmed = await _confirmBackupRestore();
+        if (!confirmed || !mounted) return;
+      }
       Map<String, Object?> data;
-      if (picked.extension?.toLowerCase() == 'json') {
+      if (isJsonBackup) {
         final source = utf8.decode(bytes, allowMalformed: false);
         data = WorkspaceBackupCodec.decode(source);
         _backupController.text = source;
@@ -2397,21 +2403,29 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     }
   }
 
-  Future<void> _restoreBackupData(Map<String, Object?> data) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(_bn ? 'ব্যাকআপ পুনরুদ্ধার?' : 'Restore backup?'),
-        content: Text(_bn
-            ? 'শুধু OFFYNEXBD-এর সংরক্ষিত ডেটা পুনরুদ্ধার হবে। একই কী থাকলে সেটি প্রতিস্থাপিত হবে।'
-            : 'Only OFFYNEXBD app data will be restored. Matching keys will be replaced.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_bn ? 'বাতিল' : 'Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_bn ? 'পুনরুদ্ধার' : 'Restore')),
-        ],
-      ),
-    );
-    if (yes != true || !mounted) return;
+  Future<bool> _confirmBackupRestore() async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(_bn ? 'ব্যাকআপ পুনরুদ্ধার?' : 'Restore backup?'),
+            content: Text(_bn
+                ? 'শুধু OFFYNEXBD-এর সংরক্ষিত ডেটা পুনরুদ্ধার হবে। একই কী থাকলে সেটি প্রতিস্থাপিত হবে।'
+                : 'Only OFFYNEXBD app data will be restored. Matching keys will be replaced.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_bn ? 'বাতিল' : 'Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_bn ? 'পুনরুদ্ধার' : 'Restore')),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  Future<void> _restoreBackupData(
+    Map<String, Object?> data, {
+    bool alreadyConfirmed = false,
+  }) async {
+    final yes = alreadyConfirmed || await _confirmBackupRestore();
+    if (!yes || !mounted) return;
     try {
       final prefs = await SharedPreferences.getInstance();
       await WorkspaceBackupRestore.restore(prefs, data);
