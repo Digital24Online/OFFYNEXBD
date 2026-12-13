@@ -528,6 +528,40 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                       ? 'উপর/নিচে দিয়ে পৃষ্ঠা সাজান, প্রতিস্থাপন করুন অথবা বাদ দিন। অন্তত একটি পৃষ্ঠা রাখতে হবে।'
                       : 'Move pages, replace an image, or remove a page. Keep at least one page.'),
                   const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: OutlinedButton.icon(
+                      onPressed: paths.length >= ScanDocumentService.maxPages
+                          ? null
+                          : () async {
+                              final picked = await FilePicker.pickFile(
+                                type: FileType.custom,
+                                allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'tif', 'tiff'],
+                              );
+                              if (picked == null) return;
+                              final bytes = await picked.readAsBytes();
+                              final normalized = ScanDocumentService.normalizeImageToJpeg(bytes);
+                              final scanDir = File(paths.first).parent;
+                              final addedPage = File('${scanDir.path}/${DateTime.now().microsecondsSinceEpoch}_added.jpg');
+                              await addedPage.writeAsBytes(normalized, flush: true);
+                              var recognized = '';
+                              try {
+                                recognized = await PdfToDocumentService.recognizeImageBytes(
+                                  normalized,
+                                  sourceName: 'added_page.jpg',
+                                );
+                              } catch (_) {
+                                // Adding a page remains available when OCR is unsupported.
+                              }
+                              refresh(() {
+                                paths.add(addedPage.path);
+                                originalOcr.add(recognized.trim());
+                              });
+                            },
+                      icon: const Icon(Icons.add_photo_alternate_outlined),
+                      label: Text(_bn ? 'নতুন পৃষ্ঠা যোগ' : 'Add page'),
+                    ),
+                  ),
                   Expanded(
                     child: ReorderableListView.builder(
                       itemCount: paths.length,
