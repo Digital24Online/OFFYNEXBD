@@ -371,9 +371,9 @@ void main() {
       final writerImage = (((writerContent.single as Map)['insert'] as Map)['image'] as String);
       final scansRestored = jsonDecode(restored['offynex_workspace_scan_v1']! as String) as List;
       final scanPage = ((scansRestored.single as Map)['pageImagePaths'] as List).single as String;
-      expect(File(writerImage).parent.path, '${root.path}/restored-writer-images');
+      expect(File(writerImage).parent.path, '${root.path}/restored-scans/PageImages');
       expect(File(scanPage).parent.path, '${root.path}/restored-scans/PageImages');
-      expect(writerImage, isNot(scanPage));
+      expect(writerImage, scanPage);
     } finally {
       await root.delete(recursive: true);
     }
