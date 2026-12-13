@@ -1955,3 +1955,8 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 ### Scan OCR preservation after page edits — 2026-12-13
 - [x] Page add/replace/rotate/crop now preserves the prior per-page OCR text when OCR refresh is unavailable instead of silently replacing it with an empty string.
 - [x] Scan history and linked Writer records are marked OCR-out-of-date when edited pages could not be re-recognized; successful OCR refreshes replace only the corresponding page text.
+
+
+### Manual OCR review persistence correction — 2026-12-13
+- [x] Explicitly persist `ocrReviewedText` separately from machine `ocrPages`; page edits now retain the user's reviewed text and flag it as stale until the user reviews it again.
+- [x] Saving a fresh manual OCR review clears the stale-review flag without overwriting per-page machine OCR.
