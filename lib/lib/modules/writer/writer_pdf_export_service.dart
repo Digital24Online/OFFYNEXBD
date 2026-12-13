@@ -269,10 +269,6 @@ class WriterPdfExportService {
             ),
           ),
         ),
-        pageFormat: pageFormat,
-        margin: pw.EdgeInsets.fromLTRB(
-          marginLeft, marginTop, marginRight, marginBottom,
-        ),
         maxPages: 1000,
         header: headerText.trim().isEmpty
             ? null
