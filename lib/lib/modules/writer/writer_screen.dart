@@ -4329,12 +4329,16 @@ Future<void> insertWriterImage() async {
                   color: Colors.grey,
                 ),
                 const SizedBox(width: 7),
-                Text(
-                  _t(
-                    'শব্দ: $wordCount · আনুমানিক পৃষ্ঠা: $estimatedPageCount',
-                    'Words: $wordCount · Est. pages: $estimatedPageCount',
+                Expanded(
+                  child: Text(
+                    _t(
+                      'শব্দ: $wordCount · আনুমানিক পৃষ্ঠা: $estimatedPageCount',
+                      'Words: $wordCount · Est. pages: $estimatedPageCount',
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12),
                   ),
-                  style: const TextStyle(fontSize: 12),
                 ),
                 const Spacer(),
                 Icon(
