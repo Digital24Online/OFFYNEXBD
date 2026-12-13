@@ -85,7 +85,7 @@ class ScanDocumentService {
         decoded.height < 1 ||
         decoded.width > 20000 ||
         decoded.height > 20000 ||
-        decoded.width * decoded.height > 40000000) {
+        decoded.width * decoded.height > 20000000) {
       throw const FormatException('Image is invalid or exceeds supported dimensions.');
     }
     final normalized = Uint8List.fromList(img.encodeJpg(decoded, quality: 90));
@@ -178,7 +178,7 @@ class ScanDocumentService {
         decoded.height < 1 ||
         decoded.width > 20000 ||
         decoded.height > 20000 ||
-        decoded.width * decoded.height > 40000000) {
+        decoded.width * decoded.height > 20000000) {
       throw const FormatException('Scan page image is invalid or exceeds the 40-megapixel editing limit.');
     }
     final normalizedRotation = rotationDegrees % 360;
