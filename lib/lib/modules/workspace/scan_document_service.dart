@@ -126,9 +126,10 @@ class ScanDocumentService {
     if (value is String) {
       final candidate = value.trim();
       if (_sameManagedPath(candidate, targetPath)) return true;
-      if (candidate.startsWith('file://')) {
+      final uri = Uri.tryParse(candidate);
+      if (uri?.scheme.toLowerCase() == 'file') {
         try {
-          if (_sameManagedPath(Uri.parse(candidate).toFilePath(), targetPath)) return true;
+          if (_sameManagedPath(uri!.toFilePath(), targetPath)) return true;
         } catch (_) {
           // An invalid file URI is not a usable reference.
         }
