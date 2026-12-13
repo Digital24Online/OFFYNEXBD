@@ -143,7 +143,9 @@ class WriterDocumentFormatService {
       final section = sections.single;
       final specialHeaderFooter = _elementChildren(section).where((element) {
         if (element.name.local != 'headerReference' &&
-            element.name.local != 'footerReference') return false;
+            element.name.local != 'footerReference') {
+          return false;
+        }
         return _attribute(element, 'type') != null &&
             _attribute(element, 'type') != 'default';
       });
