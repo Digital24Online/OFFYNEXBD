@@ -1065,8 +1065,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(_bn
-            ? 'ছবি থেকে PDF Scan সংরক্ষিত হয়েছে। ${captured.recognizedText.trim().isEmpty ? 'এই প্ল্যাটফর্মে OCR পাওয়া যায়নি।' : writerSaved ? 'OCR লেখা Writer-এ সংরক্ষিত হয়েছে।' : 'Writer লাইব্রেরি আপডেট হয়নি; Scan PDF সংরক্ষিত আছে।'}'
-            : 'Image saved as a scan PDF. ${captured.recognizedText.trim().isEmpty ? 'OCR was unavailable on this platform.' : writerSaved ? 'Recognized text was saved to Writer.' : 'Writer library was not updated; the Scan PDF is safe.'}'),
+            ? 'ছবি থেকে PDF Scan সংরক্ষিত হয়েছে। ${captured.recognizedText.trim().isEmpty ? 'এই ডিভাইসে OCR ইঞ্জিন পাওয়া যায়নি বা সেটআপ করা নেই।' : writerSaved ? 'OCR লেখা Writer-এ সংরক্ষিত হয়েছে।' : 'Writer লাইব্রেরি আপডেট হয়নি; Scan PDF সংরক্ষিত আছে।'}'
+            : 'Image saved as a scan PDF. ${captured.recognizedText.trim().isEmpty ? 'An OCR engine is unavailable or not configured on this device.' : writerSaved ? 'Recognized text was saved to Writer.' : 'Writer library was not updated; the Scan PDF is safe.'}'),
         action: SnackBarAction(
           label: _bn ? 'PDF শেয়ার' : 'Share PDF',
           onPressed: () => _shareScan(scanRecord),
@@ -1912,7 +1912,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                         : (Platform.isAndroid || Platform.isIOS)
                             ? (_bn ? 'ডকুমেন্ট স্ক্যান করুন' : 'Scan document')
                             : Platform.isWindows
-                                ? (_bn ? 'ছবি থেকে PDF Scan (OCR নেই)' : 'Import image as PDF (OCR unavailable)')
+                                ? (_bn ? 'ছবি থেকে PDF Scan (Tesseract OCR প্রয়োজন)' : 'Import image as PDF (Tesseract OCR required)')
                                 : Platform.isMacOS
                                     ? (_bn ? 'ছবি থেকে PDF Scan (macOS OCR সেটআপ-নির্ভর)' : 'Import image as PDF (macOS OCR setup required)')
                                     : (_bn ? 'ছবি নির্বাচন করে OCR স্ক্যান' : 'Select image and OCR scan')),
