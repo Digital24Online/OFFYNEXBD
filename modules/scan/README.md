@@ -17,7 +17,7 @@ Android uses Google's ML Kit Document Scanner through
 - Bengali + English OCR on captured page images
 - Recognized text saved as a Writer document when OCR returns text
 - OCR text can be reviewed/corrected in Scan history; reviewed text is synchronized to its linked Writer document
-- Android/iOS page images are retained locally to support page add, reorder, replace and delete, with PDF regeneration after edits
+- Android/iOS page images are retained locally to support page add, reorder, rotate, replace and delete, with PDF regeneration after edits
 - Per-page OCR text is retained in capture order, including empty entries for pages whose OCR failed
 - In-app PDF preview, system print dialog, PDF sharing and local Scan-history entries
 
@@ -67,7 +67,7 @@ permission directly.
 Android ML Kit and iOS VisionKit native multi-page scanning, cross-platform image
 imports, local PDF persistence, Bengali/English OCR where supported, per-page OCR
 retention, OCR review/correction, Writer handoff, Scan-history
-search/export/import/share/delete, Android/iOS page add/reorder/replace/delete, and
+search/export/import/share/delete, Android/iOS page add/reorder/rotate/replace/delete, and
 portable backup integration are implemented in source. Windows/macOS native
 camera capture, Windows OCR, and online cloud synchronization remain unimplemented.
 Manual physical-device validation is separate from source implementation.
