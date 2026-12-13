@@ -1982,7 +1982,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         var pageBytes = originalBytes;
         final autoCorrected =
             autoCorrection != null && autoCorrection.detected;
-        if (autoCorrected) {
+        if (autoCorrection != null && autoCorrection.detected) {
           pageExtension = autoCorrection.extension;
           final correctedFile = File(
             '${file.parent.path}/offynex_webcam_corrected_${DateTime.now().microsecondsSinceEpoch}.$pageExtension',
