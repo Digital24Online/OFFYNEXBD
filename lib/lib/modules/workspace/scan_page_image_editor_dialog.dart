@@ -107,6 +107,8 @@ class _ScanPageImageEditorDialogState extends State<ScanPageImageEditorDialog> {
                   child: Image.file(
                     File(widget.imagePath),
                     fit: BoxFit.contain,
+                    cacheWidth: 1000,
+                    cacheHeight: 1400,
                     errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined),
                   ),
                 ),
