@@ -30,8 +30,8 @@ permission directly.
 
 - iOS uses Apple's VisionKit document camera for native multi-page capture,
   automatic document detection/cropping and PDF output. iOS enforces the same
-  50-page, 30 MB-per-page-image and 50 MB PDF bounds before returning scan data
-  to Flutter. Windows, macOS and other
+  50-page, 30 MB-per-page-image, 50 MB combined retained JPEG and 50 MB PDF
+  bounds before returning scan data to Flutter. Windows, macOS and other
   non-iOS/non-Android targets can import a selected image into Scan history as a
   one-page PDF. macOS and Windows do not yet have native camera capture. Windows
   can run OCR when the Tesseract executable is installed and available on PATH.
@@ -60,8 +60,12 @@ permission directly.
 
 - Native scanner PDF output is limited to 50 MB; the iOS native bridge enforces
   its output bounds before transferring image/PDF bytes to Flutter.
-- Each OCR page image is limited to 30 MB. File sizes are checked before reading
-  selected images, page files, PDFs and backup assets into memory.
+- Each OCR page image is limited to 30 MB and retained native page JPEGs are
+  limited to 50 MB combined. Native PDF/JPEG signatures are checked before
+  retaining files. File sizes are checked before reading selected images, page
+  files, PDFs and backup assets into memory.
+- Portable Scan page backups accept only JPG/JPEG/PNG/BMP page images supported
+  by the in-app page editor; unsupported page formats are rejected.
 - Native capture is limited to 50 pages per session.
 - Scanner capabilities depend on Google Play services and device support.
 - The first native scanner launch may need internet access for Google Play
