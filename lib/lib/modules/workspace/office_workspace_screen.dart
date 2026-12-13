@@ -794,25 +794,33 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         await _save(updatedScans);
         if (!mounted) return;
         setState(() => _items = updatedScans);
+        var writerSaved = false;
         if (captured.recognizedText.trim().isNotEmpty) {
-          final documents = await loadDocuments();
-          documents.add({
-            'id': DateTime.now().microsecondsSinceEpoch.toString(),
-            'title': scanRecord['title'],
-            'content': PdfToDocumentService.plainTextToDelta(captured.recognizedText),
-            'updated': DateTime.now().toIso8601String(),
-            'source': 'native_document_scan',
-            'scanPdfPath': captured.pdfPath,
-            'pageCount': captured.pageCount,
-            'ocrLanguage': 'ben+eng',
-          });
-          await storeDocuments(documents);
+          try {
+            final documents = await loadDocuments();
+            if (!writerLibraryDataBlocked) {
+              documents.add({
+                'id': DateTime.now().microsecondsSinceEpoch.toString(),
+                'title': scanRecord['title'],
+                'content': PdfToDocumentService.plainTextToDelta(captured.recognizedText),
+                'updated': DateTime.now().toIso8601String(),
+                'source': 'native_document_scan',
+                'scanPdfPath': captured.pdfPath,
+                'pageCount': captured.pageCount,
+                'ocrLanguage': 'ben+eng',
+              });
+              await storeDocuments(documents);
+              writerSaved = true;
+            }
+          } catch (_) {
+            // The scan PDF/history remains saved even if the Writer handoff fails.
+          }
         }
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_bn
-              ? '${captured.pageCount} পৃষ্ঠা স্ক্যান PDF হিসেবে সংরক্ষিত হয়েছে। ${captured.recognizedText.trim().isEmpty ? 'OCR লেখা পাওয়া যায়নি।' : 'লেখা Writer-এও সংরক্ষিত হয়েছে।'}'
-              : '${captured.pageCount} pages saved as a scanned PDF. ${captured.recognizedText.trim().isEmpty ? 'No OCR text was detected.' : 'Recognized text was also saved to Writer.'}'),
+              ? '${captured.pageCount} পৃষ্ঠা স্ক্যান PDF হিসেবে সংরক্ষিত হয়েছে। ${captured.recognizedText.trim().isEmpty ? 'OCR লেখা পাওয়া যায়নি।' : writerSaved ? 'লেখা Writer-এও সংরক্ষিত হয়েছে।' : 'Writer লাইব্রেরি আপডেট হয়নি; Scan PDF সংরক্ষিত আছে।'}'
+              : '${captured.pageCount} pages saved as a scanned PDF. ${captured.recognizedText.trim().isEmpty ? 'No OCR text was detected.' : writerSaved ? 'Recognized text was also saved to Writer.' : 'Writer library was not updated; the Scan PDF is safe.'}'),
           action: SnackBarAction(
             label: _bn ? 'PDF শেয়ার' : 'Share PDF',
             onPressed: () => _shareScan(scanRecord),
@@ -836,7 +844,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       final now = DateTime.now().toIso8601String();
       final scanRecord = <String, dynamic>{
         'id': DateTime.now().microsecondsSinceEpoch.toString(),
-        'title': captured.fileName.replaceFirst(RegExp(r'\.pdf, ''),
+        'title': captured.fileName.replaceFirst(RegExp(r'\\.pdf$', caseSensitive: false), ''),
         'content': captured.recognizedText,
         'ocrPages': captured.recognizedPages,
         'scanPageImagePaths': captured.pageImagePaths,
