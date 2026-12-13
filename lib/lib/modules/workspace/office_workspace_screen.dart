@@ -1317,7 +1317,11 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                   FilledButton.icon(
                     onPressed: _busy ? null : _scanImage,
                     icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.document_scanner),
-                    label: Text(_busy ? (_bn ? 'স্ক্যান হচ্ছে…' : 'Scanning…') : (_bn ? 'ছবি নির্বাচন করে OCR স্ক্যান' : 'Select image and OCR scan')),
+                    label: Text(_busy
+                        ? (_bn ? 'স্ক্যান হচ্ছে…' : 'Scanning…')
+                        : Platform.isAndroid
+                            ? (_bn ? 'ডকুমেন্ট স্ক্যান করুন' : 'Scan document')
+                            : (_bn ? 'ছবি নির্বাচন করে OCR স্ক্যান' : 'Select image and OCR scan')),
                   ),
                 if (widget.module == 'Cloud') _cloudPanel(),
                 if (widget.module == 'AI Assistant')
@@ -1392,7 +1396,13 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                       ? Icons.text_fields
                                       : Icons.auto_awesome),
                       title: Text(item['title']?.toString() ?? ''),
-                      subtitle: Text(item['content']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
+                      subtitle: Text(
+                        widget.module == 'Scan'
+                            ? '${_bn ? 'পৃষ্ঠা' : 'Pages'}: ${item['pageCount'] ?? '—'} • ${item['content']?.toString().trim().isNotEmpty == true ? item['content'] : (_bn ? 'OCR লেখা পাওয়া যায়নি' : 'No OCR text detected')}'
+                            : item['content']?.toString() ?? '',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       onTap: () => widget.module == 'Scan'
                           ? _reviewScanText(item)
                           : _editItem(item: item),
