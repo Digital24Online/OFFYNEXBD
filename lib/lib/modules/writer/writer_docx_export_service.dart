@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:archive/archive.dart';
 import 'package:docx_creator/docx_creator.dart';
 import 'writer_page_break.dart';
+import 'writer_custom_embed.dart';
 import 'writer_table.dart';
 import 'writer_shapes.dart';
 import 'writer_paragraph_metrics.dart';
@@ -14,6 +15,15 @@ import 'writer_paragraph_metrics.dart';
 /// Converts supported OFFYNEX Writer Quill content into a real DOCX file.
 /// Images are embedded as bytes; device-local file paths are never exported.
 class WriterDocxExportService {
+  static const int _maxImagePixels = 40 * 1000 * 1000;
+
+  static void validateImageDimensions(int width, int height) {
+    if (width <= 0 || height <= 0 || width > _maxImagePixels ~/ height) {
+      throw const FormatException(
+        'Writer images must not exceed 40 megapixels for DOCX export.',
+      );
+    }
+  }
   static String? _imageExtensionFromBytes(List<int> bytes) {
     if (bytes.length >= 8 &&
         bytes[0] == 0x89 &&
@@ -110,9 +120,10 @@ class WriterDocxExportService {
         firstParagraph.write(newline < 0 ? insert : insert.substring(0, newline));
         if (newline >= 0) firstParagraphEnded = true;
       } else if (insert is Map && !firstParagraphEnded) {
-        if (insert.containsKey(WriterPageBreakEmbed.embedType) ||
-            insert.containsKey('offynexbd-writer-table') ||
-            insert.containsKey('image')) {
+        final payload = decodeWriterCustomEmbed(insert) ?? insert;
+        if (payload.containsKey(WriterPageBreakEmbed.embedType) ||
+            payload.containsKey('offynexbd-writer-table') ||
+            payload.containsKey('image')) {
           firstParagraphEnded = true;
         }
       }
@@ -251,14 +262,38 @@ class WriterDocxExportService {
           if (index < segments.length - 1) flushLine(attributes);
         }
       } else if (insert is Map) {
-        if (insert.containsKey('image')) {
-          final path = insert['image']?.toString() ?? '';
+        final payload = decodeWriterCustomEmbed(insert) ?? insert;
+        if (payload.containsKey('image')) {
+          final path = payload['image']?.toString() ?? '';
           final file = File(path);
           if (!await file.exists()) throw StateError('Writer image file is missing: $path');
-          var bytes = await file.readAsBytes();
-          if (bytes.isEmpty) throw StateError('Writer image is empty: $path');
-          if (bytes.length > 15 * 1024 * 1024) {
+          final imageLength = await file.length();
+          if (imageLength <= 0) throw StateError('Writer image is empty: $path');
+          if (imageLength > 15 * 1024 * 1024) {
             throw const FormatException('Writer image exceeds 15 MB.');
+          }
+          var bytes = await file.readAsBytes();
+          if (bytes.length != imageLength) {
+            throw const FileSystemException('Writer image changed while being exported.');
+          }
+          // Backups and older documents can contain images that did not
+          // pass through the current Writer insertion guard. Re-check decoded
+          // dimensions before DOCX embeds their compressed bytes.
+          final dimensionCodec = await ui.instantiateImageCodec(
+            Uint8List.fromList(bytes),
+          );
+          try {
+            final dimensionFrame = await dimensionCodec.getNextFrame();
+            try {
+              validateImageDimensions(
+                dimensionFrame.image.width,
+                dimensionFrame.image.height,
+              );
+            } finally {
+              dimensionFrame.image.dispose();
+            }
+          } finally {
+            dimensionCodec.dispose();
           }
           var extension = _imageExtensionFromBytes(bytes) ?? '';
           if (extension.isEmpty) {
@@ -276,18 +311,18 @@ class WriterDocxExportService {
           ));
           html.write('<p>${line.toString()}OFFYNEXBD_WRITER_IMAGE_$imageIndex</p>');
           line.clear();
-        } else if (insert.containsKey(WriterPageBreakEmbed.embedType)) {
+        } else if (payload.containsKey(WriterPageBreakEmbed.embedType)) {
           closeAllLists();
           if (line.isNotEmpty) flushLine(const <String, dynamic>{});
           html.write('<p>OFFYNEXBD_WRITER_PAGE_BREAK_${pageBreakCount++}</p>');
-        } else if (insert.containsKey('offynexbd-writer-table')) {
+        } else if (payload.containsKey('offynexbd-writer-table')) {
           html.write(line.toString());
           line.clear();
-          html.write(_tableHtml(insert['offynexbd-writer-table']?.toString() ?? '{}'));
-        } else if (insert.containsKey(WriterShapeEmbed.embedType)) {
+          html.write(_tableHtml(payload['offynexbd-writer-table']?.toString() ?? '{}'));
+        } else if (payload.containsKey(WriterShapeEmbed.embedType)) {
           html.write(line.toString());
           line.clear();
-          html.write(_shapeHtml(insert[WriterShapeEmbed.embedType]?.toString() ?? '{}'));
+          html.write(_shapeHtml(payload[WriterShapeEmbed.embedType]?.toString() ?? '{}'));
         }
       }
     }
@@ -307,23 +342,35 @@ class WriterDocxExportService {
       final attributes = operation['attributes'];
       if (insert is! String || attributes is! Map) continue;
       final rawFont = attributes['font']?.toString().trim() ?? '';
-      if (rawFont.isEmpty) continue;
-      final font = rawFont == 'serif'
-          ? 'Noto Serif Bengali'
-          : rawFont == 'sans-serif'
-              ? 'Noto Sans Bengali'
-              : rawFont.replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '').trim();
-      if (font.isEmpty) continue;
+      final font = rawFont.isEmpty
+          ? null
+          : rawFont == 'serif'
+              ? 'Noto Serif Bengali'
+              : rawFont == 'sans-serif'
+                  ? 'Noto Sans Bengali'
+                  : _safeFontFamily(rawFont);
+      final rawSize = double.tryParse(attributes['size']?.toString() ?? '');
+      final size = rawSize != null && rawSize.isFinite &&
+              rawSize >= 8 && rawSize <= 96
+          ? rawSize.toStringAsFixed(2)
+          : null;
+      if ((font == null || font.isEmpty) && size == null) continue;
       for (final part in insert.split('\n').where((part) => part.isNotEmpty)) {
-        fontSegments.add(_WriterFontSegment(part, font));
+        fontSegments.add(_WriterFontSegment(
+          text: part,
+          font: font,
+          size: size,
+        ));
       }
     }
     final noWrapTableIndexes = <int>[];
     var exportedTableIndex = 0;
     for (final operation in delta) {
       final insert = operation['insert'];
-      if (insert is! Map || !insert.containsKey('offynexbd-writer-table')) continue;
-      final rawTable = insert['offynexbd-writer-table']?.toString() ?? '{}';
+      if (insert is! Map) continue;
+      final payload = decodeWriterCustomEmbed(insert) ?? insert;
+      if (!payload.containsKey('offynexbd-writer-table')) continue;
+      final rawTable = payload['offynexbd-writer-table']?.toString() ?? '{}';
       if (!_isValidWriterTable(rawTable)) continue;
       if (_tableWrappingDisabled(rawTable)) {
         noWrapTableIndexes.add(exportedTableIndex);
@@ -852,7 +899,10 @@ class WriterDocxExportService {
 
   static String _headerFooterRuns(String value) {
     final output = StringBuffer();
-    final fields = RegExp(r'\{(page|pages)\}');
+    final fields = RegExp(
+      r'\{\s*(page|pages|numpages)\s*\}',
+      caseSensitive: false,
+    );
     var cursor = 0;
     var wroteAny = false;
     for (final match in fields.allMatches(value)) {
@@ -860,7 +910,8 @@ class WriterDocxExportService {
         output.write('<w:r><w:t xml:space="preserve">${_escape(value.substring(cursor, match.start))}</w:t></w:r>');
         wroteAny = true;
       }
-      final instruction = match.group(1) == 'page' ? ' PAGE ' : ' NUMPAGES ';
+      final field = match.group(1)!.toLowerCase();
+      final instruction = field == 'page' ? ' PAGE ' : ' NUMPAGES ';
       output.write('<w:fldSimple w:instr="$instruction"><w:r><w:t>1</w:t></w:r></w:fldSimple>');
       wroteAny = true;
       cursor = match.end;
@@ -886,7 +937,7 @@ class WriterDocxExportService {
     if (color != null) styles.add('color:$color');
     if (background != null) styles.add('background-color:$background');
     if (size != null && size.isFinite && size >= 8 && size <= 96) {
-      styles.add('font-size:${(size * 0.75).round()}px');
+      styles.add('font-size:${size.toStringAsFixed(2)}px');
     }
     final font = attributes['font']?.toString().trim();
     if (font == 'serif') {
@@ -894,8 +945,8 @@ class WriterDocxExportService {
     } else if (font == 'sans-serif') {
       styles.add('font-family:Noto Sans Bengali,sans-serif');
     } else if (font != null) {
-      final safeFont = font.replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '').trim();
-      if (safeFont.isNotEmpty) styles.add('font-family:"$safeFont"');
+      final safeFont = _safeFontFamily(font);
+      if (safeFont != null) styles.add('font-family:"${_escape(safeFont)}"');
     }
     final link = attributes['link']?.toString();
     if (link != null) {
@@ -938,7 +989,8 @@ class WriterDocxExportService {
           'transform:rotate(${data['rotation']}deg);';
     final label = _escape(data['text']?.toString() ?? '');
     final arrow = type == 'arrow' ? ' ➜' : '';
-    return '<div style="$style">${lineStyle ? arrow : label}</div>';
+    final shapeText = [arrow, label].where((part) => part.isNotEmpty).join(' ');
+    return '<div style="$style">$shapeText</div>';
   }
 
   static String _tableHtml(String raw) {
@@ -999,6 +1051,21 @@ class WriterDocxExportService {
     }
   }
 
+  /// Keeps Unicode typeface names (especially Bengali fonts) intact while
+  /// rejecting characters that could escape the generated CSS/Word XML.
+  static String? _safeFontFamily(String raw) {
+    final value = raw.trim();
+    if (value.isEmpty || value.length > 128) return null;
+    const forbidden = <String>{';', '"', "'", '<', '>', '{', '}', ':', '(', ')'};
+    for (final unit in value.codeUnits) {
+      if (unit < 0x20 || unit == 0x7f || unit == 0x5c ||
+          forbidden.contains(String.fromCharCode(unit))) {
+        return null;
+      }
+    }
+    return value;
+  }
+
   static String _escape(String value) => value
       .replaceAll('&', '&amp;')
       .replaceAll('<', '&lt;')
@@ -1046,10 +1113,14 @@ class WriterDocxExportService {
           final runStart = runStarts[runIndex];
           final runEnd = runStart + runTexts[runIndex].length;
           if (runTexts[runIndex].isEmpty || runEnd <= start || runStart >= end) continue;
-          replacements[runIndex] = _setRunFont(
-            runs[runIndex].group(0)!,
-            segment.font,
-          );
+          var runXml = replacements[runIndex] ?? runs[runIndex].group(0)!;
+          if (segment.font != null) {
+            runXml = _setRunFont(runXml, segment.font!);
+          }
+          if (segment.size != null) {
+            runXml = _setRunSize(runXml, segment.size!);
+          }
+          replacements[runIndex] = runXml;
         }
         pending[fontIndex] = false;
       }
@@ -1089,6 +1160,48 @@ class WriterDocxExportService {
     return runXml.replaceRange(existingProperties.end, propertiesEnd, properties);
   }
 
+  /// Writes the Quill CSS-pixel font size as Word half-points for both
+  /// Latin and complex-script runs, keeping Bengali sizes identical.
+  static String _setRunSize(String runXml, String size) {
+    final cssPixels = double.tryParse(size);
+    if (cssPixels == null || !cssPixels.isFinite ||
+        cssPixels < 8 || cssPixels > 96) {
+      return runXml;
+    }
+    final halfPoints = (cssPixels * 1.5).round().clamp(1, 3276);
+    final sizeProperties =
+        '<w:sz w:val="$halfPoints"/><w:szCs w:val="$halfPoints"/>';
+    final selfClosing = RegExp(r'<w:rPr\b[^>]*/>');
+    final selfClosingMatch = selfClosing.firstMatch(runXml);
+    if (selfClosingMatch != null) {
+      return runXml.replaceRange(
+        selfClosingMatch.start,
+        selfClosingMatch.end,
+        '<w:rPr>$sizeProperties</w:rPr>',
+      );
+    }
+    final runProperties = RegExp(r'<w:rPr\b[^>]*>');
+    final existingProperties = runProperties.firstMatch(runXml);
+    if (existingProperties == null) {
+      final runStart = RegExp(r'<w:r\b[^>]*>').firstMatch(runXml);
+      if (runStart == null) return runXml;
+      return runXml.replaceRange(
+        runStart.end,
+        runStart.end,
+        '<w:rPr>$sizeProperties</w:rPr>',
+      );
+    }
+    final propertiesEnd = runXml.indexOf('</w:rPr>', existingProperties.end);
+    if (propertiesEnd < 0) return runXml;
+    var properties = runXml.substring(existingProperties.end, propertiesEnd);
+    properties = properties.replaceAll(
+      RegExp(r'<w:sz(?:Cs)?\b[^>]*/>|<w:sz(?:Cs)?\\b[^>]*>[^<]*</w:sz(?:Cs)?>'),
+      '',
+    );
+    properties = '$sizeProperties$properties';
+    return runXml.replaceRange(existingProperties.end, propertiesEnd, properties);
+  }
+
   static String _decodeXmlText(String value) => value
       .replaceAll('&lt;', '<')
       .replaceAll('&gt;', '>')
@@ -1113,9 +1226,14 @@ class _WriterEmbeddedImage {
 }
 
 class _WriterFontSegment {
-  const _WriterFontSegment(this.text, this.font);
+  const _WriterFontSegment({
+    required this.text,
+    this.font,
+    this.size,
+  });
   final String text;
-  final String font;
+  final String? font;
+  final String? size;
 }
 
 class _WriterParagraphSegment {

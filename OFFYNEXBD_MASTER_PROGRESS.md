@@ -2629,3 +2629,129 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Added image-block alignment choices (left, center, right) to the image embed action controls. The command formats the image's paragraph terminator in the canonical Quill Delta, so alignment persists through document save/reload and is available in both the main editor and Print Preview edit mode.
 - This is paragraph alignment for block images only; it does not implement floating anchors, inline positioning, width/height layout metadata or text wrapping.
 - Source commits: `ecb9e0cf6f88cdaa78e804a7ae156d40c6154b0d` (alignment UI and callbacks) and `6f182d661ad26e961478cfe76e000ffa8df936f6` (remove a second malformed duplicate tail exposed during the large-file update); widget regression-test commit: `41963ae7c1a9144617af15bd77b7716a7935e267`. Test is authored but not run.
+
+
+## Integrated Writer / Scan / PDF integrity continuation — 2026-12-12
+
+- Writer page-local Delta replacement now validates both edit boundaries against complete Unicode grapheme clusters across adjacent Delta operations. This prevents a page edit from splitting Bengali vowel signs/conjunct sequences or multi-code-unit emoji. Added regression cases for Bengali graphemes across formatting runs, complete-cluster replacement, and emoji boundaries.
+- Scan output validation now parses the generated PDF and checks that its actual page count matches the capture pipeline's declared page count. Replaced the former header-only scan fixture with a real generated one-page PDF and added a declared-page-count mismatch regression.
+- PDF batch splitting now parses every requested comma-separated page range before accepting output, checks output-file count against requested ranges, and opens each generated part to verify its actual page count matches that range. Added regression coverage for mixed single-page and multi-page ranges and malformed empty range tokens.
+- Source and regression-test changes are committed to the existing PR #26 branch. Per the current instruction, Analyze, test execution, signing-key verification, CI, Android release build, APK signature verification and APK package verification have not been run in this continuation.
+- These are integrity hardening changes, not completion of the three modules. Still open: Writer's fully independent rich-content page flow, native footnote/endnote layout, image wrapping/anchoring/layering, full review and Office round-trip fidelity; Scan desktop automatic edge detection and real camera/scanner/OCR acceptance; PDF/A formal conformance, encrypted/batch-password workflows, complex-document conversion fidelity, certificate trust/revocation and real-device acceptance. Preserve all existing documents, files, and metadata while completing the remaining work.
+
+
+## Integrated Writer / Scan / PDF Hardening — 2026-12-12 (continued)
+
+- PDF conversion fallback: corrected page text joining and paragraph splitting to use actual newline characters rather than literal backslash-n sequences. This preserves paragraph boundaries and separates extracted pages in editable Writer output and fallback DOCX.
+- Scan Android capture: OCR now processes no more image entries than the actual PDF page count, and the combined recognized text is built from the same page-aligned OCR list returned to callers. Extra/stale scanner image entries can no longer leak text beyond the PDF's pages.
+- Scan imported PDFs: page count is read and validated against the Scan module's 50-page limit before rasterization/OCR or page-image allocation; the conversion parser's page count is checked against the validated source count.
+- Added regression coverage for semantic PDF fallback page separators and Scan OCR text/page-count alignment.
+- The seven requested final validation tasks (Analyze, Tests, Signing Key, CI, Android Release Build, APK Signature, APK Package) remain intentionally unrun during this implementation phase. No test pass or build success is claimed for these new commits.
+
+- PDF OCR API now rejects out-of-range direct page indexes instead of silently filtering invalid selections; regression coverage added.
+
+
+## Scan module integrated completion tranche — 2026-12-12
+
+- Imported PDF Scan now reads the real source page count and validates the PDF before page rasterization/OCR; page-image allocations and OCR work are bounded to 1–50 pages and conversion page count must match the source.
+- Android scan OCR processes only available image paths up to the source PDF page count; both page text and confidence arrays are aligned to exactly that count before combining or returning.
+- Desktop physical scanner image output is checked for valid dimensions, a 100-megapixel ceiling, and a 30 MB encoded image ceiling before use.
+- Page-image editing now tracks newly generated derivative files and cleans them if the Scan record was not committed. Previous images remain available until the linked Writer update succeeds.
+- Added a managed-PDF deletion guard that resolves symlinks and only removes PDF files whose canonical paths remain inside OFFYNEXBD/Scans.
+- Updated Scan module implementation/remaining-work documentation. Desktop webcam automatic edge detection/perspective correction and real Windows/macOS hardware acceptance remain incomplete. No Analyze, test execution, signing-key verification, CI, Android release build, APK signature, or APK package verification was run in this tranche.
+
+- Scan/Writer save sequencing is now recoverable for both camera/image scans and imported PDFs: linked Writer data is written first, Scan metadata is committed second, and a failed Scan metadata commit attempts to restore the previous Writer records and removes only newly-created managed PDF/page-image files.
+- Scan page-image edit failures now clean replacement files only when the Scan record itself was not committed; after commit, replacements are retained so persisted metadata never points to deleted files.
+- Desktop physical-scanner images are rejected when dimensions are invalid/oversized or the encoded page exceeds 30 MB.
+
+- Scan whole-text OCR correction, page-by-page OCR correction and imported page-image editing now write linked Writer records before committing Scan metadata. If the Scan write fails, the previous Writer records are restored where possible; page-image replacement files are cleaned only when uncommitted.
+- Scan OCR/page-image editor entry points reject corrupt page counts outside the 1–50 page contract and normalize persisted confidence values before displaying or saving them.
+
+- Scan page editor now includes validated per-page brightness and contrast adjustment plus monochrome document enhancement. The same transform is used by desktop webcam/manual page editing and imported-PDF page-image editing before OCR refresh; regression cases cover adjustment output and invalid values.
+- Adaptive shadow/glare removal and automatic desktop webcam edge detection/perspective correction remain incomplete; manual brightness/contrast is not represented as a replacement for those advanced features.
+
+- Scan page editing now includes a bounded paper-shadow flattening option based on a blurred grayscale background estimate. The transform caps editable images at 40 megapixels, preserves source PDF bytes and keeps page dimensions. Regression coverage added for broad illumination-gradient reduction.
+- Glare reconstruction and automatic desktop webcam edge/perspective correction remain incomplete; manual shadow flattening is not represented as a full replacement for those features.
+
+- Android/iOS native cropper output now enters the same final page-image adjustment stage as desktop webcam/imported images. Brightness, contrast, monochrome and shadow correction are therefore available through one shared transform across supported platforms.
+
+- Desktop webcam and physical-scanner temporary files are now registered for cleanup immediately when each page is captured/created, before later file I/O or OCR can fail. A mid-session scanner/webcam error no longer loses the cleanup list for already captured pages.
+
+## Desktop webcam automatic document correction — 2026-12-13
+
+- Added a bounded desktop webcam image processor that downsamples frames for edge analysis, finds a conservative convex four-corner document boundary, and applies a perspective homography to produce a flattened page image.
+- Integrated the processor into the existing Windows/macOS webcam capture path. Corrected images are staged as temporary derivatives; the original capture is retained for cleanup, and ambiguous/low-contrast frames fall back unchanged to the existing manual crop/rotation editor.
+- Added regression-test source for a synthetic skewed paper quadrilateral, a no-document fallback frame, and invalid input handling. Tests were not executed because the user explicitly excluded Tests, Analyze, Signing Key verification, CI, Android Release Build, APK Signature verification and APK Package verification during this implementation phase.
+- Remaining Scan acceptance requires real Windows/macOS webcam and WIA/ImageCaptureCore hardware checks, first-run permissions/cancellation/disconnection checks, and physical-device Bengali/English OCR quality evaluation. Glare reconstruction beyond the existing manual shadow flattening remains an identified limitation; source inspection cannot substitute for those hardware/quality acceptance steps.
+- Implementation commits: `ce94108` (processor), `2fff2cb` and `efa1a51` (webcam integration), `4098c8f` (regression tests), `9ae67ad` and `c139ac7` (Scan documentation), with follow-up source hardening commits `b6d4178`, `a8dce7b`, `d12f298`, and `84a9dde`.
+
+## Scan desktop webcam rectification and small-glare mitigation — 2026-12-13 (source/test authored; validation excluded)
+
+- Desktop webcam capture now attempts conservative four-corner document detection and perspective rectification before the shared Scan page editor. Ambiguous frames retain the original image and continue through manual crop/rotation. Original and corrected temporary files are both registered for cleanup.
+- Added a small-glare reduction option to the per-page editor. It only interpolates isolated clipped highlights when nearby darker detail exists; large or fully clipped glare areas are not claimed to be reconstructed.
+- Added regression-test source for perspective rectification, safe no-detection fallback, invalid image input and small-glare reduction. No tests or Analyze/CI/release/signing/APK checks were run, in accordance with the explicit exclusion list.
+- Real webcam and WIA/ImageCaptureCore hardware acceptance, first-run permission/cancel/disconnect behavior, and Bengali/English OCR quality benchmarking remain physical-device acceptance items.
+- Glare UI/service commits: `d67ff70` (processing), `df72208` and `8853f7c` (editor integration), `4f87104` (regression test), `433a310` (module specification).
+
+## Scan large-image processing hardening — 2026-12-13
+
+- Optimized the optional isolated-glare reduction path: removed per-candidate tuple-list allocation and three per-pixel sorts; uses a fixed eight-neighbor sample set and bounded local averaging only for bright neutral pixels with sufficient darker neighboring detail.
+- The feature remains intentionally conservative and does not claim to reconstruct large or fully clipped glare. Existing page geometry and source PDF preservation behavior remain unchanged.
+- Regression coverage for glare reduction already exists in `test/scan_document_service_test.dart`; it was not executed because Tests are explicitly excluded.
+- Commit: `bed2703`.
+
+## Android native Scan page-edit preservation — 2026-12-13
+
+- Android ML Kit native scan already produced page JPEGs for OCR, but those images were not archived into the managed Scan page-image folder. This meant a captured native PDF could be saved while its individual page images were unavailable to the later page-image editor.
+- The Android capture path now converts each valid available native page image to a managed PNG derivative, records the path at the matching PDF page index, and returns a page-image-path list aligned to the actual PDF page count. Missing/invalid/oversized derivatives remain null; the native PDF and OCR flow remain available.
+- Scan documentation updated. Analyze and test execution remain explicitly excluded and were not run.
+- Commits: `47b98a3` (Android page-image preservation), `4d1bac7` (Scan specification).
+
+## Cross-platform Scan page-image editing preservation — 2026-12-13
+
+- Extended managed editable page-image preservation to every image-based Scan capture source, not just Android native ML Kit: iOS VisionKit, desktop webcam, Windows WIA/macOS ImageCaptureCore physical scanners, Photos/gallery and file imports all flow through the shared image-PDF builder and now receive aligned managed PNG derivatives when decoding/size limits permit.
+- The original captured PDF remains the canonical saved document; OCR continues from the original input image bytes. Missing, invalid, or oversized derivatives leave a null page-image slot and do not discard the PDF/OCR result.
+- This closes a source-level gap where a successfully saved Scan PDF could lack editable page images after image-based capture. Analyze and Tests remain excluded and were not run.
+- Commits: `bfa5181` (shared capture preservation), `7967313` (Scan specification).
+
+## Scan remaining-scope accuracy update — 2026-12-13
+
+- Updated Scan specification to distinguish implemented desktop webcam edge detection/perspective correction from still-unimplemented continuous frame-stability auto-capture. Desktop webcam capture currently uses a user-triggered shutter.
+- Confirmed remaining source-external acceptance is real Windows WIA/macOS ImageCaptureCore and webcam hardware behavior, permissions/cancellation/disconnection, physical-device OCR quality, and large/fully clipped glare reconstruction.
+- No Analyze, Tests, Signing Key, CI, Android Release Build, APK Signature, or APK Package checks were run.
+- Commit: `5fb8fbe`.
+## Scan persistence and workflow fixes — 2026-12-13
+- Camera/native scanner/webcam/physical scanner/gallery/image-import Scan records now persist `pageImagePaths` together with page OCR metadata, so generated managed page-image derivatives remain addressable for later page editing and portable backup.
+- Corrected both Scan page-edit paths so a glare-reduction-only selection is recognized as a change and saved instead of silently discarded.
+- Portable backup archive restore now obtains user confirmation before extracting assets, avoiding extracted orphan files when the restore is cancelled; preference writes continue to use rollback-protected restore.
+- Source-only changes; no Analyze, Tests, signing-key verification, CI, Android Release Build, APK Signature or APK Package verification was run. Real device/hardware acceptance remains open; desktop webcam frame-stability auto-capture is implemented in source but awaits physical-device acceptance.
+- Portable Scan backup import now preflights ZIP central-directory metadata with `ZipArchiveGuard` before decompression (entry count, per-entry and total expanded-size bounds), and registers restored assets for rollback cleanup before writing so partial disk writes are removed. Added source regression coverage for unsupported ZIP64 metadata; tests were not executed per the requested exclusion.
+- Scan archive restore now rejects unmanaged/raw Scan PDF and page-image paths; Scan-library deletion only removes PDFs verified inside the managed OFFYNEXBD Scans folder. Added source regression coverage for hostile archive paths. Tests were not executed.
+- Scan PDF access (open/print/share/delete) now resolves and validates the canonical managed-folder path, rejecting symlink escapes and arbitrary external paths from malformed metadata.
+- Scan deletion now checks all remaining Scan records and linked Writer records before removing shared PDF/page-image assets, preserving files reused by another restored or duplicated record.
+- Desktop webcam scanning now includes optional continuous BGRA frame-stability auto-capture (24 consecutive low-motion frames), manual shutter/cancel fallback, and regression-test source for stability, motion reset, padded row stride and malformed frames. Captured stills continue through the existing perspective correction and manual-crop fallback. Physical webcam acceptance remains pending.
+- Desktop webcam capture now lets users choose among connected cameras instead of silently selecting the first device.
+- Scan page-image cleanup now checks remaining Scan records and all Writer document content before deleting replaced or removed page copies; when Writer storage cannot be inspected, cleanup is skipped to preserve referenced files.
+- Portable Scan backup now checks asset sizes before reading local files, validates PDF/image signatures on export and restore, normalizes local file URIs, and applies case-insensitive managed-path containment on Windows. Added regression-test source for corrupt PDF/page-image assets.
+- Scan page-image editing now resolves each stored image to its canonical file inside the managed PageImages directory before reading it; missing, external or symlink-escaped paths are treated as unavailable pages.
+- High-resolution Scan page crop/rotation/enhancement and webcam perspective correction now run in background isolates so image processing does not monopolize the Flutter UI thread.
+- The iOS VisionKit bridge now releases its retained scanner coordinator after success, cancellation or failure, avoiding a stale coordinator being held for the rest of the app session.
+- Shared Scan PDF/page-image reference detection now follows Windows case-insensitive filesystem semantics, preventing cleanup from removing a file still referenced with different path casing.
+- Portable archive capacity is now 100 MB (with the existing 100 MB expanded-data bound and 25 MB manifest bound), allowing larger scanned PDFs to be backed up without changing the original source files.
+- Backup-file import now applies the 25 MB JSON limit only to JSON backups and the 100 MB portable-archive limit to .offynex/.zip files, matching the export and archive decoder limits.
+- Portable backup import now checks the selected file's reported length before reading its bytes and verifies the actual read length, preventing oversized or changing files from causing unnecessary memory allocation.
+- Portable backup export and restore now enforce the same per-asset limits (50 MB per PDF, 30 MB per image) as the Scan import/editor pipeline, preventing creation of archives that the importer would later reject.
+- Portable archive export preserves empty optional Scan path fields and null/missing page-image slots; added source regression coverage for round-trip field preservation.
+- Scan PDF sharing now validates the saved PDF before handoff and sanitizes the suggested filename, matching the existing guarded open/print path.
+- Portable backup export/restore now requires Scan PDFs to reside directly in Scans and page images directly in Scans/PageImages; both sides reject symlinked PageImages directories that resolve outside the managed Scan folder.
+- Managed Scan file resolvers and cleanup now require direct child files with the expected extension (PDF in Scans, PNG in PageImages), not merely any nested file beneath those folders.
+- Portable backup asset deduplication is scoped by canonical path and asset role; when Writer embeds a Scan page image, both records restore to the same managed PageImages copy without duplicate files.
+- Writer handoff now validates both the canonical managed Scan PDF path and the actual PDF bytes before creating or updating the linked Writer record.
+- ZIP import now checks manifest and per-asset uncompressed sizes from archive metadata before decompressing their contents (25 MB manifest, 50 MB PDF, 30 MB image, 100 MB total expanded), reducing memory exposure to oversized entries.
+- When all page-image copies are available, crop/rotate/enhancement edits regenerate the active multi-page PDF from the edited page order. The first source PDF is retained as `sourceScanPdfPath` and remains accessible from the Scan card; intermediate edited PDFs are removed only when no Scan/Writer record references them. If any page image is unavailable, the edit remains page-image-only and the original PDF is not replaced.
+- Portable backup/restore now includes both the current edited Scan PDF and the retained original source PDF; regression-test source covers byte-preserving round-trip of both paths.
+- PDF regeneration preflights every page-image file and the aggregate image payload before reading all pages into memory; the combined page-image input is capped at the Scan PDF size limit.
+- New PDFs generated from gallery/scanner images or edited page copies now select portrait/landscape A4 orientation per page based on the image dimensions instead of forcing every page to portrait.
+- Portable restore validates the asset role as well as the token prefix: Scan PDF fields can only resolve `scan-pdfs` entries, and page-image slots can only resolve `scan-page-images` entries.
+- The Scan card provides both View Original PDF and Restore Original PDF actions. Restoring switches the active Scan/linked Writer reference back to the preserved source and only removes the previous edited PDF after remaining references are checked.
+- Restoring the original PDF requires explicit in-app confirmation and synchronizes the active PDF path back to the linked Writer document; the edited PDF is removed only after reference checks.

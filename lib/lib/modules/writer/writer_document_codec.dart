@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'writer_page_break.dart';
 import 'writer_shapes.dart';
+import 'writer_custom_embed.dart';
 
 /// Validated interchange format for complete Writer document records.
 class WriterDocumentCodec {
@@ -9,18 +10,25 @@ class WriterDocumentCodec {
   static const version = 1;
   static const maxDocuments = 10000;
   static const int maxArchiveBytes = 25 * 1024 * 1024;
+  static const int maxDocumentIdLength = 128;
+  static const int maxDocumentTitleLength = 500;
 
   static String encode(
     List<Map<String, dynamic>> documents, {
     DateTime? createdAt,
   }) {
     final safe = _validate(documents);
-    final encoded = const JsonEncoder.withIndent('  ').convert({
-      'format': format,
-      'version': version,
-      'createdAt': (createdAt ?? DateTime.now()).toIso8601String(),
-      'documents': safe,
-    });
+    late final String encoded;
+    try {
+      encoded = const JsonEncoder.withIndent('  ').convert({
+        'format': format,
+        'version': version,
+        'createdAt': (createdAt ?? DateTime.now()).toIso8601String(),
+        'documents': safe,
+      });
+    } on JsonUnsupportedObjectError {
+      throw const FormatException('Writer document contains unsupported data.');
+    }
     if (utf8.encode(encoded).length > maxArchiveBytes) {
       throw const FormatException('Writer archive exceeds the 25 MB limit.');
     }
@@ -47,9 +55,35 @@ class WriterDocumentCodec {
     return _validate(documents);
   }
 
+  static String encodeLibraryRecords(
+    List<Map<String, dynamic>> documents,
+  ) {
+    final safe = _validate(documents);
+    final encoded = _encodeLibraryJson(safe);
+    if (utf8.encode(encoded).length > maxArchiveBytes) {
+      throw const FormatException('Writer library exceeds the 25 MB storage limit.');
+    }
+    return encoded;
+  }
+
   static List<Map<String, dynamic>> validateLibraryRecords(
     List<Map<String, dynamic>> documents,
-  ) => _validate(documents);
+  ) {
+    final safe = _validate(documents);
+    final encoded = _encodeLibraryJson(safe);
+    if (utf8.encode(encoded).length > maxArchiveBytes) {
+      throw const FormatException('Writer library exceeds the 25 MB storage limit.');
+    }
+    return safe;
+  }
+
+  static String _encodeLibraryJson(List<Map<String, dynamic>> documents) {
+    try {
+      return jsonEncode(documents);
+    } on JsonUnsupportedObjectError {
+      throw const FormatException('Writer document contains unsupported data.');
+    }
+  }
 
   static List<Map<String, dynamic>> _validate(
     List<Map<String, dynamic>> documents,
@@ -64,9 +98,11 @@ class WriterDocumentCodec {
       final content = document['content'];
       if (id is! String ||
           id.trim().isEmpty ||
+          id.length > maxDocumentIdLength ||
           !ids.add(id) ||
           title is! String ||
           title.trim().isEmpty ||
+          title.length > maxDocumentTitleLength ||
           (content is! String && content is! List)) {
         throw const FormatException('Invalid Writer document record.');
       }
@@ -84,22 +120,16 @@ class WriterDocumentCodec {
             throw const FormatException('Writer text attributes must be an object.');
           }
           if (insert is Map) {
+            final payload = decodeWriterCustomEmbed(insert);
             final isImage = insert.length == 1 && insert['image'] is String;
-            final isTable = insert.length == 1 && insert['offynexbd-writer-table'] is String;
-            final isPageBreak = insert.length == 1 &&
-                insert[WriterPageBreakEmbed.embedType] is String;
-            final isShape = insert.length == 1 &&
-                insert[WriterShapeEmbed.embedType] is String;
+            final isTable = payload?.length == 1 && payload?['offynexbd-writer-table'] is String;
+            final isPageBreak = payload?.length == 1 && payload?[WriterPageBreakEmbed.embedType] is String;
+            final isShape = payload?.length == 1 && payload?[WriterShapeEmbed.embedType] is String;
             if (!isImage && !isTable && !isPageBreak && !isShape) {
               throw const FormatException('Writer document contains an unsupported embedded object.');
             }
           }
         }
-      }
-      try {
-        jsonEncode(document);
-      } on JsonUnsupportedObjectError {
-        throw const FormatException('Writer document contains unsupported data.');
       }
     }
     return documents;

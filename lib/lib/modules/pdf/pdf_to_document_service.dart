@@ -3,14 +3,47 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:docx_creator/docx_creator.dart' as dc;
+import 'package:pdf_document/pdf_document.dart' as pdfdoc;
+import 'package:pdf_graphics/pdf_graphics.dart'
+    show PdfTextExtractor, pdfPageLooksScanned;
+import 'package:flusseract/tesseract.dart' as flusseract;
+import 'package:flusseract/pix_image.dart' show PixImage;
 import 'package:bangla_pdf/extract.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
 
 import '../writer/writer_table.dart';
+
+class OcrRecognitionResult {
+  const OcrRecognitionResult({required this.text, this.confidence});
+
+  final String text;
+  /// Mean Tesseract word confidence from hOCR, 0–100; null when unavailable.
+  final double? confidence;
+}
+
+class PdfOcrCancellationToken {
+  bool _cancelled = false;
+
+  bool get isCancelled => _cancelled;
+
+  void cancel() => _cancelled = true;
+
+  void throwIfCancelled() {
+    if (_cancelled) throw const PdfOcrCancelledException();
+  }
+}
+
+class PdfOcrCancelledException implements Exception {
+  const PdfOcrCancelledException();
+
+  @override
+  String toString() => 'PDF OCR was cancelled.';
+}
 
 class PdfConversionResult {
   const PdfConversionResult({
@@ -21,7 +54,12 @@ class PdfConversionResult {
     required this.docxBytes,
     required this.ocrUsed,
     this.ocrWarning,
-  });
+    this.ocrPageConfidence = const <int, double?>{},
+    Uint8List? baseDocxBytes,
+    List<Map<String, dynamic>>? baseWriterDelta,
+    this.ocrPages = const <int, OcrRecognitionResult>{},
+  }) : baseDocxBytes = baseDocxBytes ?? docxBytes,
+       baseWriterDelta = baseWriterDelta ?? writerDelta;
   final String title;
   final int pageCount;
   final int imageCount;
@@ -29,6 +67,31 @@ class PdfConversionResult {
   final Uint8List docxBytes;
   final bool ocrUsed;
   final String? ocrWarning;
+  /// Zero-based PDF page index to mean hOCR confidence (0–100).
+  final Map<int, double?> ocrPageConfidence;
+  final Uint8List baseDocxBytes;
+  final List<Map<String, dynamic>> baseWriterDelta;
+  final Map<int, OcrRecognitionResult> ocrPages;
+
+  PdfConversionResult copyWith({
+    List<Map<String, dynamic>>? writerDelta,
+    Uint8List? docxBytes,
+    Map<int, OcrRecognitionResult>? ocrPages,
+    String? ocrWarning,
+    bool clearOcrWarning = false,
+  }) => PdfConversionResult(
+    title: title,
+    pageCount: pageCount,
+    imageCount: imageCount,
+    writerDelta: writerDelta ?? this.writerDelta,
+    docxBytes: docxBytes ?? this.docxBytes,
+    ocrUsed: ocrUsed,
+    ocrWarning: clearOcrWarning ? null : ocrWarning ?? this.ocrWarning,
+    ocrPageConfidence: ocrPageConfidence,
+    baseDocxBytes: baseDocxBytes,
+    baseWriterDelta: baseWriterDelta,
+    ocrPages: ocrPages ?? this.ocrPages,
+  );
 }
 
 class PdfToDocumentService {
@@ -70,25 +133,201 @@ class PdfToDocumentService {
     return <Map<String, dynamic>>[<String, dynamic>{'insert': value}];
   }
 
+  /// Rasterizes PDF pages in document order and performs OCR page by page.
+  /// This covers mixed PDFs where some pages contain selectable text and
+  /// others are scans. OCR is deliberately capped to the Scan module's
+  /// 50-page session limit; remaining page slots stay empty and page indexes
+  /// are never shifted when a page fails.
+  static const int maxScanPdfOcrPages = 50;
+
+  static Future<List<String>> recognizePdfPages(
+    Uint8List bytes, {
+    required int pageCount,
+    String language = 'ben+eng',
+  }) async {
+    final results = await recognizePdfPagesWithConfidence(
+      bytes,
+      pageCount: pageCount,
+      language: language,
+    );
+    return List.unmodifiable(results.map((result) => result.text));
+  }
+
+  static Future<List<OcrRecognitionResult>> recognizePdfPagesWithConfidence(
+    Uint8List bytes, {
+    required int pageCount,
+    String language = 'ben+eng',
+    List<int>? pageIndices,
+    int dpi = 110,
+    PdfOcrCancellationToken? cancelToken,
+    void Function(int completed, int total)? onProgress,
+    Future<void> Function(int pageIndex, Uint8List pngBytes)? onPageImage,
+  }) async {
+    validatePdfBytes(bytes);
+    validatePageCount(pageCount);
+    if (dpi < 72 || dpi > 300) {
+      throw ArgumentError.value(dpi, 'dpi', 'Must be between 72 and 300.');
+    }
+    if (pageIndices != null &&
+        pageIndices.any((index) => index < 0 || index >= pageCount)) {
+      throw RangeError('PDF OCR page selection contains an out-of-range index.');
+    }
+    final empty = const OcrRecognitionResult(text: '');
+    final pages = List<OcrRecognitionResult>.filled(pageCount, empty);
+    final requested = (pageIndices ??
+            List<int>.generate(
+              pageCount < maxScanPdfOcrPages ? pageCount : maxScanPdfOcrPages,
+              (index) => index,
+            ))
+        .where((index) => index >= 0 && index < pageCount)
+        .toSet()
+        .take(maxScanPdfOcrPages)
+        .toList(growable: false);
+    if (requested.isEmpty) return List.unmodifiable(pages);
+
+    cancelToken?.throwIfCancelled();
+    var cursor = 0;
+    try {
+      await for (final raster in Printing.raster(
+        bytes,
+        pages: requested,
+        dpi: dpi.toDouble(),
+      )) {
+        cancelToken?.throwIfCancelled();
+        if (cursor >= requested.length) break;
+        final pageIndex = requested[cursor++];
+        try {
+          final png = await raster.toPng();
+          if (onPageImage != null) {
+            try {
+              await onPageImage(pageIndex, png);
+            } catch (_) {
+              // Keep OCR and original PDF import available if image archival fails.
+            }
+          }
+          final recognized = await recognizeImageWithConfidence(
+            png,
+            sourceName: 'pdf_page_${pageIndex + 1}.png',
+            language: language,
+          );
+          cancelToken?.throwIfCancelled();
+          pages[pageIndex] = recognized;
+        } catch (error) {
+          if (error is PdfOcrCancelledException) rethrow;
+          // Keep this page's slot empty; later pages retain their true index.
+        }
+        onProgress?.call(cursor, requested.length);
+      }
+    } catch (error) {
+      if (error is PdfOcrCancelledException) rethrow;
+      // A rasterization failure must not prevent preservation/import of the PDF.
+    }
+    return List.unmodifiable(pages);
+  }
+
+  static Future<int> readPageCount(
+    Uint8List bytes, {
+    String password = '',
+  }) async {
+    validatePdfBytes(bytes);
+    var count = 0;
+    try {
+      final dynamic pdf = await dc.PdfReader.loadFromBytes(
+        bytes,
+        password: password.isEmpty ? null : password,
+      );
+      count = (pdf.pageCount as int?) ?? 0;
+    } catch (_) {
+      // The semantic parser below also handles valid PDFs emitted by PdfMerger.
+    }
+    if (count < 1) {
+      count = pdfdoc.PdfDocument.open(bytes, password: password).pageCount;
+    }
+    validatePageCount(count);
+    return count;
+  }
+
   static Future<PdfConversionResult> convert(
     Uint8List bytes, {
     required String sourceName,
     bool runOcr = true,
     bool includeDocx = true,
+    String ocrLanguage = 'ben+eng',
+    bool allowEmptyText = false,
+    PdfOcrCancellationToken? ocrCancelToken,
+    void Function(int completed, int total)? onOcrProgress,
+    List<int>? ocrPageIndices,
+    String password = '',
   }) async {
     validatePdfBytes(bytes);
-    final dynamic pdf = await dc.PdfReader.loadFromBytes(bytes);
-    final text = (pdf.text as String? ?? '').trim();
-    // Prefer the Bangla-aware extractor for Bijoy/ANSI PDFs, where generic
-    // PDF readers often return legacy font glyph codes instead of Unicode.
-    final banglaExtraction = BanglaPdfExtractor.extract(bytes);
-    final banglaText = banglaExtraction.text.trim();
-    final pageCount = (pdf.pageCount as int?) ?? 0;
+    ocrCancelToken?.throwIfCancelled();
+    dynamic pdf;
+    try {
+      pdf = await dc.PdfReader.loadFromBytes(
+        bytes,
+        password: password.isEmpty ? null : password,
+      );
+    } catch (_) {
+      pdf = null;
+    }
+    final parserPageCount = (pdf?.pageCount as int?) ?? 0;
+    final useSemanticFallback = parserPageCount < 1;
+    pdfdoc.PdfDocument? semanticFallbackDocument;
+    var pageCount = parserPageCount;
+    var fallbackPageTexts = <String>[];
+    if (useSemanticFallback) {
+      semanticFallbackDocument = pdfdoc.PdfDocument.open(
+        bytes,
+        password: password,
+      );
+      pageCount = semanticFallbackDocument.pageCount;
+      validatePageCount(pageCount);
+      fallbackPageTexts = List<String>.generate(
+        pageCount,
+        (pageIndex) => PdfTextExtractor.extract(
+          semanticFallbackDocument!,
+          pageIndex,
+        ).text,
+      );
+    }
+    final text = useSemanticFallback
+        ? fallbackPageTexts.join('\n\n').trim()
+        : (pdf.text as String? ?? '').trim();
+    // The Bangla-aware raw-byte extractor cannot unlock encrypted PDFs.
+    // Keep password-protected conversion on the password-aware generic parser;
+    // for unencrypted files, use the legacy Bijoy/ANSI recovery path.
+    var banglaText = '';
+    var hasLegacyBanglaEncoding = false;
+    if (password.isEmpty) {
+      try {
+        final banglaExtraction = BanglaPdfExtractor.extract(bytes);
+        banglaText = banglaExtraction.text.trim();
+        hasLegacyBanglaEncoding =
+            banglaExtraction.encodingDetected == BanglaTextEncoding.bijoy ||
+            banglaExtraction.encodingDetected == BanglaTextEncoding.mixed;
+      } catch (_) {
+        // A secondary legacy extractor must never block normal PDF conversion.
+      }
+    }
     validatePageCount(pageCount);
-    final images = ((pdf.images as Iterable?) ?? const []).toList();
+    final images = useSemanticFallback
+        ? const <dynamic>[]
+        : ((pdf.images as Iterable?) ?? const []).toList();
     var docxBytes = Uint8List(0);
     if (includeDocx) {
-      final dynamic docx = pdf.toDocx();
+      dynamic docx;
+      if (useSemanticFallback) {
+        final builder = dc.docx();
+        for (var pageIndex = 0; pageIndex < fallbackPageTexts.length; pageIndex++) {
+          for (final paragraph in fallbackPageTexts[pageIndex].split('\n')) {
+            if (paragraph.trim().isNotEmpty) builder.p(paragraph);
+          }
+          if (pageIndex < fallbackPageTexts.length - 1) builder.pageBreak();
+        }
+        docx = builder.build();
+      } else {
+        docx = pdf.toDocx();
+      }
       final dynamic exported = await dc.DocxExporter().exportToBytes(docx);
       docxBytes = exported is Uint8List
           ? exported
@@ -98,10 +337,9 @@ class PdfToDocumentService {
       }
     }
 
-    var delta = await _toWriterDelta(pdf.elements);
-    final hasLegacyBanglaEncoding =
-        banglaExtraction.encodingDetected == BanglaTextEncoding.bijoy ||
-        banglaExtraction.encodingDetected == BanglaTextEncoding.mixed;
+    var delta = useSemanticFallback
+        ? plainTextToDelta(text)
+        : await _toWriterDelta(pdf.elements);
     final banglaExtractorHasBangla =
         RegExp(r'[\u0980-\u09FF]').hasMatch(banglaText);
     final genericTextHasBangla =
@@ -120,37 +358,146 @@ class PdfToDocumentService {
     if (preferBanglaExtraction) {
       // Correct the editable Writer text without replacing the PDF parser's
       // layout-preserving DOCX conversion or dropping its embedded objects.
-      delta = plainTextToDelta(banglaText);
+      final preservedEmbeds = delta
+          .where((operation) => operation['insert'] is! String)
+          .map((operation) => Map<String, dynamic>.from(operation))
+          .toList(growable: false);
+      delta = <Map<String, dynamic>>[
+        ...plainTextToDelta(banglaText),
+        ...preservedEmbeds,
+      ];
     }
+    if (_isEmpty(delta) && text.isNotEmpty) {
+      delta = plainTextToDelta(text);
+    }
+    final baseDocxBytes = Uint8List.fromList(docxBytes);
+    final baseWriterDelta = delta
+        .map((operation) => Map<String, dynamic>.from(operation))
+        .toList(growable: false);
     var ocrUsed = false;
-    String? warning;
-    if (text.isEmpty && banglaText.isEmpty && runOcr) {
-      if (Platform.isWindows) {
-        warning = 'এই Windows সংস্করণে OCR ইঞ্জিন এখনো যুক্ত হয়নি।';
-      } else if (images.isEmpty) {
-        warning = 'স্ক্যান পৃষ্ঠা-ছবি পাওয়া যায়নি; OCR করা সম্ভব হয়নি।';
-      } else {
-        try {
-          final recognized = await _ocrImages(images);
-          if (recognized.trim().isNotEmpty) {
-            delta = plainTextToDelta(recognized.trim());
-            // The PDF parser's initial DOCX contains no selectable text for
-            // image-only PDFs. Rebuild the DOCX from OCR output as well as the
-            // Writer Delta, so both exported formats contain the same text.
-            if (includeDocx) {
-              docxBytes = await buildDocxFromPlainText(recognized.trim());
+    String? warning = useSemanticFallback
+        ? 'PDF-এর বিকল্প পাঠ-পদ্ধতি ব্যবহার হয়েছে; জটিল বিন্যাস সাধারণ অনুচ্ছেদে রূপান্তরিত হতে পারে।'
+        : null;
+    final ocrPageConfidence = <int, double?>{};
+    final ocrPages = <int, OcrRecognitionResult>{};
+    if (runOcr) {
+      final scannedPages = <int>[];
+      try {
+        final semanticDocument = pdfdoc.PdfDocument.open(
+          bytes,
+          password: password,
+        );
+        final semanticPageCount = semanticDocument.pageCount;
+        final commonPageCount = pageCount < semanticPageCount
+            ? pageCount
+            : semanticPageCount;
+        for (var pageIndex = 0; pageIndex < commonPageCount; pageIndex++) {
+          ocrCancelToken?.throwIfCancelled();
+          try {
+            if (pdfPageLooksScanned(semanticDocument, pageIndex)) {
+              scannedPages.add(pageIndex);
             }
+          } catch (_) {
+            // One malformed page must not prevent conversion of other pages.
+          }
+        }
+      } catch (_) {
+        // Keep the established DOCX/Writer extraction path if the secondary
+        // page classifier cannot parse a PDF accepted by docx_creator.
+      }
+
+      ocrCancelToken?.throwIfCancelled();
+      if (ocrPageIndices != null) {
+        final selected = ocrPageIndices.toSet();
+        scannedPages.removeWhere((index) => !selected.contains(index));
+      }
+      if (scannedPages.isNotEmpty) {
+        final successfulPages = <int, OcrRecognitionResult>{};
+        try {
+          final recognizedPages = await recognizePdfPagesWithConfidence(
+            bytes,
+            pageCount: pageCount,
+            pageIndices: scannedPages,
+            dpi: 150,
+            language: ocrLanguage,
+            cancelToken: ocrCancelToken,
+            onProgress: onOcrProgress,
+          );
+          for (final pageIndex in scannedPages.take(maxScanPdfOcrPages)) {
+            if (pageIndex < 0 || pageIndex >= recognizedPages.length) continue;
+            final recognized = recognizedPages[pageIndex];
+            if (recognized.text.trim().isEmpty) continue;
+            successfulPages[pageIndex] = recognized;
+            ocrPageConfidence[pageIndex] = recognized.confidence;
+          }
+        } catch (error) {
+          if (error is PdfOcrCancelledException) rethrow;
+          warning = 'PDF page OCR was unavailable: $error';
+        }
+        if (successfulPages.isNotEmpty) {
+          ocrPages.addAll(successfulPages);
+          delta = appendOcrPagesToDelta(delta, successfulPages);
+          ocrUsed = true;
+          if (includeDocx) {
+            try {
+              docxBytes = await appendOcrPagesToDocx(
+                docxBytes,
+                successfulPages,
+              );
+            } catch (error) {
+              warning = 'OCR Writer-এ যোগ হয়েছে, কিন্তু DOCX-এ যোগ করা যায়নি: $error';
+            }
+          }
+        }
+        final failedCount = scannedPages.take(maxScanPdfOcrPages).length -
+            successfulPages.length;
+        final omittedCount = scannedPages.length > maxScanPdfOcrPages
+            ? scannedPages.length - maxScanPdfOcrPages
+            : 0;
+        if (failedCount > 0 || omittedCount > 0) {
+          final pageWarning = 'OCR ${successfulPages.length}/${scannedPages.length} '
+              'স্ক্যান পৃষ্ঠা শনাক্ত করেছে; বাকি পৃষ্ঠাগুলোতে ফল পাওয়া যায়নি'
+              '${omittedCount > 0 ? ' (প্রতি রানে সর্বোচ্চ $maxScanPdfOcrPages পৃষ্ঠা)' : ''}.';
+          warning = warning == null ? pageWarning : '$warning\\n$pageWarning';
+        }
+      } else if (ocrPageIndices == null &&
+          text.isEmpty && banglaText.isEmpty && images.isNotEmpty) {
+        // Fallback for PDFs whose parser does not expose a page-sized scan
+        // image (for example, a page built from many small image XObjects).
+        try {
+          final recognized = await _ocrImages(
+            images,
+            language: ocrLanguage,
+            cancelToken: ocrCancelToken,
+            onProgress: onOcrProgress,
+          );
+          if (recognized.trim().isNotEmpty) {
+            final appendix = <int, OcrRecognitionResult>{
+              -1: OcrRecognitionResult(text: recognized.trim()),
+            };
+            ocrPages.addAll(appendix);
+            delta = appendOcrPagesToDelta(delta, appendix);
             ocrUsed = true;
+            if (includeDocx) {
+              try {
+                docxBytes = await appendOcrPagesToDocx(docxBytes, appendix);
+              } catch (error) {
+                warning = 'OCR Writer-এ যোগ হয়েছে, কিন্তু DOCX-এ যোগ করা যায়নি: $error';
+              }
+            }
           } else {
             warning = 'OCR কোনো লেখা শনাক্ত করতে পারেনি।';
           }
         } catch (error) {
+          if (error is PdfOcrCancelledException) rethrow;
           warning = 'OCR সম্পন্ন হয়নি: $error';
         }
+      } else if (text.isEmpty && banglaText.isEmpty) {
+        warning = 'স্ক্যান পৃষ্ঠা শনাক্ত হয়নি; OCR করার মতো পৃষ্ঠা-ছবি পাওয়া যায়নি।';
       }
     }
     if (_isEmpty(delta) && text.isNotEmpty) delta = plainTextToDelta(text);
-    if (_isEmpty(delta)) {
+    if (_isEmpty(delta) && !allowEmptyText) {
       throw const FormatException('PDF থেকে সম্পাদনাযোগ্য লেখা পাওয়া যায়নি।');
     }
     final title = sourceName.replaceFirst(
@@ -164,7 +511,111 @@ class PdfToDocumentService {
       docxBytes: docxBytes,
       ocrUsed: ocrUsed,
       ocrWarning: warning,
+      ocrPageConfidence: Map.unmodifiable(ocrPageConfidence),
+      baseDocxBytes: baseDocxBytes,
+      baseWriterDelta: baseWriterDelta,
+      ocrPages: Map.unmodifiable(ocrPages),
     );
+  }
+
+  /// Adds OCR text after the preserved PDF content. Existing formatted text,
+  /// tables and image embeds are not replaced by the OCR appendix.
+  static List<Map<String, dynamic>> appendOcrPagesToDelta(
+    List<Map<String, dynamic>> original,
+    Map<int, OcrRecognitionResult> pages,
+  ) {
+    if (pages.values.every((page) => page.text.trim().isEmpty)) {
+      return original
+          .map((operation) => Map<String, dynamic>.from(operation))
+          .toList(growable: false);
+    }
+    final ordered = pages.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    final appendix = StringBuffer('\n\nOCR — scanned PDF pages\n');
+    for (final entry in ordered) {
+      final text = entry.value.text.trim();
+      if (text.isEmpty) continue;
+      appendix
+        ..write(entry.key < 0 ? '\nEmbedded images\n' : '\nPage ${entry.key + 1}\n')
+        ..write(text)
+        ..write('\n');
+    }
+    if (appendix.toString().trim().isEmpty) return original;
+    return <Map<String, dynamic>>[
+      ...original.map((operation) => Map<String, dynamic>.from(operation)),
+      <String, dynamic>{'insert': appendix.toString()},
+    ];
+  }
+
+  static Future<PdfConversionResult> applyOcrCorrections(
+    PdfConversionResult current,
+    Map<int, String> correctedText,
+  ) async {
+    final correctedPages = <int, OcrRecognitionResult>{};
+    for (final entry in current.ocrPages.entries) {
+      final text = correctedText[entry.key] ?? entry.value.text;
+      correctedPages[entry.key] = OcrRecognitionResult(
+        text: text.trim(),
+        confidence: entry.value.confidence,
+      );
+    }
+    final nonEmpty = correctedPages.entries
+        .where((entry) => entry.value.text.isNotEmpty)
+        .toList(growable: false);
+    final corrected = Map<int, OcrRecognitionResult>.fromEntries(nonEmpty);
+    final delta = appendOcrPagesToDelta(current.baseWriterDelta, corrected);
+    var docx = current.baseDocxBytes;
+    String? warning;
+    if (nonEmpty.isNotEmpty && isValidDocxBytes(docx)) {
+      try {
+        docx = await appendOcrPagesToDocx(docx, corrected);
+      } catch (error) {
+        warning = 'OCR সংশোধন Writer-এ রাখা হয়েছে, DOCX আপডেট হয়নি: $error';
+      }
+    }
+    return current.copyWith(
+      writerDelta: delta,
+      docxBytes: docx,
+      ocrPages: Map.unmodifiable(correctedPages),
+      ocrWarning: warning,
+    );
+  }
+
+  /// Appends OCR as structured paragraphs to the existing DOCX AST. This
+  /// preserves the original conversion's tables, images, styles and sections.
+  static Future<Uint8List> appendOcrPagesToDocx(
+    Uint8List originalBytes,
+    Map<int, OcrRecognitionResult> pages,
+  ) async {
+    if (!isValidDocxBytes(originalBytes)) {
+      throw const FormatException('Cannot append OCR to an invalid DOCX archive.');
+    }
+    final original = await dc.DocxReader.loadFromBytes(originalBytes);
+    final elements = List<dc.DocxNode>.from(original.elements);
+    elements.add(dc.DocxParagraph.heading2('OCR text extracted from PDF'));
+    final ordered = pages.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    for (final entry in ordered) {
+      final text = entry.value.text.trim();
+      if (text.isEmpty) continue;
+      elements.add(dc.DocxParagraph.heading3(
+        entry.key < 0 ? 'Embedded images' : 'Page ${entry.key + 1}',
+      ));
+      for (final line in text.split('\n')) {
+        elements.add(dc.DocxParagraph.text(line));
+      }
+    }
+    final edited = dc.DocxBuiltDocument(
+      elements: elements,
+      section: original.section,
+      stylesXml: original.stylesXml,
+      numberingXml: original.numberingXml,
+    );
+    final output = await dc.DocxExporter().exportToBytes(edited);
+    if (!isValidDocxBytes(output)) {
+      throw StateError('OCR DOCX update did not produce a valid DOCX archive.');
+    }
+    return output;
   }
 
   /// Builds an editable DOCX from OCR text, retaining paragraph breaks.
@@ -192,14 +643,66 @@ class PdfToDocumentService {
       .replaceAll('"', '&quot;')
       .replaceAll("'", '&#39;');
 
+  /// Parses user-selected 1-based page numbers/ranges such as "1-3,5".
+  /// Empty input selects all pages. Invalid, reversed or out-of-range values
+  /// are rejected instead of silently selecting a different page.
+  static List<int>? parseOcrPageSelection(String input, int pageCount) {
+    validatePageCount(pageCount);
+    final value = input.trim();
+    if (value.isEmpty) return null;
+    final selected = <int>{};
+    for (final token in value.split(',')) {
+      final part = token.trim();
+      if (part.isEmpty) {
+        throw const FormatException('পৃষ্ঠা নির্বাচন সঠিক নয়।');
+      }
+      final match = RegExp(r'^(\d+)(?:\s*-\s*(\d+))?$').firstMatch(part);
+      if (match == null) {
+        throw const FormatException('পৃষ্ঠা লিখুন: 1-3,5');
+      }
+      final first = int.parse(match.group(1)!);
+      final last = int.parse(match.group(2) ?? match.group(1)!);
+      if (first < 1 || last < first || last > pageCount) {
+        throw FormatException('পৃষ্ঠা নম্বর 1 থেকে $pageCount-এর মধ্যে হতে হবে।');
+      }
+      for (var page = first; page <= last; page++) {
+        selected.add(page - 1);
+        if (selected.length > maxScanPdfOcrPages) {
+          throw FormatException('একবারে সর্বোচ্চ $maxScanPdfOcrPages পৃষ্ঠা OCR করা যাবে।');
+        }
+      }
+    }
+    return selected.toList()..sort();
+  }
+
   static bool isSupportedImageName(String name) =>
       RegExp(r'\.(png|jpe?g|webp|bmp|tif?f)$', caseSensitive: false)
           .hasMatch(name);
+
+  /// Validates a portable Writer image asset before backup import/export.
+  /// GIF is accepted here for native Writer backups even though OCR conversion
+  /// only accepts the formats supported by its recognition engine.
+  static void validateImageBytes(
+    Uint8List bytes, {
+    required String sourceName,
+  }) {
+    if (bytes.isEmpty ||
+        bytes.length > maxWriterImageBytes ||
+        !hasValidImageSignature(bytes, sourceName)) {
+      throw const FormatException(
+        'Writer image bytes do not match a supported image type or exceed 15 MB.',
+      );
+    }
+  }
 
   /// Validates image container bytes independently of the file extension.
   static bool hasValidImageSignature(Uint8List bytes, String sourceName) {
     if (bytes.isEmpty) return false;
     switch (sourceName.split('.').last.toLowerCase()) {
+      case 'gif':
+        return bytes.length >= 6 &&
+            (String.fromCharCodes(bytes.sublist(0, 6)) == 'GIF87a' ||
+                String.fromCharCodes(bytes.sublist(0, 6)) == 'GIF89a');
       case 'jpg':
       case 'jpeg':
         return bytes.length >= 3 && bytes[0] == 0xFF &&
@@ -235,7 +738,7 @@ class PdfToDocumentService {
         'সমর্থিত ছবি নির্বাচন করুন: JPG, JPEG, PNG, WEBP, BMP বা TIFF।',
       );
     }
-    final recognized = await recognizeImageBytes(
+    final recognized = await recognizeImageWithConfidence(
       imageBytes,
       sourceName: sourceName,
     );
@@ -246,7 +749,7 @@ class PdfToDocumentService {
       pw.MultiPage(
         theme: pw.ThemeData.withFont(base: font),
         build: (_) => [
-          pw.Text(recognized.trim(), style: pw.TextStyle(font: font, fontSize: 11)),
+          pw.Text(recognized.text.trim(), style: pw.TextStyle(font: font, fontSize: 11)),
         ],
       ),
     );
@@ -257,19 +760,52 @@ class PdfToDocumentService {
       sourceName: '${title.isEmpty ? 'Image Document' : title}.pdf',
       runOcr: false,
     );
+    final imageOcr = <int, OcrRecognitionResult>{
+      -1: recognized,
+    };
+    final baseDocx = await buildDocxFromPlainText('');
     return PdfConversionResult(
       title: title.isEmpty ? 'Image Document' : title,
       pageCount: converted.pageCount,
       imageCount: 1,
-      writerDelta: plainTextToDelta(recognized.trim()),
+      writerDelta: plainTextToDelta(recognized.text.trim()),
       docxBytes: converted.docxBytes,
       ocrUsed: true,
+      ocrPageConfidence: <int, double?>{-1: recognized.confidence},
+      baseDocxBytes: baseDocx,
+      baseWriterDelta: plainTextToDelta(''),
+      ocrPages: Map.unmodifiable(imageOcr),
     );
+  }
+
+  /// Returns the arithmetic mean of Tesseract's per-word hOCR confidence
+  /// values (x_wconf, 0–100). Returns null when the engine supplied none.
+  static double? confidenceFromHocr(String hocr) {
+    final scores = RegExp(r'x_wconf\s+(\d+)')
+        .allMatches(hocr)
+        .map((match) => double.tryParse(match.group(1) ?? ''))
+        .whereType<double>()
+        .where((score) => score >= 0 && score <= 100)
+        .toList(growable: false);
+    if (scores.isEmpty) return null;
+    return scores.reduce((a, b) => a + b) / scores.length;
   }
 
   static Future<String> recognizeImageBytes(
     Uint8List imageBytes, {
     required String sourceName,
+    String language = 'ben+eng',
+  }) async =>
+      (await recognizeImageWithConfidence(
+        imageBytes,
+        sourceName: sourceName,
+        language: language,
+      )).text;
+
+  static Future<OcrRecognitionResult> recognizeImageWithConfidence(
+    Uint8List imageBytes, {
+    required String sourceName,
+    String language = 'ben+eng',
   }) async {
     if (imageBytes.isEmpty ||
         !isSupportedImageName(sourceName) ||
@@ -281,11 +817,43 @@ class PdfToDocumentService {
     if (imageBytes.length > maxImageBytes) {
       throw const FormatException('ছবির সর্বোচ্চ সাইজ ৩০ MB।');
     }
-    if (Platform.isWindows) {
-      throw UnsupportedError(
-        'এই Windows সংস্করণে OCR ইঞ্জিন এখনো যুক্ত হয়নি।',
-      );
+
+    if (Platform.isWindows || Platform.isMacOS || Platform.isIOS || Platform.isLinux) {
+      try {
+        final tessDataPath = await _initializeSandboxTesseract();
+      final image = PixImage.fromBytes(imageBytes);
+      flusseract.Tesseract? engine;
+      try {
+        engine = flusseract.Tesseract(
+          languages: language.split('+').where((part) => part.isNotEmpty).toList(),
+          tessDataPath: tessDataPath,
+        );
+        final text = (await engine.utf8Text(image)).trim();
+        if (text.isEmpty) {
+          throw const FormatException(
+            'ছবি থেকে কোনো লেখা শনাক্ত হয়নি। পরিষ্কার ও সোজা ছবি ব্যবহার করুন।',
+          );
+        }
+        double? confidence;
+        try {
+          final hocr = await engine.hocrText(image);
+          confidence = confidenceFromHocr(hocr);
+        } catch (_) {
+          // Text remains usable; confidence is omitted if hOCR is unavailable.
+        }
+        return OcrRecognitionResult(text: text, confidence: confidence);
+      } finally {
+        engine?.dispose();
+        image.dispose();
+      }
+      } catch (_) {
+        if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) rethrow;
+        // iOS retains its existing OCR engine as a fallback if native FFI
+        // initialization fails. Android intentionally uses its existing OCR
+        // engine so the app can continue supporting minSdk 24.
+      }
     }
+
     final temp = await getTemporaryDirectory();
     final extension = sourceName.split('.').last.toLowerCase();
     final imageFile = File(
@@ -296,7 +864,7 @@ class PdfToDocumentService {
       final recognized = await TesseractOcr.extractText(
         imageFile.path,
         config: OCRConfig(
-          language: 'ben+eng',
+          language: language,
           engine: OCREngine.tesseract,
           options: const {'preserve_interword_spaces': '1'},
         ),
@@ -306,10 +874,60 @@ class PdfToDocumentService {
           'ছবি থেকে কোনো লেখা শনাক্ত হয়নি। পরিষ্কার ও সোজা ছবি ব্যবহার করুন।',
         );
       }
-      return recognized.trim();
+      return OcrRecognitionResult(text: recognized.trim());
     } finally {
       if (await imageFile.exists()) await imageFile.delete();
     }
+  }
+
+  static Future<String>? _sandboxTesseractInitialization;
+
+  /// Copies bundled Bengali and English models into the app-owned documents
+  /// container. Tesseract is loaded through in-process FFI; no shell process,
+  /// external executable or App Sandbox exception is required.
+  static Future<String> _initializeSandboxTesseract() async {
+    final pending =
+        _sandboxTesseractInitialization ??= _copySandboxTessData();
+    try {
+      return await pending;
+    } catch (_) {
+      // A transient first-run asset or storage failure must not poison the
+      // cached Future forever; later OCR attempts should be able to retry.
+      if (identical(_sandboxTesseractInitialization, pending)) {
+        _sandboxTesseractInitialization = null;
+      }
+      rethrow;
+    }
+  }
+
+  static Future<String> _copySandboxTessData() async {
+    final documents = await getApplicationDocumentsDirectory();
+    final directory = Directory('${documents.path}/OFFYNEXBD/tessdata');
+    await directory.create(recursive: true);
+    for (final language in const ['ben', 'eng']) {
+      final asset = await rootBundle.load('assets/tessdata/$language.traineddata');
+      final target = File('${directory.path}/$language.traineddata');
+      final expectedLength = asset.lengthInBytes;
+      final needsCopy = !await target.exists() ||
+          await target.length() != expectedLength;
+      if (!needsCopy) continue;
+      final pending = File('${target.path}.pending');
+      try {
+        await pending.writeAsBytes(
+          asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes),
+          flush: true,
+        );
+        if (await pending.length() != expectedLength) {
+          throw const FileSystemException('Tesseract language data copy was incomplete.');
+        }
+        if (await target.exists()) await target.delete();
+        await pending.rename(target.path);
+      } catch (_) {
+        if (await pending.exists()) await pending.delete();
+        rethrow;
+      }
+    }
+    return directory.path;
   }
 
   /// Detects the actual image container before passing embedded PDF images
@@ -325,31 +943,34 @@ class PdfToDocumentService {
       delta.every((op) =>
           op['insert'] is String && (op['insert'] as String).trim().isEmpty);
 
-  static Future<String> _ocrImages(List<dynamic> images) async {
-    final temp = await getTemporaryDirectory();
+  static Future<String> _ocrImages(
+    List<dynamic> images, {
+    String language = 'ben+eng',
+    PdfOcrCancellationToken? cancelToken,
+    void Function(int completed, int total)? onProgress,
+  }) async {
     final results = <String>[];
     for (var i = 0; i < images.length; i++) {
+      cancelToken?.throwIfCancelled();
       final bytes = Uint8List.fromList(List<int>.from(images[i].bytes as List));
-      if (bytes.isEmpty || bytes.length > maxImageBytes) continue;
-      final extension = _imageExtensionFromSignature(bytes);
-      if (extension == null) continue;
-      final file = File(
-        '${temp.path}/offynex_ocr_${DateTime.now().microsecondsSinceEpoch}_$i.$extension',
-      );
-      try {
-        await file.writeAsBytes(bytes, flush: true);
-        final text = await TesseractOcr.extractText(
-          file.path,
-          config: OCRConfig(
-            language: 'ben+eng',
-            engine: OCREngine.tesseract,
-            options: const {'preserve_interword_spaces': '1'},
-          ),
-        );
-        if (text.trim().isNotEmpty) results.add(text.trim());
-      } finally {
-        if (await file.exists()) await file.delete();
+      if (bytes.isNotEmpty && bytes.length <= maxImageBytes) {
+        final extension = _imageExtensionFromSignature(bytes);
+        if (extension != null) {
+          try {
+            final text = await recognizeImageBytes(
+              bytes,
+              sourceName: 'embedded_pdf_image_$i.$extension',
+              language: language,
+            );
+            cancelToken?.throwIfCancelled();
+            if (text.trim().isNotEmpty) results.add(text.trim());
+          } catch (error) {
+            if (error is PdfOcrCancelledException) rethrow;
+            // One unsupported or unreadable embedded image must not block others.
+          }
+        }
       }
+      onProgress?.call(i + 1, images.length);
     }
     return results.join('\n\n');
   }

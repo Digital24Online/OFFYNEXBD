@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import 'writer_content_metrics.dart';
+import 'writer_custom_embed.dart';
 import 'writer_paragraph_metrics.dart';
 
 /// A measured visual fragment that still points to the canonical Quill Delta.
@@ -55,10 +57,28 @@ class WriterAutomaticPageLayout {
   const WriterAutomaticPageLayout._({
     required this.pages,
     required this.documentLength,
+    required this.sourceFingerprint,
   });
 
   final List<WriterPageLayoutPage> pages;
   final int documentLength;
+  final String sourceFingerprint;
+
+  /// Rejects stale measured layouts even when an edited Delta has the same
+  /// total length and operation boundaries but different glyphs or styling.
+  bool matchesDelta(List<Map<String, dynamic>> delta) =>
+      sourceFingerprint == _fingerprintDelta(delta);
+
+  static String _fingerprintDelta(List<Map<String, dynamic>> delta) {
+    final encoded = jsonEncode(delta);
+    var first = 0x811c9dc5;
+    var second = 0x9e3779b9;
+    for (final unit in encoded.codeUnits) {
+      first = ((first ^ unit) * 0x01000193) & 0xffffffff;
+      second = ((second + unit) * 0x1b873593) & 0xffffffff;
+    }
+    return '$first:$second:${delta.length}';
+  }
 
   int get pageCount => pages.length;
 
@@ -430,8 +450,8 @@ class WriterAutomaticPageLayout {
         documentOffset += insert.length;
       } else if (insert is Map) {
         flushParagraph();
-        final isPageBreak =
-            insert.containsKey('offynexbd-writer-page-break');
+        final payload = decodeWriterCustomEmbed(insert) ?? insert;
+        final isPageBreak = payload.containsKey('offynexbd-writer-page-break');
         if (isPageBreak) {
           addFragment(
             operationIndex: operationIndex,
@@ -460,11 +480,11 @@ class WriterAutomaticPageLayout {
           localStart: 0,
           localEnd: 1,
           height: embedHeight,
-          kind: insert.containsKey('image')
+          kind: payload.containsKey('image')
               ? 'image'
-              : insert.containsKey('offynexbd-writer-table')
+              : payload.containsKey('offynexbd-writer-table')
                   ? 'table'
-                  : insert.containsKey('offynexbd-writer-shape')
+                  : payload.containsKey('offynexbd-writer-shape')
                       ? 'shape'
                       : 'embed',
         );
@@ -496,6 +516,7 @@ class WriterAutomaticPageLayout {
     return WriterAutomaticPageLayout._(
       pages: List.unmodifiable(pages),
       documentLength: documentOffset,
+      sourceFingerprint: _fingerprintDelta(delta),
     );
   }
 

@@ -1,18 +1,22 @@
-import 'dart:convert';
 import 'dart:io';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/writer/writer_document_backup_service.dart';
 
+Future<List<int>> _validPngBytes() => File('assets/branding/offynexbd_app_icon.png').readAsBytes();
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('portable Writer backup embeds images and restores them to a new folder', () async {
+    final pngBytes = await _validPngBytes();
     final source = await Directory.systemTemp.createTemp('writer-backup-source-');
     final target = await Directory.systemTemp.createTemp('writer-backup-target-');
     try {
       final image = File('${source.path}/sample.png');
-      await image.writeAsBytes([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+      await image.writeAsBytes(pngBytes);
       final documents = <Map<String, dynamic>>[
         {
           'id': 'portable-1',
@@ -36,7 +40,7 @@ void main() {
       final restoredPath = ((restored.single['content'] as List)[1] as Map)['insert']['image'] as String;
       expect(restoredPath, isNot(image.path));
       expect(await File(restoredPath).exists(), isTrue);
-      expect(await File(restoredPath).readAsBytes(), [137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+      expect(await File(restoredPath).readAsBytes(), pngBytes);
     } finally {
       await source.delete(recursive: true);
       await target.delete(recursive: true);
@@ -81,14 +85,43 @@ void main() {
     }
   });
 
+  test('Writer backup rejects unexpected and unsafe archive entries', () async {
+    final pngBytes = await _validPngBytes();
+    final source = await Directory.systemTemp.createTemp('writer-backup-unsafe-source-');
+    final target = await Directory.systemTemp.createTemp('writer-backup-unsafe-target-');
+    try {
+      final image = File('${source.path}/sample.png');
+      await image.writeAsBytes(pngBytes);
+      final valid = await WriterDocumentBackupService.exportArchive([
+        {
+          'id': 'unsafe-check',
+          'title': 'Unsafe entry check',
+          'content': [{'insert': {'image': image.path}}],
+        },
+      ], imageDirectory: source);
+      final archive = ZipDecoder().decodeBytes(valid);
+      archive.addFile(ArchiveFile('unexpected/payload.bin', 3, [1, 2, 3]));
+      final damaged = Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+      await expectLater(
+        WriterDocumentBackupService.importArchive(damaged, imageDirectory: target),
+        throwsA(isA<FormatException>()),
+      );
+      expect(await target.list().toList(), isEmpty);
+    } finally {
+      await source.delete(recursive: true);
+      await target.delete(recursive: true);
+    }
+  });
+
   test('failed Writer backup import removes images extracted before the failure', () async {
+    final pngBytes = await _validPngBytes();
     final source = await Directory.systemTemp.createTemp('writer-backup-rollback-source-');
     final target = await Directory.systemTemp.createTemp('writer-backup-rollback-target-');
     try {
       final first = File('${source.path}/first.png');
       final second = File('${source.path}/second.png');
-      await first.writeAsBytes([1, 2, 3]);
-      await second.writeAsBytes([4, 5, 6]);
+      await first.writeAsBytes(pngBytes);
+      await second.writeAsBytes(pngBytes);
       final bytes = await WriterDocumentBackupService.exportArchive([
         {
           'id': 'rollback',
@@ -119,11 +152,12 @@ void main() {
   });
 
   test('portable Writer backup preserves image alt text after image relocation', () async {
+    final pngBytes = await _validPngBytes();
     final source = await Directory.systemTemp.createTemp('writer-backup-alt-source-');
     final target = await Directory.systemTemp.createTemp('writer-backup-alt-target-');
     try {
       final image = File('${source.path}/described.png');
-      await image.writeAsBytes([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+      await image.writeAsBytes(pngBytes);
       final documents = <Map<String, dynamic>>[
         {
           'id': 'portable-alt-1',

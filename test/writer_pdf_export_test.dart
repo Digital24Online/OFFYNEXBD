@@ -12,6 +12,22 @@ import 'package:offynexbd/lib/modules/writer/writer_paragraph_metrics.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('Writer PDF export rejects invalid and over-limit decoded image dimensions', () {
+    expect(
+      () => WriterPdfExportService.validateImageDimensions(8000, 5000),
+      returnsNormally,
+    );
+    for (final dimensions in [(0, 1), (1, 0), (-1, 10), (8001, 5000)]) {
+      expect(
+        () => WriterPdfExportService.validateImageDimensions(
+          dimensions.$1,
+          dimensions.$2,
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    }
+  });
+
   test('Writer PDF maps text highlight and combined underline/strikethrough attributes', () {
     final highlight = WriterPdfExportService.highlightColorForAttributes({
       'background': '#FFF200',
@@ -84,6 +100,10 @@ void main() {
         {'insert': '\n'},
         {'insert': mixedText, 'attributes': {'bold': true}},
         {'insert': '\n'},
+        {'insert': 'Noto Serif Bengali বাংলা', 'attributes': {'font': 'Noto Serif Bengali'}},
+        {'insert': '\n'},
+        {'insert': 'Noto Sans Bengali বাংলা', 'attributes': {'font': 'Noto Sans Bengali'}},
+        {'insert': '\n'},
       ],
       sansFontData: sans,
       serifFontData: serif,
@@ -99,6 +119,8 @@ void main() {
     expect(extracted, contains(complexBangla));
     expect(extracted, contains(englishText));
     expect(extracted, contains(mixedText));
+    expect(extracted, contains('Noto Serif Bengali বাংলা'));
+    expect(extracted, contains('Noto Sans Bengali বাংলা'));
     expect(extracted, contains('ক্ষ্ম'));
     expect(extracted, isNot(contains('ঊহমষরংয')));
   });

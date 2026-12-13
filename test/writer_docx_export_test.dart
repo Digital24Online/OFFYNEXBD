@@ -5,20 +5,42 @@ import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/writer/writer_docx_export_service.dart';
 import 'package:offynexbd/lib/modules/writer/writer_paragraph_metrics.dart';
+import 'package:offynexbd/lib/modules/writer/writer_table.dart';
+import 'package:offynexbd/lib/modules/writer/writer_shapes.dart';
+import 'package:offynexbd/lib/modules/writer/writer_page_break.dart';
+
+Future<List<int>> _validPngBytes() => File('assets/branding/offynexbd_app_icon.png').readAsBytes();
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('Writer DOCX export rejects invalid and over-limit decoded image dimensions', () {
+    expect(
+      () => WriterDocxExportService.validateImageDimensions(8000, 5000),
+      returnsNormally,
+    );
+    for (final dimensions in [(0, 1), (1, 0), (-1, 10), (8001, 5000)]) {
+      expect(
+        () => WriterDocxExportService.validateImageDimensions(
+          dimensions.$1,
+          dimensions.$2,
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    }
+  });
   test('Writer DOCX export produces a valid Office document with formatted text', () async {
     final bytes = await WriterDocxExportService.build(
       title: 'বাংলা Report',
       pageLayout: {'pageSize': 'A5', 'orientation': 'Landscape', 'top': 0.5, 'bottom': 0.75, 'left': 1.0, 'right': 1.25},
-      headerText: 'পরীক্ষার Header · {page}/{pages}',
+      headerText: 'পরীক্ষার Header · {page}/{pages} · { PAGE }/{NUMPAGES}',
       footerText: 'Footer text · {page} of {pages}',
       delta: [
         {'insert': 'শিরোনাম\n', 'attributes': {'header': 1}},
         {'insert': 'বাংলা ও English ', 'attributes': {'bold': true}},
         {'insert': 'লেখা', 'attributes': {'italic': true, 'color': '#123456'}},
         {'insert': 'Custom font text', 'attributes': {'font': 'SolaimanLipi'}},
+        {'insert': 'বাংলা ফন্টের লেখা', 'attributes': {'font': 'সোলাইমানলিপি'}},
         {'insert': '\nশেষ অনুচ্ছেদ\n'},
       ],
     );
@@ -36,14 +58,33 @@ void main() {
     expect(documentXml, contains('w:ascii="SolaimanLipi"'));
     expect(documentXml, contains('w:eastAsia="SolaimanLipi"'));
     expect(documentXml, contains('w:cs="SolaimanLipi"'));
+    expect(documentXml, contains('w:cs="সোলাইমানলিপি"'));
     final headerXml = utf8.decode(archive.findFile('word/header1.xml')!.readBytes()!);
     final footerXml = utf8.decode(archive.findFile('word/footer1.xml')!.readBytes()!);
     expect(headerXml, contains('পরীক্ষার Header'));
     expect(headerXml, contains('w:instr=" PAGE "'));
     expect(headerXml, contains('w:instr=" NUMPAGES "'));
+    expect(RegExp('w:instr=" PAGE "').allMatches(headerXml).length, 2);
+    expect(RegExp('w:instr=" NUMPAGES "').allMatches(headerXml).length, 2);
     expect(footerXml, contains('Footer text'));
     expect(footerXml, contains('w:instr=" PAGE "'));
     expect(footerXml, contains('w:instr=" NUMPAGES "'));
+  });
+
+  test('DOCX export converts Writer pixel size back to the original point size', () async {
+    final bytes = await WriterDocxExportService.build(
+      title: 'Font size fidelity',
+      delta: [
+        {'insert': 'Sixteen point text', 'attributes': {'size': '21.33'}},
+        {'insert': '\n'},
+      ],
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final documentXml = utf8.decode(
+      archive.findFile('word/document.xml')!.readBytes()!,
+    );
+    expect(documentXml, contains('w:sz w:val="32"'));
+    expect(documentXml, contains('w:szCs w:val="32"'));
   });
 
   test('DOCX export writes paragraph spacing, line height and alignment to Word XML', () async {
@@ -158,20 +199,11 @@ void main() {
     );
   });
   test('Writer DOCX export embeds local image bytes', () async {
+    final pngBytes = await _validPngBytes();
     final directory = await Directory.systemTemp.createTemp('writer-docx-test-');
     try {
       final image = File('${directory.path}/pixel.png');
-      await image.writeAsBytes([
-        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
-        0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
-        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-        0x08, 0x04, 0x00, 0x00, 0x00, 0xB5, 0x1C, 0x0C,
-        0x02, 0x00, 0x00, 0x00, 0x0B, 0x49, 0x44, 0x41,
-        0x54, 0x78, 0xDA, 0x63, 0xFC, 0xFF, 0x1F, 0x00,
-        0x03, 0x03, 0x02, 0x00, 0xEF, 0xBF, 0x19, 0x99,
-        0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44,
-        0xAE, 0x42, 0x60, 0x82,
-      ]);
+      await image.writeAsBytes(pngBytes);
       final bytes = await WriterDocxExportService.build(
         title: 'Image report',
         delta: [{'insert': {'image': image.path}}],
@@ -189,23 +221,44 @@ void main() {
     final directory = await Directory.systemTemp.createTemp('writer-docx-webp-');
     try {
       final image = File('${directory.path}/legacy.webp');
-      await image.writeAsBytes(
-        base64Decode('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='),
-      );
+      await image.writeAsBytes(await File('assets/branding/offynexbd_app_icon.png').readAsBytes());
       final bytes = await WriterDocxExportService.build(
         title: 'Legacy image format',
         delta: [{'insert': {'image': image.path}}],
       );
       final archive = ZipDecoder().decodeBytes(bytes);
-      final embedded = archive.findFile('word/media/offynexbd-image-1.gif');
+      final embedded = archive.findFile('word/media/offynexbd-image-1.png');
       expect(embedded, isNotNull);
       final contentTypes = utf8.decode(
         archive.findFile('[Content_Types].xml')!.readBytes()!,
       );
-      expect(contentTypes, contains('Extension="gif" ContentType="image/gif"'));
+      expect(contentTypes, contains('Extension="png" ContentType="image/png"'));
     } finally {
       await directory.delete(recursive: true);
     }
+  });
+
+  test('DOCX export handles Quill custom table shape and page-break embeds', () async {
+    final table = WriterTableBlockEmbed.fromData({
+      'rows': <List<String>>[['Custom DOCX table']],
+      'headerRow': true,
+    });
+    final shape = WriterShapeEmbed.fromData({'type': 'arrow', 'text': 'Custom DOCX shape'});
+    final pageBreak = WriterPageBreakEmbed().toJsonString();
+    final bytes = await WriterDocxExportService.build(
+      title: 'Custom embeds',
+      delta: [
+        {'insert': {'custom': table.toJsonString()}},
+        {'insert': '\n'},
+        {'insert': {'custom': shape.toJsonString()}},
+        {'insert': {'custom': pageBreak}},
+      ],
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final xml = utf8.decode(archive.findFile('word/document.xml')!.readBytes()!);
+    expect(xml, contains('Custom DOCX table'));
+    expect(xml, contains('Custom DOCX shape'));
+    expect(xml, contains('w:type="page"'));
   });
 
   test('DOCX export preserves merged table cell spans', () async {
@@ -383,20 +436,11 @@ void main() {
   });
 
   test('DOCX image export preserves escaped Bengali alternative text', () async {
+    final pngBytes = await _validPngBytes();
     final directory = await Directory.systemTemp.createTemp('offynex-docx-alt-');
     addTearDown(() => directory.delete(recursive: true));
     final image = File('${directory.path}/pixel.png');
-    await image.writeAsBytes([
-      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
-      0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
-      0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-      0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
-      0x89, 0x00, 0x00, 0x00, 0x0B, 0x49, 0x44, 0x41,
-      0x54, 0x78, 0x9C, 0x63, 0x60, 0x00, 0x02, 0x00,
-      0x00, 0x05, 0x00, 0x01, 0xA5, 0xF6, 0x45, 0x40,
-      0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44,
-      0xAE, 0x42, 0x60, 0x82,
-    ]);
+    await image.writeAsBytes(pngBytes);
     final bytes = await WriterDocxExportService.build(
       title: 'Alt text',
       delta: [{'insert': {'image': image.path}}],
@@ -431,17 +475,7 @@ void main() {
   test('DOCX image export assigns unique media and relationship IDs to repeated images', () async {
     final directory = await Directory.systemTemp.createTemp('offynex-docx-multi-image-');
     addTearDown(() => directory.delete(recursive: true));
-    final pngBytes = <int>[
-      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
-      0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
-      0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-      0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
-      0x89, 0x00, 0x00, 0x00, 0x0B, 0x49, 0x44, 0x41,
-      0x54, 0x78, 0x9C, 0x63, 0x60, 0x00, 0x02, 0x00,
-      0x00, 0x05, 0x00, 0x01, 0xA5, 0xF6, 0x45, 0x40,
-      0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44,
-      0xAE, 0x42, 0x60, 0x82,
-    ];
+    final pngBytes = await _validPngBytes();
     final first = File('${directory.path}/first.png');
     final second = File('${directory.path}/second.png');
     await first.writeAsBytes(pngBytes);

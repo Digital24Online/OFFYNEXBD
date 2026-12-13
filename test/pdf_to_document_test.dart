@@ -10,6 +10,27 @@ import 'package:offynexbd/lib/modules/pdf/pdf_to_document_service.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   group('PDF to Writer helpers', () {
+    test('rejects malformed PDF signatures and unsupported versions', () {
+      expect(
+        () => PdfToDocumentService.validatePdfBytes(
+          Uint8List.fromList('%PDF-9.9'.codeUnits),
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => PdfToDocumentService.validatePdfBytes(
+          Uint8List.fromList('%PDX-1.7'.codeUnits),
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test('enforces PDF page-count bounds', () {
+      expect(() => PdfToDocumentService.validatePageCount(0), throwsFormatException);
+      expect(() => PdfToDocumentService.validatePageCount(1001), throwsFormatException);
+      expect(() => PdfToDocumentService.validatePageCount(1000), returnsNormally);
+    });
+
     test('converts Bangla and English text to a Quill delta', () {
       final delta = PdfToDocumentService.plainTextToDelta('বাংলা লেখা\nEnglish text');
       expect(delta.single['insert'], 'বাংলা লেখা\nEnglish text\n');
@@ -24,6 +45,7 @@ void main() {
         build: (_) => pw.Center(child: pw.Text('PDF conversion integration test')),
       ));
       final bytes = Uint8List.fromList(await source.save());
+      expect(await PdfToDocumentService.readPageCount(bytes), 1);
       final converted = await PdfToDocumentService.convert(
         bytes,
         sourceName: 'integration.pdf',
@@ -129,6 +151,174 @@ void main() {
           Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
           sourceName: 'spoofed.jpg',
         ),
+        throwsFormatException,
+      );
+    });
+
+    test('calculates real mean word confidence from Tesseract hOCR', () {
+      expect(
+        PdfToDocumentService.confidenceFromHocr(
+          "<span title='bbox 1 2 3 4; x_wconf 90'>hello</span>"
+          "<span title='bbox 4 5 6 7; x_wconf 70'>world</span>",
+        ),
+        80,
+      );
+    });
+
+    test('does not invent OCR confidence when hOCR has no valid word scores', () {
+      expect(PdfToDocumentService.confidenceFromHocr('<html>no scores</html>'), isNull);
+      expect(
+        PdfToDocumentService.confidenceFromHocr(
+          "<span title='x_wconf 101'>bad</span>",
+        ),
+        isNull,
+      );
+    });
+
+    test('appends scanned-page OCR without dropping existing image embeds', () {
+      final delta = PdfToDocumentService.appendOcrPagesToDelta(
+        <Map<String, dynamic>>[
+          <String, dynamic>{'insert': 'Selectable PDF text\n'},
+          <String, dynamic>{'insert': <String, dynamic>{'image': 'page-image'}},
+        ],
+        <int, OcrRecognitionResult>{
+          2: const OcrRecognitionResult(
+            text: 'স্ক্যান পৃষ্ঠার লেখা',
+            confidence: 91,
+          ),
+        },
+      );
+      expect(delta[0]['insert'], 'Selectable PDF text\n');
+      expect(delta[1]['insert'], contains('image'));
+      expect(delta.last['insert'], contains('Page 3'));
+      expect(delta.last['insert'], contains('স্ক্যান পৃষ্ঠার লেখা'));
+    });
+
+    test('appends OCR paragraphs and keeps DOCX archive valid', () async {
+      final original = await PdfToDocumentService.buildDocxFromPlainText(
+        'Original selectable text',
+      );
+      final appended = await PdfToDocumentService.appendOcrPagesToDocx(
+        original,
+        <int, OcrRecognitionResult>{
+          1: const OcrRecognitionResult(text: 'বাংলা OCR appendix'),
+        },
+      );
+      expect(PdfToDocumentService.isValidDocxBytes(appended), isTrue);
+      expect(appended, isNotEmpty);
+    });
+
+    test('applies manual OCR corrections to Writer and DOCX without losing base text', () async {
+      final baseDocx = await PdfToDocumentService.buildDocxFromPlainText(
+        'Original selectable PDF text',
+      );
+      final baseDelta = PdfToDocumentService.plainTextToDelta(
+        'Original selectable PDF text',
+      );
+      const recognized = <int, OcrRecognitionResult>{
+        0: OcrRecognitionResult(text: 'Wrong OCR text', confidence: 72),
+      };
+      final withOcr = await PdfToDocumentService.appendOcrPagesToDocx(
+        baseDocx,
+        recognized,
+      );
+      final current = PdfConversionResult(
+        title: 'Correction test',
+        pageCount: 1,
+        imageCount: 0,
+        writerDelta: PdfToDocumentService.appendOcrPagesToDelta(
+          baseDelta,
+          recognized,
+        ),
+        docxBytes: withOcr,
+        ocrUsed: true,
+        baseDocxBytes: baseDocx,
+        baseWriterDelta: baseDelta,
+        ocrPages: recognized,
+      );
+      final corrected = await PdfToDocumentService.applyOcrCorrections(
+        current,
+        const {0: 'Corrected Bangla OCR text'},
+      );
+      final text = corrected.writerDelta
+          .where((operation) => operation['insert'] is String)
+          .map((operation) => operation['insert'] as String)
+          .join();
+      expect(text, contains('Original selectable PDF text'));
+      expect(text, contains('Corrected Bangla OCR text'));
+      expect(text, isNot(contains('Wrong OCR text')));
+      expect(corrected.ocrPages[0]?.confidence, 72);
+      expect(PdfToDocumentService.isValidDocxBytes(corrected.docxBytes), isTrue);
+      final cleared = await PdfToDocumentService.applyOcrCorrections(
+        corrected,
+        const {0: ''},
+      );
+      final clearedText = cleared.writerDelta
+          .where((operation) => operation['insert'] is String)
+          .map((operation) => operation['insert'] as String)
+          .join();
+      expect(clearedText, contains('Original selectable PDF text'));
+      expect(clearedText, isNot(contains('OCR — scanned PDF pages')));
+    });
+
+    test('cancels PDF OCR before rasterizing pages when requested', () async {
+      final source = pw.Document();
+      source.addPage(pw.Page(build: (_) => pw.Center(child: pw.Text('Cancel OCR'))));
+      final bytes = Uint8List.fromList(await source.save());
+      final token = PdfOcrCancellationToken()..cancel();
+      await expectLater(
+        PdfToDocumentService.recognizePdfPagesWithConfidence(
+          bytes,
+          pageCount: 1,
+          cancelToken: token,
+        ),
+        throwsA(isA<PdfOcrCancelledException>()),
+      );
+    });
+
+    test('rejects out-of-range direct OCR page indexes instead of silently skipping them', () async {
+      final source = pw.Document();
+      source.addPage(pw.Page(build: (_) => pw.Center(child: pw.Text('OCR index'))));
+      final bytes = Uint8List.fromList(await source.save());
+      await expectLater(
+        PdfToDocumentService.recognizePdfPagesWithConfidence(
+          bytes,
+          pageCount: 1,
+          pageIndices: const [1],
+        ),
+        throwsRangeError,
+      );
+    });
+
+    test('enforces the per-run OCR page selection limit', () {
+      expect(
+        () => PdfToDocumentService.parseOcrPageSelection('1-51', 100),
+        throwsFormatException,
+      );
+    });
+
+    test('parses inclusive OCR page ranges and removes duplicates', () {
+      expect(
+        PdfToDocumentService.parseOcrPageSelection('1-3, 3,5', 6),
+        [0, 1, 2, 4],
+      );
+      expect(
+        PdfToDocumentService.parseOcrPageSelection('', 6),
+        isNull,
+      );
+    });
+
+    test('rejects malformed and out-of-range OCR page selections', () {
+      expect(
+        () => PdfToDocumentService.parseOcrPageSelection('3-1', 6),
+        throwsFormatException,
+      );
+      expect(
+        () => PdfToDocumentService.parseOcrPageSelection('1,7', 6),
+        throwsFormatException,
+      );
+      expect(
+        () => PdfToDocumentService.parseOcrPageSelection('1,,2', 6),
         throwsFormatException,
       );
     });
