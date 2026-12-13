@@ -819,7 +819,18 @@ class ScanDocumentService {
     final stamp = DateTime.now().microsecondsSinceEpoch;
     final fileName = 'OFFYNEXBD_Scan_$stamp.pdf';
     final savedFile = File('${scansDirectory.path}/$fileName');
-    await savedFile.writeAsBytes(pdfBytes, flush: true);
+    final pendingPdf = File('${savedFile.path}.pending');
+    try {
+      await pendingPdf.writeAsBytes(pdfBytes, flush: true);
+      if (await pendingPdf.length() != pdfBytes.length) {
+        throw const FileSystemException('Android Scan PDF was not fully written.');
+      }
+      await pendingPdf.rename(savedFile.path);
+    } catch (_) {
+      if (await pendingPdf.exists()) await pendingPdf.delete();
+      if (await savedFile.exists()) await savedFile.delete();
+      rethrow;
+    }
 
     final recognizedPages = <String>[];
     final savedPageImages = <String>[];
