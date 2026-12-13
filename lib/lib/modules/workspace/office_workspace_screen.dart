@@ -1737,6 +1737,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           // Retain the previous edited PDF if its remaining references are unclear.
         }
       }
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(_bn
             ? 'মূল PDF আবার সক্রিয় করা হয়েছে।'
