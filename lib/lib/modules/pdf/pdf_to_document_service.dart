@@ -181,7 +181,11 @@ class PdfToDocumentService {
   static Future<String> recognizeImageBytes(
     Uint8List imageBytes, {
     required String sourceName,
+    String language = 'ben+eng',
   }) async {
+    if (!const {'ben+eng', 'ben', 'eng'}.contains(language)) {
+      throw const FormatException('OCR language must be ben+eng, ben or eng.');
+    }
     if (imageBytes.isEmpty || !isSupportedImageName(sourceName)) {
       throw const FormatException('সমর্থিত ও বৈধ ছবি নির্বাচন করুন।');
     }
@@ -189,7 +193,11 @@ class PdfToDocumentService {
       throw const FormatException('ছবির সর্বোচ্চ সাইজ ৩০ MB।');
     }
     if (Platform.isWindows) {
-      return _recognizeWithWindowsTesseract(imageBytes, sourceName: sourceName);
+      return _recognizeWithWindowsTesseract(
+        imageBytes,
+        sourceName: sourceName,
+        language: language,
+      );
     }
     final temp = await getTemporaryDirectory();
     final extension = sourceName.split('.').last.toLowerCase();
@@ -201,7 +209,7 @@ class PdfToDocumentService {
       final recognized = await TesseractOcr.extractText(
         imageFile.path,
         config: OCRConfig(
-          language: 'ben+eng',
+          language: language,
           engine: OCREngine.tesseract,
           options: const {'preserve_interword_spaces': '1'},
         ),
@@ -222,6 +230,7 @@ class PdfToDocumentService {
   static Future<String> _recognizeWithWindowsTesseract(
     Uint8List imageBytes, {
     required String sourceName,
+    required String language,
   }) async {
     final temp = await getTemporaryDirectory();
     final work = Directory(
@@ -246,7 +255,7 @@ class PdfToDocumentService {
           imageFile.path,
           'stdout',
           '-l',
-          'ben+eng',
+          language,
           '--tessdata-dir',
           tessdata.path,
           '--psm',
