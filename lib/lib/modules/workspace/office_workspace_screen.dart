@@ -2227,6 +2227,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             : 'imported_image_scan',
         'pageTexts': captured.recognizedPages,
         'pageConfidence': captured.recognizedPageConfidence,
+        'pageImagePaths': captured.pageImagePaths,
         'scanPdfPath': captured.pdfPath,
         'pageCount': captured.pageCount,
         'ocrLanguage': _scanOcrLanguage,
