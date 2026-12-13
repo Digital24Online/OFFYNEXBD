@@ -231,7 +231,7 @@ class ScanDocumentService {
     if (sourceBytes.isEmpty || sourceBytes.length > maxOcrImageBytes) {
       throw const FormatException('Scan page image is empty or oversized.');
     }
-    if (rotationDegrees % 90 != 0 ||
+    if (![0, 90, 180, 270].contains(rotationDegrees) ||
         [cropLeft, cropTop, cropRight, cropBottom]
             .any((value) => !value.isFinite || value < 0 || value > 0.45) ||
         cropLeft + cropRight >= 0.9 ||
@@ -286,7 +286,7 @@ class ScanDocumentService {
       contrast: contrast,
       saturation: blackAndWhite || removeShadows ? 0 : 1,
     );
-    final output = Uint8List.fromList(img.encodePng(adjusted));
+    final output = Uint8List.fromList(img.encodeJpg(adjusted, quality: 92));
     if (output.isEmpty || output.length > maxOcrImageBytes) {
       throw const FormatException('Edited Scan page image exceeds 30 MB.');
     }
