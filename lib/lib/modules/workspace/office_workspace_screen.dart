@@ -707,18 +707,33 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         : widget.module == 'Fonts'
             ? item['fontPath']
             : null;
+    List<Map<String, dynamic>>? writerDocumentsForCleanup;
+    if (widget.module == 'Scan' && !writerLibraryDataBlocked) {
+      try {
+        writerDocumentsForCleanup = await loadDocuments();
+      } catch (_) {
+        // If Writer references cannot be inspected, retain optional page assets.
+      }
+    }
     if (widget.module == 'Scan' && item['pageImagePaths'] is List) {
       try {
-        final removedPaths = (item['pageImagePaths'] as List)
-            .whereType<String>()
-            .where((value) =>
-                value.isNotEmpty &&
-                !ScanDocumentService.isPageImageReferencedByScanRecords(
-                  value,
-                  updated,
-                ))
-            .toList(growable: false);
-        await ScanDocumentService.deletePageImageCopies(removedPaths);
+        final writerDocuments = writerDocumentsForCleanup;
+        if (writerDocuments != null) {
+          final removedPaths = (item['pageImagePaths'] as List)
+              .whereType<String>()
+              .where((value) =>
+                  value.isNotEmpty &&
+                  !ScanDocumentService.isPageImageReferencedByScanRecords(
+                    value,
+                    updated,
+                  ) &&
+                  !ScanDocumentService.isPageImageReferencedByWriterDocuments(
+                    value,
+                    writerDocuments,
+                  ))
+              .toList(growable: false);
+          await ScanDocumentService.deletePageImageCopies(removedPaths);
+        }
       } catch (_) {
         // Removing the library record must not fail if optional image cleanup fails.
       }
@@ -731,10 +746,11 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           // A scan can be opened in Writer. Deleting its library card must not
           // break the Writer document's linked source PDF.
           try {
-            final writerDocuments = await loadDocuments();
+            final writerDocuments = writerDocumentsForCleanup;
             keepScanPdf =
                 ScanDocumentService.isPdfReferencedByScanRecords(path, updated) ||
                 writerLibraryDataBlocked ||
+                writerDocuments == null ||
                 ScanDocumentService.isPdfReferencedByWriterDocuments(
                   path,
                   writerDocuments,
