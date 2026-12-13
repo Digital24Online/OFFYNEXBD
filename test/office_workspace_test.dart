@@ -75,6 +75,8 @@ void main() {
     expect(scans.single['content'], 'সংশোধিত বাংলা লেখা');
     expect(scans.single['ocrOriginalText'], 'ভুল OCR লেখা');
     expect(scans.single['ocrReviewedAt'], isA<String>());
+    expect(scans.single['ocrReviewedText'], 'সংশোধিত বাংলা লেখা');
+    expect(scans.single['ocrReviewOutOfDate'], isFalse);
     final documents = jsonDecode(prefs.getString('offynex_writer_documents')!) as List;
     expect(documents.single['content'], [{'insert': 'সংশোধিত বাংলা লেখা\n'}]);
     expect(documents.single['scanPdfPath'], scanPath);
