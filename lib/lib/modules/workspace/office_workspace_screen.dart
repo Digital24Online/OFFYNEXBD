@@ -1635,6 +1635,109 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     }
   }
 
+  Future<void> _restoreOriginalScanPdf(Map<String, dynamic> item) async {
+    if (_workspaceDataBlocked) return;
+    final originalPath = item['sourceScanPdfPath']?.toString();
+    final originalFile =
+        await ScanDocumentService.resolveManagedScanPdf(originalPath);
+    if (originalFile == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_bn
+              ? 'মূল PDF পাওয়া যায়নি।'
+              : 'The original PDF is unavailable.'),
+        ));
+      }
+      return;
+    }
+
+    List<Map<String, dynamic>>? previousWriterDocuments;
+    var writerDocumentsWriteAttempted = false;
+    try {
+      final originalBytes = Uint8List.fromList(await originalFile.readAsBytes());
+      PdfToDocumentService.validatePdfBytes(originalBytes);
+      final previousActivePath = item['scanPdfPath']?.toString().trim();
+      final writerId = item['writerDocumentId']?.toString();
+      if (writerId != null && writerId.isNotEmpty) {
+        if (writerLibraryDataBlocked) {
+          throw StateError(_bn
+              ? 'Writer ডেটা নিরাপদে পড়া যাচ্ছে না; মূল PDF পুনরুদ্ধার করা হয়নি।'
+              : 'Writer data is unavailable; the original PDF was not restored.');
+        }
+        final documents = await loadDocuments();
+        final writerIndex = documents.indexWhere(
+          (document) => document['id'] == writerId,
+        );
+        if (writerIndex >= 0) {
+          previousWriterDocuments = documents
+              .map((document) => Map<String, dynamic>.from(document))
+              .toList(growable: false);
+          documents[writerIndex] = {
+            ...documents[writerIndex],
+            'scanPdfPath': originalFile.path,
+            'updated': DateTime.now().toIso8601String(),
+          };
+          writerDocumentsWriteAttempted = true;
+          await storeDocuments(documents);
+        }
+      }
+
+      final updated = _items.map((entry) {
+        if (entry['id'] != item['id']) return entry;
+        return <String, dynamic>{
+          ...entry,
+          'scanPdfPath': originalFile.path,
+          'sourceScanPdfPath': null,
+        };
+      }).toList();
+      await _save(updated);
+      if (!mounted) return;
+      setState(() => _items = updated);
+
+      if (previousActivePath != null &&
+          previousActivePath.isNotEmpty &&
+          previousActivePath != originalFile.path) {
+        try {
+          final writerDocuments =
+              writerLibraryDataBlocked ? null : await loadDocuments();
+          final keepPrevious = writerLibraryDataBlocked ||
+              writerDocuments == null ||
+              ScanDocumentService.isPdfReferencedByScanRecords(
+                previousActivePath,
+                updated,
+              ) ||
+              ScanDocumentService.isPdfReferencedByWriterDocuments(
+                previousActivePath,
+                writerDocuments,
+              );
+          if (!keepPrevious) {
+            await ScanDocumentService.deleteManagedScanPdf(previousActivePath);
+          }
+        } catch (_) {
+          // Retain the previous edited PDF if its remaining references are unclear.
+        }
+      }
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn
+            ? 'মূল PDF আবার সক্রিয় করা হয়েছে।'
+            : 'The original PDF is active again.'),
+      ));
+    } catch (error) {
+      if (writerDocumentsWriteAttempted && previousWriterDocuments != null) {
+        try {
+          await storeDocuments(previousWriterDocuments);
+        } catch (_) {
+          // Preserve the original PDF and report the primary restore error.
+        }
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${_bn ? 'মূল PDF পুনরুদ্ধার করা যায়নি' : 'Could not restore the original PDF'}: $error'),
+        ));
+      }
+    }
+  }
+
   Future<void> _printScan(Map<String, dynamic> item) async {
     final path = item['scanPdfPath'];
     if (path is! String || path.isEmpty) return;
@@ -3619,6 +3722,13 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                             ...item,
                                             'scanPdfPath': item['sourceScanPdfPath'],
                                           }),
+                                        ),
+                                      if (item['sourceScanPdfPath'] is String &&
+                                          (item['sourceScanPdfPath'] as String).trim().isNotEmpty)
+                                        IconButton(
+                                          tooltip: _bn ? 'মূল PDF পুনরুদ্ধার' : 'Restore original PDF',
+                                          icon: const Icon(Icons.restore_outlined),
+                                          onPressed: () => _restoreOriginalScanPdf(item),
                                         ),
                                       IconButton(
                                         tooltip: _bn ? 'PDF দেখুন' : 'View PDF',
