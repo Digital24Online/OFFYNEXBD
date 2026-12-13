@@ -223,6 +223,13 @@ class PortableWorkspaceBackupService {
     final createdFiles = <File>[];
     final stamp = DateTime.now().microsecondsSinceEpoch;
 
+    Future<String> restoreManagedScanAsset(String token) async {
+      if (!token.startsWith(_assetPrefix)) {
+        throw const FormatException('Portable backup contains an unmanaged Scan file path.');
+      }
+      return restoreAsset(token);
+    }
+
     Future<String> restoreAsset(String token) async {
       if (!token.startsWith(_assetPrefix)) return token;
       final archivePath = token.substring(_assetPrefix.length);
@@ -295,7 +302,9 @@ class PortableWorkspaceBackupService {
           }
         }
         final scanPath = document['scanPdfPath'];
-        if (scanPath is String) document['scanPdfPath'] = await restoreAsset(scanPath);
+        if (scanPath is String && scanPath.trim().isNotEmpty) {
+          document['scanPdfPath'] = await restoreManagedScanAsset(scanPath);
+        }
         decoded[documentIndex] = document;
       }
       data['offynex_writer_documents'] = jsonEncode(decoded);
@@ -312,13 +321,15 @@ class PortableWorkspaceBackupService {
           if (rawRecord is! Map) continue;
           final record = Map<String, dynamic>.from(rawRecord);
           final path = record['scanPdfPath'];
-          if (path is String) record['scanPdfPath'] = await restoreAsset(path);
+          if (path is String && path.trim().isNotEmpty) {
+            record['scanPdfPath'] = await restoreManagedScanAsset(path);
+          }
           final pagePaths = record['pageImagePaths'];
           if (pagePaths is List) {
             for (var pageIndex = 0; pageIndex < pagePaths.length; pageIndex++) {
               final pagePath = pagePaths[pageIndex];
-              if (pagePath is String && pagePath.startsWith(_assetPrefix)) {
-                pagePaths[pageIndex] = await restoreAsset(pagePath);
+              if (pagePath is String && pagePath.trim().isNotEmpty) {
+                pagePaths[pageIndex] = await restoreManagedScanAsset(pagePath);
               }
             }
           }
