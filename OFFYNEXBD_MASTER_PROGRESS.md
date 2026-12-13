@@ -1980,3 +1980,7 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] All imported PDFs are now rasterized locally at 120 DPI for page-level reorder/crop/rotate/replace/delete; source page sizes are preserved in points and restored when rebuilding.
 - [x] Selectable text is extracted separately and retained as reviewed content when an imported PDF is later flattened to page images. The UI explicitly warns before the user commits this transformation.
 - [x] Image-only PDF pages receive per-page OCR when an OCR engine is available; text-layer PDFs do not waste time re-OCRing existing selectable text.
+
+
+### Superseding imported-PDF page-edit limitation — 2026-12-13
+- [x] The earlier note that imported-PDF pages without retained images could not be edited is superseded: all imported PDFs now attempt bounded full-page rasterization, and successful rasterization enables page editing with original page-size metadata. If rendering exceeds limits or fails, the original PDF remains intact and the UI reports that only preview/print/share are available.
