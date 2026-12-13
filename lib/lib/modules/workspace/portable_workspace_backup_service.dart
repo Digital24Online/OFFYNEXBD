@@ -105,19 +105,19 @@ class PortableWorkspaceBackupService {
     var assetNumber = 0;
 
     Future<String> packageAsset(String rawPath, String kind) async {
+      final parsedUri = Uri.tryParse(rawPath);
+      final uriScheme = parsedUri?.scheme.toLowerCase();
       if (kind == 'writer-images' &&
-          (rawPath.startsWith('http://') ||
-              rawPath.startsWith('https://') ||
-              rawPath.startsWith('data:'))) {
+          (uriScheme == 'http' || uriScheme == 'https' || uriScheme == 'data')) {
         return rawPath;
       }
       if (rawPath.startsWith(_assetPrefix)) {
         throw const FormatException('A portable backup token cannot be re-exported without its source asset.');
       }
       var localPath = rawPath;
-      if (rawPath.startsWith('file://')) {
+      if (uriScheme == 'file') {
         try {
-          localPath = Uri.parse(rawPath).toFilePath();
+          localPath = parsedUri!.toFilePath();
         } catch (_) {
           throw const FormatException('A portable backup asset has an invalid file URI.');
         }
@@ -350,9 +350,8 @@ class PortableWorkspaceBackupService {
           token.startsWith('${_assetPrefix}scan-page-images/')) {
         return restoreAsset(token);
       }
-      if (token.startsWith('http://') ||
-          token.startsWith('https://') ||
-          token.startsWith('data:')) {
+      final scheme = Uri.tryParse(token)?.scheme.toLowerCase();
+      if (scheme == 'http' || scheme == 'https' || scheme == 'data') {
         return token;
       }
       throw const FormatException('Portable Writer image path is unmanaged or has the wrong asset type.');
