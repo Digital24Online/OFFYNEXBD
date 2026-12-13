@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/workspace/scan_document_service.dart';
 
@@ -41,6 +42,13 @@ void main() {
       expect(
         ScanDocumentService.isPdfReferencedByWriterDocuments(null, const []),
         isFalse,
+      );
+    });
+
+    test('rejects empty or oversized image bytes before image decoding', () {
+      expect(
+        () => ScanDocumentService.normalizeImageToJpeg(Uint8List(0)),
+        throwsA(isA<FormatException>()),
       );
     });
 
