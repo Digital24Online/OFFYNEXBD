@@ -16,6 +16,9 @@ class ScanDesktopCaptureService {
   static Future<List<Scanner>> discoverPhysicalScanners({
     Duration timeout = const Duration(seconds: 30),
   }) async {
+    if (timeout <= Duration.zero) {
+      throw ArgumentError.value(timeout, 'timeout', 'Must be positive.');
+    }
     final result = Completer<List<Scanner>>();
     final subscription = _scanner.getDevicesStream().listen(
       (devices) {
@@ -26,10 +29,17 @@ class ScanDesktopCaptureService {
       onError: (Object error, StackTrace stackTrace) {
         if (!result.isCompleted) result.completeError(error, stackTrace);
       },
+      onDone: () {
+        if (!result.isCompleted) {
+          result.completeError(
+            StateError('The desktop scanner device stream closed without a result.'),
+          );
+        }
+      },
     );
 
     try {
-      final started = await _scanner.initGetDevices();
+      final started = await _scanner.initGetDevices().timeout(timeout);
       if (!started && !result.isCompleted) {
         throw StateError('The desktop scanner device search could not start.');
       }
@@ -45,6 +55,9 @@ class ScanDesktopCaptureService {
     Scanner device, {
     Duration timeout = const Duration(minutes: 3),
   }) async {
+    if (timeout <= Duration.zero) {
+      throw ArgumentError.value(timeout, 'timeout', 'Must be positive.');
+    }
     final result = Completer<Uint8List>();
     final subscription = _scanner.imageReprStream().listen(
       (image) {
@@ -73,10 +86,17 @@ class ScanDesktopCaptureService {
       onError: (Object error, StackTrace stackTrace) {
         if (!result.isCompleted) result.completeError(error, stackTrace);
       },
+      onDone: () {
+        if (!result.isCompleted) {
+          result.completeError(
+            StateError('The physical scanner stream closed without a page.'),
+          );
+        }
+      },
     );
 
     try {
-      final started = await _scanner.initScan(device);
+      final started = await _scanner.initScan(device).timeout(timeout);
       if (!started && !result.isCompleted) {
         throw StateError('The selected physical scanner could not start scanning.');
       }
