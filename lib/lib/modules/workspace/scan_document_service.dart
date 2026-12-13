@@ -365,6 +365,7 @@ class ScanDocumentService {
       throw FormatException('A scan must contain 1 to $maxPages pages.');
     }
     final pdf = pw.Document();
+    var totalImageBytes = 0;
     for (final path in imagePaths) {
       final file = File(path);
       if (!await file.exists()) {
@@ -374,6 +375,10 @@ class ScanDocumentService {
       if (fileLength <= 0 || fileLength > 30 * 1024 * 1024) {
         throw FormatException('A scan page image is empty or exceeds 30 MB: $path');
       }
+      if (fileLength > 50 * 1024 * 1024 - totalImageBytes) {
+        throw const FormatException('Combined Scan page images exceed 50 MB.');
+      }
+      totalImageBytes += fileLength;
       final bytes = await file.readAsBytes();
       if (bytes.length != fileLength || !isWithinScanImageDimensions(bytes)) {
         throw FileSystemException('A scan page image changed or has unsupported dimensions.', path);
