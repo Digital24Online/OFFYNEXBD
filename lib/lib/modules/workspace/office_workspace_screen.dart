@@ -1404,7 +1404,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                   ? Wrap(spacing: 0, children: [
                                       IconButton(
                                         tooltip: _bn ? 'OCR লেখা যাচাই' : 'Review OCR text',
-                                        icon: const Icon(Icons.edit_note_outlined),
+                                        icon: const Icon(Icons.edit_outlined),
                                         onPressed: () => _reviewScanText(item),
                                       ),
                                       IconButton(
