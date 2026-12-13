@@ -12,7 +12,7 @@ Android uses Google's ML Kit Document Scanner through
 - Rotation and scanner cleanup/filter controls
 - Multi-page capture (up to 50 pages per session)
 - PDF and JPEG page output
-- Optional gallery import in the native scanner
+- Optional gallery import in the native scanner plus a separate image-import fallback button
 - PDF saved under the app's private `OFFYNEXBD/Scans` documents directory
 - Bengali + English OCR on captured page images
 - Recognized text saved as a Writer document when OCR returns text
