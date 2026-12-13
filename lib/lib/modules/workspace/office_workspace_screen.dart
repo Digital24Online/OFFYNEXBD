@@ -228,21 +228,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         expectedModule: widget.module,
       );
       if (widget.module == 'Scan') {
-        // A Scan JSON export contains history metadata, not the PDF bytes.
-        // Never import a foreign device's local path as a working attachment.
-        final safeRecords = <Map<String, dynamic>>[];
-        for (final record in imported) {
-          final path = record['scanPdfPath'];
-          if (path is String && path.isNotEmpty && !await File(path).exists()) {
-            safeRecords.add({
-              ...record,
-              'pdfUnavailable': true,
-            }..remove('scanPdfPath'));
-          } else {
-            safeRecords.add(record);
-          }
-        }
-        imported = safeRecords;
+        // JSON interchange is metadata-only. Never trust a device-local
+        // path supplied by an imported file, even if that path exists locally.
+        imported = imported.map((record) => <String, dynamic>{
+          ...record,
+          'pdfUnavailable': true,
+          'pageImagesUnavailable': true,
+          'scanPageImagePaths': <String>[],
+        }..remove('scanPdfPath')).toList(growable: false);
       }
       final yes = await showDialog<bool>(
         context: context,
