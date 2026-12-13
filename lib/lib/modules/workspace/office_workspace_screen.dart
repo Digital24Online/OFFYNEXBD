@@ -506,6 +506,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     final paths = rawPaths.cast<String>().toList();
     final createdPagePaths = <String>[];
     File? pendingPdfTemp;
+    var ocrRefreshFailed = false;
     for (final path in paths) {
       if (!await ScanDocumentService.isManagedScanAsset(
         path,
@@ -574,7 +575,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                     language: (item['ocrLanguage']?.toString() ?? 'ben+eng'),
                                   );
                                 } catch (_) {
-                                  // Adding a page remains available when OCR is unsupported.
+                                  ocrRefreshFailed = true;
+                                  // Keep the new page and mark its OCR as needing review.
                                 }
                                 refresh(() {
                                   paths.add(addedPage.path);
@@ -679,11 +681,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                       language: (item['ocrLanguage']?.toString() ?? 'ben+eng'),
                                     );
                                   } catch (_) {
-                                    // The edited page remains saved when OCR is unavailable.
+                                    ocrRefreshFailed = true;
+                                    // Retain the previous page OCR and flag it as stale.
                                   }
                                   refresh(() {
                                     paths[index] = editedFile.path;
-                                    originalOcr[index] = recognized.trim();
+                                    if (recognized.trim().isNotEmpty) {
+                                      originalOcr[index] = recognized.trim();
+                                    }
                                   });
                                 } catch (error) {
                                   if (mounted) {
@@ -721,11 +726,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                       language: (item['ocrLanguage']?.toString() ?? 'ben+eng'),
                                     );
                                   } catch (_) {
-                                    // Rotation remains available when OCR is unsupported.
+                                    ocrRefreshFailed = true;
+                                    // Retain the previous page OCR and flag it as stale.
                                   }
                                   refresh(() {
                                     paths[index] = rotatedFile.path;
-                                    originalOcr[index] = recognized.trim();
+                                    if (recognized.trim().isNotEmpty) {
+                                      originalOcr[index] = recognized.trim();
+                                    }
                                   });
                                 } catch (error) {
                                   if (mounted) {
@@ -766,11 +774,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                       language: (item['ocrLanguage']?.toString() ?? 'ben+eng'),
                                     );
                                   } catch (_) {
-                                    // Keep replacement available even when OCR is unsupported.
+                                    ocrRefreshFailed = true;
+                                    // Retain the previous page OCR and flag it as stale.
                                   }
                                   refresh(() {
                                     paths[index] = replacement.path;
-                                    originalOcr[index] = recognized.trim();
+                                    if (recognized.trim().isNotEmpty) {
+                                      originalOcr[index] = recognized.trim();
+                                    }
                                   });
                                 } catch (error) {
                                   if (mounted) {
@@ -870,7 +881,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           'ocrPages': pageOcr,
           'pageCount': result.length,
           'content': combined,
-          'ocrReviewOutOfDate': hasReviewedText,
+          'ocrReviewOutOfDate': hasReviewedText || ocrRefreshFailed,
           'updatedAt': now,
           'pagesEditedAt': now,
         };
@@ -891,7 +902,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             'pageCount': result.length,
             'updated': now,
             'pagesEditedAt': now,
-            'scanOcrOutOfDate': hasReviewedText || !writerStillMatchesScan,
+            'scanOcrOutOfDate': hasReviewedText || ocrRefreshFailed || !writerStillMatchesScan,
           };
           await storeDocuments(writerDocuments);
         }
