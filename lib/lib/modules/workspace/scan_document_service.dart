@@ -33,7 +33,7 @@ class ScanCaptureResult {
   /// OCR text in capture order; an empty entry preserves a page with failed OCR.
   final List<String> recognizedPages;
   final List<String> pageImagePaths;
-  /// Original PDF page sizes in points, aligned with pageImagePaths when set.
+  /// Page sizes in points, aligned with pageImagePaths when provided.
   final List<Map<String, double>> pageSizes;
   final bool hasSelectableText;
 }
