@@ -80,6 +80,49 @@ void main() {
     expect(documents.single['scanPdfPath'], scanPath);
   });
 
+  testWidgets('Scan OCR review preserves Writer content edited independently', (tester) async {
+    const scanPath = '/app/documents/OFFYNEXBD/Scans/scan.pdf';
+    SharedPreferences.setMockInitialValues({
+      'offynex_workspace_scan_v1': jsonEncode([
+        {
+          'id': 'scan-2',
+          'title': 'Scanned contract',
+          'content': 'Original OCR text',
+          'updatedAt': '2026-12-13T10:00:00Z',
+          'scanPdfPath': scanPath,
+          'pageCount': 1,
+        },
+      ]),
+      'offynex_writer_documents': jsonEncode([
+        {
+          'id': 'writer-2',
+          'title': 'Scanned contract',
+          'content': [{'insert': 'User-edited Writer text\n'}],
+          'updated': '2026-12-13T10:00:00Z',
+          'source': 'native_document_scan',
+          'scanPdfPath': scanPath,
+        },
+      ]),
+    });
+
+    await tester.pumpWidget(const MaterialApp(
+      home: OfficeWorkspaceScreen(module: 'Scan', isBangla: true),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('OCR লেখা যাচাই'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Corrected OCR text');
+    await tester.tap(find.text('সংশোধিত লেখা সংরক্ষণ'));
+    await tester.pumpAndSettle();
+
+    final prefs = await SharedPreferences.getInstance();
+    final documents = jsonDecode(prefs.getString('offynex_writer_documents')!) as List;
+    expect(documents.single['content'], [{'insert': 'User-edited Writer text\n'}]);
+    expect(documents.single['scanOcrOutOfDate'], isTrue);
+    final scans = jsonDecode(prefs.getString('offynex_workspace_scan_v1')!) as List;
+    expect(scans.single['content'], 'Corrected OCR text');
+  });
+
   testWidgets('Scan deletion retains PDF when Writer reference data is damaged', (tester) async {
     final root = await Directory.systemTemp.createTemp('offynex-scan-reference-');
     final pdf = File('${root.path}/scan.pdf');
