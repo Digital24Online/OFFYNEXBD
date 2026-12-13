@@ -1943,3 +1943,10 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] PDF image OCR and direct Scan image OCR now route through the local Tesseract CLI on both Windows and macOS, using bundled Bengali/English traineddata.
 - [x] macOS executable discovery checks common Homebrew/system locations and PATH; Windows checks PATH. No cloud OCR or image upload is used.
 - [ ] The Tesseract executable must be installed on the device. macOS process execution/file access remains subject to App Sandbox and must be accepted on a real macOS build.
+
+
+### Final desktop Scan permission and automatic-capture safeguards — 2026-12-13
+- [x] macOS Debug/Profile and Release sandbox entitlements now explicitly grant camera access, USB scanner access and read/write access to files selected by the user; App Sandbox remains enabled.
+- [x] Webcam Auto Capture now requires both a stable camera view and a detected document boundary. Manual Capture remains available when boundary detection is uncertain.
+- [x] Scan workspace source was restored to one canonical workspace/dialog implementation before re-integrating PDF import; only one `_FormResponseDialog` and one `_WorkspaceItemDialog` declaration remain.
+- [ ] Analyze, Tests, Signing Key verification, CI, Android Release Build, APK Signature verification and APK Package verification remain intentionally excluded as requested.
