@@ -1,43 +1,61 @@
 # OFFYNEX Scan
 
-OFFYNEXBD's document scanning and OCR module.
+OFFYNEXBD's document scanning, local scan-history and Bengali/English OCR workflow.
 
-## Android native scanner
+## Android native document capture
 
-The Android app uses Google's ML Kit Document Scanner through
-`google_mlkit_document_scanner` 0.4.1. The scanner provides:
+Android uses Google's ML Kit Document Scanner through
+`google_mlkit_document_scanner` 0.4.1. Full scanner mode provides:
 
 - Automatic document detection and capture
-- Automatic edge detection and crop
-- Perspective correction and rotation
-- Full scanner mode with filters and cleanup tools
+- Automatic edge detection, crop and perspective correction
+- Rotation and scanner cleanup/filter controls
 - Multi-page capture (up to 50 pages per session)
 - PDF and JPEG page output
 - Optional gallery import in the native scanner
+- PDF saved under the app's private `OFFYNEXBD/Scans` documents directory
 - Bengali + English OCR on captured page images
-- Saved PDF in app documents and a share action
-- Recognized text saved as a Writer document
+- Recognized text saved as a Writer document when OCR returns text
+- PDF sharing and local Scan-history entries
 
-The scanner UI and image-processing resources are provided by Google Play
-services. The first use may require an internet connection to download scanner
-components. No app camera permission is required by this ML Kit flow.
+The native scanner UI and image-processing resources are provided by Google
+Play services. First use may require an internet connection to download scanner
+components. This ML Kit flow does not require the app to request camera
+permission directly.
 
-## Platform behavior
+## Other platforms
 
-- Android: native ML Kit document scanner with multi-page PDF output.
-- Other platforms: existing image-picker OCR route remains available; the
-  native ML Kit scanner is Android-only in this dependency version.
-- OCR uses the existing Tesseract Bengali and English language data.
+- iOS, Windows, macOS and other non-Android targets use the existing image-file
+  picker workflow; this is image-to-text OCR, not live camera document capture.
+- OCR is performed by the bundled Tesseract Bengali and English language data
+  where the platform OCR plugin is supported. Windows OCR is explicitly
+  unsupported by the current PDF/OCR service.
+- Native automatic edge detection and perspective correction are Android-only
+  in the current dependency integration.
 
-## Limits and notes
+## Local history, files and backup
+
+- Scan records are stored in the Scan workspace's versioned local preferences.
+- Records can be searched, exported/imported as JSON, shared, and deleted.
+- Captured PDFs are included by the portable workspace backup service.
+- OCR-created Writer documents can reference the same saved scan PDF. Removing
+  a Scan history entry must not delete a PDF that remains referenced by Writer.
+- Cloud synchronization of scan PDFs/history is not implemented; do not present
+  local backup/export as cloud sync.
+
+## Limits and dependencies
 
 - Native scanner PDF output is limited to 50 MB.
 - Each OCR page image is limited to 30 MB.
+- Native capture is limited to 50 pages per session.
 - Scanner capabilities depend on Google Play services and device support.
-- This implementation does not yet provide a standalone scan-history manager
-  or cloud synchronization of captured PDFs.
+- The first native scanner launch may need internet access for Google Play
+  services to fetch its scanner component.
 
-## Status
+## Implementation status
 
-Native Android scanning and multi-page OCR integration added; automated
-Analyze, tests and release APK validation are pending.
+Android native multi-page scanning, local PDF persistence, Bengali/English OCR,
+Writer handoff, Scan-history search/export/import/share/delete, and portable
+backup integration are implemented in source. Cross-platform live camera
+capture, Windows OCR, and cloud synchronization remain unimplemented.
+Manual physical-device validation is separate from source implementation.
