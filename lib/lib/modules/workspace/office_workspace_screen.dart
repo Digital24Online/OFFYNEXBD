@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:camera/camera.dart';
@@ -2007,7 +2008,11 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         final originalBytes = await file.readAsBytes();
         ScanWebcamCorrectionResult? correction;
         try {
-          correction = ScanWebcamDocumentProcessor.process(originalBytes);
+          // Full-resolution decode/rectification is CPU-heavy. Keep it off
+          // the Flutter UI isolate so preview and cancel controls stay responsive.
+          correction = await Isolate.run(
+            () => ScanWebcamDocumentProcessor.process(originalBytes),
+          );
         } catch (_) {
           // Keep the original capture and let the existing manual cropper
           // handle frames that cannot be decoded or safely rectified.
