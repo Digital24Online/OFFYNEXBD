@@ -355,7 +355,7 @@ class ScanDocumentService {
     final prefix = root.endsWith(Platform.pathSeparator)
         ? root
         : '$root${Platform.pathSeparator}';
-    if (Platform.isWindows || Platform.isMacOS) {
+    if (Platform.isWindows) {
       return candidate.toLowerCase().startsWith(prefix.toLowerCase());
     }
     return candidate.startsWith(prefix);
