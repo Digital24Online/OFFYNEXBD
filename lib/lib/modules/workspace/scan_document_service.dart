@@ -1063,7 +1063,7 @@ class ScanDocumentService {
           language: ocrLanguage,
         );
         recognizedPages.add(text.trim());
-        savedPageImages.add(retainedPagePath ?? '');
+        savedPageImages.add(retainedPagePath);
         savedPageSizes.add(retainedPageSize);
       } catch (_) {
         // Preserve the PDF and page alignment when any single page fails OCR.
