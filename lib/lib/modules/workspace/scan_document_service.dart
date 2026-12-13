@@ -644,9 +644,10 @@ class ScanDocumentService {
         recognizedPages.add('');
         continue;
       }
+      File? pendingPage;
       try {
         final pageFile = File('${scansDirectory.path}/OFFYNEXBD_Scan_$stamp_page_${index + 1}.jpg');
-        final pendingPage = File('${pageFile.path}.pending');
+        pendingPage = File('${pageFile.path}.pending');
         await pendingPage.writeAsBytes(bytes, flush: true);
         if (await pendingPage.length() != bytes.length) {
           throw FileSystemException('iOS Scan page was not fully written.', pageFile.path);
@@ -663,6 +664,9 @@ class ScanDocumentService {
           recognizedPages.add('');
         }
       } catch (_) {
+        if (pendingPage != null && await pendingPage.exists()) {
+          await pendingPage.delete();
+        }
         pagePaths.add('');
         recognizedPages.add('');
       }
@@ -842,8 +846,19 @@ class ScanDocumentService {
         }
         retainedImageBytes += imageBytes.length;
         final pageCopy = File('${scansDirectory.path}/${fileName.replaceFirst('.pdf', '')}_page_${index + 1}.jpg');
-        await pageCopy.writeAsBytes(imageBytes, flush: true);
-        retainedPagePath = pageCopy.path;
+        final pendingPage = File('${pageCopy.path}.pending');
+        try {
+          await pendingPage.writeAsBytes(imageBytes, flush: true);
+          if (await pendingPage.length() != imageBytes.length) {
+            throw FileSystemException('Android Scan page was not fully written.', pageCopy.path);
+          }
+          await pendingPage.rename(pageCopy.path);
+          retainedPagePath = pageCopy.path;
+        } catch (_) {
+          if (await pendingPage.exists()) await pendingPage.delete();
+          if (await pageCopy.exists()) await pageCopy.delete();
+          rethrow;
+        }
         final text = await PdfToDocumentService.recognizeImageBytes(
           imageBytes,
           sourceName: 'scan_page_${index + 1}.jpg',
