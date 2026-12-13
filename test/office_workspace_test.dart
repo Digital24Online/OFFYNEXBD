@@ -151,7 +151,8 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Delete'));
-      await tester.pumpAndSettle(timeout: const Duration(seconds: 3));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.text('Delete').last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
