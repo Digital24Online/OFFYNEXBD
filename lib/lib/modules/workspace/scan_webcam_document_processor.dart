@@ -95,7 +95,6 @@ class ScanWebcamDocumentProcessor {
       }
     }
 
-    final gradients = <int>[];
     final points = <_Point>[];
     final marginX = math.max(3, (width * 0.025).round()).toInt();
     final marginY = math.max(3, (height * 0.025).round()).toInt();
@@ -114,12 +113,11 @@ class ScanWebcamDocumentProcessor {
             x < width - marginX &&
             y >= marginY &&
             y < height - marginY) {
-          gradients.add(magnitude);
           if (magnitude >= 48) points.add(_Point(x.toDouble(), y.toDouble()));
         }
       }
     }
-    if (points.length < 20 || gradients.isEmpty) return null;
+    if (points.length < 20) return null;
 
     // Keep the strongest edge points so text and paper texture do not create
     // unbounded hull work on large camera frames.
@@ -319,7 +317,7 @@ class ScanWebcamDocumentProcessor {
     final margin = points.map((p) => math.min(
       math.min(p.x, width - p.x),
       math.min(p.y, height - p.y),
-    )).reduce(math.min) / math.min(width, height);
+    )).reduce((a, b) => math.min(a, b)) / math.min(width, height);
     return (0.55 + areaRatio * 0.25 + margin.clamp(0, 0.2)).clamp(0, 0.99).toDouble();
   }
 }
