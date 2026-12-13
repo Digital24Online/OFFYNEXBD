@@ -345,6 +345,7 @@ class PortableWorkspaceBackupService {
     final stamp = DateTime.now().microsecondsSinceEpoch;
 
     Future<String> restoreWriterImageAsset(String token) async {
+      if (token.trim().isEmpty) return token;
       if (token.startsWith('${_assetPrefix}writer-images/') ||
           token.startsWith('${_assetPrefix}scan-page-images/')) {
         return restoreAsset(token);
