@@ -558,6 +558,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                   throw const FormatException('Image must be between 1 byte and 30 MB.');
                                 }
                                 final bytes = await picked.readAsBytes();
+                                if (bytes.length != picked.size) {
+                                  throw FileSystemException('Selected image changed while being read.', picked.name);
+                                }
                                 final normalized = ScanDocumentService.normalizeImageToJpeg(bytes);
                                 final scanDir = File(paths.first).parent;
                                 final addedPage = File('${scanDir.path}/${DateTime.now().microsecondsSinceEpoch}_added.jpg');
@@ -747,6 +750,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                     throw const FormatException('Image must be between 1 byte and 30 MB.');
                                   }
                                   final bytes = await picked.readAsBytes();
+                                  if (bytes.length != picked.size) {
+                                    throw FileSystemException('Selected image changed while being read.', picked.name);
+                                  }
                                   final normalized = ScanDocumentService.normalizeImageToJpeg(bytes);
                                   final scanDir = File(paths[index]).parent;
                                   final replacement = File('${scanDir.path}/${DateTime.now().microsecondsSinceEpoch}_replacement.jpg');
