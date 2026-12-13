@@ -127,8 +127,6 @@ class ScanDocumentService {
       .where((page) => page.isNotEmpty)
       .join('\n\n');
 
-  /// Imports one image as a one-page scan on platforms without ML Kit capture.
-  /// OCR failure does not discard the original page or its generated PDF.
   static const MethodChannel _iosScannerChannel =
       MethodChannel('com.offynexbd/document_scanner');
 
@@ -200,6 +198,8 @@ class ScanDocumentService {
     );
   }
 
+  /// Imports one image as a one-page scan on platforms without native capture.
+  /// OCR failure does not discard the original page or its generated PDF.
   static Future<ScanCaptureResult> captureImageBytes(
     Uint8List imageBytes, {
     required String sourceName,
