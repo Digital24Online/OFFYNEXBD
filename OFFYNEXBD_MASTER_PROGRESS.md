@@ -1962,3 +1962,8 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] Saving a fresh manual OCR review clears the stale-review flag without overwriting per-page machine OCR.
 
 - [x] Backward compatibility: older Scan records that have `ocrReviewedAt` but predate the separate `ocrReviewedText` field retain their reviewed content during page edits.
+
+
+### macOS Scan print and file-panel permissions — 2026-12-13
+- [x] Added the documented `com.apple.security.print` entitlement to both macOS Debug/Profile and Release builds so the sandboxed app can use the native system PDF print flow.
+- [x] Confirmed the same entitlement files include App Sandbox, camera, USB scanner and user-selected file read/write permissions.
