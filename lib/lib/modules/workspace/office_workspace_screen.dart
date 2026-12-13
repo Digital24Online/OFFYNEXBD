@@ -2,12 +2,15 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:camera/camera.dart';
+import 'package:flutter_desktop_scanner/flutter_desktop_scanner.dart' show Scanner;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
 import 'slides_pdf_export_service.dart';
 import 'slides_preview_screen.dart';
 import 'scan_document_service.dart';
+import 'scan_desktop_capture_service.dart';
 import 'database_rows_dialog.dart';
 import 'database_field_codec.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1083,80 +1086,354 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (!busyAlreadySet && mounted) setState(() => _busy = false);
     }
   }
-  Future<void> _scanImage() async {
-    if (_busy) return;
-    setState(() => _busy = true);
+  Future<List<({String name, Uint8List bytes})>> _captureDesktopWebcamPages() async {
+    final cameras = await availableCameras();
+    if (cameras.isEmpty) {
+      throw StateError(_bn ? 'কোনো Webcam পাওয়া যায়নি।' : 'No webcam was found.');
+    }
+    final selectedCamera = cameras.length == 1
+        ? cameras.first
+        : await showDialog<CameraDescription>(
+            context: context,
+            builder: (dialogContext) => SimpleDialog(
+              title: Text(_bn ? 'Webcam নির্বাচন করুন' : 'Choose a webcam'),
+              children: cameras.map((camera) => SimpleDialogOption(
+                onPressed: () => Navigator.pop(dialogContext, camera),
+                child: Text(camera.name),
+              )).toList(growable: false),
+            ),
+          );
+    if (!mounted || selectedCamera == null) return const [];
+
+    final controller = CameraController(
+      selectedCamera,
+      ResolutionPreset.high,
+      enableAudio: false,
+    );
+    final pages = <({String name, Uint8List bytes})>[];
+    var totalBytes = 0;
     try {
-      if (Platform.isAndroid || Platform.isIOS) {
-        final captured = Platform.isAndroid
-            ? await ScanDocumentService.captureAndroid()
-            : await ScanDocumentService.captureIOS();
-        if (captured == null) return;
-        final scanRecord = <String, dynamic>{
-          'id': DateTime.now().microsecondsSinceEpoch.toString(),
-          'title': captured.fileName.replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), ''),
-          'content': captured.recognizedText,
-          'ocrPages': captured.recognizedPages,
-          'scanPageImagePaths': captured.pageImagePaths,
-          'updatedAt': DateTime.now().toIso8601String(),
-          'source': 'native_document_scan',
-          'scanPdfPath': captured.pdfPath,
-          'pageCount': captured.pageCount,
-          'ocrLanguage': 'ben+eng',
-        };
-        final updatedScans = [scanRecord, ..._items];
-        try {
-          await _save(updatedScans);
-        } catch (_) {
-          try { final pdf = File(captured.pdfPath); if (await pdf.exists()) await pdf.delete(); } catch (_) {}
-          for (final pagePath in captured.pageImagePaths) {
-            if (pagePath.isNotEmpty) {
-              try { final page = File(pagePath); if (await page.exists()) await page.delete(); } catch (_) {}
-            }
-          }
-          rethrow;
-        }
-        if (!mounted) return;
-        setState(() => _items = updatedScans);
-        var writerSaved = false;
-        if (captured.recognizedText.trim().isNotEmpty) {
-          try {
-            final documents = await loadDocuments();
-            if (!writerLibraryDataBlocked) {
-              documents.add({
-                'id': DateTime.now().microsecondsSinceEpoch.toString(),
-                'title': scanRecord['title'],
-                'content': PdfToDocumentService.plainTextToDelta(captured.recognizedText),
-                'updated': DateTime.now().toIso8601String(),
-                'source': 'native_document_scan',
-                'scanPdfPath': captured.pdfPath,
-                'pageCount': captured.pageCount,
-                'ocrLanguage': 'ben+eng',
-              });
-              await storeDocuments(documents);
-              writerSaved = true;
-            }
-          } catch (_) {
-            // The scan PDF/history remains saved even if the Writer handoff fails.
-          }
-        }
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(_bn
-              ? '${captured.pageCount} পৃষ্ঠা স্ক্যান PDF হিসেবে সংরক্ষিত হয়েছে। ${captured.recognizedText.trim().isEmpty ? 'OCR লেখা পাওয়া যায়নি।' : writerSaved ? 'লেখা Writer-এও সংরক্ষিত হয়েছে।' : 'Writer লাইব্রেরি আপডেট হয়নি; Scan PDF সংরক্ষিত আছে।'}'
-              : '${captured.pageCount} pages saved as a scanned PDF. ${captured.recognizedText.trim().isEmpty ? 'No OCR text was detected.' : writerSaved ? 'Recognized text was also saved to Writer.' : 'Writer library was not updated; the Scan PDF is safe.'}'),
-          action: SnackBarAction(
-            label: _bn ? 'PDF শেয়ার' : 'Share PDF',
-            onPressed: () => _shareScan(scanRecord),
+      await controller.initialize();
+      if (!mounted) return const [];
+      final completed = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, refresh) {
+            var captureBusy = false;
+            String? captureError;
+            return AlertDialog(
+              title: Text(_bn ? 'Webcam দিয়ে পৃষ্ঠা Scan' : 'Scan pages with webcam'),
+              content: SizedBox(
+                width: MediaQuery.of(dialogContext).size.width * 0.86,
+                height: MediaQuery.of(dialogContext).size.height * 0.58,
+                child: Column(
+                  children: [
+                    Expanded(child: CameraPreview(controller)),
+                    const SizedBox(height: 8),
+                    Text(
+                      _bn ? 'সংরক্ষিত পৃষ্ঠা: ${pages.length} / 50' : 'Captured pages: ${pages.length} / 50',
+                    ),
+                    if (captureError != null)
+                      Text(captureError!, style: const TextStyle(color: Colors.red)),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: captureBusy
+                      ? null
+                      : () => Navigator.pop(dialogContext, false),
+                  child: Text(_bn ? 'বাতিল' : 'Cancel'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: captureBusy || pages.length >= ScanDocumentService.maxPages
+                      ? null
+                      : () async {
+                          refresh(() {
+                            captureBusy = true;
+                            captureError = null;
+                          });
+                          try {
+                            final picture = await controller.takePicture();
+                            final bytes = await picture.readAsBytes();
+                            try {
+                              await picture.delete();
+                            } catch (_) {}
+                            if (bytes.isEmpty || bytes.length > 30 * 1024 * 1024) {
+                              throw const FormatException('Webcam image must be between 1 byte and 30 MB.');
+                            }
+                            if (bytes.length > 50 * 1024 * 1024 - totalBytes) {
+                              throw const FormatException('Combined webcam pages exceed 50 MB.');
+                            }
+                            totalBytes += bytes.length;
+                            pages.add((
+                              name: 'webcam_page_${pages.length + 1}.jpg',
+                              bytes: bytes,
+                            ));
+                          } catch (error) {
+                            captureError = error.toString();
+                          } finally {
+                            if (dialogContext.mounted) {
+                              refresh(() => captureBusy = false);
+                            }
+                          }
+                        },
+                  icon: const Icon(Icons.camera_alt_outlined),
+                  label: Text(_bn ? 'পৃষ্ঠা Capture' : 'Capture page'),
+                ),
+                FilledButton(
+                  onPressed: captureBusy || pages.isEmpty
+                      ? null
+                      : () => Navigator.pop(dialogContext, true),
+                  child: Text(_bn ? 'সম্পন্ন' : 'Finish'),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+      return completed == true ? pages : const [];
+    } finally {
+      await controller.dispose();
+    }
+  }
+
+  Future<List<({String name, Uint8List bytes})>> _captureDesktopPhysicalScannerPages() async {
+    final devices = await ScanDesktopCaptureService.discoverPhysicalScanners();
+    if (!mounted) return const [];
+    if (devices.isEmpty) {
+      throw StateError(_bn
+          ? 'কোনো USB/Flatbed Scanner পাওয়া যায়নি। সংযোগ ও ড্রাইভার পরীক্ষা করুন।'
+          : 'No USB/flatbed scanner was found. Check its connection and driver.');
+    }
+    final selectedDevice = await showDialog<Scanner>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(_bn ? 'Physical Scanner নির্বাচন' : 'Choose physical scanner'),
+        children: devices.map((device) => SimpleDialogOption(
+          onPressed: () => Navigator.pop(dialogContext, device),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(device.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text('${device.vendor} · ${device.model} · ${device.type}',
+                    style: const TextStyle(fontSize: 12)),
+              ],
+            ),
           ),
-          duration: const Duration(seconds: 8),
-        ));
+        )).toList(growable: false),
+      ),
+    );
+    if (selectedDevice == null) return const [];
+
+    final pages = <({String name, Uint8List bytes})>[];
+    var totalBytes = 0;
+    while (pages.length < ScanDocumentService.maxPages) {
+      final bytes = await ScanDesktopCaptureService.capturePhysicalScannerPage(
+        selectedDevice,
+      );
+      if (!mounted) break;
+      if (bytes.isEmpty || bytes.length > 30 * 1024 * 1024 ||
+          bytes.length > 50 * 1024 * 1024 - totalBytes) {
+        throw const FormatException('Physical scanner pages exceed the image size limits.');
+      }
+      totalBytes += bytes.length;
+      pages.add((name: 'physical_scan_page_${pages.length + 1}.png', bytes: bytes));
+      if (pages.length >= ScanDocumentService.maxPages) break;
+      final addAnother = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(_bn ? 'আরেকটি পৃষ্ঠা Scan করবেন?' : 'Scan another page?'),
+          content: Text(_bn
+              ? 'পৃষ্ঠা ${pages.length} সংরক্ষিত হয়েছে।'
+              : 'Page ${pages.length} has been captured.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(_bn ? 'সম্পন্ন' : 'Finish'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(_bn ? 'পরের পৃষ্ঠা' : 'Next page'),
+            ),
+          ],
+        ),
+      );
+      if (addAnother != true) break;
+    }
+    return pages;
+  }
+
+  Future<List<({String name, Uint8List bytes})>> _pickMultipleScanImages() async {
+    final selected = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['jpg', 'jpeg', 'png', 'bmp'],
+      allowMultiple: true,
+    );
+    if (selected == null || selected.files.isEmpty) return const [];
+    if (selected.files.length > ScanDocumentService.maxPages) {
+      throw FormatException('You can import up to ${ScanDocumentService.maxPages} images.');
+    }
+    final images = <({String name, Uint8List bytes})>[];
+    var totalBytes = 0;
+    for (final file in selected.files) {
+      if (file.size <= 0 || file.size > 30 * 1024 * 1024 ||
+          file.size > 50 * 1024 * 1024 - totalBytes) {
+        throw const FormatException('Each image must be at most 30 MB and all images together at most 50 MB.');
+      }
+      final bytes = await file.readAsBytes();
+      if (bytes.length != file.size) {
+        throw FileSystemException('Selected image changed while being read.', file.name);
+      }
+      totalBytes += bytes.length;
+      images.add((name: file.name, bytes: bytes));
+    }
+    return images;
+  }
+
+  Future<void> _scanImage() async {
+    if (_busy || _workspaceDataBlocked) return;
+    setState(() => _busy = true);
+    ScanCaptureResult? captured;
+    try {
+      if (Platform.isAndroid) {
+        captured = await ScanDocumentService.captureAndroid(
+          ocrLanguage: _scanOcrLanguage,
+        );
+      } else if (Platform.isIOS) {
+        captured = await ScanDocumentService.captureIOS(
+          ocrLanguage: _scanOcrLanguage,
+        );
+      } else if (Platform.isWindows || Platform.isMacOS) {
+        final source = await showDialog<String>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(_bn ? 'Desktop Scan-এর উৎস' : 'Desktop scan source'),
+            content: Text(_bn
+                ? 'Webcam, USB/Flatbed Scanner অথবা ছবি Import বেছে নিন।'
+                : 'Choose webcam, USB/flatbed scanner, or import images.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(_bn ? 'বাতিল' : 'Cancel'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, 'import'),
+                child: Text(_bn ? 'ছবি Import' : 'Import images'),
+              ),
+              OutlinedButton(
+                onPressed: () => Navigator.pop(dialogContext, 'physical'),
+                child: Text(_bn ? 'Physical Scanner' : 'Physical scanner'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, 'webcam'),
+                child: Text(_bn ? 'Webcam Camera' : 'Webcam camera'),
+              ),
+            ],
+          ),
+        );
+        if (source == null) return;
+        final images = source == 'webcam'
+            ? await _captureDesktopWebcamPages()
+            : source == 'physical'
+                ? await _captureDesktopPhysicalScannerPages()
+                : await _pickMultipleScanImages();
+        if (images.isEmpty) return;
+        captured = await ScanDocumentService.captureImportedImages(
+          images,
+          ocrLanguage: _scanOcrLanguage,
+        );
+      } else {
+        await _importScanImage(busyAlreadySet: true);
         return;
       }
 
-      await _importScanImage(busyAlreadySet: true);
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      if (captured == null) return;
+      final now = DateTime.now().toIso8601String();
+      final title = captured.fileName.replaceFirst(
+        RegExp(r'\.pdf$', caseSensitive: false),
+        '',
+      );
+      final scanRecord = <String, dynamic>{
+        'id': DateTime.now().microsecondsSinceEpoch.toString(),
+        'title': title,
+        'content': captured.recognizedText,
+        'ocrPages': captured.recognizedPages,
+        'scanPageImagePaths': captured.pageImagePaths,
+        'updatedAt': now,
+        'source': Platform.isAndroid || Platform.isIOS
+            ? 'native_document_scan'
+            : 'desktop_document_scan',
+        'scanPdfPath': captured.pdfPath,
+        'pageCount': captured.pageCount,
+        'ocrLanguage': _scanOcrLanguage,
+        'ocrAvailable': captured.recognizedText.trim().isNotEmpty,
+      };
+      try {
+        await _save([scanRecord, ..._items]);
+      } catch (_) {
+        if (await ScanDocumentService.isManagedScanAsset(
+          captured.pdfPath,
+          allowedExtensions: const {'pdf'},
+        )) {
+          final pdf = File(captured.pdfPath);
+          if (await pdf.exists()) await pdf.delete();
+        }
+        for (final pagePath in captured.pageImagePaths) {
+          if (pagePath.isNotEmpty &&
+              await ScanDocumentService.isManagedScanAsset(
+                pagePath,
+                allowedExtensions: const {'jpg', 'jpeg'},
+              )) {
+            final page = File(pagePath);
+            if (await page.exists()) await page.delete();
+          }
+        }
+        rethrow;
+      }
+      if (!mounted) return;
+      setState(() => _items = [scanRecord, ..._items]);
+
+      var writerSaved = false;
+      if (captured.recognizedText.trim().isNotEmpty && !writerLibraryDataBlocked) {
+        try {
+          final documents = await loadDocuments();
+          documents.add({
+            'id': DateTime.now().microsecondsSinceEpoch.toString(),
+            'title': title,
+            'content': PdfToDocumentService.plainTextToDelta(captured.recognizedText),
+            'updated': now,
+            'source': scanRecord['source'],
+            'scanPdfPath': captured.pdfPath,
+            'pageCount': captured.pageCount,
+            'ocrLanguage': _scanOcrLanguage,
+          });
+          await storeDocuments(documents);
+          writerSaved = true;
+        } catch (_) {
+          // The Scan PDF and history are already safely committed.
+        }
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_bn
+            ? '${captured.pageCount} পৃষ্ঠা Scan PDF হিসেবে সংরক্ষিত হয়েছে। ${captured.recognizedText.trim().isEmpty ? 'OCR লেখা পাওয়া যায়নি।' : writerSaved ? 'OCR লেখা Writer-এও সংরক্ষিত হয়েছে।' : 'Writer আপডেট হয়নি; Scan PDF নিরাপদ আছে।'}'
+            : '${captured.pageCount} pages saved as a Scan PDF. ${captured.recognizedText.trim().isEmpty ? 'No OCR text was detected.' : writerSaved ? 'OCR text was also saved to Writer.' : 'Writer was not updated; the Scan PDF is safe.'}'),
+        action: SnackBarAction(
+          label: _bn ? 'PDF শেয়ার' : 'Share PDF',
+          onPressed: () => _shareScan(scanRecord),
+        ),
+        duration: const Duration(seconds: 8),
+      ));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text((_bn ? 'Scan ব্যর্থ: ' : 'Scan failed: ') + error.toString()),
+        ));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
