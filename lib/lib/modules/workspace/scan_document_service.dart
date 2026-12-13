@@ -448,7 +448,14 @@ class ScanDocumentService {
   /// provide a conservative local estimate. Large, fully clipped glare areas
   /// cannot be reconstructed and are intentionally left unchanged.
   static img.Image _reduceSmallGlare(img.Image source) {
+    // Avoid allocating and sorting a neighbor list for every pixel: scan
+    // high-luminance candidates first, then use a bounded local mean only
+    // when at least four surrounding samples contain recoverable detail.
     final output = img.Image.from(source);
+    const offsets = <(int, int)>[
+      (-2, -2), (0, -2), (2, -2), (-2, 0),
+      (2, 0), (-2, 2), (0, 2), (2, 2),
+    ];
     for (var y = 2; y < source.height - 2; y++) {
       for (var x = 2; x < source.width - 2; x++) {
         final pixel = source.getPixel(x, y);
@@ -456,33 +463,34 @@ class ScanDocumentService {
         final green = pixel.g.toDouble();
         final blue = pixel.b.toDouble();
         final luminance = 0.299 * red + 0.587 * green + 0.114 * blue;
+        if (luminance < 245) continue;
         final chroma = math.max(red, math.max(green, blue)) -
             math.min(red, math.min(green, blue));
-        if (luminance < 245 || chroma > 22) continue;
+        if (chroma > 22) continue;
 
-        final darker = <(double, double, double)>[];
-        for (final dy in const [-2, 0, 2]) {
-          for (final dx in const [-2, 0, 2]) {
-            if (dx == 0 && dy == 0) continue;
-            final neighbor = source.getPixel(x + dx, y + dy);
-            final nr = neighbor.r.toDouble();
-            final ng = neighbor.g.toDouble();
-            final nb = neighbor.b.toDouble();
-            final nl = 0.299 * nr + 0.587 * ng + 0.114 * nb;
-            if (nl < 220) darker.add((nr, ng, nb));
-          }
+        var count = 0;
+        var redSum = 0.0;
+        var greenSum = 0.0;
+        var blueSum = 0.0;
+        for (final (dx, dy) in offsets) {
+          final neighbor = source.getPixel(x + dx, y + dy);
+          final nr = neighbor.r.toDouble();
+          final ng = neighbor.g.toDouble();
+          final nb = neighbor.b.toDouble();
+          final neighborLuminance = 0.299 * nr + 0.587 * ng + 0.114 * nb;
+          if (neighborLuminance >= 220) continue;
+          count++;
+          redSum += nr;
+          greenSum += ng;
+          blueSum += nb;
         }
-        if (darker.length < 4) continue;
-        final rs = darker.map((p) => p.$1).toList()..sort();
-        final gs = darker.map((p) => p.$2).toList()..sort();
-        final bs = darker.map((p) => p.$3).toList()..sort();
-        final middle = darker.length ~/ 2;
+        if (count < 4) continue;
         output.setPixelRgb(
           x,
           y,
-          (red * 0.25 + rs[middle] * 0.75).round(),
-          (green * 0.25 + gs[middle] * 0.75).round(),
-          (blue * 0.25 + bs[middle] * 0.75).round(),
+          (red * 0.25 + redSum / count * 0.75).round(),
+          (green * 0.25 + greenSum / count * 0.75).round(),
+          (blue * 0.25 + blueSum / count * 0.75).round(),
         );
       }
     }
