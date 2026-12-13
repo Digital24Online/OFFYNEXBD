@@ -743,6 +743,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           } catch (_) {}
         }
       }
+      for (final createdPath in createdPagePaths) {
+        if (!result.contains(createdPath)) {
+          try {
+            final createdFile = File(createdPath);
+            if (await createdFile.exists()) await createdFile.delete();
+          } catch (_) {}
+        }
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_bn ? 'স্ক্যানের পৃষ্ঠা পরিবর্তন সংরক্ষিত হয়েছে।' : 'Scan page changes saved.'),
