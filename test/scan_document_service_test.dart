@@ -78,6 +78,15 @@ void main() {
       oversizedPngHeader[23] = 0x20;
       expect(ScanDocumentService.imageDimensions(oversizedPngHeader), (20000, 20000));
       expect(ScanDocumentService.isWithinScanImageDimensions(oversizedPngHeader), isFalse);
+      final landscapeBmpHeader = Uint8List(26);
+      landscapeBmpHeader[0] = 0x42;
+      landscapeBmpHeader[1] = 0x4D;
+      landscapeBmpHeader[18] = 2;
+      landscapeBmpHeader[22] = 1;
+      expect(
+        ScanDocumentService.pageSizeForImageBytes(landscapeBmpHeader),
+        ScanDocumentService.a4LandscapePageSize,
+      );
     });
 
     test('validates native scan page count and per-page and aggregate image limits', () {
