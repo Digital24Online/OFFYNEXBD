@@ -15,6 +15,34 @@ void main() {
       );
     });
 
+    test('keeps a scan PDF when a Writer document still references it', () {
+      expect(
+        ScanDocumentService.isPdfReferencedByWriterDocuments(
+          '/app/Scans/scan.pdf',
+          [
+            {'id': 'writer-1', 'scanPdfPath': '/app/Scans/scan.pdf'},
+          ],
+        ),
+        isTrue,
+      );
+    });
+
+    test('does not treat an unrelated or missing PDF path as referenced', () {
+      expect(
+        ScanDocumentService.isPdfReferencedByWriterDocuments(
+          '/app/Scans/scan.pdf',
+          [
+            {'id': 'writer-1', 'scanPdfPath': '/app/Scans/other.pdf'},
+          ],
+        ),
+        isFalse,
+      );
+      expect(
+        ScanDocumentService.isPdfReferencedByWriterDocuments(null, const []),
+        isFalse,
+      );
+    });
+
     test('returns empty text when every page has no recognized text', () {
       expect(
         ScanDocumentService.combineRecognizedPages(['', '  ', '\n']),
