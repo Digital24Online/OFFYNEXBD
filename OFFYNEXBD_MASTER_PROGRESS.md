@@ -1904,3 +1904,11 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] Windows OCR page images are bounded to 30 MB before processing. The Tesseract executable itself is not bundled, so this capability requires the user/device to install Tesseract OCR.
 - [ ] Windows/macOS native camera capture and online Scan cloud synchronization still require platform/backend implementation. Physical-device acceptance remains the user's test.
 - [ ] Analyze, Tests, Signing Key verification, CI, Android Release Build, APK Signature verification and APK Package verification remain intentionally excluded.
+
+
+### Native scan integrity and portable page compatibility — 2026-12-13
+- [x] Native Android/iOS PDF headers and retained JPEG page headers are validated before local persistence; iOS page bytes are checked in Dart as well as in the native bridge.
+- [x] Native retained page images are limited to 30 MB each and 50 MB combined; Android preserves page-index alignment when image retention/OCR fails.
+- [x] One-image Scan PDF generation now removes partial PDF/page files if generation or persistence fails.
+- [x] Portable backup export/import now rejects scan page image formats that the in-app page editor cannot edit; added regression coverage for unsupported WebP scan-page entries.
+- [x] Added regression coverage for native page-count, per-page, combined-size and PDF/JPEG signature validation. These tests have not been executed, per instruction.
