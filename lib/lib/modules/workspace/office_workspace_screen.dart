@@ -1449,6 +1449,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
   Future<void> _openScanInWriter(Map<String, dynamic> item) async {
     if (_workspaceDataBlocked) return;
     try {
+      final managedPdf = await ScanDocumentService.resolveManagedScanPdf(
+        item['scanPdfPath']?.toString(),
+      );
+      if (managedPdf == null) {
+        throw const FileSystemException('The source Scan PDF is unavailable in the managed Scan folder.');
+      }
       final documents = await loadDocuments();
       if (writerLibraryDataBlocked) {
         throw StateError('Writer library is protected because its stored data needs recovery.');
@@ -1471,7 +1477,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         ),
         'updated': DateTime.now().toIso8601String(),
         'source': item['source']?.toString() ?? 'native_document_scan',
-        'scanPdfPath': item['scanPdfPath'],
+        'scanPdfPath': managedPdf.path,
         if (item['pageCount'] is num) 'pageCount': item['pageCount'],
         'ocrLanguage': item['ocrLanguage']?.toString() ?? 'ben+eng',
       };
