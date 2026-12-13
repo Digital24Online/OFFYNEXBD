@@ -391,6 +391,7 @@ class ScanDocumentService {
     final pageFile = File('${scansDirectory.path}/${baseName}_page.jpg');
     final fileName = '$baseName.pdf';
     final pdfFile = File('${scansDirectory.path}/$fileName');
+    late final Uint8List pdfBytes;
     try {
       final pdf = pw.Document();
       final image = pw.MemoryImage(normalizedBytes);
@@ -401,8 +402,8 @@ class ScanDocumentService {
           child: pw.Image(image, fit: pw.BoxFit.contain),
         ),
       ));
-      final pdfBytes = Uint8List.fromList(await pdf.save());
-      if (pdfBytes.isEmpty || pdfBytes.length > maxPdfBytes) {
+      pdfBytes = Uint8List.fromList(await pdf.save());
+      if (!isPdfBytes(pdfBytes) || pdfBytes.length > maxPdfBytes) {
         throw const FormatException('Generated scan PDF is empty or exceeds 50 MB.');
       }
       await pageFile.writeAsBytes(normalizedBytes, flush: true);
