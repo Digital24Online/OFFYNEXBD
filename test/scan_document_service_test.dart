@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:image/image.dart' as img;
+import 'package:offynexbd/lib/modules/pdf/pdf_to_document_service.dart';
 import 'package:offynexbd/lib/modules/workspace/scan_document_service.dart';
 
 void main() {
