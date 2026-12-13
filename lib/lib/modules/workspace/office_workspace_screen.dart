@@ -346,6 +346,106 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     }
   }
 
+  Future<void> _reviewScanText(Map<String, dynamic> item) async {
+    if (_workspaceDataBlocked) return;
+    final controller = TextEditingController(
+      text: item['content']?.toString() ?? '',
+    );
+    try {
+      final reviewedText = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(_bn ? 'OCR লেখা যাচাই ও সংশোধন' : 'Review and correct OCR text'),
+          content: SizedBox(
+            width: 560,
+            height: 360,
+            child: TextField(
+              controller: controller,
+              minLines: 12,
+              maxLines: null,
+              expands: true,
+              textAlignVertical: TextAlignVertical.top,
+              decoration: InputDecoration(
+                border: const OutlineInputBorder(),
+                hintText: _bn ? 'স্ক্যান থেকে পাওয়া লেখা' : 'Text recognized from the scan',
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(_bn ? 'বাতিল' : 'Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, controller.text),
+              child: Text(_bn ? 'সংশোধিত লেখা সংরক্ষণ' : 'Save reviewed text'),
+            ),
+          ],
+        ),
+      );
+      if (reviewedText == null || !mounted) return;
+      final now = DateTime.now().toIso8601String();
+      final path = item['scanPdfPath'];
+      final updatedScans = _items.map((entry) {
+        if (entry['id'] != item['id']) return entry;
+        return <String, dynamic>{
+          ...entry,
+          'ocrOriginalText': entry['ocrOriginalText'] ?? entry['content'] ?? '',
+          'content': reviewedText,
+          'ocrReviewedAt': now,
+          'updatedAt': now,
+        };
+      }).toList(growable: false);
+      await _save(updatedScans);
+      if (mounted) setState(() => _items = updatedScans);
+
+      // Keep the OCR-created Writer copy synchronized with the reviewed text.
+      if (path is String && path.isNotEmpty) {
+        try {
+          final documents = await loadDocuments();
+          final index = documents.lastIndexWhere(
+            (document) => document['scanPdfPath'] == path,
+          );
+          final writerRecord = <String, dynamic>{
+            'id': index >= 0
+                ? documents[index]['id']
+                : DateTime.now().microsecondsSinceEpoch.toString(),
+            'title': item['title']?.toString() ?? 'Scanned document',
+            'content': PdfToDocumentService.plainTextToDelta(reviewedText),
+            'updated': now,
+            'source': 'native_document_scan',
+            'scanPdfPath': path,
+            'pageCount': item['pageCount'],
+            'ocrLanguage': item['ocrLanguage'] ?? 'ben+eng',
+            'ocrReviewedAt': now,
+          };
+          if (index >= 0) {
+            documents[index] = {...documents[index], ...writerRecord};
+          } else if (reviewedText.trim().isNotEmpty) {
+            documents.add(writerRecord);
+          }
+          await storeDocuments(documents);
+        } catch (error) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text((_bn
+                  ? 'Scan-এর সংশোধিত লেখা সংরক্ষিত; Writer কপি আপডেট হয়নি: '
+                  : 'Reviewed Scan text was saved, but the Writer copy could not be updated: ') + error.toString()),
+            ));
+          }
+          return;
+        }
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_bn ? 'OCR-এর সংশোধিত লেখা সংরক্ষিত হয়েছে।' : 'Reviewed OCR text saved.'),
+        ));
+      }
+    } finally {
+      controller.dispose();
+    }
+  }
+
   Future<void> _scanImage() async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -357,6 +457,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           'id': DateTime.now().microsecondsSinceEpoch.toString(),
           'title': captured.fileName.replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), ''),
           'content': captured.recognizedText,
+          'ocrPages': captured.recognizedPages,
           'updatedAt': DateTime.now().toIso8601String(),
           'source': 'native_document_scan',
           'scanPdfPath': captured.pdfPath,
@@ -1255,7 +1356,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                       title: Text(item['title']?.toString() ?? ''),
                       subtitle: Text(item['content']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
                       onTap: () => widget.module == 'Scan'
-                          ? _shareScan(item)
+                          ? _reviewScanText(item)
                           : _editItem(item: item),
                       trailing: widget.module == 'Forms'
                           ? Wrap(
@@ -1296,6 +1397,11 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                 )
                               : widget.module == 'Scan'
                                   ? Wrap(spacing: 0, children: [
+                                      IconButton(
+                                        tooltip: _bn ? 'OCR লেখা যাচাই' : 'Review OCR text',
+                                        icon: const Icon(Icons.edit_note_outlined),
+                                        onPressed: () => _reviewScanText(item),
+                                      ),
                                       IconButton(
                                         tooltip: _bn ? 'PDF শেয়ার' : 'Share PDF',
                                         icon: const Icon(Icons.share_outlined),
