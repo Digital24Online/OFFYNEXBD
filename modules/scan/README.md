@@ -19,7 +19,7 @@ Android uses Google's ML Kit Document Scanner through
 - OCR text can be reviewed/corrected in Scan history; reviewed text is synchronized to its linked Writer document
 - Android page images are retained locally to support page reorder, replace and delete, with PDF regeneration after edits
 - Per-page OCR text is retained in capture order, including empty entries for pages whose OCR failed
-- PDF sharing and local Scan-history entries
+- In-app PDF preview, system print dialog, PDF sharing and local Scan-history entries
 
 The native scanner UI and image-processing resources are provided by Google
 Play services. First use may require an internet connection to download scanner
@@ -43,7 +43,7 @@ permission directly.
 ## Local history, files and backup
 
 - Scan records are stored in the Scan workspace's versioned local preferences.
-- Records can be searched, exported/imported as JSON, shared, and deleted. JSON interchange carries history metadata only; a local PDF path from another device is discarded rather than treated as a valid attachment.
+- Records can be searched, exported/imported as JSON, previewed, printed, shared, and deleted. JSON interchange carries history metadata only; all device-local file paths supplied by an imported JSON are discarded and never trusted as attachments.
 - Use the Cloud workspace's portable .offynex backup to transfer Scan PDFs, editable page images, Scan history and Writer references.
 - Captured PDFs and retained page images are included by the portable workspace backup service.
 - OCR-created Writer documents can reference the same saved scan PDF. Removing
