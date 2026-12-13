@@ -529,8 +529,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           builder: (context, refresh) => AlertDialog(
             title: Text(_bn ? 'স্ক্যান পৃষ্ঠা সাজান ও সম্পাদনা' : 'Reorder and edit scan pages'),
             content: SizedBox(
-              width: 560,
-              height: 420,
+              width: MediaQuery.of(context).size.width * 0.9,
+              height: MediaQuery.of(context).size.height * 0.62,
               child: Column(
                 children: [
                   Text(_bn
