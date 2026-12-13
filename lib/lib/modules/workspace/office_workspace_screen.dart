@@ -1364,13 +1364,29 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       final allPageImagesAvailable =
           paths.length == pageCount && paths.every((path) => path != null);
       if (allPageImagesAvailable) {
-        final pageBytes = <Uint8List>[];
+        final managedPageFiles = <File>[];
+        var totalPageImageBytes = 0;
         for (final path in paths) {
           final managedPage = await ScanDocumentService.resolveManagedPageImageCopy(path);
           if (managedPage == null) {
             throw const FileSystemException('A Scan page image disappeared before PDF regeneration.');
           }
-          pageBytes.add(await managedPage.readAsBytes());
+          final length = await managedPage.length();
+          if (length <= 0 ||
+              length > ScanDocumentService.maxOcrImageBytes ||
+              length > ScanDocumentService.maxPdfBytes - totalPageImageBytes) {
+            throw const FormatException('Edited Scan pages exceed the PDF regeneration size limit.');
+          }
+          totalPageImageBytes += length;
+          managedPageFiles.add(managedPage);
+        }
+        final pageBytes = <Uint8List>[];
+        for (final managedPage in managedPageFiles) {
+          final bytes = await managedPage.readAsBytes();
+          if (bytes.length != await managedPage.length()) {
+            throw const FileSystemException('A Scan page image changed during PDF regeneration.');
+          }
+          pageBytes.add(bytes);
         }
         final rebuiltPdf = await Isolate.run(
           () => ScanDocumentService.buildPdfFromPageImages(pageBytes),
