@@ -319,6 +319,19 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     if (mounted) {
       setState(() => _items = updated);
     }
+    final pagePaths = item['scanPageImagePaths'];
+    if (widget.module == 'Scan' && pagePaths is List) {
+      for (final pagePath in pagePaths) {
+        if (pagePath is String && pagePath.isNotEmpty) {
+          try {
+            final pageFile = File(pagePath);
+            if (await pageFile.exists()) await pageFile.delete();
+          } catch (_) {
+            // Orphaned page images can be cleaned up later; never block history deletion.
+          }
+        }
+      }
+    }
     final path = item['scanPdfPath'];
     if (widget.module == 'Scan' && path is String && path.isNotEmpty) {
       // OCR-created Writer documents reuse this exact PDF path. Keep the file
@@ -395,7 +408,6 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       return;
     }
     final paths = rawPaths.cast<String>().toList();
-    final originalPaths = List<String>.from(paths);
     final originalOcr = (item['ocrPages'] is List
             ? (item['ocrPages'] as List).map((value) => value.toString()).toList()
             : List<String>.filled(paths.length, ''))
