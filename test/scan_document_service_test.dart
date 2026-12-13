@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offynexbd/lib/modules/workspace/scan_document_service.dart';
 
+const _scanTestJpegBase64 = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAACAAIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD9U6KKKAP/2Q==';
+
 void main() {
   group('ScanDocumentService', () {
     test('combines recognized pages in order and separates page text', () {
@@ -64,8 +66,8 @@ void main() {
     });
 
     test('checks image dimensions from headers before decoding', () {
-      const jpegBase64 = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAACAAIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD9U6KKKAP/2Q==';
-      final bytes = Uint8List.fromList(base64Decode(jpegBase64));
+      
+      final bytes = Uint8List.fromList(base64Decode(_scanTestJpegBase64));
       expect(ScanDocumentService.imageDimensions(bytes), (2, 2));
       expect(ScanDocumentService.isWithinScanImageDimensions(bytes), isTrue);
       expect(ScanDocumentService.imageDimensions(Uint8List(8)), isNull);
@@ -90,9 +92,10 @@ void main() {
     });
 
     test('validates native scan page count and per-page and aggregate image limits', () {
+      final validPage = Uint8List.fromList(base64Decode(_scanTestJpegBase64));
       ScanDocumentService.validateNativePageImages([
-        Uint8List.fromList([0xFF, 0xD8, 1, 0xFF, 0xD9]),
-        Uint8List.fromList([0xFF, 0xD8, 2, 0xFF, 0xD9]),
+        validPage,
+        Uint8List.fromList(validPage),
       ]);
       expect(
         () => ScanDocumentService.validateNativePageImages(const []),
@@ -105,11 +108,9 @@ void main() {
         throwsA(isA<FormatException>()),
       );
       final firstPage = Uint8List(26 * 1024 * 1024)
-        ..[0] = 0xFF
-        ..[1] = 0xD8;
+        ..setRange(0, validPage.length, validPage);
       final secondPage = Uint8List(25 * 1024 * 1024)
-        ..[0] = 0xFF
-        ..[1] = 0xD8;
+        ..setRange(0, validPage.length, validPage);
       expect(
         () => ScanDocumentService.validateNativePageImages([
           firstPage,
@@ -120,15 +121,15 @@ void main() {
     });
 
     test('normalizes a supported JPEG and rebuilds a valid one-page PDF', () async {
-      const jpegBase64 = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAACAAIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD9U6KKKAP/2Q==';
+      
       final root = await Directory.systemTemp.createTemp('offynex-scan-pdf-');
       try {
         final source = File('${root.path}/page.jpg');
-        await source.writeAsBytes(base64Decode(jpegBase64));
         final normalized = ScanDocumentService.normalizeImageToJpeg(
-          await source.readAsBytes(),
+          Uint8List.fromList(base64Decode(_scanTestJpegBase64)),
         );
         expect(normalized.sublist(0, 2), [0xFF, 0xD8]);
+        await source.writeAsBytes(normalized, flush: true);
         final pdf = await ScanDocumentService.buildPdfFromPageImages([source.path]);
         expect(ascii.decode(pdf.sublist(0, 5)), '%PDF-');
         final landscapePdf = await ScanDocumentService.buildPdfFromPageImages(
@@ -151,9 +152,9 @@ void main() {
     });
 
     test('applies page crop and image adjustments as a bounded JPEG', () {
-      const jpegBase64 = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAACAAIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD9U6KKKAP/2Q==';
+      
       final edited = ScanDocumentService.transformPageImage(
-        Uint8List.fromList(base64Decode(jpegBase64)),
+        Uint8List.fromList(base64Decode(_scanTestJpegBase64)),
         rotationDegrees: 90,
         brightness: 1.1,
         contrast: 1.1,
@@ -163,14 +164,14 @@ void main() {
       expect(edited.length, lessThanOrEqualTo(30 * 1024 * 1024));
       expect(
         () => ScanDocumentService.transformPageImage(
-          Uint8List.fromList(base64Decode(jpegBase64)),
+          Uint8List.fromList(base64Decode(_scanTestJpegBase64)),
           cropLeft: 0.46,
         ),
         throwsA(isA<FormatException>()),
       );
       expect(
         () => ScanDocumentService.transformPageImage(
-          Uint8List.fromList(base64Decode(jpegBase64)),
+          Uint8List.fromList(base64Decode(_scanTestJpegBase64)),
           rotationDegrees: 45,
         ),
         throwsA(isA<FormatException>()),
@@ -178,14 +179,14 @@ void main() {
     });
 
     test('rotates a supported scan page and rejects unsupported angles', () {
-      const jpegBase64 = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAACAAIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD9U6KKKAP/2Q==';
+      
       final rotated = ScanDocumentService.rotateJpeg(
-        Uint8List.fromList(base64Decode(jpegBase64)),
+        Uint8List.fromList(base64Decode(_scanTestJpegBase64)),
       );
       expect(rotated.sublist(0, 2), [0xFF, 0xD8]);
       expect(
         () => ScanDocumentService.rotateJpeg(
-          Uint8List.fromList(base64Decode(jpegBase64)),
+          Uint8List.fromList(base64Decode(_scanTestJpegBase64)),
           degrees: 45,
         ),
         throwsA(isA<FormatException>()),
