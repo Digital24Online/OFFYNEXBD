@@ -96,10 +96,14 @@ class ScanDocumentService {
   ) {
     final normalizedPath = pdfPath.trim();
     if (normalizedPath.isEmpty) return false;
-    return scanRecords.any(
-      (record) => record['scanPdfPath'] is String &&
-          _sameManagedPath(record['scanPdfPath'] as String, normalizedPath),
-    );
+    return scanRecords.any((record) {
+      final currentPath = record['scanPdfPath'];
+      final originalPath = record['sourceScanPdfPath'];
+      return (currentPath is String &&
+              _sameManagedPath(currentPath, normalizedPath)) ||
+          (originalPath is String &&
+              _sameManagedPath(originalPath, normalizedPath));
+    });
   }
 
   static bool isPageImageReferencedByScanRecords(
