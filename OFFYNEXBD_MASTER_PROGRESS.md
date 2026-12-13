@@ -1863,3 +1863,11 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] Portable backup regression coverage now verifies that a PDF shared by a Scan history record and a Writer document is restored to one common path.
 - [ ] The added/updated regression sources remain unexecuted because Analyze and Tests were explicitly excluded from this batch.
 - Latest Scan source commit: b7b23aa8a24380eb23ea9d5b00aaa07791786c75.
+
+
+### Scan platform capture and path-safety follow-up — 2026-12-13
+- [x] Added native iOS VisionKit document camera support through a registered Flutter method-channel plugin, including multi-page scanned PDF and JPEG page output, cancellation/error handling and camera usage declaration. The iOS deployment target is 15.0, compatible with VisionKit.
+- [x] Non-Android image import now creates a one-page PDF and Scan history record; OCR is retained when available and does not prevent saving the original image/PDF when unavailable.
+- [x] Scan JSON import now strips every device-local PDF/page-image path, even if the supplied path exists, because JSON export contains metadata only.
+- [x] Scan share/edit/delete operations validate that local assets resolve inside the app-managed Scan folder and reject symlink/path escapes.
+- [ ] Remaining Scan implementation gaps: native camera capture on Windows/macOS, Windows OCR support, and online synchronization. Android/iOS physical-device acceptance and Google Play services acceptance remain separate.
