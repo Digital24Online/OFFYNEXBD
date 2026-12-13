@@ -2588,10 +2588,17 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       );
       if (picked == null || !mounted) return;
       final bytes = await picked.readAsBytes();
-      if (bytes.isEmpty || bytes.length > WorkspaceBackupCodec.maxBackupBytes) {
-        throw const FormatException('Backup file must be between 1 byte and 25 MB.');
-      }
       final isJsonBackup = picked.extension?.toLowerCase() == 'json';
+      final maxBytes = isJsonBackup
+          ? WorkspaceBackupCodec.maxBackupBytes
+          : PortableWorkspaceBackupService.maxArchiveBytes;
+      if (bytes.isEmpty || bytes.length > maxBytes) {
+        throw FormatException(
+          isJsonBackup
+              ? 'JSON backup must be between 1 byte and 25 MB.'
+              : 'Portable backup must be between 1 byte and 100 MB.',
+        );
+      }
       if (!isJsonBackup) {
         final confirmed = await _confirmBackupRestore();
         if (!confirmed || !mounted) return;
