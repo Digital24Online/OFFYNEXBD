@@ -293,6 +293,9 @@ class PdfToDocumentService {
     for (var i = 0; i < images.length; i++) {
       final bytes = Uint8List.fromList(List<int>.from(images[i].bytes as List));
       if (bytes.isEmpty) continue;
+      if (bytes.length > 30 * 1024 * 1024) {
+        throw const FormatException('OCR page image exceeds the 30 MB limit.');
+      }
       if (Platform.isWindows) {
         final text = await recognizeImageBytes(
           bytes,
