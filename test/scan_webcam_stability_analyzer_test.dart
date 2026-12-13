@@ -25,7 +25,10 @@ void main() {
     }
 
     test('arms only after the required consecutive stable frames', () {
-      final analyzer = ScanWebcamStabilityAnalyzer(requiredStableFrames: 3, minimumStableDuration: Duration.zero);
+      final analyzer = ScanWebcamStabilityAnalyzer(
+        requiredStableFrames: 3,
+        minimumStableDuration: Duration.zero,
+      );
       final still = frame();
       expect(analyzer.addBgraFrame(
         bytes: still, width: 24, height: 18, bytesPerRow: 96,
@@ -62,7 +65,10 @@ void main() {
     });
 
     test('resets the stability counter when the scene moves', () {
-      final analyzer = ScanWebcamStabilityAnalyzer(requiredStableFrames: 2, minimumStableDuration: Duration.zero);
+      final analyzer = ScanWebcamStabilityAnalyzer(
+        requiredStableFrames: 2,
+        minimumStableDuration: Duration.zero,
+      );
       final still = frame();
       analyzer.addBgraFrame(
         bytes: still, width: 24, height: 18, bytesPerRow: 96,
@@ -81,7 +87,10 @@ void main() {
     });
 
     test('supports padded BGRA row stride', () {
-      final analyzer = ScanWebcamStabilityAnalyzer(requiredStableFrames: 2);
+      final analyzer = ScanWebcamStabilityAnalyzer(
+        requiredStableFrames: 2,
+        minimumStableDuration: Duration.zero,
+      );
       final padded = frame(bytesPerRow: 24 * 4 + 16);
       expect(analyzer.addBgraFrame(
         bytes: padded,
@@ -104,7 +113,10 @@ void main() {
     });
 
     test('rejects truncated frames and resets previous stability', () {
-      final analyzer = ScanWebcamStabilityAnalyzer(requiredStableFrames: 2);
+      final analyzer = ScanWebcamStabilityAnalyzer(
+        requiredStableFrames: 2,
+        minimumStableDuration: Duration.zero,
+      );
       final still = frame();
       analyzer.addBgraFrame(
         bytes: still, width: 24, height: 18, bytesPerRow: 96,
@@ -122,7 +134,10 @@ void main() {
     });
 
     test('reset clears the previous frame and stable count', () {
-      final analyzer = ScanWebcamStabilityAnalyzer(requiredStableFrames: 2);
+      final analyzer = ScanWebcamStabilityAnalyzer(
+        requiredStableFrames: 2,
+        minimumStableDuration: Duration.zero,
+      );
       final still = frame();
       analyzer.addBgraFrame(
         bytes: still, width: 24, height: 18, bytesPerRow: 96,
