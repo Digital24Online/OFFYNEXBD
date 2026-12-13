@@ -33,10 +33,12 @@ permission directly.
   non-iOS/non-Android targets can import a selected image into Scan history as a
   one-page PDF. macOS does not yet have native camera capture. Windows retains
   the page and PDF even though its current OCR engine is unavailable.
-- OCR is performed by the bundled Tesseract Bengali and English language data
-  where the platform OCR plugin is supported. Windows OCR is explicitly
-  unsupported by the current PDF/OCR service; the app reports this limitation
-  instead of silently creating an empty Writer document.
+- OCR uses the bundled Bengali and English Tesseract language data where the
+  platform plugin is supported. macOS uses the host Tesseract CLI and depends on
+  a compatible local installation/entitlement setup; the current macOS app is
+  sandboxed, so OCR availability must be confirmed on a real macOS build.
+  Windows OCR is explicitly unsupported by the current PDF/OCR service; the app
+  reports this limitation instead of silently creating an empty Writer document.
 - Android ML Kit and iOS VisionKit provide native document edge detection and
   perspective correction. Windows/macOS native camera capture remains unimplemented.
 
