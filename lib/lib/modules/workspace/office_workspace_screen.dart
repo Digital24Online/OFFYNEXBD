@@ -730,6 +730,13 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                     ocrRefreshFailed = true;
                                     // Retain the previous page OCR and flag it as stale.
                                   }
+                                  if (edit.rotationDegrees == 90 || edit.rotationDegrees == 270) {
+                                    final oldSize = pageSizes[index];
+                                    pageSizes[index] = {
+                                      'width': oldSize['height']!,
+                                      'height': oldSize['width']!,
+                                    };
+                                  }
                                   refresh(() {
                                     paths[index] = editedFile.path;
                                     if (recognized.trim().isNotEmpty) {
