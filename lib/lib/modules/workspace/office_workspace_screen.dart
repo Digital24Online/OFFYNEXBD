@@ -367,6 +367,69 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     }
   }
 
+  Future<Uint8List?> _readManagedScanPdf(Map<String, dynamic> item) async {
+    final path = item['scanPdfPath'];
+    if (path is! String || path.isEmpty ||
+        !await ScanDocumentService.isManagedScanAsset(
+          path,
+          allowedExtensions: const {'pdf'},
+        )) {
+      throw const FileSystemException('Saved scan PDF is missing or outside the managed Scan folder.');
+    }
+    final file = File(path);
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty || bytes.length > ScanDocumentService.maxPdfBytes) {
+      throw const FormatException('Scan PDF is empty or exceeds the 50 MB limit.');
+    }
+    return Uint8List.fromList(bytes);
+  }
+
+  Future<void> _previewScan(Map<String, dynamic> item) async {
+    try {
+      final bytes = await _readManagedScanPdf(item);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => Dialog(
+          child: SizedBox(
+            width: 760,
+            height: 680,
+            child: PdfPreview(
+              build: (_) async => bytes,
+              allowPrinting: false,
+              allowSharing: false,
+              canChangePageFormat: false,
+              canChangeOrientation: false,
+              pdfFileName: '${item['title'] ?? 'OFFYNEXBD-Scan'}.pdf',
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text((_bn ? 'PDF খুলতে ব্যর্থ: ' : 'Could not open PDF: ') + error.toString()),
+        ));
+      }
+    }
+  }
+
+  Future<void> _printScan(Map<String, dynamic> item) async {
+    try {
+      final bytes = await _readManagedScanPdf(item);
+      await Printing.layoutPdf(
+        name: '${item['title'] ?? 'OFFYNEXBD-Scan'}.pdf',
+        onLayout: (_) async => bytes,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text((_bn ? 'PDF প্রিন্ট ব্যর্থ: ' : 'PDF print failed: ') + error.toString()),
+        ));
+      }
+    }
+  }
+
   Future<void> _shareScan(Map<String, dynamic> item) async {
     final path = item['scanPdfPath'];
     if (path is! String || path.isEmpty) {
@@ -1776,6 +1839,16 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                 )
                               : widget.module == 'Scan'
                                   ? Wrap(spacing: 0, children: [
+                                      IconButton(
+                                        tooltip: _bn ? 'PDF দেখুন' : 'Preview PDF',
+                                        icon: const Icon(Icons.picture_as_pdf_outlined),
+                                        onPressed: () => _previewScan(item),
+                                      ),
+                                      IconButton(
+                                        tooltip: _bn ? 'PDF প্রিন্ট' : 'Print PDF',
+                                        icon: const Icon(Icons.print_outlined),
+                                        onPressed: () => _printScan(item),
+                                      ),
                                       IconButton(
                                         tooltip: _bn ? 'পৃষ্ঠা সাজান/সম্পাদনা' : 'Manage scan pages',
                                         icon: const Icon(Icons.photo_library_outlined),
