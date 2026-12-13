@@ -32,6 +32,53 @@ void main() {
     expect(items.first['content'], 'নাম\nমোবাইল\nঠিকানা');
   });
 
+  testWidgets('Scan OCR review updates both Scan history and its linked Writer document', (tester) async {
+    const scanPath = '/app/documents/OFFYNEXBD/Scans/scan.pdf';
+    SharedPreferences.setMockInitialValues({
+      'offynex_workspace_scan_v1': jsonEncode([
+        {
+          'id': 'scan-1',
+          'title': 'Scanned contract',
+          'content': 'ভুল OCR লেখা',
+          'updatedAt': '2026-12-13T10:00:00Z',
+          'scanPdfPath': scanPath,
+          'pageCount': 2,
+          'ocrLanguage': 'ben+eng',
+        },
+      ]),
+      'offynex_writer_documents': jsonEncode([
+        {
+          'id': 'writer-1',
+          'title': 'Scanned contract',
+          'content': [{'insert': 'ভুল OCR লেখা\n'}],
+          'updated': '2026-12-13T10:00:00Z',
+          'source': 'native_document_scan',
+          'scanPdfPath': scanPath,
+        },
+      ]),
+    });
+
+    await tester.pumpWidget(const MaterialApp(
+      home: OfficeWorkspaceScreen(module: 'Scan', isBangla: true),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('OCR লেখা যাচাই'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'সংশোধিত বাংলা লেখা');
+    await tester.tap(find.text('সংশোধিত লেখা সংরক্ষণ'));
+    await tester.pumpAndSettle();
+
+    final prefs = await SharedPreferences.getInstance();
+    final scans = jsonDecode(prefs.getString('offynex_workspace_scan_v1')!) as List;
+    expect(scans.single['content'], 'সংশোধিত বাংলা লেখা');
+    expect(scans.single['ocrOriginalText'], 'ভুল OCR লেখা');
+    expect(scans.single['ocrReviewedAt'], isA<String>());
+    final documents = jsonDecode(prefs.getString('offynex_writer_documents')!) as List;
+    expect(documents.single['content'], [{'insert': 'সংশোধিত বাংলা লেখা\n'}]);
+    expect(documents.single['scanPdfPath'], scanPath);
+  });
+
   testWidgets('Forms collects answers for each newline-separated question and shows responses',
       (tester) async {
     SharedPreferences.setMockInitialValues({
