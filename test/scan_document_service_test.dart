@@ -70,6 +70,14 @@ void main() {
       expect(ScanDocumentService.isWithinScanImageDimensions(bytes), isTrue);
       expect(ScanDocumentService.imageDimensions(Uint8List(8)), isNull);
       expect(ScanDocumentService.isWithinScanImageDimensions(Uint8List(8)), isFalse);
+      final oversizedPngHeader = Uint8List(24);
+      oversizedPngHeader.setRange(0, 8, const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+      oversizedPngHeader[18] = 0x4E;
+      oversizedPngHeader[19] = 0x20;
+      oversizedPngHeader[22] = 0x4E;
+      oversizedPngHeader[23] = 0x20;
+      expect(ScanDocumentService.imageDimensions(oversizedPngHeader), (20000, 20000));
+      expect(ScanDocumentService.isWithinScanImageDimensions(oversizedPngHeader), isFalse);
     });
 
     test('validates native scan page count and per-page and aggregate image limits', () {
@@ -134,6 +142,13 @@ void main() {
         () => ScanDocumentService.transformPageImage(
           Uint8List.fromList(base64Decode(jpegBase64)),
           cropLeft: 0.46,
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => ScanDocumentService.transformPageImage(
+          Uint8List.fromList(base64Decode(jpegBase64)),
+          rotationDegrees: 45,
         ),
         throwsA(isA<FormatException>()),
       );
