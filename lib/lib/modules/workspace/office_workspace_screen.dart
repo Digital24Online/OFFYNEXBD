@@ -619,6 +619,40 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
+                              tooltip: _bn ? '৯০° ঘোরান' : 'Rotate 90°',
+                              icon: const Icon(Icons.rotate_right),
+                              onPressed: () async {
+                                try {
+                                  final source = File(paths[index]);
+                                  final bytes = await source.readAsBytes();
+                                  final rotated = ScanDocumentService.rotateJpeg(bytes);
+                                  final scanDir = source.parent;
+                                  final rotatedFile = File('${scanDir.path}/${DateTime.now().microsecondsSinceEpoch}_rotated.jpg');
+                                  await rotatedFile.writeAsBytes(rotated, flush: true);
+                                  createdPagePaths.add(rotatedFile.path);
+                                  var recognized = '';
+                                  try {
+                                    recognized = await PdfToDocumentService.recognizeImageBytes(
+                                      rotated,
+                                      sourceName: 'rotated_page.jpg',
+                                    );
+                                  } catch (_) {
+                                    // Rotation remains available when OCR is unsupported.
+                                  }
+                                  refresh(() {
+                                    paths[index] = rotatedFile.path;
+                                    originalOcr[index] = recognized.trim();
+                                  });
+                                } catch (error) {
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                      content: Text((_bn ? 'পৃষ্ঠা ঘোরানো ব্যর্থ: ' : 'Could not rotate page: ') + error.toString()),
+                                    ));
+                                  }
+                                }
+                              },
+                            ),
+                            IconButton(
                               tooltip: _bn ? 'ছবি প্রতিস্থাপন' : 'Replace image',
                               icon: const Icon(Icons.image_outlined),
                               onPressed: () async {
