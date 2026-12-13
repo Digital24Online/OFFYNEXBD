@@ -48,6 +48,7 @@ jobs:
       - name: Format Scan Sources and Tests
         run: |
           dart format --output=none \
+            lib/lib/modules/workspace/office_workspace_screen.dart \
             lib/lib/modules/workspace/scan_document_service.dart \
             lib/lib/modules/workspace/scan_desktop_capture_service.dart \
             lib/lib/modules/workspace/scan_page_image_editor_dialog.dart \
@@ -60,7 +61,9 @@ jobs:
       - name: Analyze Scan Services
         run: |
           flutter analyze \
+            lib/lib/modules/workspace/office_workspace_screen.dart \
             lib/lib/modules/workspace/scan_document_service.dart \
+            lib/lib/modules/workspace/scan_page_image_editor_dialog.dart \
             lib/lib/modules/workspace/scan_desktop_capture_service.dart \
             lib/lib/modules/workspace/scan_webcam_document_processor.dart \
             lib/lib/modules/workspace/scan_webcam_stability_analyzer.dart \
