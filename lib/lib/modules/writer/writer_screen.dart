@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show CallbackShortcuts;
 import 'writer_table.dart';
 import 'writer_page_break.dart';
 import 'writer_pdf_export_service.dart';
@@ -248,8 +247,8 @@ class _WriterScreenState extends State<WriterScreen> {
       if (!mounted) {
         if (extractedArchiveDocuments != null && importedImageDirectory != null) {
           await WriterDocumentBackupService.cleanupImportedAssets(
-            extractedArchiveDocuments!,
-            imageDirectory: importedImageDirectory!,
+            extractedArchiveDocuments,
+            imageDirectory: importedImageDirectory,
           );
         }
         return;
@@ -278,8 +277,8 @@ class _WriterScreenState extends State<WriterScreen> {
       if (extractedArchiveDocuments != null && importedImageDirectory != null) {
         try {
           await WriterDocumentBackupService.cleanupImportedAssets(
-            extractedArchiveDocuments!,
-            imageDirectory: importedImageDirectory!,
+            extractedArchiveDocuments,
+            imageDirectory: importedImageDirectory,
           );
         } catch (_) {
           // Preserve the original import failure.
@@ -2538,14 +2537,14 @@ Future<void> showCustomFontSizeDialog() async {
       final imported = await WriterDocumentFormatService.importFile(
         bytes: bytes,
         extension: picked.extension ?? '',
-        imageDirectory: importImageDirectory!,
+        imageDirectory: importImageDirectory,
         title: fileTitle,
       );
       importedDocument = imported;
       if (!mounted) {
         await WriterDocumentFormatService.cleanupImportedImages(
           imported.delta,
-          imageDirectory: importImageDirectory!,
+          imageDirectory: importImageDirectory,
         );
         return;
       }
@@ -2592,8 +2591,8 @@ Future<void> showCustomFontSizeDialog() async {
     } catch (error) {
       if (!importCommitted && importedDocument != null && importImageDirectory != null) {
         await WriterDocumentFormatService.cleanupImportedImages(
-          importedDocument!.delta,
-          imageDirectory: importImageDirectory!,
+          importedDocument.delta,
+          imageDirectory: importImageDirectory,
         );
       }
       if (mounted) {
@@ -3215,7 +3214,7 @@ Future<void> showCustomFontSizeDialog() async {
     quillController.formatText(
       selection.start,
       selection.end - selection.start,
-      Attribute.fromKeyValue('link', normalizedUrl!),
+      Attribute.fromKeyValue('link', normalizedUrl),
     );
   }
   
@@ -3648,9 +3647,9 @@ Future<void> insertWriterImage() async {
       '$extension',
     );
 
-    await createdImage!.writeAsBytes(bytes, flush: true);
+    await createdImage.writeAsBytes(bytes, flush: true);
     if (!mounted) {
-      await createdImage!.delete();
+      await createdImage.delete();
       return;
     }
 
@@ -3660,7 +3659,7 @@ Future<void> insertWriterImage() async {
     quillController.replaceText(
       start,
       length,
-      BlockEmbed.image(createdImage!.path),
+      BlockEmbed.image(createdImage.path),
       TextSelection.collapsed(offset: start + 1),
     );
     imageInserted = true;
@@ -3675,7 +3674,7 @@ Future<void> insertWriterImage() async {
   } catch (error) {
     if (!imageInserted && createdImage != null) {
       try {
-        if (await createdImage!.exists()) await createdImage!.delete();
+        if (await createdImage.exists()) await createdImage.delete();
       } on FileSystemException {
         // Preserve the original image-insertion error.
       }
