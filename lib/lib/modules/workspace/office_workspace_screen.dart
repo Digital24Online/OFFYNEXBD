@@ -3594,6 +3594,16 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                           icon: const Icon(Icons.image_outlined),
                                           onPressed: () => _editScanPageImages(item),
                                         ),
+                                      if (item['sourceScanPdfPath'] is String &&
+                                          (item['sourceScanPdfPath'] as String).trim().isNotEmpty)
+                                        IconButton(
+                                          tooltip: _bn ? 'মূল PDF দেখুন' : 'View original PDF',
+                                          icon: const Icon(Icons.history_outlined),
+                                          onPressed: () => _openScanPdf({
+                                            ...item,
+                                            'scanPdfPath': item['sourceScanPdfPath'],
+                                          }),
+                                        ),
                                       IconButton(
                                         tooltip: _bn ? 'PDF দেখুন' : 'View PDF',
                                         icon: const Icon(Icons.picture_as_pdf_outlined),
