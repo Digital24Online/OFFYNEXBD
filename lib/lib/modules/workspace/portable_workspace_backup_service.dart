@@ -92,12 +92,19 @@ class PortableWorkspaceBackupService {
         throw StateError('A local OFFYNEXBD asset is outside its managed folder.');
       }
       if (packaged.containsKey(canonical)) return packaged[canonical]!;
-      final bytes = await File(canonical).readAsBytes();
-      if (bytes.isEmpty) throw StateError('An OFFYNEXBD asset is empty: $rawPath');
-      expandedBytes += bytes.length;
-      if (expandedBytes > maxExpandedBytes) {
+      final sourceFile = File(canonical);
+      final sourceLength = await sourceFile.length();
+      if (sourceLength <= 0) {
+        throw StateError('An OFFYNEXBD asset is empty: $rawPath');
+      }
+      if (sourceLength > maxExpandedBytes - expandedBytes) {
         throw const FormatException('Portable backup expands beyond 100 MB.');
       }
+      final bytes = await sourceFile.readAsBytes();
+      if (bytes.length != sourceLength) {
+        throw FileSystemException('An OFFYNEXBD asset changed while being read.', rawPath);
+      }
+      expandedBytes += bytes.length;
       final extension = canonical.split('.').last.toLowerCase();
       final allowed = kind == 'scan-pdfs'
           ? const {'pdf'}
