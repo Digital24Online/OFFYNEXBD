@@ -1381,9 +1381,18 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         );
       }
       final oldPdfPath = item['scanPdfPath']?.toString();
+      final existingOriginalPdfPath =
+          item['sourceScanPdfPath']?.toString().trim();
+      final preservedOriginalPdfPath =
+          existingOriginalPdfPath?.isNotEmpty == true
+              ? existingOriginalPdfPath
+              : oldPdfPath;
       final updatedItem = <String, dynamic>{
         ...item,
         if (newlyCreatedPdfPath != null) 'scanPdfPath': newlyCreatedPdfPath,
+        if (newlyCreatedPdfPath != null &&
+            preservedOriginalPdfPath?.isNotEmpty == true)
+          'sourceScanPdfPath': preservedOriginalPdfPath,
         'pageImagePaths': paths,
         'pageTexts': pageTexts,
         'pageConfidence': pageConfidence,
@@ -1445,7 +1454,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (newlyCreatedPdfPath != null &&
           oldPdfPath != null &&
           oldPdfPath.isNotEmpty &&
-          oldPdfPath != newlyCreatedPdfPath) {
+          oldPdfPath != newlyCreatedPdfPath &&
+          oldPdfPath != preservedOriginalPdfPath) {
         try {
           final currentWriterDocuments =
               writerLibraryDataBlocked ? null : await loadDocuments();
