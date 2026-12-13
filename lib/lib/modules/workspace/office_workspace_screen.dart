@@ -1319,18 +1319,20 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
             !PdfToDocumentService.hasValidImageSignature(source, 'page.png')) {
           throw const FormatException('An imported PDF page image is invalid or oversized.');
         }
-        final transformed = ScanDocumentService.transformPageImage(
-          source,
-          rotationDegrees: edit.rotationDegrees,
-          cropLeft: edit.cropLeft,
-          cropTop: edit.cropTop,
-          cropRight: edit.cropRight,
-          cropBottom: edit.cropBottom,
-          brightness: edit.brightness,
-          contrast: edit.contrast,
-          blackAndWhite: edit.blackAndWhite,
-          removeShadows: edit.removeShadows,
-          reduceGlare: edit.reduceGlare,
+        final transformed = await Isolate.run(
+          () => ScanDocumentService.transformPageImage(
+            source,
+            rotationDegrees: edit.rotationDegrees,
+            cropLeft: edit.cropLeft,
+            cropTop: edit.cropTop,
+            cropRight: edit.cropRight,
+            cropBottom: edit.cropBottom,
+            brightness: edit.brightness,
+            contrast: edit.contrast,
+            blackAndWhite: edit.blackAndWhite,
+            removeShadows: edit.removeShadows,
+            reduceGlare: edit.reduceGlare,
+          ),
         );
         final replacementPath = await ScanDocumentService.savePageImageCopy(
           transformed,
@@ -1853,18 +1855,20 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       }
 
       final originalBytes = await File(workingPath).readAsBytes();
-      final transformed = ScanDocumentService.transformPageImage(
-        originalBytes,
-        rotationDegrees: edit.rotationDegrees,
-        cropLeft: edit.cropLeft,
-        cropTop: edit.cropTop,
-        cropRight: edit.cropRight,
-        cropBottom: edit.cropBottom,
-        brightness: edit.brightness,
-        contrast: edit.contrast,
-        blackAndWhite: edit.blackAndWhite,
-        removeShadows: edit.removeShadows,
-        reduceGlare: edit.reduceGlare,
+      final transformed = await Isolate.run(
+        () => ScanDocumentService.transformPageImage(
+          originalBytes,
+          rotationDegrees: edit.rotationDegrees,
+          cropLeft: edit.cropLeft,
+          cropTop: edit.cropTop,
+          cropRight: edit.cropRight,
+          cropBottom: edit.cropBottom,
+          brightness: edit.brightness,
+          contrast: edit.contrast,
+          blackAndWhite: edit.blackAndWhite,
+          removeShadows: edit.removeShadows,
+          reduceGlare: edit.reduceGlare,
+        ),
       );
       final temporaryDirectory = await getTemporaryDirectory();
       final editedFile = File(
