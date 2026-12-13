@@ -82,7 +82,7 @@ class ScanDocumentService {
   }
 
   static bool _sameManagedPath(String first, String second) {
-    if (Platform.isWindows || Platform.isMacOS) {
+    if (Platform.isWindows) {
       return first.toLowerCase() == second.toLowerCase();
     }
     return first == second;
