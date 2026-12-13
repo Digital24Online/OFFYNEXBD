@@ -1912,3 +1912,11 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] One-image Scan PDF generation now removes partial PDF/page files if generation or persistence fails.
 - [x] Portable backup export/import now rejects scan page image formats that the in-app page editor cannot edit; added regression coverage for unsupported WebP scan-page entries.
 - [x] Added regression coverage for native page-count, per-page, combined-size and PDF/JPEG signature validation. These tests have not been executed, per instruction.
+
+
+### Desktop camera and physical scanner capture — 2026-12-13
+- [x] Added Windows/macOS webcam capture with multi-page sessions, manual shutter, 24-frame/900 ms stability auto-capture and a conservative document-boundary perspective-correction pass.
+- [x] Added Windows WIA and macOS ImageCaptureCore physical scanner discovery and multi-page capture, with timeouts and page/image size bounds.
+- [x] Added desktop multi-image import and selectable Bengali-only, English-only or combined OCR paths.
+- [x] Registered camera and physical-scanner plugins for Windows/macOS; macOS camera and USB scanner entitlements are declared while App Sandbox remains enabled.
+- [ ] Native desktop scanner/camera hardware acceptance still requires Windows/macOS devices and drivers. Online Scan cloud synchronization remains unavailable without a configured backend.
