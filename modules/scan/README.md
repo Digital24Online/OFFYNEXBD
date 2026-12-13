@@ -17,7 +17,7 @@ Android uses Google's ML Kit Document Scanner through
 - Bengali + English OCR on captured page images
 - Recognized text saved as a Writer document when OCR returns text
 - OCR text can be reviewed/corrected in Scan history; reviewed text is synchronized to its linked Writer document
-- Android/iOS page images are retained locally to support page add, reorder, rotate, replace and delete, with PDF regeneration after edits
+- Page images are retained locally to support page add, reorder, rotate, crop, replace and delete, with PDF regeneration after edits. Page cleanup includes brightness/contrast, black-and-white, shadow flattening and conservative small-glare reduction.
 - Per-page OCR text is retained in capture order, including empty entries for pages whose OCR failed
 - In-app PDF preview, system print dialog, PDF sharing and local Scan-history entries
 
@@ -35,7 +35,9 @@ permission directly.
 - Windows and macOS support webcam capture through the desktop camera plugin,
   with manual capture and stability-based auto-capture. A conservative document
   edge detector attempts perspective correction; if it cannot confidently find
-  the page, the original photo remains available.
+  the page, the original photo remains available. Webcam and imported pages can
+  be cropped, rotated, brightened/darkened, contrast-adjusted, converted to
+  black-and-white, and processed for paper shadows and small glare spots.
 - Windows WIA and macOS ImageCaptureCore physical USB/flatbed scanner discovery
   and page capture are available through the desktop scanner plugin. Multiple
   pages can be captured in one session; gallery multi-image import is also
@@ -67,8 +69,8 @@ permission directly.
 
 - Native scanner PDF output is limited to 50 MB; the iOS native bridge enforces
   its output bounds before transferring image/PDF bytes to Flutter.
-- Each OCR page image is limited to 30 MB and retained native page JPEGs are
-  limited to 50 MB combined. Native PDF/JPEG signatures are checked before
+- Each OCR page image is limited to 30 MB and retained native page images are
+  limited to 50 MB combined. Image editing is capped at 40 megapixels. Native PDF/JPEG signatures are checked before
   retaining files. File sizes are checked before reading selected images, page
   files, PDFs and backup assets into memory.
 - Portable Scan page backups accept only JPG/JPEG/PNG/BMP page images supported
