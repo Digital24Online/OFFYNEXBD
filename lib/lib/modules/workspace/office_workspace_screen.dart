@@ -728,6 +728,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (oldPdfPath is! String || oldPdfPath.isEmpty) {
         throw const FormatException('The original scan PDF path is missing.');
       }
+      if (!await ScanDocumentService.isManagedScanAsset(
+        oldPdfPath,
+        allowedExtensions: const {'pdf'},
+      )) {
+        throw const FileSystemException('The original scan PDF is outside the managed Scan folder.');
+      }
       final target = File(oldPdfPath);
       if (!await target.exists()) {
         throw const FileSystemException('The original scan PDF is missing.');
