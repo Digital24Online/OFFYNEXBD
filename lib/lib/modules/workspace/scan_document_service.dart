@@ -81,6 +81,13 @@ class ScanDocumentService {
     );
   }
 
+  static bool _sameManagedPath(String first, String second) {
+    if (Platform.isWindows || Platform.isMacOS) {
+      return first.toLowerCase() == second.toLowerCase();
+    }
+    return first == second;
+  }
+
   /// Shared archive assets may be referenced by more than one Scan record.
   /// Keep their canonical PDF and page images until the final record is removed.
   static bool isPdfReferencedByScanRecords(
@@ -90,7 +97,8 @@ class ScanDocumentService {
     final normalizedPath = pdfPath.trim();
     if (normalizedPath.isEmpty) return false;
     return scanRecords.any(
-      (record) => record['scanPdfPath'] == normalizedPath,
+      (record) => record['scanPdfPath'] is String &&
+          _sameManagedPath(record['scanPdfPath'] as String, normalizedPath),
     );
   }
 
@@ -102,7 +110,8 @@ class ScanDocumentService {
     if (normalizedPath.isEmpty) return false;
     return scanRecords.any((record) {
       final paths = record['pageImagePaths'];
-      return paths is List && paths.any((path) => path == normalizedPath);
+      return paths is List && paths.any((path) => path is String &&
+          _sameManagedPath(path, normalizedPath));
     });
   }
 
@@ -112,10 +121,10 @@ class ScanDocumentService {
   static bool _containsPathReference(Object? value, String targetPath) {
     if (value is String) {
       final candidate = value.trim();
-      if (candidate == targetPath) return true;
+      if (_sameManagedPath(candidate, targetPath)) return true;
       if (candidate.startsWith('file://')) {
         try {
-          if (Uri.parse(candidate).toFilePath() == targetPath) return true;
+          if (_sameManagedPath(Uri.parse(candidate).toFilePath(), targetPath)) return true;
         } catch (_) {
           // An invalid file URI is not a usable reference.
         }
