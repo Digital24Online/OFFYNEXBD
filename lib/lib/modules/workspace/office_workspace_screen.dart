@@ -520,6 +520,49 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         return;
       }
     }
+    final rawPageSizes = item['scanPageSizes'];
+    final pageSizes = <Map<String, double>>[];
+    for (var index = 0; index < paths.length; index++) {
+      final rawSize = rawPageSizes is List && index < rawPageSizes.length
+          ? rawPageSizes[index]
+          : null;
+      final width = rawSize is Map ? (rawSize['width'] as num?)?.toDouble() : null;
+      final height = rawSize is Map ? (rawSize['height'] as num?)?.toDouble() : null;
+      pageSizes.add(
+        width != null &&
+                height != null &&
+                width.isFinite &&
+                height.isFinite &&
+                width >= 18 &&
+                height >= 18 &&
+                width <= 1440 &&
+                height <= 1440
+            ? {'width': width, 'height': height}
+            : {'width': 595.28, 'height': 841.89},
+      );
+    }
+    if (item['source'] == 'imported_pdf_scan' && pageSizes.isNotEmpty) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(_bn ? 'PDF পৃষ্ঠা সম্পাদনা' : 'Edit imported PDF pages'),
+          content: Text(_bn
+              ? 'পৃষ্ঠা সম্পাদনা সংরক্ষণ করলে PDF-এর পৃষ্ঠা ছবি হিসেবে পুনর্নির্মাণ হবে। নির্বাচিত পৃষ্ঠা-আকার বজায় থাকবে, তবে selectable text/vector detail হারাতে পারে। মূল PDF এখনো অক্ষত থাকবে; Save করলে পরিবর্তন হবে।'
+              : 'Saving page edits rebuilds the PDF from page images. Original page sizes are retained, but selectable text and vector detail may be flattened. The original PDF stays unchanged until you save.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(_bn ? 'বাতিল' : 'Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(_bn ? 'চালিয়ে যান' : 'Continue'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
     final originalOcr = (item['ocrPages'] is List
             ? (item['ocrPages'] as List).map((value) => value.toString()).toList()
             : List<String>.filled(paths.length, ''))
@@ -581,6 +624,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                 refresh(() {
                                   paths.add(addedPage.path);
                                   originalOcr.add(recognized.trim());
+                                  pageSizes.add({'width': 595.28, 'height': 841.89});
                                 });
                               } catch (error) {
                                 if (mounted) {
@@ -603,8 +647,10 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                           if (newIndex > oldIndex) newIndex--;
                           final path = paths.removeAt(oldIndex);
                           final ocr = originalOcr.removeAt(oldIndex);
+                          final size = pageSizes.removeAt(oldIndex);
                           paths.insert(newIndex, path);
                           originalOcr.insert(newIndex, ocr);
+                          pageSizes.insert(newIndex, size);
                         });
                       },
                       itemBuilder: (context, index) => ListTile(
@@ -729,6 +775,11 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                     ocrRefreshFailed = true;
                                     // Retain the previous page OCR and flag it as stale.
                                   }
+                                  final oldSize = pageSizes[index];
+                                  pageSizes[index] = {
+                                    'width': oldSize['height']!,
+                                    'height': oldSize['width']!,
+                                  };
                                   refresh(() {
                                     paths[index] = rotatedFile.path;
                                     if (recognized.trim().isNotEmpty) {
@@ -799,6 +850,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                 refresh(() {
                                   paths.removeAt(index);
                                   originalOcr.removeAt(index);
+                                  pageSizes.removeAt(index);
                                 });
                               },
                             ),
@@ -854,7 +906,10 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (writerLibraryDataBlocked) {
         throw StateError('Writer library could not be verified; page editing is blocked to protect linked documents.');
       }
-      final pdfBytes = await ScanDocumentService.buildPdfFromPageImages(result);
+      final pdfBytes = await ScanDocumentService.buildPdfFromPageImages(
+        result,
+        pageSizes: pageSizes,
+      );
       final temp = File('${target.path}.new');
       pendingPdfTemp = temp;
       final rollback = File('${target.path}.rollback');
@@ -880,6 +935,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         return <String, dynamic>{
           ...entry,
           'scanPageImagePaths': result,
+          'scanPageSizes': pageSizes,
           'ocrPages': pageOcr,
           'pageCount': result.length,
           'content': combined,
@@ -1216,6 +1272,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         'content': captured.recognizedText,
         'ocrPages': captured.recognizedPages,
         'scanPageImagePaths': captured.pageImagePaths,
+        'scanPageSizes': captured.pageSizes,
         'updatedAt': now,
         'source': 'imported_pdf_scan',
         'scanPdfPath': captured.pdfPath,
