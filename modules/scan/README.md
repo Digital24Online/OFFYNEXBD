@@ -77,3 +77,4 @@ Automatic desktop webcam edge detection and perspective rectification are implem
 - These are source-level corrections; they have not been executed or hardware-verified. Continuous desktop webcam auto-capture and physical-device acceptance remain outstanding.
 - Portable backup ZIP input is preflighted from central-directory metadata before decompression, with entry-count, per-entry and total expanded-size limits; partially written restore assets are included in rollback cleanup.
 - Portable restore rejects raw/unmanaged Scan PDF and page-image paths from archive manifests, and Scan library deletion uses a managed-directory guard so malformed metadata cannot delete arbitrary device files.
+- Scan PDF open, print, share and delete operations resolve the canonical file path and reject files outside the managed Scans folder (including symlink escapes); malformed record paths cannot read or remove unrelated local files.
