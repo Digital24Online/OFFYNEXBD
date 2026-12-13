@@ -2413,11 +2413,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                         ? (_bn ? 'স্ক্যান হচ্ছে…' : 'Scanning…')
                         : (Platform.isAndroid || Platform.isIOS)
                             ? (_bn ? 'ডকুমেন্ট স্ক্যান করুন' : 'Scan document')
-                            : Platform.isWindows
-                                ? (_bn ? 'ছবি থেকে PDF Scan (Tesseract OCR প্রয়োজন)' : 'Import image as PDF (Tesseract OCR required)')
-                                : Platform.isMacOS
-                                    ? (_bn ? 'ছবি থেকে PDF Scan (macOS OCR সেটআপ-নির্ভর)' : 'Import image as PDF (macOS OCR setup required)')
-                                    : (_bn ? 'ছবি নির্বাচন করে OCR স্ক্যান' : 'Select image and OCR scan')),
+                            : (Platform.isWindows || Platform.isMacOS)
+                                ? (_bn ? 'Webcam / Physical Scanner / ছবি Import' : 'Webcam / Physical scanner / Import images')
+                                : (_bn ? 'ছবি নির্বাচন করে OCR স্ক্যান' : 'Select image and OCR scan')),
                   ),
                 if (widget.module == 'Scan' && (Platform.isAndroid || Platform.isIOS))
                   OutlinedButton.icon(
