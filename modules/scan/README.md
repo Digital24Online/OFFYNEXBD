@@ -76,3 +76,4 @@ Automatic desktop webcam edge detection and perspective rectification are implem
 - Portable archive restore asks for confirmation before extracting any asset files, avoiding orphaned restored images/PDFs when the user cancels the restore confirmation. The preference restore itself remains rollback-protected.
 - These are source-level corrections; they have not been executed or hardware-verified. Continuous desktop webcam auto-capture and physical-device acceptance remain outstanding.
 - Portable backup ZIP input is preflighted from central-directory metadata before decompression, with entry-count, per-entry and total expanded-size limits; partially written restore assets are included in rollback cleanup.
+- Portable restore rejects raw/unmanaged Scan PDF and page-image paths from archive manifests, and Scan library deletion uses a managed-directory guard so malformed metadata cannot delete arbitrary device files.
