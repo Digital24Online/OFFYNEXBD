@@ -1880,3 +1880,4 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] Scan page manager now supports adding a page as well as reordering, replacing and deleting; temporary replacement/addition images are cleaned up on cancel, failed save, or removal before commit.
 - [x] Added a valid JPEG-to-PDF generation regression test; all test sources remain unexecuted per the explicit exclusion of Tests.
 - [x] Newly captured PDF/page assets are cleaned up if Scan-history persistence fails, preventing orphan files from failed saves.
+- [x] Manual OCR corrections are stored separately from per-page machine OCR; page reorder/replace/delete no longer overwrites user corrections and marks the review stale when source pages change. The Scan card surfaces that review state.
