@@ -54,9 +54,9 @@ class ScanWebcamStabilityAnalyzer {
 
     final samples = <int>[];
     for (var row = 0; row < sampleRows; row++) {
-      final y = ((row + 0.5) * height / sampleRows).floor().clamp(0, height - 1);
+      final y = ((row + 0.5) * height / sampleRows).floor().clamp(0, height - 1).toInt();
       for (var column = 0; column < sampleColumns; column++) {
-        final x = ((column + 0.5) * width / sampleColumns).floor().clamp(0, width - 1);
+        final x = ((column + 0.5) * width / sampleColumns).floor().clamp(0, width - 1).toInt();
         final offset = y * bytesPerRow + x * bytesPerPixel;
         final blue = bytes[offset].toDouble();
         final green = bytes[offset + 1].toDouble();
