@@ -677,7 +677,6 @@ class ScanDocumentService {
           } catch (_) {}
         }
         pageImagePaths.fillRange(0, pageCount, '');
-        recognizedPages.fillRange(0, pageCount, '');
         pageSizes.clear();
       }
     }
