@@ -1325,11 +1325,17 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         }
       }
       if (!mounted) return;
-      final status = captured.recognizedText.trim().isEmpty
+      final textStatus = captured.recognizedText.trim().isEmpty
           ? (_bn ? 'OCR লেখা পাওয়া যায়নি। মূল PDF সংরক্ষিত আছে।' : 'No OCR text was detected. The original PDF is saved.')
           : writerSaved
               ? (_bn ? 'OCR লেখা Writer-এও সংরক্ষিত হয়েছে।' : 'OCR text was also saved to Writer.')
               : (_bn ? 'Writer আপডেট হয়নি; মূল PDF নিরাপদ আছে।' : 'Writer was not updated; the original PDF is safe.');
+      final pageStatus = captured.pageSizes.length == captured.pageCount
+          ? ''
+          : (_bn
+              ? ' পৃষ্ঠা-ছবি তৈরি হয়নি; মূল PDF Preview/Print/Share করা যাবে।'
+              : ' Editable page images could not be generated; the original PDF is still available to preview, print and share.');
+      final status = textStatus + pageStatus;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text((_bn ? 'PDF Scan সংরক্ষিত। ' : 'PDF Scan saved. ') + status),
         action: SnackBarAction(
