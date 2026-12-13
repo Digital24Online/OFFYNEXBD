@@ -254,4 +254,42 @@ void main() {
   });
 
 
+
+  test('portable backup preserves empty optional Scan PDF and page-image fields', () async {
+    final root = await Directory.systemTemp.createTemp('offynex-portable-empty-scan-paths-');
+    try {
+      final data = <String, Object?>{
+        'offynex_writer_documents': jsonEncode([
+          {'id': 'writer-empty-scan-path', 'scanPdfPath': ''},
+        ]),
+        'offynex_workspace_scan_v1': jsonEncode([
+          {
+            'id': 'scan-empty-paths',
+            'scanPdfPath': '',
+            'pageImagePaths': [null, ''],
+          },
+        ]),
+      };
+      final archive = await PortableWorkspaceBackupService.exportArchive(
+        data,
+        writerImageDirectory: Directory('${root.path}/images'),
+        scanDirectory: Directory('${root.path}/scans'),
+      );
+      final restored = await PortableWorkspaceBackupService.importArchive(
+        archive,
+        writerImageDirectory: Directory('${root.path}/restored-images'),
+        scanDirectory: Directory('${root.path}/restored-scans'),
+      );
+      final writer = jsonDecode(restored['offynex_writer_documents']! as String) as List;
+      expect((writer.single as Map)['scanPdfPath'], '');
+      final scans = jsonDecode(restored['offynex_workspace_scan_v1']! as String) as List;
+      final scan = scans.single as Map;
+      expect(scan['scanPdfPath'], '');
+      expect(scan['pageImagePaths'], [null, '']);
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
+
+
 }
