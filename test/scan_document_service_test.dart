@@ -290,6 +290,28 @@ void main() {
       expect(corrected.height, source.height);
     });
 
+    test('reduces isolated clipped glare spots without changing page dimensions', () {
+      final source = img.Image(width: 24, height: 24);
+      for (var y = 0; y < source.height; y++) {
+        for (var x = 0; x < source.width; x++) {
+          source.setPixelRgb(x, y, 80, 80, 80);
+        }
+      }
+      for (var y = 11; y <= 13; y++) {
+        for (var x = 11; x <= 13; x++) {
+          source.setPixelRgb(x, y, 255, 255, 255);
+        }
+      }
+      final correctedBytes = ScanDocumentService.transformPageImage(
+        Uint8List.fromList(img.encodePng(source)),
+        reduceGlare: true,
+      );
+      final corrected = img.decodeImage(correctedBytes)!;
+      expect(corrected.getPixel(12, 12).r, lessThan(255));
+      expect(corrected.width, source.width);
+      expect(corrected.height, source.height);
+    });
+
     test('rejects unsafe imported PDF page crop and rotation settings', () {
       final source = img.Image(width: 4, height: 2);
       final bytes = Uint8List.fromList(img.encodePng(source));
