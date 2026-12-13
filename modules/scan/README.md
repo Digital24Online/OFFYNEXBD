@@ -97,3 +97,4 @@ Desktop webcam edge detection, perspective rectification, manual fallback and op
 - Backup-file import now applies the 25 MB JSON limit only to JSON backups and the 100 MB portable-archive limit to .offynex/.zip files, matching the export and archive decoder limits.
 - Portable backup import now checks the selected file's reported length before reading its bytes and verifies the actual read length, preventing oversized or changing files from causing unnecessary memory allocation.
 - Portable backup export and restore now enforce the same per-asset limits (50 MB per PDF, 30 MB per image) as the Scan import/editor pipeline, preventing creation of archives that the importer would later reject.
+- Portable archive export preserves empty optional Scan path fields instead of treating them as filesystem paths; a regression test covers round-trip preservation of empty and null page-image slots.
