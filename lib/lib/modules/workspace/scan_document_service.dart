@@ -177,6 +177,111 @@ class ScanDocumentService {
     return bytes;
   }
 
+  static void validateImportedImages(
+    List<({String name, Uint8List bytes})> images,
+  ) {
+    if (images.isEmpty || images.length > maxPages) {
+      throw FormatException('A scan must contain 1 to $maxPages images.');
+    }
+    var totalBytes = 0;
+    for (final image in images) {
+      final extension = image.name.split('.').last.toLowerCase();
+      if (!const {'jpg', 'jpeg', 'png', 'bmp'}.contains(extension)) {
+        throw FormatException('Unsupported scan image type: $extension');
+      }
+      if (image.bytes.isEmpty || image.bytes.length > 30 * 1024 * 1024) {
+        throw const FormatException('Each scan image must be between 1 byte and 30 MB.');
+      }
+      if (image.bytes.length > 50 * 1024 * 1024 - totalBytes) {
+        throw const FormatException('Combined scan images exceed 50 MB.');
+      }
+      totalBytes += image.bytes.length;
+    }
+  }
+
+  /// Saves a set of desktop/gallery images as one editable multi-page scan.
+  /// Page images and PDF are committed together; OCR failures never discard
+  /// the original image pages or generated PDF.
+  static Future<ScanCaptureResult> captureImportedImages(
+    List<({String name, Uint8List bytes})> images,
+  ) async {
+    validateImportedImages(images);
+    final documents = await getApplicationDocumentsDirectory();
+    final scansDirectory = Directory('${documents.path}/OFFYNEXBD/Scans');
+    await scansDirectory.create(recursive: true);
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final baseName = 'OFFYNEXBD_Scan_$stamp';
+    final pdfFile = File('${scansDirectory.path}/$baseName.pdf');
+    final pageFiles = <File>[];
+    final normalizedPages = <Uint8List>[];
+    final pdf = pw.Document();
+    var totalNormalizedBytes = 0;
+
+    try {
+      for (var index = 0; index < images.length; index++) {
+        final normalized = normalizeImageToJpeg(images[index].bytes);
+        if (normalized.length > 30 * 1024 * 1024 ||
+            normalized.length > 50 * 1024 * 1024 - totalNormalizedBytes) {
+          throw const FormatException('Normalized scan pages exceed the 50 MB combined limit.');
+        }
+        totalNormalizedBytes += normalized.length;
+        normalizedPages.add(normalized);
+        final pageFile = File(
+          '${scansDirectory.path}/${baseName}_page_${index + 1}.jpg',
+        );
+        await pageFile.writeAsBytes(normalized, flush: true);
+        pageFiles.add(pageFile);
+        final image = pw.MemoryImage(normalized);
+        pdf.addPage(pw.Page(
+          pageFormat: PdfPageFormat.a4,
+          margin: pw.EdgeInsets.zero,
+          build: (_) => pw.Center(
+            child: pw.Image(image, fit: pw.BoxFit.contain),
+          ),
+        ));
+      }
+
+      final pdfBytes = Uint8List.fromList(await pdf.save());
+      if (!isPdfBytes(pdfBytes) || pdfBytes.length > maxPdfBytes) {
+        throw const FormatException('Generated multi-page scan PDF is invalid or exceeds 50 MB.');
+      }
+      await pdfFile.writeAsBytes(pdfBytes, flush: true);
+    } catch (_) {
+      for (final file in pageFiles) {
+        try {
+          if (await file.exists()) await file.delete();
+        } catch (_) {}
+      }
+      try {
+        if (await pdfFile.exists()) await pdfFile.delete();
+      } catch (_) {}
+      rethrow;
+    }
+
+    final recognizedPages = <String>[];
+    for (var index = 0; index < normalizedPages.length; index++) {
+      try {
+        recognizedPages.add((await PdfToDocumentService.recognizeImageBytes(
+          normalizedPages[index],
+          sourceName: 'scan_page_${index + 1}.jpg',
+        )).trim());
+      } catch (_) {
+        recognizedPages.add('');
+      }
+    }
+    return ScanCaptureResult(
+      pdfBytes: Uint8List.fromList(await pdfFile.readAsBytes()),
+      pdfPath: pdfFile.path,
+      fileName: '$baseName.pdf',
+      pageCount: pageFiles.length,
+      recognizedText: combineRecognizedPages(recognizedPages),
+      recognizedPages: List<String>.unmodifiable(recognizedPages),
+      pageImagePaths: List<String>.unmodifiable(
+        pageFiles.map((file) => file.path),
+      ),
+    );
+  }
+
   static String combineRecognizedPages(Iterable<String> pages) => pages
       .map((page) => page.trim())
       .where((page) => page.isNotEmpty)
