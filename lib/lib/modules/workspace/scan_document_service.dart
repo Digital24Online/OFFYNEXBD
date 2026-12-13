@@ -604,13 +604,13 @@ class ScanDocumentService {
       var totalImageBytes = 0;
       var pageIndex = 0;
       try {
-        await for (final rasterPage in Printing.raster(bytes, dpi: 96)) {
+        await for (final rasterPage in Printing.raster(bytes, dpi: 120)) {
           if (pageIndex >= pageCount) {
             throw const FormatException('PDF rasterizer returned more pages than the PDF contains.');
           }
           final pixelCount = rasterPage.width * rasterPage.height;
-          final pageWidthPoints = rasterPage.width * 72 / 96;
-          final pageHeightPoints = rasterPage.height * 72 / 96;
+          final pageWidthPoints = rasterPage.width * 72 / 120;
+          final pageHeightPoints = rasterPage.height * 72 / 120;
           if (rasterPage.width < 1 ||
               rasterPage.height < 1 ||
               rasterPage.width > 20000 ||
