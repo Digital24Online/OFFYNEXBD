@@ -951,8 +951,11 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           'ocrPages': pageOcr,
           'pageCount': result.length,
           'content': combined,
-          if (item['pdfHasSelectableText'] == true && item['ocrReviewedText'] is! String)
-            'ocrReviewedText': reviewedText,
+          if (item['pdfHasSelectableText'] == true) ...{
+            'ocrOriginalText': item['ocrOriginalText'] ?? item['content'] ?? '',
+            if (item['ocrReviewedText'] is! String)
+              'ocrReviewedText': reviewedText,
+          },
           'pdfHasSelectableText': false,
           'ocrReviewOutOfDate': hasReviewedText || ocrRefreshFailed,
           'updatedAt': now,
