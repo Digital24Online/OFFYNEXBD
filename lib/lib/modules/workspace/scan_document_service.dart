@@ -124,9 +124,13 @@ class ScanDocumentService {
       if (!await file.exists()) {
         throw FileSystemException('A scan page image is missing.', path);
       }
-      final bytes = await file.readAsBytes();
-      if (bytes.isEmpty || bytes.length > 30 * 1024 * 1024) {
+      final fileLength = await file.length();
+      if (fileLength <= 0 || fileLength > 30 * 1024 * 1024) {
         throw FormatException('A scan page image is empty or exceeds 30 MB: $path');
+      }
+      final bytes = await file.readAsBytes();
+      if (bytes.length != fileLength) {
+        throw FileSystemException('A scan page image changed while being read.', path);
       }
       final image = pw.MemoryImage(bytes);
       pdf.addPage(pw.Page(
@@ -327,8 +331,12 @@ class ScanDocumentService {
     if (!await sourcePdf.exists()) {
       throw const FileSystemException('স্ক্যান করা PDF ফাইল পাওয়া যায়নি।');
     }
+    final pdfLength = await sourcePdf.length();
+    if (pdfLength <= 0 || pdfLength > maxPdfBytes) {
+      throw const FormatException('স্ক্যান PDF খালি অথবা ৫০ MB-এর বেশি।');
+    }
     final pdfBytes = await sourcePdf.readAsBytes();
-    if (pdfBytes.isEmpty || pdfBytes.length > maxPdfBytes) {
+    if (pdfBytes.length != pdfLength || pdfBytes.isEmpty || pdfBytes.length > maxPdfBytes) {
       throw const FormatException('স্ক্যান PDF খালি অথবা ৫০ MB-এর বেশি।');
     }
 
@@ -353,8 +361,14 @@ class ScanDocumentService {
           savedPageImages.add('');
           continue;
         }
+        final imageLength = await imageFile.length();
+        if (imageLength <= 0 || imageLength > 30 * 1024 * 1024) {
+          recognizedPages.add('');
+          savedPageImages.add('');
+          continue;
+        }
         final imageBytes = await imageFile.readAsBytes();
-        if (imageBytes.isEmpty || imageBytes.length > 30 * 1024 * 1024) {
+        if (imageBytes.length != imageLength || imageBytes.isEmpty || imageBytes.length > 30 * 1024 * 1024) {
           recognizedPages.add('');
           savedPageImages.add('');
           continue;
