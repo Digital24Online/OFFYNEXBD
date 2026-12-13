@@ -20,6 +20,8 @@ Android uses Google's ML Kit Document Scanner through
 - Page images are retained locally to support page add, reorder, rotate, crop, replace and delete, with PDF regeneration after edits. Page cleanup includes brightness/contrast, black-and-white, shadow flattening and conservative small-glare reduction.
 - Per-page OCR text is retained in capture order, including empty entries for pages whose OCR failed
 - In-app PDF preview, system print dialog, PDF sharing and local Scan-history entries
+- Selectable Bengali + English, Bengali-only or English-only OCR
+- Import an existing PDF into Scan history with selectable-text extraction and best-effort OCR; the original PDF bytes are retained unchanged
 
 The native scanner UI and image-processing resources are provided by Google
 Play services. First use may require an internet connection to download scanner
@@ -86,7 +88,9 @@ Android ML Kit, iOS VisionKit, Windows/macOS webcam and physical-scanner capture
 cross-platform multi-image imports, local PDF persistence, selectable Bengali/
 English OCR where supported, per-page OCR
 retention, OCR review/correction, Writer handoff, Scan-history
-search/export/import/share/delete, Android/iOS page add/reorder/rotate/replace/delete, and
-portable backup integration are implemented in source. Windows OCR requires an
+search/export/import/share/delete, page add/reorder/rotate/crop/replace/delete, local brightness/contrast and
+shadow/glare cleanup, existing-PDF import, and portable backup integration are
+implemented in source. Edited pages are re-encoded as bounded JPEG files to keep
+storage and OCR input sizes controlled. Windows OCR requires an
 installed Tesseract CLI. Online Scan cloud synchronization remains unimplemented.
 Manual physical-device validation is separate from source implementation.
