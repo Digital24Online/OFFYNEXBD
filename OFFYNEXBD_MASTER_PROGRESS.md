@@ -1888,3 +1888,11 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] Scan page editor now supports 90° clockwise rotation with JPEG re-encoding and OCR refresh; rotation input is bounded to 90/180/270 degrees and a regression case covers valid/invalid angles.
 - [x] Android/iOS Scan screens now expose a separate gallery-image import fallback alongside native document capture, so users can still create a Scan PDF when native scanner services are unavailable.
 - [x] Removed a duplicated, orphaned 54 KB workspace source tail that repeated methods/classes and left invalid Dart structure; `office_workspace_screen.dart` now has one workspace state class and one definition of each dialog class.
+
+
+### Scan resource-boundary hardening — 2026-12-13
+- [x] iOS VisionKit now rejects scans above 50 pages, page JPEGs above 30 MB, aggregate retained page images above 50 MB, and generated PDFs above 50 MB before returning binary data to Flutter.
+- [x] Scan PDF and page-image file lengths are checked before loading bytes into memory; file-length changes during reads are rejected.
+- [x] Scan page add/replace and gallery image import reject files outside the 30 MB limit before reading their contents.
+- [x] Portable backup export checks each source asset's size against the remaining 100 MB expanded budget before reading it, and rejects files that change during the read.
+- [ ] Analyze, automated tests, signing-key checks, CI, Android release build, APK signature verification and APK package verification remain intentionally excluded. Physical-device scan acceptance remains for the user to perform.
