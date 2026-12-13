@@ -331,7 +331,7 @@ void main() {
 
 
 
-  test('portable backup deduplicates the same source separately by asset type', () async {
+  test('portable backup keeps Writer embeds linked to shared Scan page-image assets', () async {
     final root = await Directory.systemTemp.createTemp('offynex-portable-cross-kind-asset-');
     try {
       final scans = Directory('${root.path}/scans');
