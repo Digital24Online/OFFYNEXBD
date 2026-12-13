@@ -545,7 +545,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                           : () async {
                               final picked = await FilePicker.pickFile(
                                 type: FileType.custom,
-                                allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'tif', 'tiff'],
+                                allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'bmp'],
                               );
                               if (picked == null) return;
                               final bytes = await picked.readAsBytes();
@@ -997,7 +997,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       // Other platforms import a photo into the same Scan history/PDF workflow.
       final file = await FilePicker.pickFile(
         type: FileType.custom,
-        allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'tif', 'tiff'],
+        allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'bmp'],
       );
       if (file == null) return;
       final bytes = await file.readAsBytes();
