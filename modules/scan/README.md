@@ -69,3 +69,9 @@ Automatic desktop webcam edge detection and perspective rectification are implem
 
 
 - Non-PDF image capture now archives available source pages as separate managed PNG derivatives for later page-by-page crop, rotation, brightness/contrast and enhancement. This covers Android ML Kit output as well as iOS VisionKit, desktop webcam/physical scanner and gallery/file imports; missing or oversized derivatives do not discard the original saved PDF or OCR result.
+## Scan persistence and page-edit follow-up — 2026-12-13
+
+- Camera, native scanner, webcam, physical scanner and image-import Scan records now persist the page-image path list alongside page text/confidence metadata. This keeps the managed editable page derivatives reachable by the page editor and portable backup after the Scan record is saved.
+- The per-page editor now treats a glare-reduction-only change as a real edit, so selecting only the small-glare option still creates and saves the corrected derivative and refreshes OCR.
+- Portable archive restore asks for confirmation before extracting any asset files, avoiding orphaned restored images/PDFs when the user cancels the restore confirmation. The preference restore itself remains rollback-protected.
+- These are source-level corrections; they have not been executed or hardware-verified. Continuous desktop webcam auto-capture and physical-device acceptance remain outstanding.
