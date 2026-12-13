@@ -305,6 +305,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       // history entry would leave a broken attachment in Writer.
       try {
         final writerDocuments = await loadDocuments();
+        if (writerLibraryDataBlocked) {
+          throw StateError('Writer library could not be verified; retaining the scan PDF.');
+        }
         final isStillInUse =
             ScanDocumentService.isPdfReferencedByWriterDocuments(
           path,
