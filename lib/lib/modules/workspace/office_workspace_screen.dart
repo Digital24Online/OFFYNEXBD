@@ -367,7 +367,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     }
   }
 
-  Future<Uint8List?> _readManagedScanPdf(Map<String, dynamic> item) async {
+  Future<Uint8List> _readManagedScanPdf(Map<String, dynamic> item) async {
     final path = item['scanPdfPath'];
     if (path is! String || path.isEmpty ||
         !await ScanDocumentService.isManagedScanAsset(
