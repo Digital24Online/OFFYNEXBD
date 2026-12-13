@@ -392,8 +392,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         context: context,
         builder: (dialogContext) => Dialog(
           child: SizedBox(
-            width: 760,
-            height: 680,
+            width: MediaQuery.of(dialogContext).size.width * 0.96,
+            height: MediaQuery.of(dialogContext).size.height * 0.9,
             child: PdfPreview(
               build: (_) async => bytes,
               allowPrinting: false,
@@ -784,8 +784,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         builder: (dialogContext) => AlertDialog(
           title: Text(_bn ? 'OCR লেখা যাচাই ও সংশোধন' : 'Review and correct OCR text'),
           content: SizedBox(
-            width: 560,
-            height: 360,
+            width: MediaQuery.of(dialogContext).size.width * 0.9,
+            height: MediaQuery.of(dialogContext).size.height * 0.55,
             child: TextField(
               controller: controller,
               maxLines: null,
