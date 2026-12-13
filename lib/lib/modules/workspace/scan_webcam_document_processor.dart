@@ -13,7 +13,7 @@ class ScanWebcamDocumentProcessor {
   ScanWebcamDocumentProcessor._();
 
   static const int maxInputBytes = 30 * 1024 * 1024;
-  static const int maxPixels = 40 * 1000 * 1000;
+  static const int maxPixels = 20 * 1000 * 1000;
   static const int detectionWidth = 640;
   static const int detectionHeight = 480;
 
@@ -29,7 +29,7 @@ class ScanWebcamDocumentProcessor {
         source.width > 20000 ||
         source.height > 20000 ||
         source.width * source.height > maxPixels) {
-      throw const FormatException('Webcam image is invalid or exceeds 40 megapixels.');
+      throw const FormatException('Webcam image is invalid or exceeds 20 megapixels.');
     }
 
     final scale = math.min(
