@@ -11,7 +11,7 @@
 - OCR language can be selected as Bengali + English, Bengali only or English only. Scan records support editable names, up to 20 tags, and search across tags, title and OCR text.
 
 ## Remaining implementation
-- Add automatic document-edge detection and perspective correction to desktop webcam capture; desktop webcam pages currently use camera capture followed by manual page crop/rotation. Physical scanner drivers and output quality vary by device.
+- Desktop webcam capture now attempts conservative document-edge detection and four-corner perspective rectification before the shared page editor. Low-contrast, incomplete or ambiguous frames are preserved unchanged and continue through the existing manual crop/rotation path.
 - Verify scanner discovery, first-run permissions, cancellation, device disconnection and failure behavior on real Windows WIA and macOS ImageCaptureCore scanners, plus real desktop webcams.
 - Confirm FFI OCR initialization and Bengali/English quality on physical Android, iOS, Windows and macOS devices. The fallback OCR path may return text without a confidence score.
 - Benchmark Bengali/English OCR for clean, skewed, low-light, multi-column and small-print samples on physical devices; tune confidence display and image processing from measured samples.
@@ -43,7 +43,7 @@ The in-process Flusseract engine uses bundled Bengali and English traineddata in
 
 ## Remaining device acceptance
 
-Desktop webcam edge detection/perspective correction is still not implemented; webcam pages currently require manual crop/rotation. Real Windows WIA and macOS ImageCaptureCore device discovery, disconnect/cancel handling, permissions, physical image quality, and Bengali/English OCR accuracy still require hardware acceptance. These cannot be truthfully marked complete by source inspection alone.
+Automatic desktop webcam edge detection and perspective rectification are implemented with a safe manual-crop fallback. Real Windows WIA and macOS ImageCaptureCore device discovery, disconnect/cancel handling, permissions, webcam quality across camera models, physical image quality, and Bengali/English OCR accuracy still require hardware acceptance. These cannot be truthfully marked complete by source inspection alone.
 
 - Camera/image Scan and imported-PDF Scan now sequence linked Writer persistence before committing the Scan record. If the Scan metadata commit fails, the previous Writer records are restored where possible and newly created managed PDF/page-image files are cleaned safely.
 - Page-image edit rollback removes only uncommitted replacement images; once the Scan record references the new image paths, those files are retained even if a later linked Writer update reports an error.
@@ -59,3 +59,6 @@ Desktop webcam edge detection/perspective correction is still not implemented; w
 - The shared crop/adjustment stage is now used after native cropper selection on Android/iOS as well as desktop webcam/imported-image paths. Brightness, contrast, monochrome and shadow flattening therefore use one validated transform across the supported platforms.
 
 - Desktop webcam and physical-scanner page paths are added to the temporary cleanup list immediately after capture/file creation, before size checks or further I/O, so partial multi-page sessions clean up correctly when a later page fails.
+
+
+- Desktop webcam frames are downsampled for bounded edge analysis, checked for a plausible convex page quadrilateral, and rectified with a perspective homography. The full-resolution source capture remains in the temporary cleanup set; a corrected derivative is used only when detection succeeds. Frames without a reliable boundary are not destructively cropped and remain available to the manual crop editor.
