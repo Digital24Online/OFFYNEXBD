@@ -29,7 +29,9 @@ permission directly.
 ## Other platforms
 
 - iOS uses Apple's VisionKit document camera for native multi-page capture,
-  automatic document detection/cropping and PDF output. Windows, macOS and other
+  automatic document detection/cropping and PDF output. iOS enforces the same
+  50-page, 30 MB-per-page-image and 50 MB PDF bounds before returning scan data
+  to Flutter. Windows, macOS and other
   non-iOS/non-Android targets can import a selected image into Scan history as a
   one-page PDF. macOS does not yet have native camera capture. Windows retains
   the page and PDF even though its current OCR engine is unavailable.
@@ -55,8 +57,10 @@ permission directly.
 
 ## Limits and dependencies
 
-- Native scanner PDF output is limited to 50 MB.
-- Each OCR page image is limited to 30 MB.
+- Native scanner PDF output is limited to 50 MB; the iOS native bridge enforces
+  its output bounds before transferring image/PDF bytes to Flutter.
+- Each OCR page image is limited to 30 MB. File sizes are checked before reading
+  selected images, page files, PDFs and backup assets into memory.
 - Native capture is limited to 50 pages per session.
 - Scanner capabilities depend on Google Play services and device support.
 - The first native scanner launch may need internet access for Google Play
