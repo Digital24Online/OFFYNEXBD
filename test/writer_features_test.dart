@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_localizations/flutter_localizations.dart' hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_quill/flutter_quill.dart';
@@ -173,7 +174,15 @@ void main() {
     expect(find.text('পৃষ্ঠা বিরতি'), findsOneWidget);
     await tester.tap(find.text('পৃষ্ঠা বিরতি'));
     await tester.pumpAndSettle();
-    expect(find.text('PAGE BREAK'), findsOneWidget);
+    final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+    final delta = editor.controller.document.toDelta().toJson();
+    expect(
+      delta.any((operation) =>
+          operation is Map &&
+          operation['insert'] is Map &&
+          (operation['insert'] as Map).containsKey('offynexbd-writer-page-break')),
+      isTrue,
+    );
   });
 
   testWidgets('Writer header and footer settings persist with document metadata', (tester) async {
