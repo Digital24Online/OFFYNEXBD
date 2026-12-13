@@ -125,8 +125,13 @@ class PortableWorkspaceBackupService {
       // Check size before readAsBytes so a single huge local file cannot force
       // an unbounded allocation during backup creation.
       final fileLength = await file.length();
-      if (fileLength <= 0 || fileLength > maxExpandedBytes - expandedBytes) {
-        throw const FormatException('Portable backup assets exceed the 100 MB expanded-size limit.');
+      final perAssetLimit = kind == 'scan-pdfs'
+          ? 50 * 1024 * 1024
+          : 30 * 1024 * 1024;
+      if (fileLength <= 0 ||
+          fileLength > perAssetLimit ||
+          fileLength > maxExpandedBytes - expandedBytes) {
+        throw const FormatException('Portable backup asset exceeds its per-file or 100 MB expanded-size limit.');
       }
       final bytes = await File(canonical).readAsBytes();
       if (bytes.isEmpty || bytes.length != fileLength) {
