@@ -671,10 +671,13 @@ class ScanDocumentService {
       throw FormatException('A rebuilt Scan PDF must contain 1 to $maxPages pages.');
     }
     final document = pw.Document();
+    var totalImageBytes = 0;
     for (var index = 0; index < pageImages.length; index++) {
       final bytes = pageImages[index];
+      totalImageBytes += bytes.length;
       if (bytes.isEmpty ||
           bytes.length > maxOcrImageBytes ||
+          totalImageBytes > maxPdfBytes ||
           !PdfToDocumentService.hasValidImageSignature(bytes, 'page.png')) {
         throw FormatException('Edited Scan page ${index + 1} is invalid or oversized.');
       }
