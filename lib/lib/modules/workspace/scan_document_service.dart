@@ -144,6 +144,7 @@ class ScanDocumentService {
     final savedPageImages = <String>[];
     final imagePaths = (result.images ?? const <String>[]).take(pdf.pageCount);
     for (var index = 0; index < imagePaths.length; index++) {
+      String? retainedPagePath;
       try {
         final imageFile = File(imagePaths.elementAt(index));
         if (!await imageFile.exists()) {
@@ -159,16 +160,17 @@ class ScanDocumentService {
         }
         final pageCopy = File('${scansDirectory.path}/${fileName.replaceFirst('.pdf', '')}_page_${index + 1}.jpg');
         await pageCopy.writeAsBytes(imageBytes, flush: true);
-        savedPageImages.add(pageCopy.path);
+        retainedPagePath = pageCopy.path;
         final text = await PdfToDocumentService.recognizeImageBytes(
           imageBytes,
           sourceName: 'scan_page_${index + 1}.jpg',
         );
         recognizedPages.add(text.trim());
+        savedPageImages.add(retainedPagePath);
       } catch (_) {
         // Preserve the PDF and page alignment when any single page fails OCR.
         recognizedPages.add('');
-        savedPageImages.add('');
+        savedPageImages.add(retainedPagePath ?? '');
       }
     }
 
