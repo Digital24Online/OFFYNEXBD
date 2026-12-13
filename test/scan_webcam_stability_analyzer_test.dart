@@ -25,7 +25,7 @@ void main() {
     }
 
     test('arms only after the required consecutive stable frames', () {
-      final analyzer = ScanWebcamStabilityAnalyzer(requiredStableFrames: 3);
+      final analyzer = ScanWebcamStabilityAnalyzer(requiredStableFrames: 3, minimumStableDuration: Duration.zero);
       final still = frame();
       expect(analyzer.addBgraFrame(
         bytes: still, width: 24, height: 18, bytesPerRow: 96,
@@ -42,8 +42,27 @@ void main() {
       expect(analyzer.stableFrames, 3);
     });
 
+
+    test('requires both stable frames and the minimum stable duration', () async {
+      final analyzer = ScanWebcamStabilityAnalyzer(
+        requiredStableFrames: 2,
+        minimumStableDuration: const Duration(milliseconds: 20),
+      );
+      final still = frame();
+      expect(analyzer.addBgraFrame(
+        bytes: still, width: 24, height: 18, bytesPerRow: 96,
+      ), isFalse);
+      expect(analyzer.addBgraFrame(
+        bytes: still, width: 24, height: 18, bytesPerRow: 96,
+      ), isFalse);
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+      expect(analyzer.addBgraFrame(
+        bytes: still, width: 24, height: 18, bytesPerRow: 96,
+      ), isTrue);
+    });
+
     test('resets the stability counter when the scene moves', () {
-      final analyzer = ScanWebcamStabilityAnalyzer(requiredStableFrames: 2);
+      final analyzer = ScanWebcamStabilityAnalyzer(requiredStableFrames: 2, minimumStableDuration: Duration.zero);
       final still = frame();
       analyzer.addBgraFrame(
         bytes: still, width: 24, height: 18, bytesPerRow: 96,
