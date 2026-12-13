@@ -18,6 +18,7 @@ class PortableWorkspaceBackupService {
     final names = <String>{};
     var manifestCount = 0;
     const imageExtensions = {'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'};
+    const scanPageExtensions = {'jpg', 'jpeg', 'png', 'bmp'};
     for (final file in archive.files) {
       final name = file.name;
       if (!names.add(name)) {
@@ -52,7 +53,7 @@ class PortableWorkspaceBackupService {
       if (isPdf && extension != 'pdf') {
         throw const FormatException('Portable backup scan extension is invalid.');
       }
-      if (isScanPage && !imageExtensions.contains(extension)) {
+      if (isScanPage && !scanPageExtensions.contains(extension)) {
         throw const FormatException('Portable backup scan page extension is invalid.');
       }
       if (file.size <= 0) {
@@ -108,7 +109,9 @@ class PortableWorkspaceBackupService {
       final extension = canonical.split('.').last.toLowerCase();
       final allowed = kind == 'scan-pdfs'
           ? const {'pdf'}
-          : const {'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'};
+          : kind == 'scan-page-images'
+              ? const {'jpg', 'jpeg', 'png', 'bmp'}
+              : const {'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'};
       if (!allowed.contains(extension)) {
         throw FormatException('Unsupported $kind asset type: $extension');
       }
@@ -234,6 +237,7 @@ class PortableWorkspaceBackupService {
       final dot = name.lastIndexOf('.');
       final extension = dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
       const imageExtensions = {'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'};
+      const scanPageExtensions = {'jpg', 'jpeg', 'png', 'bmp'};
       final validName = name.startsWith('asset_') &&
           dot > 6 &&
           int.tryParse(name.substring(6, dot)) != null;
@@ -244,7 +248,7 @@ class PortableWorkspaceBackupService {
       if (isPdf && extension != 'pdf') {
         throw const FormatException('Portable backup PDF path has an invalid extension.');
       }
-      if (isScanPage && !imageExtensions.contains(extension)) {
+      if (isScanPage && !scanPageExtensions.contains(extension)) {
         throw const FormatException('Portable backup scan page path has an invalid extension.');
       }
       if (archivePath.contains('..') ||
