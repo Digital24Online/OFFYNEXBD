@@ -742,6 +742,11 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                   : 'A Writer document still references this PDF. The source file was kept.'),
             ));
           }
+        } else if (widget.module == 'Scan') {
+          // Only remove PDFs inside OFFYNEXBD's managed Scan directory.
+          // Imported or corrupted metadata must never authorize deleting an
+          // arbitrary file elsewhere on the device.
+          await ScanDocumentService.deleteManagedScanPdf(path);
         } else {
           final file = File(path);
           if (await file.exists()) {
