@@ -172,15 +172,20 @@ class ScanDocumentService {
         recognizedPages.add('');
         continue;
       }
-      final pageFile = File('${scansDirectory.path}/OFFYNEXBD_Scan_$stamp_page_${index + 1}.jpg');
-      await pageFile.writeAsBytes(bytes, flush: true);
-      pagePaths.add(pageFile.path);
       try {
-        recognizedPages.add((await PdfToDocumentService.recognizeImageBytes(
-          bytes,
-          sourceName: 'scan_page_${index + 1}.jpg',
-        )).trim());
+        final pageFile = File('${scansDirectory.path}/OFFYNEXBD_Scan_$stamp_page_${index + 1}.jpg');
+        await pageFile.writeAsBytes(bytes, flush: true);
+        pagePaths.add(pageFile.path);
+        try {
+          recognizedPages.add((await PdfToDocumentService.recognizeImageBytes(
+            bytes,
+            sourceName: 'scan_page_${index + 1}.jpg',
+          )).trim());
+        } catch (_) {
+          recognizedPages.add('');
+        }
       } catch (_) {
+        pagePaths.add('');
         recognizedPages.add('');
       }
     }
