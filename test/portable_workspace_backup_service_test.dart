@@ -292,4 +292,42 @@ void main() {
   });
 
 
+
+  test('portable backup rejects a PageImages symlink that escapes Scans', () async {
+    final root = await Directory.systemTemp.createTemp('offynex-portable-page-symlink-');
+    try {
+      final scans = Directory('${root.path}/scans');
+      final outside = Directory('${root.path}/outside');
+      await scans.create(recursive: true);
+      await outside.create(recursive: true);
+      final externalPage = File('${outside.path}/page.png');
+      await externalPage.writeAsBytes([
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+        1, 2,
+      ]);
+      try {
+        await Link('${scans.path}/PageImages').create(outside.path);
+      } on FileSystemException {
+        return; // Symlink creation may be unavailable on locked-down hosts.
+      }
+      await expectLater(
+        PortableWorkspaceBackupService.exportArchive({
+          'offynex_workspace_scan_v1': jsonEncode([
+            {
+              'id': 'scan-symlink',
+              'pageImagePaths': [externalPage.path],
+            },
+          ]),
+        },
+          writerImageDirectory: Directory('${root.path}/images'),
+          scanDirectory: scans,
+        ),
+        throwsA(isA<StateError>()),
+      );
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
+
+
 }
