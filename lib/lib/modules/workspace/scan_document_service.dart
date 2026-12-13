@@ -85,6 +85,66 @@ class ScanDocumentService {
       .where((page) => page.isNotEmpty)
       .join('\n\n');
 
+  /// Imports one image as a one-page scan on platforms without ML Kit capture.
+  /// OCR failure does not discard the original page or its generated PDF.
+  static Future<ScanCaptureResult> captureImageBytes(
+    Uint8List imageBytes, {
+    required String sourceName,
+  }) async {
+    if (imageBytes.isEmpty || imageBytes.length > 30 * 1024 * 1024) {
+      throw const FormatException('Image must be between 1 byte and 30 MB.');
+    }
+    final extension = sourceName.split('.').last.toLowerCase();
+    const allowed = {'jpg', 'jpeg', 'png', 'webp', 'bmp', 'tif', 'tiff'};
+    if (!allowed.contains(extension)) {
+      throw const FormatException('Unsupported scan image type.');
+    }
+    final documents = await getApplicationDocumentsDirectory();
+    final scansDirectory = Directory('${documents.path}/OFFYNEXBD/Scans');
+    await scansDirectory.create(recursive: true);
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final baseName = 'OFFYNEXBD_Scan_$stamp';
+    final pageFile = File('${scansDirectory.path}/${baseName}_page.$extension');
+    await pageFile.writeAsBytes(imageBytes, flush: true);
+
+    final pdf = pw.Document();
+    final image = pw.MemoryImage(imageBytes);
+    pdf.addPage(pw.Page(
+      pageFormat: PdfPageFormat.a4,
+      margin: pw.EdgeInsets.zero,
+      build: (_) => pw.Center(
+        child: pw.Image(image, fit: pw.BoxFit.contain),
+      ),
+    ));
+    final pdfBytes = Uint8List.fromList(await pdf.save());
+    if (pdfBytes.isEmpty || pdfBytes.length > maxPdfBytes) {
+      await pageFile.delete();
+      throw const FormatException('Generated scan PDF is empty or exceeds 50 MB.');
+    }
+    final fileName = '$baseName.pdf';
+    final pdfFile = File('${scansDirectory.path}/$fileName');
+    await pdfFile.writeAsBytes(pdfBytes, flush: true);
+
+    var recognizedText = '';
+    try {
+      recognizedText = await PdfToDocumentService.recognizeImageBytes(
+        imageBytes,
+        sourceName: sourceName,
+      );
+    } catch (_) {
+      // The original page and PDF remain available when platform OCR is absent.
+    }
+    return ScanCaptureResult(
+      pdfBytes: pdfBytes,
+      pdfPath: pdfFile.path,
+      fileName: fileName,
+      pageCount: 1,
+      recognizedText: recognizedText,
+      recognizedPages: List<String>.unmodifiable([recognizedText]),
+      pageImagePaths: List<String>.unmodifiable([pageFile.path]),
+    );
+  }
+
   static Future<ScanCaptureResult?> captureAndroid() async {
     if (!Platform.isAndroid) {
       throw UnsupportedError(
