@@ -63,6 +63,7 @@ typedef _ScanPageImageEdit = ({
   double contrast,
   bool blackAndWhite,
   bool removeShadows,
+  bool reduceGlare,
 });
 
 class _ScanPageImageEditorDialog extends StatefulWidget {
@@ -90,6 +91,7 @@ class _ScanPageImageEditorDialogState
   late final List<double> _contrast;
   late final List<bool> _blackAndWhite;
   late final List<bool> _removeShadows;
+  late final List<bool> _reduceGlare;
   int _pageIndex = 0;
 
   @override
@@ -105,6 +107,7 @@ class _ScanPageImageEditorDialogState
     _contrast = List<double>.filled(count, 1);
     _blackAndWhite = List<bool>.filled(count, false);
     _removeShadows = List<bool>.filled(count, false);
+    _reduceGlare = List<bool>.filled(count, false);
   }
 
   List<_ScanPageImageEdit> _result() => List.generate(
@@ -119,6 +122,7 @@ class _ScanPageImageEditorDialogState
           contrast: _contrast[index],
           blackAndWhite: _blackAndWhite[index],
           removeShadows: _removeShadows[index],
+          reduceGlare: _reduceGlare[index],
         ),
         growable: false,
       );
@@ -301,6 +305,19 @@ class _ScanPageImageEditorDialogState
                         () => _removeShadows[_pageIndex] = value ?? false,
                       ),
               title: Text(isBangla ? 'কাগজের ছায়া কমান' : 'Reduce paper shadows'),
+            ),
+            CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              value: _reduceGlare[_pageIndex],
+              onChanged: !imageAvailable
+                  ? null
+                  : (value) => setState(
+                        () => _reduceGlare[_pageIndex] = value ?? false,
+                      ),
+              title: Text(isBangla
+                  ? 'ছোট আলোর ঝলক কমান'
+                  : 'Reduce small glare spots'),
             ),
           ],
         ),
@@ -1284,6 +1301,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           contrast: edit.contrast,
           blackAndWhite: edit.blackAndWhite,
           removeShadows: edit.removeShadows,
+        reduceGlare: edit.reduceGlare,
+          reduceGlare: edit.reduceGlare,
         );
         final replacementPath = await ScanDocumentService.savePageImageCopy(
           transformed,
