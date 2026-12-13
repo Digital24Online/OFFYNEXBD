@@ -1920,3 +1920,11 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] Added desktop multi-image import and selectable Bengali-only, English-only or combined OCR paths.
 - [x] Registered camera and physical-scanner plugins for Windows/macOS; macOS camera and USB scanner entitlements are declared while App Sandbox remains enabled.
 - [ ] Native desktop scanner/camera hardware acceptance still requires Windows/macOS devices and drivers. Online Scan cloud synchronization remains unavailable without a configured backend.
+
+
+### Scan platform and image-boundary corrections — 2026-12-13
+- [x] Enforced the 20-megapixel header check before the Scan page editor decodes full-resolution image bytes; corrected the displayed limit message.
+- [x] Windows OCR now creates its temporary tessdata directory inside the cleanup-protected block and constrains the generated temporary image extension.
+- [x] Image-import Writer handoff now retains the selected OCR language instead of resetting it to Bengali+English.
+- [x] Added macOS camera and USB-device sandbox entitlements to both Debug/Profile and Release configurations; App Sandbox remains enabled.
+- [ ] Hardware permission, native scanner, and OCR runtime behavior still require platform-device acceptance; cloud synchronization requires a configured backend.
