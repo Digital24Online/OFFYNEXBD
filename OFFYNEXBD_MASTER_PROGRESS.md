@@ -1832,3 +1832,14 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - DOCX/ODT table import now rejects rich cell runs, paragraph styling, links, embedded images, lists and line breaks that the current plain-text cell model would otherwise flatten.
 - Existing uniform table border/fill/header formatting remains supported; unsupported per-cell content is preserved in the source file because import stops before committing a lossy document.
 - Added DOCX/ODT rich table-cell rejection regression cases. Tests remain unexecuted.
+
+
+## Scan module data-integrity refinement — 2026-12-13
+
+- [x] Scan-history deletion now checks the Writer document library before removing a captured PDF. A PDF still referenced by an OCR-created Writer document is retained, preventing a broken Writer attachment.
+- [x] Added focused regression coverage for exact-path Writer references, unrelated paths and missing paths.
+- [x] Updated the Scan module README to describe the actual Android ML Kit workflow, non-Android image-picker route, platform OCR limitations, local history/export/import/share/delete, portable backup coverage and the explicit absence of online Scan cloud sync.
+- [x] Scan PDF and Writer attachment paths continue to be included in the existing portable .offynex backup/restore workflow.
+- [ ] Remaining Scan implementation gaps: OCR text review/correction before Writer handoff, page-level reorder/delete/replace after capture, native camera capture parity on iOS/Windows/macOS, Windows OCR support, and online synchronization. Physical-device and Play-services acceptance also remains separate.
+- [ ] Analyze, automated tests, signing-key checks, CI, Android release build, APK signature verification and APK package verification were intentionally excluded from this source batch as directed.
+- Source commits: 30165725b94ce884b7e3ce10b35c31862da3b92a, 66291224abea4d3bdf6ba98276bba4d022f0e022, 505ba0f6852459c29011c186c386f07a200400f8, ec429cdadcac515efd60c8d7a41af0de5b21b6a7.
