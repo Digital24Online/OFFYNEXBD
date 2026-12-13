@@ -158,7 +158,8 @@ class PortableWorkspaceBackupService {
           throw StateError('A Scan PDF or page image must be stored directly in its managed folder.');
         }
       }
-      if (packaged.containsKey(canonical)) return packaged[canonical]!;
+      final assetKey = '$kind|$canonical';
+      if (packaged.containsKey(assetKey)) return packaged[assetKey]!;
       final extension = canonical.split('.').last.toLowerCase();
       final allowed = kind == 'writer-images'
           ? const {'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'}
@@ -194,7 +195,7 @@ class PortableWorkspaceBackupService {
       final archivePath = '$kind/asset_${++assetNumber}.$extension';
       archive.addFile(ArchiveFile(archivePath, bytes.length, bytes));
       final token = '$_assetPrefix$archivePath';
-      packaged[canonical] = token;
+      packaged[assetKey] = token;
       return token;
     }
 
