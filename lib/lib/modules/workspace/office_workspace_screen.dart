@@ -1622,7 +1622,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                   ? Icons.table_chart
                                   : widget.module == 'Fonts'
                                       ? Icons.text_fields
-                                      : Icons.auto_awesome),
+                                      : widget.module == 'Scan'
+                                          ? Icons.document_scanner_outlined
+                                          : Icons.auto_awesome),
                       title: Text(item['title']?.toString() ?? ''),
                       subtitle: Text(
                         widget.module == 'Scan'
