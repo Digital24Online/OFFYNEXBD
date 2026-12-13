@@ -1937,3 +1937,9 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] Added file-length consistency checks to Scan page add/replace pickers.
 - [ ] Existing-PDF pages without retained source images remain preview/print/share capable but cannot be individually cropped/reordered until page rasterization is available.
 - [ ] Online Scan cloud synchronization remains blocked on a configured backend; Windows Tesseract requires a local executable; macOS OCR still requires platform runtime acceptance.
+
+
+### Windows/macOS local OCR parity — 2026-12-13
+- [x] PDF image OCR and direct Scan image OCR now route through the local Tesseract CLI on both Windows and macOS, using bundled Bengali/English traineddata.
+- [x] macOS executable discovery checks common Homebrew/system locations and PATH; Windows checks PATH. No cloud OCR or image upload is used.
+- [ ] The Tesseract executable must be installed on the device. macOS process execution/file access remains subject to App Sandbox and must be accepted on a real macOS build.
