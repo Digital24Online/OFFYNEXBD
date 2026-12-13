@@ -1984,3 +1984,12 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 
 ### Superseding imported-PDF page-edit limitation — 2026-12-13
 - [x] The earlier note that imported-PDF pages without retained images could not be edited is superseded: all imported PDFs now attempt bounded full-page rasterization, and successful rasterization enables page editing with original page-size metadata. If rendering exceeds limits or fails, the original PDF remains intact and the UI reports that only preview/print/share are available.
+
+### Scan source implementation status consolidation — 2026-12-13
+
+- [x] Earlier Scan gaps for Windows/macOS native camera capture and Windows OCR are superseded by the later desktop webcam + stability-based auto-capture + document-boundary correction implementation, Windows WIA/macOS ImageCaptureCore scanner bridge, and local Windows/macOS Tesseract CLI OCR implementation.
+- [x] The earlier imported-PDF page-edit limitation is superseded: imported PDFs now attempt bounded full-page rasterization at 120 DPI, retain original page-size metadata and selectable text separately, and preserve the original PDF when rasterization fails or exceeds limits.
+- [x] Current source includes Android ML Kit, iOS VisionKit, Windows/macOS webcam and physical-scanner capture paths; multi-page PDF/image import, page editing, OCR review and Writer handoff; bounded file handling; local history/export/import/share/print/preview; and portable .offynex backup integration.
+- [ ] Online Scan cloud synchronization remains unimplemented because this repository has no configured OFFYNEXBD cloud backend, authentication/session contract or Scan sync API. Local portable backup is not cloud synchronization and must not be presented as such.
+- [ ] Real hardware acceptance remains external: Android/Google Play services, iOS VisionKit, Windows webcam/WIA and macOS webcam/ImageCaptureCore plus sandbox permissions require the corresponding physical devices, OS versions, drivers and permissions.
+- [ ] Analyze, automated Tests, Signing Key verification, CI, Android Release Build, APK Signature verification and APK Package verification remain excluded from this source batch as explicitly requested.
