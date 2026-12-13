@@ -26,7 +26,7 @@
 
 ## Desktop capture and page-image preservation
 
-Windows and macOS provide separate webcam and physical-scanner capture paths. Webcam pages can be captured one by one; physical scanners are discovered through the platform scanner bridge (Windows WIA / macOS ImageCaptureCore). Captured desktop pages can be cropped and rotated before PDF creation.
+Windows and macOS provide separate webcam and physical-scanner capture paths. Webcam pages can be captured one by one and are automatically checked for a document quadrilateral before perspective rectification; uncertain frames remain unchanged for manual crop/rotation. Physical scanners are discovered through the platform scanner bridge (Windows WIA / macOS ImageCaptureCore).
 
 Imported PDFs are retained byte-for-byte. Their pages are independently rasterized into managed PNG copies for page-level crop/rotation and OCR refresh. Portable workspace backup includes those page-image copies and restores them into the managed Scan image folder. Removing a Scan record or replacing an edited page image only removes files inside that managed folder.
 
@@ -52,7 +52,7 @@ Automatic desktop webcam edge detection and perspective rectification are implem
 - Scan correction dialogs validate stored page counts against the 1–50 page limit and normalize confidence values, preventing corrupt workspace metadata from allocating unbounded page-editor state or showing invalid confidence.
 
 - Desktop webcam and imported PDF page-image editing now expose per-page brightness, contrast and monochrome document enhancement alongside crop and rotation. Values are range-checked and applied before the edited PNG is archived and OCR is refreshed. Android/iOS native capture retains platform document-scanner filters/crop behavior.
-- Manual broad-shadow flattening is now available using a blurred paper-background estimate; it is not a substitute for glare reconstruction or robust uneven-light correction. Automatic desktop webcam edge detection/perspective correction remains outstanding.
+- Manual broad-shadow flattening is available using a blurred paper-background estimate; it is not a substitute for glare reconstruction or robust uneven-light correction. Desktop webcam edge detection and perspective correction now have a conservative automatic path with manual-crop fallback.
 
 - The manual shadow correction keeps the original page dimensions and is applied only to the derived edited image; the archived source PDF remains byte-for-byte unchanged.
 
