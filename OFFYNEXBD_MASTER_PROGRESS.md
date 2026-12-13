@@ -1896,3 +1896,11 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] Scan page add/replace and gallery image import reject files outside the 30 MB limit before reading their contents.
 - [x] Portable backup export checks each source asset's size against the remaining 100 MB expanded budget before reading it, and rejects files that change during the read.
 - [ ] Analyze, automated tests, signing-key checks, CI, Android release build, APK signature verification and APK package verification remain intentionally excluded. Physical-device scan acceptance remains for the user to perform.
+
+
+### Windows OCR local-engine follow-up — 2026-12-13
+- [x] Added a Windows OCR route using the bundled Bengali/English Tesseract traineddata with a locally installed `tesseract` executable found on PATH. No paid cloud OCR service or network upload is required.
+- [x] PDF image OCR and direct image-to-Scan OCR now use the Windows CLI route; missing executable produces an explicit setup error rather than silently reporting OCR success.
+- [x] Windows OCR page images are bounded to 30 MB before processing. The Tesseract executable itself is not bundled, so this capability requires the user/device to install Tesseract OCR.
+- [ ] Windows/macOS native camera capture and online Scan cloud synchronization still require platform/backend implementation. Physical-device acceptance remains the user's test.
+- [ ] Analyze, Tests, Signing Key verification, CI, Android Release Build, APK Signature verification and APK Package verification remain intentionally excluded.
