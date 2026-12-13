@@ -57,6 +57,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
   bool _busy = false;
+  String _scanOcrLanguage = 'ben+eng';
   bool _workspaceDataBlocked = false;
   String? _workspaceRecoveryKey;
   String _searchQuery = '';
@@ -1014,6 +1015,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       final captured = await ScanDocumentService.captureImageBytes(
         bytes,
         sourceName: file.name,
+        ocrLanguage: _scanOcrLanguage,
       );
       final now = DateTime.now().toIso8601String();
       final scanRecord = <String, dynamic>{
@@ -2179,6 +2181,33 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                         ],
                       ),
                     ),
+                  ),
+                if (widget.module == 'Scan')
+                  DropdownButtonFormField<String>(
+                    initialValue: _scanOcrLanguage,
+                    decoration: InputDecoration(
+                      labelText: _bn ? 'OCR ভাষা' : 'OCR language',
+                      border: const OutlineInputBorder(),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'ben+eng',
+                        child: Text(_bn ? 'বাংলা + English' : 'Bengali + English'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'ben',
+                        child: Text(_bn ? 'শুধু বাংলা' : 'Bengali only'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'eng',
+                        child: Text(_bn ? 'শুধু English' : 'English only'),
+                      ),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (value) {
+                            if (value != null) setState(() => _scanOcrLanguage = value);
+                          },
                   ),
                 if (widget.module == 'Scan')
                   FilledButton.icon(
