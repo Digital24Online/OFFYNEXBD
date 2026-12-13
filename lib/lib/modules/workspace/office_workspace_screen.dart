@@ -1870,7 +1870,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                       title: Text(item['title']?.toString() ?? ''),
                       subtitle: Text(
                         widget.module == 'Scan'
-                            ? '${_bn ? 'পৃষ্ঠা' : 'Pages'}: ${item['pageCount'] ?? '—'} • ${item['content']?.toString().trim().isNotEmpty == true ? item['content'] : (_bn ? 'OCR লেখা পাওয়া যায়নি' : 'No OCR text detected')}'
+                            ? '${_bn ? 'পৃষ্ঠা' : 'Pages'}: ${item['pageCount'] ?? '—'} • ${item['content']?.toString().trim().isNotEmpty == true ? item['content'] : (_bn ? 'OCR লেখা পাওয়া যায়নি' : 'No OCR text detected')}${item['ocrReviewOutOfDate'] == true ? (_bn ? ' • পৃষ্ঠা বদলেছে—OCR পুনরায় যাচাই করুন' : ' • Pages changed—review OCR again') : ''}'
                             : item['content']?.toString() ?? '',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
