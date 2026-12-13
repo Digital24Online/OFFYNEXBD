@@ -1159,7 +1159,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         autoStatus = _bn ? 'Capture ব্যর্থ হয়েছে।' : 'Capture failed.';
       } finally {
         captureBusy = false;
-        if (refresh != null) refresh(() {});
+        refresh(() {});
       }
     }
 
