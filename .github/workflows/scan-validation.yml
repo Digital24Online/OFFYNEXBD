@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'lib/lib/modules/workspace/office_workspace_screen.dart'
       - 'lib/lib/modules/workspace/scan_*.dart'
       - 'lib/lib/modules/workspace/scan_document_service.dart'
       - 'test/scan_*_test.dart'
