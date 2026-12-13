@@ -85,7 +85,7 @@ class ScanDocumentService {
         decoded.height < 1 ||
         decoded.width > 20000 ||
         decoded.height > 20000 ||
-        decoded.width * decoded.height > 100000000) {
+        decoded.width * decoded.height > 40000000) {
       throw const FormatException('Image is invalid or exceeds supported dimensions.');
     }
     final normalized = Uint8List.fromList(img.encodeJpg(decoded, quality: 90));
