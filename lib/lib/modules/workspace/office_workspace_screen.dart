@@ -533,8 +533,8 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                 height != null &&
                 width.isFinite &&
                 height.isFinite &&
-                width >= 18 &&
-                height >= 18 &&
+                width >= 72 &&
+                height >= 72 &&
                 width <= 1440 &&
                 height <= 1440
             ? {'width': width, 'height': height}
