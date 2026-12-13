@@ -16,6 +16,20 @@ class PortableWorkspaceBackupService {
   static const int maxFiles = 2000;
   static const String _assetPrefix = 'offynex-asset://';
 
+  static bool _samePath(String first, String second) => Platform.isWindows
+      ? first.toLowerCase() == second.toLowerCase()
+      : first == second;
+
+  static Future<String> _resolveDirectDirectoryRoot(Directory directory) async {
+    final root = await directory.resolveSymbolicLinks();
+    final expectedParent = await directory.parent.resolveSymbolicLinks();
+    final actualParent = await Directory(root).parent.resolveSymbolicLinks();
+    if (!_samePath(expectedParent, actualParent)) {
+      throw StateError('A portable backup directory resolves outside its configured parent.');
+    }
+    return root;
+  }
+
   static void _validateArchiveEntries(Archive archive) {
     final names = <String>{};
     var manifestCount = 0;
@@ -74,8 +88,8 @@ class PortableWorkspaceBackupService {
   }) async {
     await writerImageDirectory.create(recursive: true);
     await scanDirectory.create(recursive: true);
-    final writerRoot = await writerImageDirectory.resolveSymbolicLinks();
-    final scanRoot = await scanDirectory.resolveSymbolicLinks();
+    final writerRoot = await _resolveDirectDirectoryRoot(writerImageDirectory);
+    final scanRoot = await _resolveDirectDirectoryRoot(scanDirectory);
     final data = Map<String, Object?>.from(source);
     final archive = Archive();
     final packaged = <String, String>{};
@@ -287,6 +301,8 @@ class PortableWorkspaceBackupService {
     final data = WorkspaceBackupCodec.decode(utf8.decode(manifestBytes, allowMalformed: false));
     await writerImageDirectory.create(recursive: true);
     await scanDirectory.create(recursive: true);
+    final writerRoot = await _resolveDirectDirectoryRoot(writerImageDirectory);
+    final scanRoot = await _resolveDirectDirectoryRoot(scanDirectory);
     final restored = <String, String>{};
     final createdFiles = <File>[];
     final stamp = DateTime.now().microsecondsSinceEpoch;
@@ -351,19 +367,18 @@ class PortableWorkspaceBackupService {
               : scanDirectory;
       await directory.create(recursive: true);
       final canonicalDirectory = await directory.resolveSymbolicLinks();
+      if (isImage && !_samePath(canonicalDirectory, writerRoot)) {
+        throw const FormatException('Portable Writer image restore folder is not the managed image directory.');
+      }
       if (!isImage) {
-        final canonicalScanRoot = await scanDirectory.resolveSymbolicLinks();
-        bool samePath(String first, String second) => Platform.isWindows
-            ? first.toLowerCase() == second.toLowerCase()
-            : first == second;
-        if (isPdf && !samePath(canonicalDirectory, canonicalScanRoot)) {
+        if (isPdf && !_samePath(canonicalDirectory, scanRoot)) {
           throw const FormatException('Portable Scan PDF restore folder is not the managed Scans directory.');
         }
         if (isScanPageImage) {
           final pageParent = await Directory(canonicalDirectory)
               .parent
               .resolveSymbolicLinks();
-          if (!samePath(pageParent, canonicalScanRoot)) {
+          if (!_samePath(pageParent, scanRoot)) {
             throw const FormatException('Portable Scan page-image restore folder escapes the managed Scans directory.');
           }
         }
