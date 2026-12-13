@@ -45,12 +45,11 @@ permission directly.
   pages can be captured in one session; gallery multi-image import is also
   supported on desktop.
 - OCR uses the bundled Bengali and English Tesseract language data. Android and
-  iOS use the Tesseract Flutter plugin. macOS uses the host Tesseract CLI and
-  depends on a compatible local installation/entitlement setup; the current
-  macOS app is sandboxed, so OCR availability must be confirmed on a real macOS
-  build. Windows uses the bundled language data with an installed Tesseract CLI
-  executable on PATH; the executable itself is not bundled, and the app reports
-  a clear setup error when it cannot be found.
+  iOS use the Tesseract Flutter plugin. Windows and macOS use a locally installed
+  Tesseract CLI; macOS checks common Homebrew/system locations and PATH, while
+  Windows checks PATH. The executable itself is not bundled. The macOS app stays
+  sandboxed, so process-launch and file-access behavior still needs real-device
+  acceptance; a clear setup/runtime error is shown if local OCR cannot run.
 - Android ML Kit and iOS VisionKit provide native document edge detection and
   perspective correction. Desktop webcam capture uses a conservative local
   document-boundary detector and stability-based auto-capture; physical scanner
@@ -92,5 +91,5 @@ search/export/import/share/delete, page add/reorder/rotate/crop/replace/delete, 
 shadow/glare cleanup, existing-PDF import, and portable backup integration are
 implemented in source. Edited pages are re-encoded as bounded JPEG files to keep
 storage and OCR input sizes controlled. Windows OCR requires an
-installed Tesseract CLI. Online Scan cloud synchronization remains unimplemented.
+installed Tesseract CLI on Windows and macOS. Online Scan cloud synchronization remains unimplemented.
 Manual physical-device validation is separate from source implementation.
