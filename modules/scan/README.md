@@ -1,7 +1,7 @@
 # OFFYNEX Scan — implementation and completion specification
 
 ## Current implemented foundation
-- Android uses Google ML Kit Document Scanner for automatic capture, edge detection/crop, perspective correction, rotation, filters/cleanup and multi-page PDF output (up to 50 pages per session).
+- Android uses Google ML Kit Document Scanner for automatic capture, edge detection/crop, perspective correction, rotation, filters/cleanup and multi-page PDF output (up to 50 pages per session). Captured page images are also copied into the managed Scan image folder so each page remains independently editable after the capture session.
 - iOS offers Apple's VisionKit document camera for automatic document-boundary detection, perspective correction and multi-page capture, plus a separate Photos image-import option.
 - Windows and macOS now expose both desktop webcam capture and physical USB/flatbed scanner discovery/capture. Webcam capture uses the desktop camera plugin; physical scanners use Windows WIA and macOS ImageCaptureCore. macOS camera and USB entitlements are enabled while App Sandbox remains enabled.
 - Windows, macOS and iOS OCR use in-process Tesseract FFI rather than a shell command. Bengali and English trained-data files are copied into the app-owned documents container. The same FFI engine supplies page-level word-confidence averages from hOCR; confidence is left unavailable when the engine does not return valid word scores. Android retains its existing OCR engine to preserve minSdk 24 because the published FFI plugin declares minSdk 31; Android confidence is therefore unavailable rather than fabricated.
@@ -37,7 +37,7 @@ The in-process Flusseract engine uses bundled Bengali and English traineddata in
 ## Integrated Scan integrity hardening — 2026-12-12
 
 - Imported PDFs are structurally validated and their real page count is read before the page-image/OCR pipeline. The pipeline is capped at the supported 50-page limit before allocating per-page image slots or rasterizing pages; the conversion page count is cross-checked against the source count.
-- Android OCR iterates only over available page images up to the PDF's actual page count. Returned page text and confidence arrays are normalized to exactly the PDF page count, and combined text is built from the normalized list.
+- Android OCR iterates only over available page images up to the PDF's actual page count. Returned page text and confidence arrays are normalized to exactly the PDF page count, and combined text is built from the normalized list. Native scanner page images are preserved as separate managed PNG copies for subsequent per-page editing.
 - Desktop physical-scanner output is checked for non-zero dimensions, maximum dimensions/pixel count and the 30 MB encoded-page limit before it enters the shared Scan flow.
 - Failed page-image edits remove newly generated replacement images when the Scan record was not committed. Once committed, new images are retained and superseded originals are deleted only after linked Writer synchronization succeeds.
 - Managed Scan PDF cleanup now has a path-containment guard: only canonical PDF files within OFFYNEXBD's managed Scans directory are eligible for deletion; external paths and symlink escapes are retained.
@@ -63,3 +63,6 @@ Automatic desktop webcam edge detection and perspective rectification are implem
 
 
 - Desktop webcam frames are downsampled for bounded edge analysis, checked for a plausible convex page quadrilateral, and rectified with a perspective homography. The full-resolution source capture remains in the temporary cleanup set; a corrected derivative is used only when detection succeeds. Frames without a reliable boundary are not destructively cropped and remain available to the manual crop editor.
+
+
+- Android native document-scanner output now archives each available page image as an independent managed PNG copy, aligned to the actual PDF page count. OCR remains best-effort and the original scanner-generated PDF is saved first; a failed/oversized image derivative does not discard the PDF or block OCR.
