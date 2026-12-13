@@ -125,7 +125,8 @@ class PortableWorkspaceBackupService {
       final pageDirectory = Directory(
         '${scanRoot}${Platform.pathSeparator}PageImages',
       );
-      if (await pageDirectory.exists()) {
+      if ((kind == 'writer-images' || kind == 'scan-page-images') &&
+          await pageDirectory.exists()) {
         pageImageRoot = await pageDirectory.resolveSymbolicLinks();
         final scanPrefix = scanRoot.endsWith(Platform.pathSeparator)
             ? scanRoot
@@ -140,7 +141,7 @@ class PortableWorkspaceBackupService {
       }
       var assetKind = kind;
       if (kind == 'writer-images' && pageImageRoot != null) {
-        final sourceParent = await file.parent.resolveSymbolicLinks();
+        final sourceParent = await File(canonical).parent.resolveSymbolicLinks();
         final sourceExtension = canonical.split('.').last.toLowerCase();
         if (_samePath(sourceParent, pageImageRoot) && sourceExtension == 'png') {
           // Writer may embed a Scan page image. Package it once as a Scan
@@ -167,7 +168,7 @@ class PortableWorkspaceBackupService {
         throw StateError('A local OFFYNEXBD asset is outside its managed folder.');
       }
       if (assetKind != 'writer-images') {
-        final parent = await file.parent.resolveSymbolicLinks();
+        final parent = await File(canonical).parent.resolveSymbolicLinks();
         if (!_samePath(parent, root)) {
           throw StateError('A Scan PDF or page image must be stored directly in its managed folder.');
         }
@@ -181,7 +182,7 @@ class PortableWorkspaceBackupService {
               ? const {'png'}
               : const {'pdf'};
       if (!allowed.contains(extension)) {
-        throw FormatException('Unsupported $kind asset type: $extension');
+        throw FormatException('Unsupported $assetKind asset type: $extension');
       }
       // Check size before readAsBytes so a single huge local file cannot force
       // an unbounded allocation during backup creation.
