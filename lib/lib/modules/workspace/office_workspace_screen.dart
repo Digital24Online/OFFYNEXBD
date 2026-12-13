@@ -1097,7 +1097,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         'source': 'image_import_scan',
         'scanPdfPath': captured.pdfPath,
         'pageCount': captured.pageCount,
-        'ocrLanguage': 'ben+eng',
+        'ocrLanguage': _scanOcrLanguage,
         'ocrAvailable': captured.recognizedText.trim().isNotEmpty,
       };
       final updatedScans = [scanRecord, ..._items];
