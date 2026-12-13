@@ -799,6 +799,17 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           ),
           actions: [
             TextButton(
+              onPressed: () {
+                final latestOcr = item['ocrPages'] is List
+                    ? ScanDocumentService.combineRecognizedPages(
+                        (item['ocrPages'] as List).map((value) => value.toString()),
+                      )
+                    : '';
+                if (latestOcr.trim().isNotEmpty) controller.text = latestOcr;
+              },
+              child: Text(_bn ? 'সর্বশেষ OCR নিন' : 'Use latest OCR'),
+            ),
+            TextButton(
               onPressed: () => Navigator.pop(dialogContext),
               child: Text(_bn ? 'বাতিল' : 'Cancel'),
             ),
