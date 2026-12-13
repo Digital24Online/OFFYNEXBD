@@ -165,7 +165,7 @@ void main() {
     } finally {
       await root.delete(recursive: true);
     }
-  }, timeout: const Timeout(Duration(seconds: 30)));
+  });
 
   testWidgets('Forms collects answers for each newline-separated question and shows responses',
       (tester) async {
