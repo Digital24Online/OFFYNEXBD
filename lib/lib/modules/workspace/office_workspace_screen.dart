@@ -2087,7 +2087,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                               stabilityAnalyzer.reset();
                               await controller.startImageStream((CameraImage frame) async {
                                 if (!autoCaptureEnabled || captureInProgress) return;
-                                if (frame.format.raw.toUpperCase() != 'BGRA' ||
+                                if (frame.format.raw.toString().toUpperCase() != 'BGRA' ||
                                     frame.planes.isEmpty) {
                                   autoCaptureEnabled = false;
                                   if (controller.value.isStreamingImages) {
