@@ -13,6 +13,7 @@ class ScanCaptureResult {
     required this.fileName,
     required this.pageCount,
     required this.recognizedText,
+    required this.recognizedPages,
   });
 
   final Uint8List pdfBytes;
@@ -20,6 +21,8 @@ class ScanCaptureResult {
   final String fileName;
   final int pageCount;
   final String recognizedText;
+  /// OCR text in capture order; an empty entry preserves a page with failed OCR.
+  final List<String> recognizedPages;
 }
 
 /// Android's native ML Kit document scanner: auto capture, edge detection,
@@ -101,9 +104,13 @@ class ScanDocumentService {
     final imagePaths = result.images ?? const <String>[];
     for (var index = 0; index < imagePaths.length; index++) {
       final imageFile = File(imagePaths[index]);
-      if (!await imageFile.exists()) continue;
+      if (!await imageFile.exists()) {
+        recognizedPages.add('');
+        continue;
+      }
       final imageBytes = await imageFile.readAsBytes();
       if (imageBytes.isEmpty || imageBytes.length > 30 * 1024 * 1024) {
+        recognizedPages.add('');
         continue;
       }
       try {
@@ -111,9 +118,10 @@ class ScanDocumentService {
           imageBytes,
           sourceName: 'scan_page_${index + 1}.jpg',
         );
-        if (text.trim().isNotEmpty) recognizedPages.add(text.trim());
+        recognizedPages.add(text.trim());
       } catch (_) {
-        // Keep the captured PDF even if OCR fails on an individual page.
+        // Keep the captured PDF and page alignment even if OCR fails.
+        recognizedPages.add('');
       }
     }
 
@@ -123,6 +131,7 @@ class ScanDocumentService {
       fileName: fileName,
       pageCount: pdf.pageCount,
       recognizedText: combineRecognizedPages(recognizedPages),
+      recognizedPages: List<String>.unmodifiable(recognizedPages),
     );
   }
 }
