@@ -1847,3 +1847,13 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [ ] Remaining Scan implementation gaps: page-level reorder/delete/replace after capture, native camera capture parity on iOS/Windows/macOS, Windows OCR support, and online synchronization. Physical-device and Play-services acceptance also remains separate.
 - [ ] Analyze, automated tests, signing-key checks, CI, Android release build, APK signature verification and APK package verification were intentionally excluded from this source batch as directed.
 - Source commits: 30165725b94ce884b7e3ce10b35c31862da3b92a, 66291224abea4d3bdf6ba98276bba4d022f0e022, 505ba0f6852459c29011c186c386f07a200400f8, ec429cdadcac515efd60c8d7a41af0de5b21b6a7.
+
+
+### Scan follow-up implementation — 2026-12-13 (continued)
+- [x] Retained OCR text per page in capture order, including empty slots for pages whose image is missing, oversized or fails OCR; page processing is isolated so one failed page does not discard the saved PDF.
+- [x] Enforced the native scanner's 1–50 page output bound and aligned OCR image processing to the PDF page count.
+- [x] Scan workspace now distinguishes Android native document capture from non-Android image-picker OCR in its action label and displays page count/OCR status in saved records.
+- [x] Scan JSON export is explicitly metadata-only. Import removes stale device-local PDF paths when the referenced file is unavailable; the portable .offynex backup remains the PDF-preserving cross-device transfer route.
+- [x] Portable backup regression coverage now verifies that a PDF shared by a Scan history record and a Writer document is restored to one common path.
+- [ ] The added/updated regression sources remain unexecuted because Analyze and Tests were explicitly excluded from this batch.
+- Latest Scan source commit: b7b23aa8a24380eb23ea9d5b00aaa07791786c75.
