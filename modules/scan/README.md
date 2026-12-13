@@ -11,9 +11,9 @@
 - The page editor provides optional small specular-highlight reduction when nearby darker pixels allow a conservative local estimate; large or fully clipped glare regions cannot be reconstructed.
 - OCR language can be selected as Bengali + English, Bengali only or English only. Scan records support editable names, up to 20 tags, and search across tags, title and OCR text.
 
-## Remaining implementation
+## Desktop webcam implementation and remaining acceptance
 - Desktop webcam capture now attempts conservative document-edge detection and four-corner perspective rectification before the shared page editor. Low-contrast, incomplete or ambiguous frames are preserved unchanged and continue through the existing manual crop/rotation path.
-- Verify scanner discovery, first-run permissions, cancellation, device disconnection and failure behavior on real Windows WIA and macOS ImageCaptureCore scanners, plus real desktop webcams.
+- Desktop webcam capture still uses a user-triggered shutter; continuous frame-stability-based automatic capture is not implemented. Verify scanner discovery, first-run permissions, cancellation, device disconnection and failure behavior on real Windows WIA and macOS ImageCaptureCore scanners, plus real desktop webcams.
 - Confirm FFI OCR initialization and Bengali/English quality on physical Android, iOS, Windows and macOS devices. The fallback OCR path may return text without a confidence score.
 - Benchmark Bengali/English OCR for clean, skewed, low-light, multi-column and small-print samples on physical devices; tune confidence display and image processing from measured samples.
 - Ensure source images/PDFs are preserved until user confirms deletion; test interrupted writes, storage-full errors, large files and cleanup of derived page images. Scan PDF writes use staged files and atomic rename, and Writer-linked PDFs are retained when a scan record is deleted.
