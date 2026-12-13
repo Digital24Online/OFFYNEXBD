@@ -92,3 +92,4 @@ Desktop webcam edge detection, perspective rectification, manual fallback and op
 - Scan page-image editing now resolves each stored image to its canonical file inside the managed PageImages directory before reading it; missing, external or symlink-escaped paths are treated as unavailable pages.
 - High-resolution Scan page crop/rotation/enhancement and webcam perspective correction now run in background isolates so image processing does not monopolize the Flutter UI thread.
 - The iOS VisionKit bridge now releases its retained scanner coordinator after success, cancellation or failure, avoiding a stale coordinator being held for the rest of the app session.
+- Shared Scan PDF/page-image reference detection now follows Windows/macOS case-insensitive filesystem semantics, preventing cleanup from removing a file still referenced with different path casing.
