@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -77,6 +78,44 @@ void main() {
     final documents = jsonDecode(prefs.getString('offynex_writer_documents')!) as List;
     expect(documents.single['content'], [{'insert': 'সংশোধিত বাংলা লেখা\n'}]);
     expect(documents.single['scanPdfPath'], scanPath);
+  });
+
+  testWidgets('Scan deletion retains PDF when Writer reference data is damaged', (tester) async {
+    final root = await Directory.systemTemp.createTemp('offynex-scan-reference-');
+    final pdf = File('${root.path}/scan.pdf');
+    await pdf.writeAsBytes([37, 80, 68, 70, 45, 49, 46, 55]);
+    try {
+      SharedPreferences.setMockInitialValues({
+        'offynex_workspace_scan_v1': jsonEncode([
+          {
+            'id': 'scan-1',
+            'title': 'Scanned document',
+            'content': 'OCR text',
+            'updatedAt': '2026-12-13T10:00:00Z',
+            'scanPdfPath': pdf.path,
+            'pageCount': 1,
+          },
+        ]),
+        'offynex_writer_documents': '{malformed writer library',
+      });
+      await tester.pumpWidget(const MaterialApp(
+        home: OfficeWorkspaceScreen(module: 'Scan', isBangla: false),
+      ));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete').last);
+      await tester.pumpAndSettle();
+
+      expect(await pdf.exists(), isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      final scans = jsonDecode(prefs.getString('offynex_workspace_scan_v1')!) as List;
+      expect(scans, isEmpty);
+      expect(prefs.getString('offynex_writer_documents'), '{malformed writer library');
+    } finally {
+      await root.delete(recursive: true);
+    }
   });
 
   testWidgets('Forms collects answers for each newline-separated question and shows responses',
