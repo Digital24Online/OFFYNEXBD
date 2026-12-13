@@ -31,10 +31,15 @@ permission directly.
 - iOS uses Apple's VisionKit document camera for native multi-page capture,
   automatic document detection/cropping and PDF output. iOS enforces the same
   50-page, 30 MB-per-page-image, 50 MB combined retained JPEG and 50 MB PDF
-  bounds before returning scan data to Flutter. Windows, macOS and other
-  non-iOS/non-Android targets can import a selected image into Scan history as a
-  one-page PDF. macOS and Windows do not yet have native camera capture. Windows
-  can run OCR when the Tesseract executable is installed and available on PATH.
+  bounds before returning scan data to Flutter.
+- Windows and macOS support webcam capture through the desktop camera plugin,
+  with manual capture and stability-based auto-capture. A conservative document
+  edge detector attempts perspective correction; if it cannot confidently find
+  the page, the original photo remains available.
+- Windows WIA and macOS ImageCaptureCore physical USB/flatbed scanner discovery
+  and page capture are available through the desktop scanner plugin. Multiple
+  pages can be captured in one session; gallery multi-image import is also
+  supported on desktop.
 - OCR uses the bundled Bengali and English Tesseract language data. Android and
   iOS use the Tesseract Flutter plugin. macOS uses the host Tesseract CLI and
   depends on a compatible local installation/entitlement setup; the current
@@ -43,7 +48,9 @@ permission directly.
   executable on PATH; the executable itself is not bundled, and the app reports
   a clear setup error when it cannot be found.
 - Android ML Kit and iOS VisionKit provide native document edge detection and
-  perspective correction. Windows/macOS native camera capture remains unimplemented.
+  perspective correction. Desktop webcam capture uses a conservative local
+  document-boundary detector and stability-based auto-capture; physical scanner
+  output depends on OS drivers, scanner support and permissions.
 
 ## Local history, files and backup
 
@@ -73,11 +80,11 @@ permission directly.
 
 ## Implementation status
 
-Android ML Kit and iOS VisionKit native multi-page scanning, cross-platform image
-imports, local PDF persistence, Bengali/English OCR where supported, per-page OCR
+Android ML Kit, iOS VisionKit, Windows/macOS webcam and physical-scanner capture,
+cross-platform multi-image imports, local PDF persistence, selectable Bengali/
+English OCR where supported, per-page OCR
 retention, OCR review/correction, Writer handoff, Scan-history
 search/export/import/share/delete, Android/iOS page add/reorder/rotate/replace/delete, and
 portable backup integration are implemented in source. Windows OCR requires an
-installed Tesseract CLI. Windows/macOS native camera capture and online cloud
-synchronization remain unimplemented.
+installed Tesseract CLI. Online Scan cloud synchronization remains unimplemented.
 Manual physical-device validation is separate from source implementation.
