@@ -148,6 +148,7 @@ class ScanDocumentService {
         final imageFile = File(imagePaths.elementAt(index));
         if (!await imageFile.exists()) {
           recognizedPages.add('');
+          savedPageImages.add('');
           continue;
         }
         final imageBytes = await imageFile.readAsBytes();
