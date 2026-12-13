@@ -1129,7 +1129,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
               'source': 'image_import_scan',
               'scanPdfPath': captured.pdfPath,
               'pageCount': captured.pageCount,
-              'ocrLanguage': 'ben+eng',
+              'ocrLanguage': _scanOcrLanguage,
             });
             await storeDocuments(documents);
             writerSaved = true;
