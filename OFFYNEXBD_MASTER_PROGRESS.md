@@ -2684,3 +2684,11 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Added regression-test source for a synthetic skewed paper quadrilateral, a no-document fallback frame, and invalid input handling. Tests were not executed because the user explicitly excluded Tests, Analyze, Signing Key verification, CI, Android Release Build, APK Signature verification and APK Package verification during this implementation phase.
 - Remaining Scan acceptance requires real Windows/macOS webcam and WIA/ImageCaptureCore hardware checks, first-run permissions/cancellation/disconnection checks, and physical-device Bengali/English OCR quality evaluation. Glare reconstruction beyond the existing manual shadow flattening remains an identified limitation; source inspection cannot substitute for those hardware/quality acceptance steps.
 - Implementation commits: `ce94108` (processor), `2fff2cb` and `efa1a51` (webcam integration), `4098c8f` (regression tests), `9ae67ad` and `c139ac7` (Scan documentation), with follow-up source hardening commits `b6d4178`, `a8dce7b`, `d12f298`, and `84a9dde`.
+
+## Scan desktop webcam rectification and small-glare mitigation — 2026-12-13 (source/test authored; validation excluded)
+
+- Desktop webcam capture now attempts conservative four-corner document detection and perspective rectification before the shared Scan page editor. Ambiguous frames retain the original image and continue through manual crop/rotation. Original and corrected temporary files are both registered for cleanup.
+- Added a small-glare reduction option to the per-page editor. It only interpolates isolated clipped highlights when nearby darker detail exists; large or fully clipped glare areas are not claimed to be reconstructed.
+- Added regression-test source for perspective rectification, safe no-detection fallback, invalid image input and small-glare reduction. No tests or Analyze/CI/release/signing/APK checks were run, in accordance with the explicit exclusion list.
+- Real webcam and WIA/ImageCaptureCore hardware acceptance, first-run permission/cancel/disconnect behavior, and Bengali/English OCR quality benchmarking remain physical-device acceptance items.
+- Glare UI/service commits: `d67ff70` (processing), `df72208` and `8853f7c` (editor integration), `4f87104` (regression test), `433a310` (module specification).
