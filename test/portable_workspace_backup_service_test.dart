@@ -330,4 +330,54 @@ void main() {
   });
 
 
+
+  test('portable backup deduplicates the same source separately by asset type', () async {
+    final root = await Directory.systemTemp.createTemp('offynex-portable-cross-kind-asset-');
+    try {
+      final scans = Directory('${root.path}/scans');
+      final pageImages = Directory('${scans.path}/PageImages');
+      await pageImages.create(recursive: true);
+      final sharedPng = File('${pageImages.path}/shared.png');
+      await sharedPng.writeAsBytes([
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+        1, 2,
+      ]);
+      final archive = await PortableWorkspaceBackupService.exportArchive({
+        'offynex_writer_documents': jsonEncode([
+          {
+            'id': 'writer-shared-image',
+            'content': [
+              {'insert': {'image': sharedPng.path}},
+            ],
+          },
+        ]),
+        'offynex_workspace_scan_v1': jsonEncode([
+          {
+            'id': 'scan-shared-page',
+            'pageImagePaths': [sharedPng.path],
+          },
+        ]),
+      },
+        writerImageDirectory: Directory('${root.path}/writer-images'),
+        scanDirectory: scans,
+      );
+      final restored = await PortableWorkspaceBackupService.importArchive(
+        archive,
+        writerImageDirectory: Directory('${root.path}/restored-writer-images'),
+        scanDirectory: Directory('${root.path}/restored-scans'),
+      );
+      final writer = jsonDecode(restored['offynex_writer_documents']! as String) as List;
+      final writerContent = (writer.single as Map)['content'] as List;
+      final writerImage = (((writerContent.single as Map)['insert'] as Map)['image'] as String);
+      final scansRestored = jsonDecode(restored['offynex_workspace_scan_v1']! as String) as List;
+      final scanPage = ((scansRestored.single as Map)['pageImagePaths'] as List).single as String;
+      expect(File(writerImage).parent.path, '${root.path}/restored-writer-images');
+      expect(File(scanPage).parent.path, '${root.path}/restored-scans/PageImages');
+      expect(writerImage, isNot(scanPage));
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
+
+
 }
