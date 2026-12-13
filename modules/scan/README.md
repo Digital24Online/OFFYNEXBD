@@ -28,14 +28,17 @@ permission directly.
 
 ## Other platforms
 
-- iOS, Windows, macOS and other non-Android targets use the existing image-file
-  picker workflow; this is image-to-text OCR, not live camera document capture.
+- iOS, Windows, macOS and other non-Android targets can import a selected image
+  into Scan history as a one-page PDF. iOS/macOS use the image-file picker OCR
+  workflow; this is not live camera document capture. Windows retains the page
+  and PDF even though its current OCR engine is unavailable.
 - OCR is performed by the bundled Tesseract Bengali and English language data
   where the platform OCR plugin is supported. Windows OCR is explicitly
   unsupported by the current PDF/OCR service; the app reports this limitation
   instead of silently creating an empty Writer document.
 - Native automatic edge detection and perspective correction are Android-only
-  in the current dependency integration.
+  in the current dependency integration. Cross-platform live camera capture
+  remains unimplemented.
 
 ## Local history, files and backup
 
