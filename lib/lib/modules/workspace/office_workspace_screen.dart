@@ -568,6 +568,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                   recognized = await PdfToDocumentService.recognizeImageBytes(
                                     normalized,
                                     sourceName: 'added_page.jpg',
+                                    language: (item['ocrLanguage']?.toString() ?? 'ben+eng'),
                                   );
                                 } catch (_) {
                                   // Adding a page remains available when OCR is unsupported.
@@ -712,6 +713,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                     recognized = await PdfToDocumentService.recognizeImageBytes(
                                       rotated,
                                       sourceName: 'rotated_page.jpg',
+                                      language: (item['ocrLanguage']?.toString() ?? 'ben+eng'),
                                     );
                                   } catch (_) {
                                     // Rotation remains available when OCR is unsupported.
@@ -753,6 +755,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                     recognized = await PdfToDocumentService.recognizeImageBytes(
                                       normalized,
                                       sourceName: 'replacement.jpg',
+                                      language: (item['ocrLanguage']?.toString() ?? 'ben+eng'),
                                     );
                                   } catch (_) {
                                     // Keep replacement available even when OCR is unsupported.
