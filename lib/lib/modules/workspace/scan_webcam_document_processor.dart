@@ -39,8 +39,8 @@ class ScanWebcamDocumentProcessor {
     final probe = scale < 1
         ? img.copyResize(
             source,
-            width: math.max(1, (source.width * scale).round()),
-            height: math.max(1, (source.height * scale).round()),
+            width: math.max(1, (source.width * scale).round()).toInt(),
+            height: math.max(1, (source.height * scale).round()).toInt(),
           )
         : source;
     final corners = _detectCorners(probe);
@@ -97,8 +97,8 @@ class ScanWebcamDocumentProcessor {
 
     final gradients = <int>[];
     final points = <_Point>[];
-    final marginX = math.max(3, (width * 0.025).round());
-    final marginY = math.max(3, (height * 0.025).round());
+    final marginX = math.max(3, (width * 0.025).round()).toInt();
+    final marginY = math.max(3, (height * 0.025).round()).toInt();
     for (var y = 1; y < height - 1; y += 1) {
       for (var x = 1; x < width - 1; x += 1) {
         final i = y * width + x;
@@ -124,12 +124,14 @@ class ScanWebcamDocumentProcessor {
     // Keep the strongest edge points so text and paper texture do not create
     // unbounded hull work on large camera frames.
     if (points.length > 12000) {
-      points.sort((a, b) {
-        final ai = gray[a.y.round() * width + a.x.round()];
-        final bi = gray[b.y.round() * width + b.x.round()];
-        return ai.compareTo(bi);
-      });
-      points.removeRange(12000, points.length);
+      final stride = (points.length / 12000).ceil();
+      final sampled = <_Point>[
+        for (var index = 0; index < points.length; index += stride)
+          points[index],
+      ];
+      points
+        ..clear()
+        ..addAll(sampled);
     }
     final hull = _convexHull(points);
     if (hull.length < 4) return null;
@@ -278,7 +280,7 @@ class ScanWebcamDocumentProcessor {
   ) {
     final top = a * (1 - x) + b * x;
     final bottom = c * (1 - x) + d * x;
-    return (top * (1 - y) + bottom * y).round().clamp(0, 255);
+    return (top * (1 - y) + bottom * y).round().clamp(0, 255).toInt();
   }
 
   static bool _isConvex(List<_Point> points) {
@@ -318,7 +320,7 @@ class ScanWebcamDocumentProcessor {
       math.min(p.x, width - p.x),
       math.min(p.y, height - p.y),
     )).reduce(math.min) / math.min(width, height);
-    return (0.55 + areaRatio * 0.25 + margin.clamp(0, 0.2)).clamp(0, 0.99);
+    return (0.55 + areaRatio * 0.25 + margin.clamp(0, 0.2)).clamp(0, 0.99).toDouble();
   }
 }
 
