@@ -2744,3 +2744,4 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Portable archive export preserves empty optional Scan path fields and null/missing page-image slots; added source regression coverage for round-trip field preservation.
 - Scan PDF sharing now validates the saved PDF before handoff and sanitizes the suggested filename, matching the existing guarded open/print path.
 - Portable backup export/restore now requires Scan PDFs to reside directly in Scans and page images directly in Scans/PageImages; both sides reject symlinked PageImages directories that resolve outside the managed Scan folder.
+- Managed Scan file resolvers and cleanup now require direct child files with the expected extension (PDF in Scans, PNG in PageImages), not merely any nested file beneath those folders.
