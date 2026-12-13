@@ -2119,6 +2119,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                 );
                                 if (!stable) {
                                   if (dialogContext.mounted &&
+                                      stabilityAnalyzer.stableFrames > 0 &&
                                       stabilityAnalyzer.stableFrames % 6 == 0) {
                                     setDialogState(() {
                                       autoStatus = _bn
