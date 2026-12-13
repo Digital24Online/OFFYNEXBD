@@ -1583,9 +1583,16 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       if (file == null) {
         throw const FileSystemException('Saved scan PDF was not found in the managed Scan folder.');
       }
+      final bytes = Uint8List.fromList(await file.readAsBytes());
+      PdfToDocumentService.validatePdfBytes(bytes);
+      final title = item['title']?.toString().trim();
+      final safeTitle = (title == null || title.isEmpty ? 'OFFYNEXBD-Scan' : title)
+          .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_')
+          .replaceAll(RegExp(r'[\\r\\n]+'), ' ')
+          .trim();
       await Printing.sharePdf(
-        bytes: Uint8List.fromList(await file.readAsBytes()),
-        filename: '${item['title']?.toString().trim().isNotEmpty == true ? item['title'].toString().trim() : 'OFFYNEXBD-Scan'}.pdf',
+        bytes: bytes,
+        filename: '${safeTitle.isEmpty ? 'OFFYNEXBD-Scan' : safeTitle}.pdf',
       );
     } catch (error) {
       if (mounted) {
