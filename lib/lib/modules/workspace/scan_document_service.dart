@@ -244,6 +244,9 @@ class ScanDocumentService {
         contrast > 1.5) {
       throw const FormatException('Invalid Scan crop, rotation or image adjustment settings.');
     }
+    if (!isWithinScanImageDimensions(sourceBytes)) {
+      throw const FormatException('Scan page image exceeds the supported 20-megapixel editing limit.');
+    }
     final decoded = img.decodeImage(sourceBytes);
     if (decoded == null ||
         decoded.width < 1 ||
@@ -251,7 +254,7 @@ class ScanDocumentService {
         decoded.width > 20000 ||
         decoded.height > 20000 ||
         decoded.width * decoded.height > 20000000) {
-      throw const FormatException('Scan page image is invalid or exceeds the 40-megapixel editing limit.');
+      throw const FormatException('Scan page image could not be decoded.');
     }
     final normalizedRotation = rotationDegrees % 360;
     final rotated = normalizedRotation == 0
