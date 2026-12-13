@@ -406,7 +406,9 @@ class ScanDocumentService {
       if (!const {'jpg', 'jpeg', 'png', 'bmp'}.contains(extension)) {
         throw FormatException('Unsupported scan image type: $extension');
       }
-      if (image.bytes.isEmpty || image.bytes.length > 30 * 1024 * 1024) {
+      if (image.bytes.isEmpty ||
+          image.bytes.length > 30 * 1024 * 1024 ||
+          !isWithinScanImageDimensions(image.bytes)) {
         throw const FormatException('Each scan image must be between 1 byte and 30 MB.');
       }
       if (image.bytes.length > 50 * 1024 * 1024 - totalBytes) {
@@ -448,8 +450,19 @@ class ScanDocumentService {
         final pageFile = File(
           '${scansDirectory.path}/${baseName}_page_${index + 1}.jpg',
         );
-        await pageFile.writeAsBytes(normalized, flush: true);
-        pageFiles.add(pageFile);
+        final pendingPage = File('${pageFile.path}.pending');
+        try {
+          await pendingPage.writeAsBytes(normalized, flush: true);
+          if (await pendingPage.length() != normalized.length) {
+            throw FileSystemException('Scan page image was not fully written.', pageFile.path);
+          }
+          await pendingPage.rename(pageFile.path);
+          pageFiles.add(pageFile);
+        } catch (_) {
+          if (await pendingPage.exists()) await pendingPage.delete();
+          if (await pageFile.exists()) await pageFile.delete();
+          rethrow;
+        }
         final image = pw.MemoryImage(normalized);
         pdf.addPage(pw.Page(
           pageFormat: PdfPageFormat.a4,
@@ -609,7 +622,18 @@ class ScanDocumentService {
     final stamp = DateTime.now().microsecondsSinceEpoch;
     final fileName = 'OFFYNEXBD_Scan_$stamp.pdf';
     final pdfFile = File('${scansDirectory.path}/$fileName');
-    await pdfFile.writeAsBytes(pdfValue, flush: true);
+    final pendingPdf = File('${pdfFile.path}.pending');
+    try {
+      await pendingPdf.writeAsBytes(pdfValue, flush: true);
+      if (await pendingPdf.length() != pdfValue.length) {
+        throw const FileSystemException('iOS Scan PDF was not fully written.');
+      }
+      await pendingPdf.rename(pdfFile.path);
+    } catch (_) {
+      if (await pendingPdf.exists()) await pendingPdf.delete();
+      if (await pdfFile.exists()) await pdfFile.delete();
+      rethrow;
+    }
 
     final pagePaths = <String>[];
     final recognizedPages = <String>[];
@@ -622,7 +646,12 @@ class ScanDocumentService {
       }
       try {
         final pageFile = File('${scansDirectory.path}/OFFYNEXBD_Scan_$stamp_page_${index + 1}.jpg');
-        await pageFile.writeAsBytes(bytes, flush: true);
+        final pendingPage = File('${pageFile.path}.pending');
+        await pendingPage.writeAsBytes(bytes, flush: true);
+        if (await pendingPage.length() != bytes.length) {
+          throw FileSystemException('iOS Scan page was not fully written.', pageFile.path);
+        }
+        await pendingPage.rename(pageFile.path);
         pagePaths.add(pageFile.path);
         try {
           recognizedPages.add((await PdfToDocumentService.recognizeImageBytes(
