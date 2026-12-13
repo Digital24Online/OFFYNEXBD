@@ -385,8 +385,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       throw const FileSystemException('Saved scan PDF is missing or outside the managed Scan folder.');
     }
     final file = File(path);
+    final length = await file.length();
+    if (length <= 0 || length > ScanDocumentService.maxPdfBytes) {
+      throw const FormatException('Scan PDF is empty or exceeds the 50 MB limit.');
+    }
     final bytes = await file.readAsBytes();
-    if (bytes.isEmpty || bytes.length > ScanDocumentService.maxPdfBytes) {
+    if (bytes.length != length || bytes.isEmpty || bytes.length > ScanDocumentService.maxPdfBytes) {
       throw const FormatException('Scan PDF is empty or exceeds the 50 MB limit.');
     }
     return Uint8List.fromList(bytes);
@@ -543,6 +547,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                   allowedExtensions: const ['jpg', 'jpeg', 'png', 'bmp'],
                                 );
                                 if (picked == null) return;
+                                if (picked.size <= 0 || picked.size > 30 * 1024 * 1024) {
+                                  throw const FormatException('Image must be between 1 byte and 30 MB.');
+                                }
                                 final bytes = await picked.readAsBytes();
                                 final normalized = ScanDocumentService.normalizeImageToJpeg(bytes);
                                 final scanDir = File(paths.first).parent;
@@ -617,7 +624,14 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                               onPressed: () async {
                                 try {
                                   final source = File(paths[index]);
+                                  final sourceLength = await source.length();
+                                  if (sourceLength <= 0 || sourceLength > 30 * 1024 * 1024) {
+                                    throw const FormatException('Scan page image is empty or exceeds 30 MB.');
+                                  }
                                   final bytes = await source.readAsBytes();
+                                  if (bytes.length != sourceLength) {
+                                    throw const FileSystemException('Scan page image changed while being read.');
+                                  }
                                   final rotated = ScanDocumentService.rotateJpeg(bytes);
                                   final scanDir = source.parent;
                                   final rotatedFile = File('${scanDir.path}/${DateTime.now().microsecondsSinceEpoch}_rotated.jpg');
@@ -655,6 +669,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                     allowedExtensions: const ['jpg', 'jpeg', 'png', 'bmp'],
                                   );
                                   if (picked == null) return;
+                                  if (picked.size <= 0 || picked.size > 30 * 1024 * 1024) {
+                                    throw const FormatException('Image must be between 1 byte and 30 MB.');
+                                  }
                                   final bytes = await picked.readAsBytes();
                                   final normalized = ScanDocumentService.normalizeImageToJpeg(bytes);
                                   final scanDir = File(paths[index]).parent;
@@ -984,7 +1001,13 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         allowedExtensions: const ['jpg', 'jpeg', 'png', 'bmp'],
       );
       if (file == null) return;
+      if (file.size <= 0 || file.size > 30 * 1024 * 1024) {
+        throw const FormatException('Image must be between 1 byte and 30 MB.');
+      }
       final bytes = await file.readAsBytes();
+      if (bytes.length != file.size) {
+        throw const FileSystemException('Selected image changed while being read.');
+      }
       final captured = await ScanDocumentService.captureImageBytes(
         bytes,
         sourceName: file.name,
