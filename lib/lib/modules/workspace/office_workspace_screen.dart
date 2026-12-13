@@ -702,11 +702,19 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     if (mounted) {
       setState(() => _items = updated);
     }
-    final path = widget.module == 'Scan'
-        ? item['scanPdfPath']
-        : widget.module == 'Fonts'
-            ? item['fontPath']
-            : null;
+    final pathsToCleanup = <String>{};
+    if (widget.module == 'Scan') {
+      for (final value in [item['scanPdfPath'], item['sourceScanPdfPath']]) {
+        if (value is String && value.trim().isNotEmpty) {
+          pathsToCleanup.add(value.trim());
+        }
+      }
+    } else if (widget.module == 'Fonts') {
+      final value = item['fontPath'];
+      if (value is String && value.trim().isNotEmpty) {
+        pathsToCleanup.add(value.trim());
+      }
+    }
     List<Map<String, dynamic>>? writerDocumentsForCleanup;
     if (widget.module == 'Scan' && !writerLibraryDataBlocked) {
       try {
@@ -738,53 +746,45 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         // Removing the library record must not fail if optional image cleanup fails.
       }
     }
-    if ((widget.module == 'Scan' || widget.module == 'Fonts') &&
-        path is String && path.isNotEmpty) {
-      try {
-        var keepScanPdf = false;
-        if (widget.module == 'Scan') {
-          // A scan can be opened in Writer. Deleting its library card must not
-          // break the Writer document's linked source PDF.
-          try {
-            final writerDocuments = writerDocumentsForCleanup;
-            keepScanPdf =
-                ScanDocumentService.isPdfReferencedByScanRecords(path, updated) ||
-                writerLibraryDataBlocked ||
-                writerDocuments == null ||
-                ScanDocumentService.isPdfReferencedByWriterDocuments(
-                  path,
-                  writerDocuments,
-                );
-          } catch (_) {
-            // If reference status cannot be verified, prefer retaining the
-            // source file over deleting a possibly linked document.
-            keepScanPdf = true;
+    if (widget.module == 'Scan' || widget.module == 'Fonts') {
+      for (final path in pathsToCleanup) {
+        try {
+          var keepScanPdf = false;
+          if (widget.module == 'Scan') {
+            try {
+              final writerDocuments = writerDocumentsForCleanup;
+              keepScanPdf =
+                  ScanDocumentService.isPdfReferencedByScanRecords(path, updated) ||
+                  writerLibraryDataBlocked ||
+                  writerDocuments == null ||
+                  ScanDocumentService.isPdfReferencedByWriterDocuments(
+                    path,
+                    writerDocuments,
+                  );
+            } catch (_) {
+              keepScanPdf = true;
+            }
           }
-        }
-        if (keepScanPdf) {
+          if (keepScanPdf) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(_bn
+                    ? 'Writer/Scan ডকুমেন্টে PDF ব্যবহৃত হচ্ছে—ফাইলটি সুরক্ষার জন্য রাখা হয়েছে।'
+                    : 'A Writer or Scan record still references this PDF. The source file was kept.'),
+              ));
+            }
+          } else if (widget.module == 'Scan') {
+            await ScanDocumentService.deleteManagedScanPdf(path);
+          } else {
+            final file = File(path);
+            if (await file.exists()) await file.delete();
+          }
+        } catch (error) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(_bn
-                  ? 'Writer ডকুমেন্টে PDF ব্যবহৃত হচ্ছে—ফাইলটি সুরক্ষার জন্য রাখা হয়েছে।'
-                  : 'A Writer document still references this PDF. The source file was kept.'),
+              content: Text('${_bn ? 'তালিকা থেকে সরানো হয়েছে; সংরক্ষিত ফাইল মুছতে পারেনি' : 'Removed from the library; saved file could not be deleted'}: $error'),
             ));
           }
-        } else if (widget.module == 'Scan') {
-          // Only remove PDFs inside OFFYNEXBD's managed Scan directory.
-          // Imported or corrupted metadata must never authorize deleting an
-          // arbitrary file elsewhere on the device.
-          await ScanDocumentService.deleteManagedScanPdf(path);
-        } else {
-          final file = File(path);
-          if (await file.exists()) {
-            await file.delete();
-          }
-        }
-      } catch (error) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('${_bn ? 'তালিকা থেকে সরানো হয়েছে; সংরক্ষিত ফাইল মুছতে পারেনি' : 'Removed from the library; saved file could not be deleted'}: $error'),
-          ));
         }
       }
     }
