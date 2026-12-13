@@ -129,6 +129,72 @@ class ScanDocumentService {
 
   /// Imports one image as a one-page scan on platforms without ML Kit capture.
   /// OCR failure does not discard the original page or its generated PDF.
+  static const MethodChannel _iosScannerChannel =
+      MethodChannel('com.offynexbd/document_scanner');
+
+  /// Uses Apple's VisionKit document camera for native iOS multi-page capture.
+  static Future<ScanCaptureResult?> captureIOS() async {
+    if (!Platform.isIOS) {
+      throw UnsupportedError('VisionKit document scanning is available on iOS only.');
+    }
+    final result = await _iosScannerChannel.invokeMapMethod<String, dynamic>(
+      'captureDocument',
+    );
+    if (result == null) return null;
+    final pdfValue = result['pdf'];
+    final rawImages = result['images'];
+    if (pdfValue is! Uint8List || rawImages is! List || rawImages.isEmpty) {
+      throw const FormatException('iOS scanner returned an invalid document.');
+    }
+    if (rawImages.length > maxPages ||
+        pdfValue.isEmpty ||
+        pdfValue.length > maxPdfBytes) {
+      throw const FormatException('iOS scan exceeds the supported page or PDF size limit.');
+    }
+    final imageBytes = rawImages.whereType<Uint8List>().toList(growable: false);
+    if (imageBytes.length != rawImages.length) {
+      throw const FormatException('iOS scanner returned an invalid page image.');
+    }
+    final documents = await getApplicationDocumentsDirectory();
+    final scansDirectory = Directory('${documents.path}/OFFYNEXBD/Scans');
+    await scansDirectory.create(recursive: true);
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final fileName = 'OFFYNEXBD_Scan_$stamp.pdf';
+    final pdfFile = File('${scansDirectory.path}/$fileName');
+    await pdfFile.writeAsBytes(pdfValue, flush: true);
+
+    final pagePaths = <String>[];
+    final recognizedPages = <String>[];
+    for (var index = 0; index < imageBytes.length; index++) {
+      final bytes = imageBytes[index];
+      if (bytes.isEmpty || bytes.length > 30 * 1024 * 1024) {
+        pagePaths.add('');
+        recognizedPages.add('');
+        continue;
+      }
+      final pageFile = File('${scansDirectory.path}/OFFYNEXBD_Scan_$stamp_page_${index + 1}.jpg');
+      await pageFile.writeAsBytes(bytes, flush: true);
+      pagePaths.add(pageFile.path);
+      try {
+        recognizedPages.add((await PdfToDocumentService.recognizeImageBytes(
+          bytes,
+          sourceName: 'scan_page_${index + 1}.jpg',
+        )).trim());
+      } catch (_) {
+        recognizedPages.add('');
+      }
+    }
+    return ScanCaptureResult(
+      pdfBytes: pdfValue,
+      pdfPath: pdfFile.path,
+      fileName: fileName,
+      pageCount: imageBytes.length,
+      recognizedText: combineRecognizedPages(recognizedPages),
+      recognizedPages: List<String>.unmodifiable(recognizedPages),
+      pageImagePaths: List<String>.unmodifiable(pagePaths),
+    );
+  }
+
   static Future<ScanCaptureResult> captureImageBytes(
     Uint8List imageBytes, {
     required String sourceName,
