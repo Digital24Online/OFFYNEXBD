@@ -122,6 +122,20 @@ void main() {
         expect(normalized.sublist(0, 2), [0xFF, 0xD8]);
         final pdf = await ScanDocumentService.buildPdfFromPageImages([source.path]);
         expect(ascii.decode(pdf.sublist(0, 5)), '%PDF-');
+        final landscapePdf = await ScanDocumentService.buildPdfFromPageImages(
+          [source.path],
+          pageSizes: const [
+            {'width': 792.0, 'height': 612.0},
+          ],
+        );
+        expect(ascii.decode(landscapePdf.sublist(0, 5)), '%PDF-');
+        await expectLater(
+          ScanDocumentService.buildPdfFromPageImages(
+            [source.path],
+            pageSizes: const [],
+          ),
+          throwsA(isA<FormatException>()),
+        );
       } finally {
         await root.delete(recursive: true);
       }
