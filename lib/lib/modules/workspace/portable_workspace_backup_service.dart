@@ -102,7 +102,11 @@ class PortableWorkspaceBackupService {
       }
       final file = File(localPath);
       final canonical = await file.resolveSymbolicLinks();
-      final root = kind == 'writer-images' ? writerRoot : scanRoot;
+      final root = kind == 'writer-images'
+          ? writerRoot
+          : kind == 'scan-page-images'
+              ? await Directory('${scanDirectory.path}/PageImages').resolveSymbolicLinks()
+              : scanRoot;
       final rootPrefix = root.endsWith(Platform.pathSeparator)
           ? root
           : '$root${Platform.pathSeparator}';
@@ -111,6 +115,15 @@ class PortableWorkspaceBackupService {
           : canonical.startsWith(rootPrefix);
       if (!isInside) {
         throw StateError('A local OFFYNEXBD asset is outside its managed folder.');
+      }
+      if (kind != 'writer-images') {
+        final parent = await file.parent.resolveSymbolicLinks();
+        final sameParent = Platform.isWindows
+            ? parent.toLowerCase() == root.toLowerCase()
+            : parent == root;
+        if (!sameParent) {
+          throw StateError('A Scan PDF or page image must be stored directly in its managed folder.');
+        }
       }
       if (packaged.containsKey(canonical)) return packaged[canonical]!;
       final extension = canonical.split('.').last.toLowerCase();
