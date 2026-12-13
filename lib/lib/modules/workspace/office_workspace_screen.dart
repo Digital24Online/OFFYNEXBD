@@ -664,7 +664,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                     reduceGlare: edit.reduceGlare,
                                   );
                                   final editedFile = File(
-                                    '${source.parent.path}/${DateTime.now().microsecondsSinceEpoch}_edited.png',
+                                    '${source.parent.path}/${DateTime.now().microsecondsSinceEpoch}_edited.jpg',
                                   );
                                   await editedFile.writeAsBytes(transformed, flush: true);
                                   createdPagePaths.add(editedFile.path);
@@ -672,7 +672,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                                   try {
                                     recognized = await PdfToDocumentService.recognizeImageBytes(
                                       transformed,
-                                      sourceName: 'edited_page.png',
+                                      sourceName: 'edited_page.jpg',
                                       language: (item['ocrLanguage']?.toString() ?? 'ben+eng'),
                                     );
                                   } catch (_) {
