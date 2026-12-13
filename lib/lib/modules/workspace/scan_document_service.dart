@@ -853,6 +853,7 @@ class ScanDocumentService {
       throw const FormatException('Unsupported scan image type.');
     }
     final normalizedBytes = normalizeImageToJpeg(imageBytes);
+    final pageSize = pageSizeForImageBytes(normalizedBytes);
     final documents = await getApplicationDocumentsDirectory();
     final scansDirectory = Directory('${documents.path}/OFFYNEXBD/Scans');
     await scansDirectory.create(recursive: true);
@@ -866,7 +867,7 @@ class ScanDocumentService {
       final pdf = pw.Document();
       final image = pw.MemoryImage(normalizedBytes);
       pdf.addPage(pw.Page(
-        pageFormat: PdfPageFormat.a4,
+        pageFormat: PdfPageFormat(pageSize['width']!, pageSize['height']!),
         margin: pw.EdgeInsets.zero,
         build: (_) => pw.Center(
           child: pw.Image(image, fit: pw.BoxFit.contain),
@@ -876,9 +877,23 @@ class ScanDocumentService {
       if (!isPdfBytes(pdfBytes) || pdfBytes.length > maxPdfBytes) {
         throw const FormatException('Generated scan PDF is empty or exceeds 50 MB.');
       }
-      await pageFile.writeAsBytes(normalizedBytes, flush: true);
-      await pdfFile.writeAsBytes(pdfBytes, flush: true);
+      final pendingPage = File('${pageFile.path}.pending');
+      final pendingPdf = File('${pdfFile.path}.pending');
+      await pendingPage.writeAsBytes(normalizedBytes, flush: true);
+      if (await pendingPage.length() != normalizedBytes.length) {
+        throw const FileSystemException('Scan page image was not fully written.');
+      }
+      await pendingPage.rename(pageFile.path);
+      await pendingPdf.writeAsBytes(pdfBytes, flush: true);
+      if (await pendingPdf.length() != pdfBytes.length) {
+        throw const FileSystemException('Scan PDF was not fully written.');
+      }
+      await pendingPdf.rename(pdfFile.path);
     } catch (_) {
+      final pendingPage = File('${pageFile.path}.pending');
+      final pendingPdf = File('${pdfFile.path}.pending');
+      if (await pendingPage.exists()) await pendingPage.delete();
+      if (await pendingPdf.exists()) await pendingPdf.delete();
       if (await pageFile.exists()) await pageFile.delete();
       if (await pdfFile.exists()) await pdfFile.delete();
       rethrow;
@@ -902,6 +917,7 @@ class ScanDocumentService {
       recognizedText: recognizedText,
       recognizedPages: List<String>.unmodifiable([recognizedText]),
       pageImagePaths: List<String>.unmodifiable([pageFile.path]),
+      pageSizes: List<Map<String, double>>.unmodifiable([pageSize]),
     );
   }
 
