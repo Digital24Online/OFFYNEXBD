@@ -1,3 +1,5 @@
+const _validBackupJpeg = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAACAAIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWFmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD9U6KKKAP/2Q==';
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -10,8 +12,8 @@ void main() {
     final source = await Directory.systemTemp.createTemp('writer-backup-source-');
     final target = await Directory.systemTemp.createTemp('writer-backup-target-');
     try {
-      final image = File('${source.path}/sample.png');
-      await image.writeAsBytes([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+      final image = File('${source.path}/sample.jpg');
+      await image.writeAsBytes(base64Decode(_validBackupJpeg));
       final documents = <Map<String, dynamic>>[
         {
           'id': 'portable-1',
@@ -38,7 +40,7 @@ void main() {
       final restoredPath = ((restored.single['content'] as List)[1] as Map)['insert']['image'] as String;
       expect(restoredPath, isNot(image.path));
       expect(await File(restoredPath).exists(), isTrue);
-      expect(await File(restoredPath).readAsBytes(), [137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+      expect(await File(restoredPath).readAsBytes(), base64Decode(_validBackupJpeg));
     } finally {
       await source.delete(recursive: true);
       await target.delete(recursive: true);
@@ -87,10 +89,10 @@ void main() {
     final source = await Directory.systemTemp.createTemp('writer-backup-rollback-source-');
     final target = await Directory.systemTemp.createTemp('writer-backup-rollback-target-');
     try {
-      final first = File('${source.path}/first.png');
-      final second = File('${source.path}/second.png');
-      await first.writeAsBytes([1, 2, 3]);
-      await second.writeAsBytes([4, 5, 6]);
+      final first = File('${source.path}/first.jpg');
+      final second = File('${source.path}/second.jpg');
+      await first.writeAsBytes(base64Decode(_validBackupJpeg));
+      await second.writeAsBytes(base64Decode(_validBackupJpeg));
       final bytes = await WriterDocumentBackupService.exportArchive([
         {
           'id': 'rollback',
@@ -104,7 +106,7 @@ void main() {
       final archive = ZipDecoder().decodeBytes(bytes);
       final damagedArchive = Archive();
       for (final file in archive.files) {
-        if (file.name != 'images/image_2.png') {
+        if (file.name != 'images/image_2.jpg') {
           damagedArchive.addFile(file);
         }
       }
