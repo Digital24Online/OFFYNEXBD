@@ -1473,9 +1473,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     final path = item['scanPdfPath'];
     if (path is! String || path.isEmpty) return;
     try {
-      final file = File(path);
-      if (!await file.exists()) {
-        throw const FileSystemException('Saved scan PDF was not found.');
+      final file = await ScanDocumentService.resolveManagedScanPdf(path as String);
+      if (file == null) {
+        throw const FileSystemException('Saved scan PDF was not found in the managed Scan folder.');
       }
       final bytes = Uint8List.fromList(await file.readAsBytes());
       PdfToDocumentService.validatePdfBytes(bytes);
@@ -1505,9 +1505,9 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     final path = item['scanPdfPath'];
     if (path is! String || path.isEmpty) return;
     try {
-      final file = File(path);
-      if (!await file.exists()) {
-        throw const FileSystemException('Saved scan PDF was not found.');
+      final file = await ScanDocumentService.resolveManagedScanPdf(path as String);
+      if (file == null) {
+        throw const FileSystemException('Saved scan PDF was not found in the managed Scan folder.');
       }
       final bytes = Uint8List.fromList(await file.readAsBytes());
       PdfToDocumentService.validatePdfBytes(bytes);
@@ -1531,8 +1531,10 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
     final path = item['scanPdfPath'];
     if (path is! String || path.isEmpty) return;
     try {
-      final file = File(path);
-      if (!await file.exists()) throw const FileSystemException('Saved scan PDF was not found.');
+      final file = await ScanDocumentService.resolveManagedScanPdf(path as String);
+      if (file == null) {
+        throw const FileSystemException('Saved scan PDF was not found in the managed Scan folder.');
+      }
       await Printing.sharePdf(
         bytes: Uint8List.fromList(await file.readAsBytes()),
         filename: '${item['title']?.toString().trim().isNotEmpty == true ? item['title'].toString().trim() : 'OFFYNEXBD-Scan'}.pdf',
