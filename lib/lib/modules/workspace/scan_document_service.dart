@@ -125,6 +125,10 @@ class ScanDocumentService {
       }
     }
 
+    while (recognizedPages.length < pdf.pageCount) {
+      recognizedPages.add('');
+    }
+
     return ScanCaptureResult(
       pdfBytes: pdfBytes,
       pdfPath: savedFile.path,
