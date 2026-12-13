@@ -66,7 +66,7 @@ class ScanDesktopCaptureService {
               image.height < 1 ||
               image.width > 20000 ||
               image.height > 20000 ||
-              image.width * image.height > 100000000) {
+              image.width * image.height > 20000000) {
             throw const FormatException(
               'The physical scanner returned invalid or oversized image dimensions.',
             );
