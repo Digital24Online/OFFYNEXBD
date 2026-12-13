@@ -2737,3 +2737,4 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - High-resolution Scan page crop/rotation/enhancement and webcam perspective correction now run in background isolates so image processing does not monopolize the Flutter UI thread.
 - The iOS VisionKit bridge now releases its retained scanner coordinator after success, cancellation or failure, avoiding a stale coordinator being held for the rest of the app session.
 - Shared Scan PDF/page-image reference detection now follows Windows/macOS case-insensitive filesystem semantics, preventing cleanup from removing a file still referenced with different path casing.
+- Portable archive capacity is now 100 MB (with the existing 100 MB expanded-data bound and 25 MB manifest bound), allowing larger scanned PDFs to be backed up without changing the original source files.
