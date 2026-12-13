@@ -178,7 +178,9 @@ class PortableWorkspaceBackupService {
           }
         }
         final scanPath = document['scanPdfPath'];
-        if (scanPath is String) document['scanPdfPath'] = await packageAsset(scanPath, 'scan-pdfs');
+        if (scanPath is String && scanPath.trim().isNotEmpty) {
+          document['scanPdfPath'] = await packageAsset(scanPath, 'scan-pdfs');
+        }
         decoded[documentIndex] = document;
       }
       data['offynex_writer_documents'] = jsonEncode(decoded);
@@ -193,7 +195,9 @@ class PortableWorkspaceBackupService {
         if (rawRecord is! Map) continue;
         final record = Map<String, dynamic>.from(rawRecord);
         final scanPath = record['scanPdfPath'];
-        if (scanPath is String) record['scanPdfPath'] = await packageAsset(scanPath, 'scan-pdfs');
+        if (scanPath is String && scanPath.trim().isNotEmpty) {
+          record['scanPdfPath'] = await packageAsset(scanPath, 'scan-pdfs');
+        }
         final pagePaths = record['pageImagePaths'];
         if (pagePaths is List) {
           for (var pageIndex = 0; pageIndex < pagePaths.length; pageIndex++) {
