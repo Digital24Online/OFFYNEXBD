@@ -577,7 +577,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                         });
                       },
                       itemBuilder: (context, index) => ListTile(
-                        key: ValueKey('${paths[index]}_$index'),
+                        key: ValueKey(paths[index]),
                         leading: const Icon(Icons.drag_handle),
                         title: Text('${_bn ? 'পৃষ্ঠা' : 'Page'} ${index + 1}'),
                         subtitle: Text(originalOcr[index].trim().isEmpty
