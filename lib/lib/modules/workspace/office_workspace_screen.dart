@@ -2587,17 +2587,21 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         allowedExtensions: const ['offynex', 'zip', 'json'],
       );
       if (picked == null || !mounted) return;
-      final bytes = await picked.readAsBytes();
       final isJsonBackup = picked.extension?.toLowerCase() == 'json';
       final maxBytes = isJsonBackup
           ? WorkspaceBackupCodec.maxBackupBytes
           : PortableWorkspaceBackupService.maxArchiveBytes;
-      if (bytes.isEmpty || bytes.length > maxBytes) {
+      final pickedLength = picked.lengthSync() ?? await picked.length();
+      if (pickedLength == null || pickedLength <= 0 || pickedLength > maxBytes) {
         throw FormatException(
           isJsonBackup
               ? 'JSON backup must be between 1 byte and 25 MB.'
               : 'Portable backup must be between 1 byte and 100 MB.',
         );
+      }
+      final bytes = await picked.readAsBytes();
+      if (bytes.length != pickedLength) {
+        throw const FormatException('The selected backup changed or could not be read completely.');
       }
       if (!isJsonBackup) {
         final confirmed = await _confirmBackupRestore();
