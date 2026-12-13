@@ -762,36 +762,61 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         return;
       }
 
-      // Keep the existing gallery OCR route on platforms without the Android scanner.
+      // Other platforms import a photo into the same Scan history/PDF workflow.
       final file = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'tif', 'tiff'],
       );
       if (file == null) return;
-      final size = file.lengthSync() ?? await file.length();
-      if (size == null || size == 0 || size > 30 * 1024 * 1024) {
-        throw FormatException(_bn ? 'ছবির সাইজ ১ বাইট থেকে ৩০ MB হতে হবে।' : 'Image must be between 1 byte and 30 MB.');
-      }
-      final Uint8List bytes = await file.readAsBytes();
-      final converted = await PdfToDocumentService.convertImage(bytes, sourceName: file.name);
-      final documents = await loadDocuments();
-      documents.add({
+      final bytes = await file.readAsBytes();
+      final captured = await ScanDocumentService.captureImageBytes(
+        bytes,
+        sourceName: file.name,
+      );
+      final now = DateTime.now().toIso8601String();
+      final scanRecord = <String, dynamic>{
         'id': DateTime.now().microsecondsSinceEpoch.toString(),
-        'title': converted.title,
-        'content': converted.writerDelta,
-        'updated': DateTime.now().toIso8601String(),
-        'source': 'scan_ocr',
-        'sourceImageName': file.name,
-        'conversion': {'pageCount': converted.pageCount, 'ocrUsed': true},
-      });
-      await storeDocuments(documents);
+        'title': captured.fileName.replaceFirst(RegExp(r'\\.pdf$', caseSensitive: false), ''),
+        'content': captured.recognizedText,
+        'ocrPages': captured.recognizedPages,
+        'scanPageImagePaths': captured.pageImagePaths,
+        'updatedAt': now,
+        'source': 'image_import_scan',
+        'scanPdfPath': captured.pdfPath,
+        'pageCount': captured.pageCount,
+        'ocrLanguage': 'ben+eng',
+        'ocrAvailable': captured.recognizedText.trim().isNotEmpty,
+      };
+      final updatedScans = [scanRecord, ..._items];
+      await _save(updatedScans);
+      if (!mounted) return;
+      setState(() => _items = updatedScans);
+      if (captured.recognizedText.trim().isNotEmpty) {
+        final documents = await loadDocuments();
+        if (!writerLibraryDataBlocked) {
+          documents.add({
+            'id': DateTime.now().microsecondsSinceEpoch.toString(),
+            'title': scanRecord['title'],
+            'content': PdfToDocumentService.plainTextToDelta(captured.recognizedText),
+            'updated': now,
+            'source': 'image_import_scan',
+            'scanPdfPath': captured.pdfPath,
+            'pageCount': captured.pageCount,
+            'ocrLanguage': 'ben+eng',
+          });
+          await storeDocuments(documents);
+        }
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(_bn ? 'স্ক্যানের লেখা Writer-এ সংরক্ষিত হয়েছে।' : 'Scanned text saved to Writer.'),
+        content: Text(_bn
+            ? 'ছবি থেকে PDF Scan সংরক্ষিত হয়েছে। ${captured.recognizedText.trim().isEmpty ? 'এই প্ল্যাটফর্মে OCR পাওয়া যায়নি।' : 'OCR লেখা Writer-এ সংরক্ষিত হয়েছে।'}'
+            : 'Image saved as a scan PDF. ${captured.recognizedText.trim().isEmpty ? 'OCR was unavailable on this platform.' : 'Recognized text was saved to Writer.'}'),
         action: SnackBarAction(
-          label: _bn ? 'Writer খুলুন' : 'Open Writer',
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WriterScreen(isBangla: _bn))),
+          label: _bn ? 'PDF শেয়ার' : 'Share PDF',
+          onPressed: () => _shareScan(scanRecord),
         ),
+        duration: const Duration(seconds: 8),
       ));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
