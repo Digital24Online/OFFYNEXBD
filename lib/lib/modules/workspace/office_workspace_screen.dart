@@ -1401,9 +1401,26 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       scanRecordCommitted = true;
       if (!mounted) return;
       setState(() => _items = updatedItems);
-      // Retain superseded page images until the linked Writer update succeeds.
-      // A failed Writer sync must not destroy the previous recoverable copies.
-      await ScanDocumentService.deletePageImageCopies(supersededPageImages);
+      // Delete superseded copies only after checking every remaining Scan
+      // record and Writer document. If Writer storage cannot be inspected,
+      // retain the old copies rather than risk breaking an embedded reference.
+      if (!writerLibraryDataBlocked && supersededPageImages.isNotEmpty) {
+        try {
+          final currentWriterDocuments = await loadDocuments();
+          final removable = supersededPageImages.where((path) =>
+              !ScanDocumentService.isPageImageReferencedByScanRecords(
+                path,
+                updatedItems,
+              ) &&
+              !ScanDocumentService.isPageImageReferencedByWriterDocuments(
+                path,
+                currentWriterDocuments,
+              ));
+          await ScanDocumentService.deletePageImageCopies(removable);
+        } catch (_) {
+          // Preserve superseded assets when reference inspection is unavailable.
+        }
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_bn
