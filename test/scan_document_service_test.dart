@@ -55,9 +55,9 @@ void main() {
         final normalized = ScanDocumentService.normalizeImageToJpeg(
           await source.readAsBytes(),
         );
-        expect(normalized.take(2), [0xFF, 0xD8]);
+        expect(normalized.sublist(0, 2), [0xFF, 0xD8]);
         final pdf = await ScanDocumentService.buildPdfFromPageImages([source.path]);
-        expect(ascii.decode(pdf.take(5)), '%PDF-');
+        expect(ascii.decode(pdf.sublist(0, 5)), '%PDF-');
       } finally {
         await root.delete(recursive: true);
       }
