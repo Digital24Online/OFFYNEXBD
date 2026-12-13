@@ -14,6 +14,7 @@ import 'slides_document_codec.dart';
 import 'slides_editor_screen.dart';
 import 'scan_document_service.dart';
 import 'scan_desktop_capture_service.dart';
+import 'scan_webcam_document_processor.dart';
 import '../fonts/offynex_font_service.dart';
 import 'database_rows_dialog.dart';
 import 'database_field_codec.dart';
@@ -1966,13 +1967,51 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           throw const FormatException('The webcam image is empty or exceeds 30 MB.');
         }
         if (!mounted) break;
+        final originalBytes = await file.readAsBytes();
+        ScanWebcamCorrectionResult? correction;
+        try {
+          correction = ScanWebcamDocumentProcessor.process(originalBytes);
+        } catch (_) {
+          // Keep the original capture and let the existing manual cropper
+          // handle frames that cannot be decoded or safely rectified.
+        }
+
+        var pagePath = capturedPath;
+        var pageExtension = 'jpg';
+        var pageBytes = originalBytes;
+        if (correction?.detected == true) {
+          pageExtension = correction!.extension;
+          final correctedFile = File(
+            '${file.parent.path}/offynex_webcam_corrected_${DateTime.now().microsecondsSinceEpoch}.$pageExtension',
+          );
+          await correctedFile.writeAsBytes(correction.bytes, flush: true);
+          temporaryPaths.add(correctedFile.path);
+          pagePath = correctedFile.path;
+          pageBytes = correction.bytes;
+        }
+
         final pageNumber = pages.length + 1;
         pages.add(_ScanImagePage(
-          name: 'webcam_scan_page_$pageNumber.jpg',
-          path: capturedPath,
-          size: size,
-          readBytes: () => file.readAsBytes(),
+          name: 'webcam_scan_page_$pageNumber.$pageExtension',
+          path: pagePath,
+          size: pageBytes.length,
+          readBytes: correction?.detected == true
+              ? () async => pageBytes
+              : () => file.readAsBytes(),
         ));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(correction?.detected == true
+                  ? (_bn
+                      ? 'ডকুমেন্টের চারপাশ শনাক্ত করে স্বয়ংক্রিয়ভাবে সোজা করা হয়েছে।'
+                      : 'Document edges detected and perspective corrected automatically.')
+                  : (_bn
+                      ? 'স্বয়ংক্রিয় সীমানা শনাক্ত হয়নি; ম্যানুয়াল Crop ব্যবহার করতে পারবেন।'
+                      : 'Document edges were not detected; manual crop remains available.')),
+            ),
+          );
+        }
         if (pages.length >= ScanDocumentService.maxPages) break;
         final addAnother = await showDialog<bool>(
           context: context,
