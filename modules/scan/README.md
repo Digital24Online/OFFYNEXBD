@@ -88,11 +88,11 @@ Desktop webcam edge detection, perspective rectification, manual fallback and op
 - This is source-level implementation. Real Windows/macOS webcam stream behavior and auto-capture quality still need physical-device acceptance.
 - Desktop webcam capture now lets users choose among connected cameras instead of silently selecting the first device.
 - Scan page-image cleanup now checks remaining Scan records and all Writer document content before deleting replaced or removed page copies; when Writer storage cannot be inspected, cleanup is skipped to preserve referenced files.
-- Portable Scan backup now checks asset sizes before reading local files, validates PDF/image signatures on export and restore, normalizes local file URIs, and applies case-insensitive managed-path containment on Windows/macOS. Added regression-test source for corrupt PDF/page-image assets.
+- Portable Scan backup now checks asset sizes before reading local files, validates PDF/image signatures on export and restore, normalizes local file URIs, and applies case-insensitive managed-path containment on Windows. Added regression-test source for corrupt PDF/page-image assets.
 - Scan page-image editing now resolves each stored image to its canonical file inside the managed PageImages directory before reading it; missing, external or symlink-escaped paths are treated as unavailable pages.
 - High-resolution Scan page crop/rotation/enhancement and webcam perspective correction now run in background isolates so image processing does not monopolize the Flutter UI thread.
 - The iOS VisionKit bridge now releases its retained scanner coordinator after success, cancellation or failure, avoiding a stale coordinator being held for the rest of the app session.
-- Shared Scan PDF/page-image reference detection now follows Windows/macOS case-insensitive filesystem semantics, preventing cleanup from removing a file still referenced with different path casing.
+- Shared Scan PDF/page-image reference detection now follows Windows case-insensitive filesystem semantics, preventing cleanup from removing a file still referenced with different path casing.
 - Portable archive capacity is now 100 MB (with the existing 100 MB expanded-data bound and 25 MB manifest bound), allowing larger scanned PDFs to be backed up without changing the original source files.
 - Backup-file import now applies the 25 MB JSON limit only to JSON backups and the 100 MB portable-archive limit to .offynex/.zip files, matching the export and archive decoder limits.
 - Portable backup import now checks the selected file's reported length before reading its bytes and verifies the actual read length, preventing oversized or changing files from causing unnecessary memory allocation.
