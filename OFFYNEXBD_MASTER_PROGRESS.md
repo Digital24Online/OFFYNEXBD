@@ -1840,6 +1840,8 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] Added focused regression coverage for exact-path Writer references, unrelated paths and missing paths.
 - [x] Added page-aligned OCR result retention and an editable OCR review/correction flow; reviewed text updates the matching Writer document while retaining the original OCR text and review timestamp.
 - [x] Added a widget regression case covering Bengali OCR correction and Scan-to-Writer synchronization.
+- [x] Scan PDF deletion now retains files when Writer reference inspection is blocked by a damaged Writer library; added a widget regression case for this recovery-safe path.
+- [x] Scan JSON import drops unavailable device-local PDF paths and clearly distinguishes metadata-only JSON export from the portable .offynex backup that carries PDF assets.
 - [x] Updated the Scan module README to describe the actual Android ML Kit workflow, non-Android image-picker route, platform OCR limitations, local history/export/import/share/delete, portable backup coverage and the explicit absence of online Scan cloud sync.
 - [x] Scan PDF and Writer attachment paths continue to be included in the existing portable .offynex backup/restore workflow.
 - [ ] Remaining Scan implementation gaps: page-level reorder/delete/replace after capture, native camera capture parity on iOS/Windows/macOS, Windows OCR support, and online synchronization. Physical-device and Play-services acceptance also remains separate.
