@@ -1172,6 +1172,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         ));
       }
     } finally {
+      await WidgetsBinding.instance.endOfFrame;
       controller.dispose();
     }
   }
@@ -2530,6 +2531,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         ),
       );
     } finally {
+      await WidgetsBinding.instance.endOfFrame;
       searchController.dispose();
     }
   }
