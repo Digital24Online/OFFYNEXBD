@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 
+import 'scan_document_service.dart';
+
 /// Detects a high-contrast document boundary in a desktop webcam frame and
 /// rectifies the quadrilateral into a flat, page-oriented image.
 ///
@@ -18,7 +20,9 @@ class ScanWebcamDocumentProcessor {
   static const int detectionHeight = 480;
 
   static ScanWebcamCorrectionResult process(Uint8List sourceBytes) {
-    if (sourceBytes.isEmpty || sourceBytes.length > maxInputBytes) {
+    if (sourceBytes.isEmpty ||
+        sourceBytes.length > maxInputBytes ||
+        !ScanDocumentService.isWithinScanImageDimensions(sourceBytes)) {
       throw const FormatException('Webcam image is empty or exceeds 30 MB.');
     }
 
