@@ -1879,3 +1879,4 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 
 - [x] Scan page manager now supports adding a page as well as reordering, replacing and deleting; temporary replacement/addition images are cleaned up on cancel, failed save, or removal before commit.
 - [x] Added a valid JPEG-to-PDF generation regression test; all test sources remain unexecuted per the explicit exclusion of Tests.
+- [x] Newly captured PDF/page assets are cleaned up if Scan-history persistence fails, preventing orphan files from failed saves.
