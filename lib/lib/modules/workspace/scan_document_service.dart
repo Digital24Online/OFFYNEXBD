@@ -99,7 +99,7 @@ class ScanDocumentService {
   }
 
   /// Reads image dimensions from the file header before full decode/allocation.
-  static (int width, int height)? imageDimensions(Uint8List bytes) {
+  static (int, int)? imageDimensions(Uint8List bytes) {
     if (bytes.length >= 24 &&
         bytes[0] == 0x89 && bytes[1] == 0x50 &&
         bytes[2] == 0x4E && bytes[3] == 0x47 &&
