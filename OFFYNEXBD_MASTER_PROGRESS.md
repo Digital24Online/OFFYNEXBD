@@ -2720,3 +2720,8 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - Confirmed remaining source-external acceptance is real Windows WIA/macOS ImageCaptureCore and webcam hardware behavior, permissions/cancellation/disconnection, physical-device OCR quality, and large/fully clipped glare reconstruction.
 - No Analyze, Tests, Signing Key, CI, Android Release Build, APK Signature, or APK Package checks were run.
 - Commit: `5fb8fbe`.
+## Scan persistence and workflow fixes — 2026-12-13
+- Camera/native scanner/webcam/physical scanner/gallery/image-import Scan records now persist `pageImagePaths` together with page OCR metadata, so generated managed page-image derivatives remain addressable for later page editing and portable backup.
+- Corrected both Scan page-edit paths so a glare-reduction-only selection is recognized as a change and saved instead of silently discarded.
+- Portable backup archive restore now obtains user confirmation before extracting assets, avoiding extracted orphan files when the restore is cancelled; preference writes continue to use rollback-protected restore.
+- Source-only changes; no Analyze, Tests, signing-key verification, CI, Android Release Build, APK Signature or APK Package verification was run. Real device/hardware acceptance and continuous desktop webcam auto-capture remain open.
