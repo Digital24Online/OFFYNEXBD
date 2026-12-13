@@ -59,6 +59,6 @@ permission directly.
 
 Android native multi-page scanning, local PDF persistence, Bengali/English OCR,
 per-page OCR retention, OCR review/correction, Writer handoff, Scan-history
-search/export/import/share/delete, and portable backup integration are implemented in source. Cross-platform live camera
-capture, Windows OCR, and cloud synchronization remain unimplemented.
+search/export/import/share/delete, and portable backup integration are implemented in source. Post-capture page reorder/delete/replace, cross-platform live camera capture,
+Windows OCR, and online cloud synchronization remain unimplemented.
 Manual physical-device validation is separate from source implementation.
