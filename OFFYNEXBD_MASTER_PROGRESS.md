@@ -2706,3 +2706,10 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - The Android capture path now converts each valid available native page image to a managed PNG derivative, records the path at the matching PDF page index, and returns a page-image-path list aligned to the actual PDF page count. Missing/invalid/oversized derivatives remain null; the native PDF and OCR flow remain available.
 - Scan documentation updated. Analyze and test execution remain explicitly excluded and were not run.
 - Commits: `47b98a3` (Android page-image preservation), `4d1bac7` (Scan specification).
+
+## Cross-platform Scan page-image editing preservation — 2026-12-13
+
+- Extended managed editable page-image preservation to every image-based Scan capture source, not just Android native ML Kit: iOS VisionKit, desktop webcam, Windows WIA/macOS ImageCaptureCore physical scanners, Photos/gallery and file imports all flow through the shared image-PDF builder and now receive aligned managed PNG derivatives when decoding/size limits permit.
+- The original captured PDF remains the canonical saved document; OCR continues from the original input image bytes. Missing, invalid, or oversized derivatives leave a null page-image slot and do not discard the PDF/OCR result.
+- This closes a source-level gap where a successfully saved Scan PDF could lack editable page images after image-based capture. Analyze and Tests remain excluded and were not run.
+- Commits: `bfa5181` (shared capture preservation), `7967313` (Scan specification).
