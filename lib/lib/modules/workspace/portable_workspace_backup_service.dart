@@ -344,6 +344,19 @@ class PortableWorkspaceBackupService {
     final createdFiles = <File>[];
     final stamp = DateTime.now().microsecondsSinceEpoch;
 
+    Future<String> restoreWriterImageAsset(String token) async {
+      if (token.startsWith('${_assetPrefix}writer-images/') ||
+          token.startsWith('${_assetPrefix}scan-page-images/')) {
+        return restoreAsset(token);
+      }
+      if (token.startsWith('http://') ||
+          token.startsWith('https://') ||
+          token.startsWith('data:')) {
+        return token;
+      }
+      throw const FormatException('Portable Writer image path is unmanaged or has the wrong asset type.');
+    }
+
     Future<String> restoreManagedScanPdfAsset(String token) async {
       if (!token.startsWith('${_assetPrefix}scan-pdfs/')) {
         throw const FormatException('Portable backup Scan PDF path does not reference a PDF asset.');
@@ -456,7 +469,7 @@ class PortableWorkspaceBackupService {
             if (operation is! Map) continue;
             final insert = operation['insert'];
             if (insert is Map && insert['image'] is String) {
-              final image = await restoreAsset(insert['image'] as String);
+              final image = await restoreWriterImageAsset(insert['image'] as String);
               final updated = Map<String, dynamic>.from(operation);
               updated['insert'] = {...Map<String, dynamic>.from(insert), 'image': image};
               content[index] = updated;
