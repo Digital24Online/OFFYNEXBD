@@ -163,6 +163,25 @@ class ScanDocumentService {
     return null;
   }
 
+  static const Map<String, double> a4PortraitPageSize = {
+    'width': 595.28,
+    'height': 841.89,
+  };
+  static const Map<String, double> a4LandscapePageSize = {
+    'width': 841.89,
+    'height': 595.28,
+  };
+
+  static Map<String, double> pageSizeForImageBytes(Uint8List bytes) {
+    if (!isWithinScanImageDimensions(bytes)) {
+      throw const FormatException('Cannot determine page orientation from an invalid or oversized image.');
+    }
+    final dimensions = imageDimensions(bytes)!;
+    return dimensions.$1 > dimensions.$2
+        ? Map<String, double>.from(a4LandscapePageSize)
+        : Map<String, double>.from(a4PortraitPageSize);
+  }
+
   static bool isWithinScanImageDimensions(Uint8List bytes) {
     final dimensions = imageDimensions(bytes);
     return dimensions != null &&
