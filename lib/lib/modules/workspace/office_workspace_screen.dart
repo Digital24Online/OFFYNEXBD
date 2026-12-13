@@ -16,6 +16,7 @@ import 'slides_editor_screen.dart';
 import 'scan_document_service.dart';
 import 'scan_desktop_capture_service.dart';
 import 'scan_webcam_document_processor.dart';
+import 'scan_webcam_stability_analyzer.dart';
 import '../fonts/offynex_font_service.dart';
 import 'database_rows_dialog.dart';
 import 'database_field_codec.dart';
@@ -1950,49 +1951,189 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
       cameras.first,
       ResolutionPreset.high,
       enableAudio: false,
+      imageFormatGroup: ImageFormatGroup.bgra8888,
     );
     final pages = <_ScanImagePage>[];
     try {
       await controller.initialize();
       while (pages.length < ScanDocumentService.maxPages) {
         if (!mounted) break;
+        final stabilityAnalyzer = ScanWebcamStabilityAnalyzer();
         final capturedPath = await showDialog<String>(
           context: context,
           barrierDismissible: false,
-          builder: (dialogContext) => AlertDialog(
-            title: Text(_bn ? 'Webcam দিয়ে পৃষ্ঠা Scan' : 'Scan page with webcam'),
-            content: SizedBox(
-              width: 760,
-              height: 480,
-              child: controller.value.isInitialized
-                  ? CameraPreview(controller)
-                  : const Center(child: CircularProgressIndicator()),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: Text(_bn ? 'বাতিল' : 'Cancel'),
+          builder: (dialogContext) {
+            var autoCaptureEnabled = false;
+            var captureInProgress = false;
+            var autoStatus = _bn
+                ? 'কাগজ স্থির রাখলে স্বয়ংক্রিয়ভাবে ছবি উঠবে।'
+                : 'Hold the document steady to capture automatically.';
+            return StatefulBuilder(
+              builder: (dialogContext, setDialogState) => AlertDialog(
+                title: Text(_bn ? 'Webcam দিয়ে পৃষ্ঠা Scan' : 'Scan page with webcam'),
+                content: SizedBox(
+                  width: 760,
+                  height: 480,
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: controller.value.isInitialized
+                            ? CameraPreview(controller)
+                            : const Center(child: CircularProgressIndicator()),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(autoStatus, textAlign: TextAlign.center),
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: captureInProgress
+                        ? null
+                        : () async {
+                            autoCaptureEnabled = false;
+                            if (controller.value.isStreamingImages) {
+                              await controller.stopImageStream();
+                            }
+                            if (dialogContext.mounted) {
+                              Navigator.pop(dialogContext);
+                            }
+                          },
+                    child: Text(_bn ? 'বাতিল' : 'Cancel'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: captureInProgress
+                        ? null
+                        : () async {
+                            if (autoCaptureEnabled) {
+                              autoCaptureEnabled = false;
+                              if (controller.value.isStreamingImages) {
+                                await controller.stopImageStream();
+                              }
+                              stabilityAnalyzer.reset();
+                              if (dialogContext.mounted) {
+                                setDialogState(() {
+                                  autoStatus = _bn
+                                      ? 'স্বয়ংক্রিয় Capture বন্ধ।'
+                                      : 'Automatic capture is off.';
+                                });
+                              }
+                              return;
+                            }
+                            try {
+                              stabilityAnalyzer.reset();
+                              await controller.startImageStream((CameraImage frame) async {
+                                if (!autoCaptureEnabled || captureInProgress) return;
+                                if (frame.format.raw.toUpperCase() != 'BGRA' ||
+                                    frame.planes.isEmpty) {
+                                  autoCaptureEnabled = false;
+                                  if (controller.value.isStreamingImages) {
+                                    await controller.stopImageStream();
+                                  }
+                                  if (dialogContext.mounted) {
+                                    setDialogState(() {
+                                      autoStatus = _bn
+                                          ? 'এই Webcam-এ Auto Capture সমর্থিত নয়; Manual Capture ব্যবহার করুন।'
+                                          : 'Auto capture is not supported by this camera; use Manual Capture.';
+                                    });
+                                  }
+                                  return;
+                                }
+                                final plane = frame.planes.first;
+                                final stable = stabilityAnalyzer.addBgraFrame(
+                                  bytes: plane.bytes,
+                                  width: frame.width,
+                                  height: frame.height,
+                                  bytesPerRow: plane.bytesPerRow,
+                                  bytesPerPixel: plane.bytesPerPixel ?? 4,
+                                );
+                                if (!stable) {
+                                  if (dialogContext.mounted &&
+                                      stabilityAnalyzer.stableFrames % 6 == 0) {
+                                    setDialogState(() {
+                                      autoStatus = _bn
+                                          ? 'কাগজ ও ক্যামেরা স্থির রাখুন…'
+                                          : 'Keep the page and camera steady…';
+                                    });
+                                  }
+                                  return;
+                                }
+                                captureInProgress = true;
+                                autoCaptureEnabled = false;
+                                try {
+                                  await controller.stopImageStream();
+                                  final picture = await controller.takePicture();
+                                  if (dialogContext.mounted) {
+                                    Navigator.pop(dialogContext, picture.path);
+                                  }
+                                } catch (error) {
+                                  stabilityAnalyzer.reset();
+                                  captureInProgress = false;
+                                  if (dialogContext.mounted) {
+                                    setDialogState(() {
+                                      autoStatus = _bn
+                                          ? 'স্বয়ংক্রিয় ছবি তোলা যায়নি: $error'
+                                          : 'Automatic capture failed: $error';
+                                    });
+                                  }
+                                }
+                              });
+                              autoCaptureEnabled = true;
+                              if (dialogContext.mounted) {
+                                setDialogState(() {
+                                  autoStatus = _bn
+                                      ? 'ডকুমেন্ট স্থির হলে স্বয়ংক্রিয় ছবি উঠবে।'
+                                      : 'Automatic capture is armed; hold the document steady.';
+                                });
+                              }
+                            } catch (error) {
+                              autoCaptureEnabled = false;
+                              if (dialogContext.mounted) {
+                                setDialogState(() {
+                                  autoStatus = _bn
+                                      ? 'Auto Capture চালু হয়নি: $error'
+                                      : 'Could not start auto capture: $error';
+                                });
+                              }
+                            }
+                          },
+                    icon: Icon(autoCaptureEnabled
+                        ? Icons.pause_circle_outline
+                        : Icons.auto_awesome_outlined),
+                    label: Text(autoCaptureEnabled
+                        ? (_bn ? 'Auto বন্ধ' : 'Stop Auto')
+                        : (_bn ? 'Auto Capture' : 'Auto capture')),
+                  ),
+                  FilledButton.icon(
+                    onPressed: captureInProgress
+                        ? null
+                        : () async {
+                            captureInProgress = true;
+                            autoCaptureEnabled = false;
+                            try {
+                              if (controller.value.isStreamingImages) {
+                                await controller.stopImageStream();
+                              }
+                              final picture = await controller.takePicture();
+                              if (dialogContext.mounted) {
+                                Navigator.pop(dialogContext, picture.path);
+                              }
+                            } catch (error) {
+                              captureInProgress = false;
+                              if (dialogContext.mounted) {
+                                setDialogState(() {
+                                  autoStatus = error.toString();
+                                });
+                              }
+                            }
+                          },
+                    icon: const Icon(Icons.camera_alt_outlined),
+                    label: Text(_bn ? 'Manual Capture' : 'Manual capture'),
+                  ),
+                ],
               ),
-              FilledButton.icon(
-                onPressed: () async {
-                  try {
-                    final picture = await controller.takePicture();
-                    if (dialogContext.mounted) {
-                      Navigator.pop(dialogContext, picture.path);
-                    }
-                  } catch (error) {
-                    if (dialogContext.mounted) {
-                      ScaffoldMessenger.of(dialogContext).showSnackBar(
-                        SnackBar(content: Text(error.toString())),
-                      );
-                    }
-                  }
-                },
-                icon: const Icon(Icons.camera_alt_outlined),
-                label: Text(_bn ? 'ছবি তুলুন' : 'Capture page'),
-              ),
-            ],
-          ),
+            );
+          },
         );
         if (capturedPath == null) break;
         temporaryPaths.add(capturedPath);
