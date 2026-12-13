@@ -1027,6 +1027,7 @@ class ScanDocumentService {
             imageLength > 50 * 1024 * 1024 - retainedImageBytes) {
           recognizedPages.add('');
           savedPageImages.add('');
+          savedPageSizes.add(retainedPageSize);
           continue;
         }
         final imageBytes = await imageFile.readAsBytes();
@@ -1037,6 +1038,7 @@ class ScanDocumentService {
             imageBytes.length > 50 * 1024 * 1024 - retainedImageBytes) {
           recognizedPages.add('');
           savedPageImages.add('');
+          savedPageSizes.add(retainedPageSize);
           continue;
         }
         retainedImageBytes += imageBytes.length;
