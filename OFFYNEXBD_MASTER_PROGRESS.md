@@ -2738,3 +2738,4 @@ Audited every Dart source file directly under `lib/lib/modules/writer/` (17 file
 - The iOS VisionKit bridge now releases its retained scanner coordinator after success, cancellation or failure, avoiding a stale coordinator being held for the rest of the app session.
 - Shared Scan PDF/page-image reference detection now follows Windows/macOS case-insensitive filesystem semantics, preventing cleanup from removing a file still referenced with different path casing.
 - Portable archive capacity is now 100 MB (with the existing 100 MB expanded-data bound and 25 MB manifest bound), allowing larger scanned PDFs to be backed up without changing the original source files.
+- Backup-file import now applies the 25 MB JSON limit only to JSON backups and the 100 MB portable-archive limit to .offynex/.zip files, matching the export and archive decoder limits.
