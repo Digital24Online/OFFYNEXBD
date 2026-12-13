@@ -76,7 +76,7 @@ private final class OffynexDocumentScannerPlugin: NSObject, FlutterPlugin, VNDoc
     _ controller: VNDocumentCameraViewController,
     didFinishWith scan: VNDocumentCameraScan
   ) {
-    let pageRect = CGRect(x: 0, y: 0, width: 612, height: 792)
+    let pageRect = CGRect(x: 0, y: 0, width: 595.28, height: 841.89)
     var pageImages: [FlutterStandardTypedData] = []
     let renderer = UIGraphicsPDFRenderer(bounds: pageRect)
     let pdfData = renderer.pdfData { context in
