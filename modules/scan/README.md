@@ -33,14 +33,15 @@ permission directly.
   50-page, 30 MB-per-page-image and 50 MB PDF bounds before returning scan data
   to Flutter. Windows, macOS and other
   non-iOS/non-Android targets can import a selected image into Scan history as a
-  one-page PDF. macOS does not yet have native camera capture. Windows retains
-  the page and PDF even though its current OCR engine is unavailable.
-- OCR uses the bundled Bengali and English Tesseract language data where the
-  platform plugin is supported. macOS uses the host Tesseract CLI and depends on
-  a compatible local installation/entitlement setup; the current macOS app is
-  sandboxed, so OCR availability must be confirmed on a real macOS build.
-  Windows OCR is explicitly unsupported by the current PDF/OCR service; the app
-  reports this limitation instead of silently creating an empty Writer document.
+  one-page PDF. macOS and Windows do not yet have native camera capture. Windows
+  can run OCR when the Tesseract executable is installed and available on PATH.
+- OCR uses the bundled Bengali and English Tesseract language data. Android and
+  iOS use the Tesseract Flutter plugin. macOS uses the host Tesseract CLI and
+  depends on a compatible local installation/entitlement setup; the current
+  macOS app is sandboxed, so OCR availability must be confirmed on a real macOS
+  build. Windows uses the bundled language data with an installed Tesseract CLI
+  executable on PATH; the executable itself is not bundled, and the app reports
+  a clear setup error when it cannot be found.
 - Android ML Kit and iOS VisionKit provide native document edge detection and
   perspective correction. Windows/macOS native camera capture remains unimplemented.
 
@@ -72,6 +73,7 @@ Android ML Kit and iOS VisionKit native multi-page scanning, cross-platform imag
 imports, local PDF persistence, Bengali/English OCR where supported, per-page OCR
 retention, OCR review/correction, Writer handoff, Scan-history
 search/export/import/share/delete, Android/iOS page add/reorder/rotate/replace/delete, and
-portable backup integration are implemented in source. Windows/macOS native
-camera capture, Windows OCR, and online cloud synchronization remain unimplemented.
+portable backup integration are implemented in source. Windows OCR requires an
+installed Tesseract CLI. Windows/macOS native camera capture and online cloud
+synchronization remain unimplemented.
 Manual physical-device validation is separate from source implementation.
