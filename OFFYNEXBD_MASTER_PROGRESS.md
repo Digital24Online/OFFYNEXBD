@@ -1847,6 +1847,7 @@ Key commits: `94a7934f5b745f2517d6501d7ae4b9eecccbef99` (dependency), `3eea38324
 - [x] Added post-capture Android page reorder, image replacement and page deletion; edited page images regenerate the scan PDF and update the linked Writer copy. Editable page images are included in portable backup/restore.
 - [x] Page-edit persistence now uses a rollback copy of the original PDF and restores Scan/Writer records if the multi-store save fails; Writer reference data is preflighted before page mutation.
 - [x] Added regression coverage for empty/missing page-image PDF rebuild inputs and invalid page-image archive extensions; portable backup test fixture now verifies retained page-image round-trip.
+- [x] Scan library cards now use the document-scanner icon instead of the generic AI icon; Windows OCR unsupported behavior is documented as an explicit platform limitation.
 - [ ] Remaining Scan implementation gaps: native camera capture parity on iOS/Windows/macOS, Windows OCR support, and online synchronization. Physical-device and Play-services acceptance also remains separate.
 - [ ] Analyze, automated tests, signing-key checks, CI, Android release build, APK signature verification and APK package verification were intentionally excluded from this source batch as directed.
 - Source commits: 30165725b94ce884b7e3ce10b35c31862da3b92a, 66291224abea4d3bdf6ba98276bba4d022f0e022, 505ba0f6852459c29011c186c386f07a200400f8, ec429cdadcac515efd60c8d7a41af0de5b21b6a7.
