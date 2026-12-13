@@ -88,3 +88,4 @@ Desktop webcam edge detection, perspective rectification, manual fallback and op
 - This is source-level implementation. Real Windows/macOS webcam stream behavior and auto-capture quality still need physical-device acceptance.
 - Desktop webcam capture now lets users choose among connected cameras instead of silently selecting the first device.
 - Scan page-image cleanup now checks remaining Scan records and all Writer document content before deleting replaced or removed page copies; when Writer storage cannot be inspected, cleanup is skipped to preserve referenced files.
+- Portable Scan backup now checks asset sizes before reading local files, validates PDF/image signatures on export and restore, normalizes local file URIs, and applies case-insensitive managed-path containment on Windows/macOS. Added regression-test source for corrupt PDF/page-image assets.
