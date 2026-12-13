@@ -344,9 +344,16 @@ class PortableWorkspaceBackupService {
     final createdFiles = <File>[];
     final stamp = DateTime.now().microsecondsSinceEpoch;
 
-    Future<String> restoreManagedScanAsset(String token) async {
-      if (!token.startsWith(_assetPrefix)) {
-        throw const FormatException('Portable backup contains an unmanaged Scan file path.');
+    Future<String> restoreManagedScanPdfAsset(String token) async {
+      if (!token.startsWith('${_assetPrefix}scan-pdfs/')) {
+        throw const FormatException('Portable backup Scan PDF path does not reference a PDF asset.');
+      }
+      return restoreAsset(token);
+    }
+
+    Future<String> restoreManagedScanPageImage(String token) async {
+      if (!token.startsWith('${_assetPrefix}scan-page-images/')) {
+        throw const FormatException('Portable backup Scan page path does not reference a page-image asset.');
       }
       return restoreAsset(token);
     }
@@ -459,7 +466,7 @@ class PortableWorkspaceBackupService {
         for (final pathKey in ['scanPdfPath', 'sourceScanPdfPath']) {
           final scanPath = document[pathKey];
           if (scanPath is String && scanPath.trim().isNotEmpty) {
-            document[pathKey] = await restoreManagedScanAsset(scanPath);
+            document[pathKey] = await restoreManagedScanPdfAsset(scanPath);
           }
         }
         decoded[documentIndex] = document;
@@ -480,7 +487,7 @@ class PortableWorkspaceBackupService {
           for (final pathKey in ['scanPdfPath', 'sourceScanPdfPath']) {
             final path = record[pathKey];
             if (path is String && path.trim().isNotEmpty) {
-              record[pathKey] = await restoreManagedScanAsset(path);
+              record[pathKey] = await restoreManagedScanPdfAsset(path);
             }
           }
           final pagePaths = record['pageImagePaths'];
@@ -488,7 +495,7 @@ class PortableWorkspaceBackupService {
             for (var pageIndex = 0; pageIndex < pagePaths.length; pageIndex++) {
               final pagePath = pagePaths[pageIndex];
               if (pagePath is String && pagePath.trim().isNotEmpty) {
-                pagePaths[pageIndex] = await restoreManagedScanAsset(pagePath);
+                pagePaths[pageIndex] = await restoreManagedScanPageImage(pagePath);
               }
             }
           }
