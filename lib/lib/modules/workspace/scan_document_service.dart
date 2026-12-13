@@ -105,7 +105,7 @@ class ScanDocumentService {
     await savedFile.writeAsBytes(pdfBytes, flush: true);
 
     final recognizedPages = <String>[];
-    final imagePaths = (result.images ?? const <String>[]).take(maxPages);
+    final imagePaths = (result.images ?? const <String>[]).take(pdf.pageCount);
     for (var index = 0; index < imagePaths.length; index++) {
       try {
         final imageFile = File(imagePaths.elementAt(index));
