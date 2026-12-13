@@ -1303,7 +1303,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
         : 'Hold the page steady for Auto Capture, or use Manual Capture.';
     String? captureError;
 
-    Future<void> capturePage(StateSetter refresh) async {
+    Future<void> capturePage(StateSetter refresh, {bool requireDocumentBoundary = false}) async {
       if (captureBusy || pages.length >= ScanDocumentService.maxPages) return;
       captureBusy = true;
       refresh(() {
@@ -1317,6 +1317,12 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
           await picture.delete();
         } catch (_) {}
         final corrected = ScanWebcamDocumentProcessor.process(bytes);
+        if (requireDocumentBoundary && !corrected.detected) {
+          autoStatus = _bn
+              ? 'কাগজের প্রান্ত শনাক্ত হয়নি। পৃষ্ঠা ঠিকভাবে রেখে Auto Capture আবার চালু করুন।'
+              : 'No document boundary was detected. Position the page and arm Auto Capture again.';
+          return;
+        }
         final output = corrected.bytes;
         if (output.isEmpty || output.length > 30 * 1024 * 1024) {
           throw const FormatException('Corrected webcam page must be at most 30 MB.');
@@ -1457,7 +1463,7 @@ class _OfficeWorkspaceScreenState extends State<OfficeWorkspaceScreen> {
                               await controller.stopImageStream();
                             } catch (_) {}
                             if (dialogContext.mounted) {
-                              await capturePage(refresh);
+                              await capturePage(refresh, requireDocumentBoundary: true);
                             }
                           });
                           autoCaptureEnabled = true;
