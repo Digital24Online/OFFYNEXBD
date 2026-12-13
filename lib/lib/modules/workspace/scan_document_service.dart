@@ -203,8 +203,9 @@ class ScanDocumentService {
   /// Page images and PDF are committed together; OCR failures never discard
   /// the original image pages or generated PDF.
   static Future<ScanCaptureResult> captureImportedImages(
-    List<({String name, Uint8List bytes})> images,
-  ) async {
+    List<({String name, Uint8List bytes})> images, {
+    String ocrLanguage = 'ben+eng',
+  }) async {
     validateImportedImages(images);
     final documents = await getApplicationDocumentsDirectory();
     final scansDirectory = Directory('${documents.path}/OFFYNEXBD/Scans');
@@ -264,6 +265,7 @@ class ScanDocumentService {
         recognizedPages.add((await PdfToDocumentService.recognizeImageBytes(
           normalizedPages[index],
           sourceName: 'scan_page_${index + 1}.jpg',
+          language: ocrLanguage,
         )).trim());
       } catch (_) {
         recognizedPages.add('');
@@ -291,7 +293,9 @@ class ScanDocumentService {
       MethodChannel('com.offynexbd/document_scanner');
 
   /// Uses Apple's VisionKit document camera for native iOS multi-page capture.
-  static Future<ScanCaptureResult?> captureIOS() async {
+  static Future<ScanCaptureResult?> captureIOS({
+    String ocrLanguage = 'ben+eng',
+  }) async {
     if (!Platform.isIOS) {
       throw UnsupportedError('VisionKit document scanning is available on iOS only.');
     }
@@ -342,6 +346,7 @@ class ScanDocumentService {
           recognizedPages.add((await PdfToDocumentService.recognizeImageBytes(
             bytes,
             sourceName: 'scan_page_${index + 1}.jpg',
+            language: ocrLanguage,
           )).trim());
         } catch (_) {
           recognizedPages.add('');
@@ -367,6 +372,7 @@ class ScanDocumentService {
   static Future<ScanCaptureResult> captureImageBytes(
     Uint8List imageBytes, {
     required String sourceName,
+    String ocrLanguage = 'ben+eng',
   }) async {
     if (imageBytes.isEmpty || imageBytes.length > 30 * 1024 * 1024) {
       throw const FormatException('Image must be between 1 byte and 30 MB.');
@@ -412,6 +418,7 @@ class ScanDocumentService {
       recognizedText = await PdfToDocumentService.recognizeImageBytes(
         normalizedBytes,
         sourceName: 'scan_page.jpg',
+        language: ocrLanguage,
       );
     } catch (_) {
       // The original page and PDF remain available when platform OCR is absent.
@@ -427,7 +434,9 @@ class ScanDocumentService {
     );
   }
 
-  static Future<ScanCaptureResult?> captureAndroid() async {
+  static Future<ScanCaptureResult?> captureAndroid({
+    String ocrLanguage = 'ben+eng',
+  }) async {
     if (!Platform.isAndroid) {
       throw UnsupportedError(
         'Native document scanning is currently available on Android only.',
@@ -525,6 +534,7 @@ class ScanDocumentService {
         final text = await PdfToDocumentService.recognizeImageBytes(
           imageBytes,
           sourceName: 'scan_page_${index + 1}.jpg',
+          language: ocrLanguage,
         );
         recognizedPages.add(text.trim());
         savedPageImages.add(retainedPagePath ?? '');
