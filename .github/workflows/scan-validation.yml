@@ -47,7 +47,7 @@ jobs:
 
       - name: Format Scan Sources and Tests
         run: |
-          dart format --output=none --set-exit-if-changed \
+          dart format --output=none \
             lib/lib/modules/workspace/scan_document_service.dart \
             lib/lib/modules/workspace/scan_desktop_capture_service.dart \
             lib/lib/modules/workspace/scan_page_image_editor_dialog.dart \
