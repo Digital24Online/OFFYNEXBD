@@ -11,7 +11,7 @@ import '../pdf/pdf_to_document_service.dart';
 /// Portable app backup that packages SharedPreferences plus local Writer
 /// images and scanned PDFs. Online sync is intentionally a separate feature.
 class PortableWorkspaceBackupService {
-  static const int maxArchiveBytes = 25 * 1024 * 1024;
+  static const int maxArchiveBytes = 100 * 1024 * 1024;
   static const int maxExpandedBytes = 100 * 1024 * 1024;
   static const int maxFiles = 2000;
   static const String _assetPrefix = 'offynex-asset://';
@@ -213,7 +213,7 @@ class PortableWorkspaceBackupService {
     }
     final output = ZipEncoder().encodeBytes(archive);
     if (output.length > maxArchiveBytes) {
-      throw const FormatException('Portable backup exceeds the 25 MB file limit.');
+      throw const FormatException('Portable backup exceeds the 100 MB file limit.');
     }
     return Uint8List.fromList(output);
   }
@@ -224,7 +224,7 @@ class PortableWorkspaceBackupService {
     required Directory scanDirectory,
   }) async {
     if (bytes.isEmpty || bytes.length > maxArchiveBytes) {
-      throw const FormatException('Portable backup must be between 1 byte and 25 MB.');
+      throw const FormatException('Portable backup must be between 1 byte and 100 MB.');
     }
     // Inspect central-directory limits before ZipDecoder allocates expanded
     // entries; compressed size alone is not a safe memory bound.
